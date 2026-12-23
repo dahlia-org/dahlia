@@ -56,6 +56,19 @@ private final class Captions: Sendable { let texts = Mutex<[String]>([]) }
     #expect(throws: NativeError.self) { try journal.append(line) }
 }
 
+@Test func failedDraftRecognitionLeavesConfirmedSpeechUnsealed() async throws {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: url) }
+    let journal = try SpeechJournal(url: url)
+    try journal.append(TranscriptLine(startMs: 0, endMs: 1, source: "mic", text: "prefix"))
+    let draft = LiveCaptions(source: "system", locale: Locale(identifier: "zxx"), journal: journal,
+                             segments: 1, target: "", stop: CaptureStop())
+    await draft.finish()
+    try journal.finish()
+    let entries = try Data(contentsOf: url).split(separator: 10)
+    #expect(entries.count == 1)
+}
+
 @Test func boundedCaptionHistoryReplacesPartialLines() {
     var history = CaptionHistory(limit: 2)
     #expect(history.display("朝", final: false) == "朝")

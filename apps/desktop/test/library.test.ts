@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { exportText } from "../src/main/library";
 import { exampleCanvas, canvasSource } from "../src/contract/canvas";
 import { DocumentCore } from "../../../packages/ui/src/documents/core";
+import { savedAudio } from "./fixtures/meetings";
 import { LibraryFixture } from "./fixtures/library";
 
 test("interactive scans yield to recording work and paginate equal dates by matched row", async () => {
@@ -49,6 +50,23 @@ test("notes preserve the checkpoint, search only projected text and reject diver
   const matches = store.library.search({query:"予算案"}).items;
   expect(matches).toHaveLength(2);
   for (const match of matches) expect(store.details(match.id).meeting).toMatchObject({note,checkpoint});
+});
+
+test("trashed pending audio keeps meeting data in backups without blocking other meetings",async()=>{
+  using fixture = new LibraryFixture();
+  const {store,id} = fixture;
+  savedAudio(store,id);
+  await expect(store.backups.create()).rejects.toThrow("未処理");
+  store.library.organize({id,trashed:true});
+  const generation=await store.backups.create();
+  store.library.organize({id,trashed:false});
+  await expect(store.backups.create()).rejects.toThrow("未処理");
+  await store.backups.restore(generation);
+  const restored=store.library.search({trash:true}).items[0]!;
+  expect(restored.id).not.toBe(id);
+  expect(store.details(restored.id).meeting!.title).toBe(store.details(id).meeting!.title);
+  expect(store.details(restored.id).recordings).toHaveLength(0);
+  expect(store.details(id).recordings[0]?.audio).toBeTrue();
 });
 
 test("local snapshot restores documents and references as copies, without audio, credentials or threads",async()=>{

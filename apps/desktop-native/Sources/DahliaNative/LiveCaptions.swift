@@ -63,11 +63,15 @@ final class LiveCaptions: Sendable {
     private let done = AsyncStream<Void>.makeStream()
     private let task: Task<Void, Never>
     private let projection: CaptionProjection
-    private let source: String
+    private let warn: @Sendable () -> Void
     private let overflow = Atomic(false)
 
     init(source: String, locale: Locale, journal: SpeechJournal?, segments: Int, target: String, stop: CaptureStop) {
-        self.source = source
+        let warn: @Sendable () -> Void = {
+            journal?.markIncomplete()
+            RecordingOutput.send(["source": source, "speechWarning": "ライブ認識が途中で止まりました。録音後の文字起こしでご確認ください。"])
+        }
+        self.warn = warn
         let projection = CaptionProjection(segments: segments)
         self.projection = projection
         let buffers = stream.stream
@@ -100,7 +104,7 @@ final class LiveCaptions: Sendable {
                 try await Self.recognize(buffers, locale: locale, confirmed: { text, start, end in
                     let offset = timing.offset.load(ordering: .acquiring)
                     do { try journal?.append(TranscriptLine(startMs: offset + start, endMs: offset + end, source: source, text: text)) }
-                    catch { Self.warn(source: source) }
+                    catch { warn() }
                 }) { text, final in
                     guard let preview = projection.receive(text, final: final) else { return }
                     Self.publish(stop: stop, source: source, preview: preview)
@@ -111,7 +115,7 @@ final class LiveCaptions: Sendable {
                 if let preview = projection.receive("字幕を表示できません。録音後に文字起こしをお試しください。", final: false) {
                     Self.publish(stop: stop, source: source, preview: preview)
                 }
-                if journal != nil { Self.warn(source: source) }
+                if journal != nil { warn() }
             }
         }
     }
@@ -148,14 +152,10 @@ final class LiveCaptions: Sendable {
         defer { timeout.cancel() }
         for await _ in done.stream {
             task.cancel()
-            Self.warn(source: source)
+            warn()
             return
         }
-        if overflow.load(ordering: .relaxed) { Self.warn(source: source) }
-    }
-
-    private static func warn(source: String) {
-        RecordingOutput.send(["source": source, "speechWarning": "ライブ認識が途中で止まりました。録音後の文字起こしでご確認ください。"])
+        if overflow.load(ordering: .relaxed) { warn() }
     }
 
     private static func publish(stop: CaptureStop, source: String, preview: CaptionProjection.Preview, translation: String? = nil) {

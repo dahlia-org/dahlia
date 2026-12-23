@@ -37,6 +37,10 @@ final class SpeechJournal: Sendable {
         }
     }
 
+    func markIncomplete() {
+        state.withLock { $0.incomplete = true }
+    }
+
     func finish() throws {
         try state.withLock { state in
             state.closed = true

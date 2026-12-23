@@ -116,7 +116,9 @@ export class LocalBackups {
     check();
     if (this.copying) throw new Error("バックアップを作成中です。");
     if (this.db.query(`SELECT 1 FROM recordings r JOIN meetings m ON m.id=r.meeting
-      WHERE m.workspace=? AND (r.status='recording' OR (EXISTS(SELECT 1 FROM audio_segments WHERE recording=r.id)
+      LEFT JOIN meeting_info i ON i.meeting=m.id
+      WHERE m.workspace=? AND (r.status='recording' OR (coalesce(i.trashed,0)=0
+      AND EXISTS(SELECT 1 FROM audio_segments WHERE recording=r.id)
       AND NOT EXISTS(SELECT 1 FROM transcripts WHERE recording=r.id AND current_revision IS NOT NULL)))`).get(this.workspace)) {
       throw new Error("未処理の音声があります。録音と文字起こしを完了してください。");
     }
