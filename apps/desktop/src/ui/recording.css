@@ -1,37 +1,11 @@
-.recording-panel { height:100dvh; display:flex; flex-direction:column; overflow-wrap:anywhere }
-.recording-panel .toolbar { padding:0 10px 0 84px; gap:9px; height:38px }
-.recording-panel .toolbar b { overflow:hidden; text-overflow:ellipsis; font-weight:600 }
-.recording-panel .toolbar .on-air::before { content:""; display:inline-block; vertical-align:1px; margin-right:6px; background:var(--red); border-radius:50%; width:7px; height:7px }
-.recording-panel .toolbar time { font-variant-numeric:tabular-nums; font-size:13px; color:var(--color-foreground); font-weight:550 }
-.recording-panel .toolbar .icon { margin-left:auto }
-.recording-panel .toolbar .record { height:27px; padding:0 10px; flex:none }
-.recording-panel .toolbar .record svg { width:11px; height:11px }
-.recording-panel .toolbar button:last-child:not(.icon,.record) { padding:4px 8px; background:var(--color-muted) }
-.panel-body { min-height:0; overflow:auto; padding:0 12px 12px; display:flex; flex-direction:column; gap:7px; flex:1 }
-.panel-body > * { flex:none }
-.panel-body .error-banner { background:color-mix(in srgb,var(--red) 7%,transparent); border:0; border-radius:8px; padding:7px 10px; font-size:var(--secondary); gap:4px }
-.panel-body .error-banner button { padding:0 4px }
-.panel-idle { display:flex; flex-direction:column; justify-content:space-between; flex:auto; gap:7px; font-size:var(--control) }
-.panel-idle fieldset { display:grid; gap:1px; min-width:0; background:var(--color-muted); padding:2px 9px; border-radius:11px }
-.panel-idle label { display:grid; grid-template-columns:minmax(86px,32%) minmax(0,1fr); align-items:center; gap:5px; min-height:33px; color:var(--sub); font-size:var(--secondary) }
-.panel-idle fieldset > * + * { border-top:1px solid var(--line) }
-.panel-idle select { min-width:0; border:none; padding:4px 3px; border-radius:5px; background:transparent; color:var(--color-foreground); font-size:var(--control); text-align-last:right; text-overflow:ellipsis }
-.panel-idle select:hover { background:var(--hover) }
-.panel-idle small { color:var(--sub); font-size:var(--secondary) }
-.panel-idle .actions { justify-content:space-between; flex-wrap:wrap }
-.panel-idle button:not(.record) { color:var(--sub); padding:5px 7px; font-size:var(--control) }
-.panel-idle .record { padding-inline:18px; font-size:var(--control) }
 .input-recovery,.input-restored,.input-recovery span { display:flex; align-items:center; gap:6px; flex-wrap:wrap }
 .input-recovery,.input-restored { padding:5px 12px; flex:none; font-size:var(--secondary) }
 .input-recovery { justify-content:space-between; background:var(--tint) }
 .input-recovery button { color:var(--color-primary); background:var(--surface); font-size:var(--control); padding:4px 9px; gap:5px; font-weight:600 }
 .input-recovery svg,.input-restored svg { width:14px; height:14px }
 .input-restored { color:var(--sub); background:var(--color-muted) }
-.recording-panel :is(.input-recovery,.input-restored) { margin:0 12px 7px; padding:5px 8px; border-radius:9px }
 .caption-controls { display:flex; align-items:center; gap:3px; font-size:var(--secondary); color:var(--sub) }
 .caption-controls svg { width:14px; height:14px; flex:none }
-.panel-sources .caption-controls button { width:26px; height:25px; justify-content:center }
-.panel-caption-toggle[aria-expanded=false] { background:var(--color-muted) }
 .caption-language { position:relative; display:flex; align-items:center; gap:4px; height:25px; padding:0 5px; border-radius:6px; white-space:nowrap }
 .caption-language > svg:last-of-type { width:11px }
 .caption-language:hover,.caption-language:focus-within { background:var(--color-muted); color:var(--color-foreground) }
@@ -49,20 +23,7 @@
 @media (prefers-reduced-motion:no-preference) {
   .input-meter [role=meter] span { transition:transform 95ms linear }
 }
-.panel-sources,.panel-tools { display:flex; align-items:center; flex-wrap:wrap; gap:5px; font-size:var(--secondary) }
-.panel-sources .input-levels { gap:10px }
-.panel-sources { justify-content:space-between; color:var(--sub) }
-.panel-sources button { padding:4px; gap:4px }
-.panel-sources svg { width:14px; height:14px }
-.live-inputs { display:flex; align-items:center; min-width:0; gap:5px }
-.live-inputs .input-trigger,.input-picker-title button { width:25px; height:25px; padding:0; flex:none; color:var(--sub) }
-.live-inputs .input-trigger[aria-expanded=true],.live-inputs .input-trigger[aria-busy=true] { color:var(--color-primary); background:var(--tint) }
-.live-inputs svg { width:14px; height:14px; flex:none }
-.input-picker[popover] { position:fixed; inset:auto 10px 52px auto; margin:0; width:min(318px,100vw - 20px); padding:8px 12px; border:1px solid var(--line); border-radius:14px; background:var(--surface); color:var(--color-foreground); font-size:var(--control); box-shadow:0 10px 32px #14132924; max-height:calc(100dvh - 95px); overflow:auto; overscroll-behavior:contain }
-.recording-panel .input-picker { inset:46px auto auto 10px; max-height:calc(100dvh - 56px) }
-.input-picker-title,.input-picker label { display:flex; align-items:center; gap:7px; min-height:37px }
-.input-picker-title { min-height:29px; gap:4px; margin-bottom:4px }
-.input-picker-title small { font-size:var(--secondary); color:var(--sub); margin:0 auto 0 4px }
+.input-picker label { display:flex; align-items:center; gap:7px; min-height:37px }
 .input-picker label { border-top:1px solid var(--line); white-space:nowrap }
 .input-picker label svg { color:var(--sub) }
 .input-picker label select { min-width:0; max-width:65%; font-size:var(--control); margin-left:auto; padding:4px 5px; text-align-last:right; text-overflow:ellipsis }
@@ -75,21 +36,8 @@
 .audio-dock { flex:none; margin:4px 0 7px }
 @media (prefers-reduced-motion:no-preference) {
   .input-picker input[role=switch]::before { transition:transform .15s ease-out }
-  .input-trigger[aria-busy=true] svg { animation:input-switching 1s linear infinite }
-  @keyframes input-switching { to { transform:rotate(360deg) } }
 }
-.panel-tools { gap:6px }
-.panel-tools > button { flex:auto; min-height:29px; background:var(--color-muted); padding:5px 7px; gap:5px; font-size:var(--secondary) }
-.panel-tools > button:enabled:hover { background:color-mix(in srgb,var(--color-foreground) 10%,var(--surface)) }
-.panel-tools > [role=group] { display:flex; flex-wrap:wrap; gap:5px; align-items:center; color:var(--sub) }
-.panel-tools > [role=group] button { padding:4px 8px; color:var(--color-primary) }
-.recording-panel .live-captions { background:var(--color-muted); border-radius:10px; gap:5px; padding:9px 11px; font-size:var(--control) }
-.recording-panel .live-captions b { font-size:var(--secondary); color:var(--sub); font-weight:500 }
-.recording-panel .live-captions p { display:flex; align-items:baseline; gap:7px }
-.recording-panel .live-captions p[data-waiting=true] { color:var(--sub) }
-.recording-panel .live-captions svg { color:var(--sub); align-self:flex-start; margin-top:3px; width:14px; height:14px }
 .capture-target { display:flex; align-items:center; gap:5px; white-space:nowrap; min-width:0 }
-.panel-tools .capture-target { flex:1 1 145px; background:var(--color-muted); border-radius:7px; padding-inline:7px; min-height:29px }
 .capture-target svg,.capture-menu svg { width:15px; height:15px; flex:none }
 .capture-target > svg,.capture-target button { color:var(--sub) }
 .capture-target button { height:26px; gap:5px; font-size:var(--secondary); flex:none }
@@ -103,7 +51,3 @@
 .capture-menu [role=group] > div:not([role]),.capture-menu > div:not([role]) { padding:4px 8px; color:var(--sub); font-size:var(--secondary) }
 .capture-help { width:min(280px,92vw); padding:10px; max-height:var(--radix-popover-content-available-height) }
 .capture-help p+p { margin-top:5px }
-@media (max-width:330px) {
-  .recording-panel .toolbar { gap:5px; padding-right:6px }
-  .recording-panel .toolbar .record { padding:0 7px }
-}

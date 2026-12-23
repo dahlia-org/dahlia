@@ -13,7 +13,6 @@
   color:var(--color-foreground); background:var(--surface); font-size:var(--control); text-align:left;
 }
 .microphone-volume:popover-open { display:grid; gap:7px }
-.recording-panel .microphone-volume { max-height:calc(100dvh - 47px) }
 .volume-title,.volume-level,.volume-actions { display:flex; align-items:center; justify-content:space-between; gap:10px }
 .microphone-volume .volume-title button { margin-right:-4px; color:var(--sub); padding:5px }
 .microphone-volume .volume-level input { min-width:0; flex:auto; width:100%; height:22px; cursor:pointer; accent-color:var(--color-primary) }

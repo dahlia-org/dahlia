@@ -3,7 +3,6 @@ import type { ShellLanguage } from "./shell-language";
 
 type Actions = {
   show: () => void;
-  panel: () => void;
   meeting: () => void;
   chat: () => void;
   settings: (page: "general" | "diagnostics") => Promise<boolean>;
@@ -55,7 +54,6 @@ export function applicationMenuItems(status: UpdateStatus, text: ShellLanguage["
       {label:text("拡大／縮小"), role:"zoom"},
       divider,
       {label:text("Dahlia Bun を表示"), action:"show"},
-      {label:text("録音パネルを表示"), action:"panel"},
     ]},
     {label:text("ヘルプ"), submenu:[{label:text("診断…"), action:"diagnostics"}]},
   ];
@@ -76,7 +74,6 @@ export function applicationMenu(shell: ShellLanguage, updates: {status: UpdateSt
       if (updates.status === "restarting") return;
       switch (action) {
         case "show": return actions.show();
-        case "panel": return actions.panel();
         case "meeting": return actions.meeting();
         case "chat": return actions.chat();
         case "settings":

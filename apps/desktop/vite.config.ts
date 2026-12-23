@@ -34,7 +34,7 @@ export default defineConfig({
   build: {
     outDir: "../../.view", emptyOutDir: true,
     rolldownOptions: {
-      input: ["index.html", "panel.html", "canvas.html", "agent.html", "chat.html"].map(file => join(import.meta.dirname,"src/renderer",file)),
+      input: ["index.html", "canvas.html", "agent.html", "chat.html"].map(file => join(import.meta.dirname,"src/renderer",file)),
       onLog(level, log, report) {
         // Every Radix component runs in the local WebView.
         if (log.code === "MODULE_LEVEL_DIRECTIVE" && log.message.includes("use client")) return;

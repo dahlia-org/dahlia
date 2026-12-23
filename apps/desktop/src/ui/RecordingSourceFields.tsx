@@ -1,4 +1,4 @@
-import { Mic, Monitor, RefreshCw, X } from "lucide-react";
+import { Mic, Monitor, RefreshCw } from "lucide-react";
 import type { InputSelection, MicrophoneRequests, RecordingJob } from "../contract/media";
 import type { RequestClient } from "../contract/request";
 import { MicrophoneOptions, useMicrophones } from "./MicrophoneOptions";
@@ -7,20 +7,14 @@ import { translate } from "./language";
 
 type Props = {
   api:RequestClient<MicrophoneRequests>; source:RecordingJob["source"]; microphone:string;
-  busy?:boolean; disabled?:boolean; id?:string; open:boolean;
+  busy?:boolean; disabled?:boolean; open:boolean;
   change:(selection:InputSelection)=>void;
 };
 
-export function RecordingSourceFields({api,source,microphone,busy,disabled,id,open,change}:Props) {
+export function RecordingSourceFields({api,source,microphone,busy,disabled,open,change}:Props) {
   const {devices,failed,refresh}=useMicrophones(api,open);
   const mic=source!=="system", system=source!=="mic";
   return <>
-    {id && <div className="input-picker-title">
-      <strong>{translate("録音元")}</strong>
-      <small role="status">{busy && translate("切り替え中…")}</small>
-      <button type="button" aria-label={translate("一覧を更新")} onClick={refresh}><RefreshCw/></button>
-      <button type="button" popoverTarget={id} popoverTargetAction="hide" aria-label={translate("閉じる")}><X/></button>
-    </div>}
     <div className="microphone-field"><label><Mic/>{translate("マイク")}
       <select name="liveMicrophone" value={mic ? `device:${microphone}` : "off"} disabled={busy || disabled}
         onChange={({target})=>change(target.value==="off" ? {source:"mic",enabled:false} :

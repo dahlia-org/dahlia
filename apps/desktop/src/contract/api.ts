@@ -1,7 +1,7 @@
 import type { CalendarDirectoryRequests, CalendarRequests } from "./calendar";
-import type { ExportRequests, GoogleRequests, LibraryRequests, MeetingEdit, MeetingError, MeetingErrorRequests, PendingMeetingEdit } from "./library";
-import type { Crop, DeviceRequests, ImageJobAction, RecordingControls, RecordingJob, RecordingRequests, RecordingSetupRequests, ShotRevision } from "./media";
-import type { RecordingSetup, RecordingStart } from "./recording-preferences";
+import type { ExportRequests, GoogleRequests, LibraryRequests, MeetingEdit, MeetingErrorRequests, PendingMeetingEdit } from "./library";
+import type { Crop, DeviceRequests, ImageJobAction, RecordingRequests, RecordingSetupRequests, ShotRevision } from "./media";
+import type { RecordingStart } from "./recording-preferences";
 import type { RequestClient } from "./request";
 import type { MicrophoneTestRequests } from "./microphone-test";
 import type { DiagnosticRequests } from "./diagnostics";
@@ -80,13 +80,4 @@ export type CanvasAPI = {
   }; messages:{}};
   webview: {requests:{}; messages:AppearanceMessages & {refresh:{}}};
 };
-export type PanelAPI = {
-  bun: {requests: AppearanceRequests & RecordingControls & RecordingSetupRequests & MeetingErrorRequests & {
-    active: {params:{}; response:(RecordingJob & {errors: MeetingError[]}) | null};
-    showMeeting: {params:{start?:RecordingSetup}; response:void};
-    photograph: {params:{recording:string}; response:void};
-  }; messages:{}};
-  webview: {requests:{}; messages:AppearanceMessages & {recordingSetupChanged:{}}};
-};
-export type PanelClient = RequestClient<PanelAPI["bun"]["requests"]>;
 export type Client = RequestClient<API["bun"]["requests"]>;

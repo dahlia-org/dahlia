@@ -48,7 +48,7 @@ export function RecordingDock({api,job,title,visit,floating,act}:Props) {
         <LiveInputFields api={api} job={job} act={act} open/>
         <CaptureTarget api={api} job={job} act={act}/>
         <CaptionControls api={api} job={job} act={act}/>
-        <LiveCanvasControl api={api} job={job} act={act} sidebar/>
+        <LiveCanvasControl api={api} job={job} act={act}/>
       </div>}
     </section>
   </div>;

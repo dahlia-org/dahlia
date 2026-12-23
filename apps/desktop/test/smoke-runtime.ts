@@ -101,12 +101,16 @@ export async function instrumentSmoke(resources: string, home: string) {
           chooseDirectory:async () => ${JSON.stringify(home)}, show:path => { smokePackagePath = path; }});
       }
       var packages = smokePackages({`).replace(handler, `${handler}
-      smokeTrace: ({step, failure, summaryImages, releaseSummary, batchFixture, captureAnalysis, saveFailure, recordingSignals, speech, referenceImage, changeLabels, newMeeting, newChat, showPanel, openAgentLink, holdAgentTurns}) => {
+      smokeTrace: ({step, failure, summaryImages, releaseSummary, batchFixture, captureAnalysis, saveFailure, recordingSignals, speech, referenceImage, changeLabels, newMeeting, newChat, readCaptions, recoverInputs, openAgentLink, holdAgentTurns}) => {
         if (holdAgentTurns!==undefined) smokeHoldAgentTurns=holdAgentTurns;
         if (openAgentLink) links.openAgentLink({href:smokeAgentLinks.at(-1)});
         if (newMeeting) rpc.send.openMeeting({start:false});
         if (newChat) void menu.select('chat');
-        if (showPanel) void menu.select('panel');
+        if (readCaptions) return meetings.captions(meetings.active?.recording).mic ?? '';
+        if (recoverInputs) {
+          store.preferences.save({...store.preferences.read(),source:'both'});
+          showMeeting(undefined,true);
+        }
         if (referenceImage) seedReferenceMeeting(referenceImage);
         if (changeLabels) updateReferenceLabels();
         if (speech) changeSmokeSpeech(speech);

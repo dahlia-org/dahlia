@@ -36,7 +36,6 @@ const english = {
   "文字起こし中": "Transcribing",
   "処理中の会議を表示": "Show active meeting",
   "Dahlia Bun を表示": "Show Dahlia Bun",
-  "録音パネルを表示": "Show recording panel",
   "新規ミーティングで録音": "Record a new meeting",
   "録音を停止": "Stop recording",
   "字幕ウィンドウを閉じる": "Close floating captions",
