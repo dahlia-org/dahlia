@@ -9,21 +9,21 @@ import { AgentRowActions } from "./AgentRowActions";
 import { Unread } from "./Unread";
 import "./agent-sidebar.css";
 
-type Props = {place?:AgentPlace; visit:(place:AgentPlace)=>void; dialogue?:Thread; otherSelected?:boolean; groupInbox?:boolean};
+type Props = {place?:AgentPlace; visit:(place:AgentPlace)=>void; dialogue?:Thread; otherSelected?:boolean; inbox?:boolean};
 
-export function AgentSidebar({place,visit,dialogue,otherSelected,groupInbox}:Props) {
+export function AgentSidebar({place,visit,dialogue,otherSelected,inbox=true}:Props) {
   const {roster,counts,error,retry,edit}=useAgentDirectory();
   const [expanded,setExpanded]=useState(true);
   function create(start:"blank"|"templates") {
     setExpanded(true);
     edit({create:start});
   }
-  const inbox = <button type="button" className="sidebar-inbox" aria-current={place?.section==="inbox" && !place.agent}
+  const inboxButton = <button type="button" className="sidebar-inbox" aria-current={place?.section==="inbox" && !place.agent}
       onClick={()=>visit({page:"ai",section:"inbox"})}>
       <Inbox/>{translate("受信箱")}<Unread count={counts.total}/>
     </button>;
   return <section className="agent-sidebar" aria-label={translate("すべての Agent")}>
-    {!groupInbox && inbox}
+    {inbox && inboxButton}
     <div className="agent-sidebar-heading">
       <button type="button" aria-expanded={expanded} aria-controls="sidebar-agents" onClick={()=>setExpanded(!expanded)}>
         <ChevronDown/>{translate("エージェント")}
@@ -32,7 +32,6 @@ export function AgentSidebar({place,visit,dialogue,otherSelected,groupInbox}:Pro
         onClick={()=>create("blank")}><Plus/></button>}
     </div>
     <div id="sidebar-agents" hidden={!expanded}>
-      {groupInbox && inbox}
       {error && !place && <button className="agent-retry" onClick={retry} aria-description={error}>{translate("再試行")}</button>}
       {roster?.map(agent=><AgentRowActions agent={agent} key={agent.id}>
         <button type="button" aria-current={!otherSelected && agent.id===place?.agent} aria-description={agent.name} onClick={()=>visit({page:"ai",agent:agent.id})}>

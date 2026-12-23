@@ -95,7 +95,7 @@ export function useWorkspaceNavigation(api: NavigationClient, changes: EventTarg
   }
 
   async function visit(destination: Place, start:RecordingStart = false, direction?: Direction, dock=false) {
-    if (navigating.current || (!start && (pendingDockEdit() || pendingCorrection()))) return;
+    if (navigating.current || pendingDockEdit() || pendingCorrection()) return;
     navigating.current = true;
     setSwitching(true);
     try {

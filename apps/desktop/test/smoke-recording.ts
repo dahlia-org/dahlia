@@ -182,6 +182,13 @@ export async function exerciseInputRecovery(
   const edit=await find('.line textarea') as HTMLTextAreaElement;
   if (!versions.disabled) throw new Error("Version navigation can discard a correction");
   const corrected=edit.value+"（訂正済み）";
+  edit.value=corrected;
+  (await find('#sidebar-meetings')).click();
+  (await find('aside .quick-record:enabled')).click();
+  await waitFor(()=>document.activeElement===edit);
+  if (!edit.isConnected || edit.value!==corrected || document.querySelector('.recording-dock #action.stop')) {
+    throw new Error('Quick recording discarded an unsaved correction');
+  }
   const save=await find('.line button',"訂正を保存");
   edit.value="長".repeat(4097);
   save.click();

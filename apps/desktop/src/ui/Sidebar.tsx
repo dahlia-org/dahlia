@@ -1,6 +1,6 @@
 import { translate } from "./language";
 import { useRef, useState, useEffect, type RefObject } from "react";
-import { CalendarDays, House, ListChecks, SquarePen } from "lucide-react";
+import { CalendarDays, ListChecks, SquarePen, Zap } from "lucide-react";
 import { AgentSidebar } from "./agents/AgentSidebar";
 import { useAgenda } from "./calendar/AgendaProvider";
 import type { Client, State } from "../contract/api";
@@ -24,10 +24,11 @@ import { selectItem, type Selection } from "./list-selection";
 import { SelectionBar, type Review } from "./meetings/SelectionBar";
 import { MeetingReview } from "./meetings/MeetingReview";
 import { SettingsButton, SidebarTabs } from "./SidebarTabs";
+import { SidebarDivider, restoreSidebarWidth } from "./SidebarDivider";
 import type { AgentPlace, SidebarTab } from "./navigation";
 
 type Props = {
-  openHome:()=>void;
+  quickRecord?:()=>void;
   recordingControls:React.ReactNode;
   api: Client;
   tab: SidebarTab;
@@ -64,19 +65,18 @@ export function Sidebar({visible,searchOpen,closeSearch,...props}:Props & {visib
   </>;
 }
 
-function HomeSidebar({api,state,select,agentPlace,visitAgent,openHome}:Pick<Props,"api"|"state"|"select"|"agentPlace"|"visitAgent"|"openHome">) {
+function HomeSidebar({api,state,select,agentPlace,visitAgent}:Pick<Props,"api"|"state"|"select"|"agentPlace"|"visitAgent">) {
   const {settings}=useAgenda();
   return <div className="sidebar-home">
     {state?.calendarEnabled ? <Upcoming compact api={api} select={select}/> : <div className="agenda">
       <div className="agenda-heading"><CalendarDays/>{translate("今後の予定")}</div>
       <button className="quiet" onClick={settings}>{translate("カレンダー設定を開く")}</button>
     </div>}
-    <AgentSidebar groupInbox place={agentPlace} visit={visitAgent}/>
-    <button className="row" onClick={openHome} aria-keyshortcuts="Control+0"><House/>{translate("ホームを開く")}<kbd>⌃0</kbd></button>
+    <AgentSidebar inbox={false} place={agentPlace} visit={visitAgent}/>
   </div>;
 }
 
-function LibraryBrowser({api, changes, state, tab, switchTab, openSettings, openHome, selected, selectedChat, selectedProject, selectedImage, openProject, session,
+function LibraryBrowser({api, changes, state, tab, switchTab, openSettings, quickRecord, selected, selectedChat, selectedProject, selectedImage, openProject, session,
   shelf, openChat, agentPlace, visitAgent, select, create, openAISettings, notify, dialogClose, recordingControls}: Props & {dialogClose?:()=>void}) {
   const results = useRef<HTMLElement>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -161,12 +161,14 @@ function LibraryBrowser({api, changes, state, tab, switchTab, openSettings, open
         if (event.key === "Escape" || (index === 0 && event.key === "ArrowUp")) search.current?.focus();
         else rows[index + (event.key === "ArrowDown" ? 1 : -1)]?.focus();
       }}>
-      {meetings && !dialogClose && <>
+      {meetings && !dialogClose && <div className="new-meeting">
         <button className="new" onClick={create} aria-description={translate("新しいミーティング (⌘N)")}>
           <SquarePen/>{translate("新しいミーティング")}<kbd>⌘N</kbd>
         </button>
-      </>}
-      {tab==="home" && state && <HomeSidebar api={api} state={state} select={select} agentPlace={agentPlace} visitAgent={visitAgent} openHome={openHome}/>}
+        <button className="icon quick-record" onClick={quickRecord} disabled={!quickRecord} aria-label={translate("クイック録音")}
+          aria-description={translate("クイック録音 (⇧⌘R)")}><Zap/></button>
+      </div>}
+      {tab==="home" && state && <HomeSidebar api={api} state={state} select={select} agentPlace={agentPlace} visitAgent={visitAgent}/>}
       {showChats && <ChatResults results={chats} open={openChat} selected={selectedChat}/>}
       {scope === "projects" && result?.projects && <ProjectResults items={result.projects.items} projects={state?.projects} selected={selectedProject} open={openProject}/>}
       {scope === "images" && result?.images && <ImageResults items={result.images.items} selected={selectedImage}
@@ -186,7 +188,8 @@ function LibraryBrowser({api, changes, state, tab, switchTab, openSettings, open
     </section>
     {content}
   </SearchDialog>;
-  return <aside onKeyDown={onKeyDown}>
+  return <aside ref={restoreSidebarWidth} onKeyDown={onKeyDown}>
+    <SidebarDivider/>
     <div className="toolbar electrobun-webkit-app-region-drag"/>
     <SidebarTabs tab={tab} choose={switchTab}/>
     {content}

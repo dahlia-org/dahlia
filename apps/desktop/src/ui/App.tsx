@@ -4,7 +4,6 @@ import { CalendarDays } from "lucide-react";
 import type { Client } from "../contract/api";
 import { ActiveJobs } from "./ActiveJobs";
 import { RecordingDock } from "./RecordingDock";
-import { StartRecording } from "./StartRecording";
 import { SummaryActivity } from "./summary/SummaryActivity";
 import { AgendaProvider } from "./calendar/AgendaProvider";
 import { ShelfPublisher, type ThreadShelf } from "./chat/thread-shelf";
@@ -51,8 +50,9 @@ export function App({api, changes, workspace}: Props) {
   const {state, page, place, sidebar, navigate, visit, projects, openRecording, saveError, flush} = navigation;
   const viewing = place.page === "meeting";
   const job = state?.job;
-  const quickRecord = state && !job && !viewing && !state.playback && !navigation.detail.switching
-    ? () => navigate(undefined,true) : undefined;
+  const recordable = state && !job && !state.playback && !navigation.detail.switching;
+  const startQuickRecording = recordable ? () => navigate(undefined,true) : undefined;
+  const quickRecord = viewing ? undefined : startQuickRecording;
   const recordingControls = state && job && job.phase !== "transcribing" &&
     <RecordingDock key={job.recording} api={api} job={job} title={state.titles[job.meeting]} floating={!sidebar}
       visit={()=>navigate(job.meeting)} act={task=>void task.catch(error=>setNotice(requestError(error)))}/>;
@@ -136,7 +136,7 @@ export function App({api, changes, workspace}: Props) {
     <Sidebar visible={sidebar} recordingControls={recordingControls} searchOpen={navigation.searchOpen} closeSearch={navigation.closeSearch}
       api={api} changes={changes} shelf={shelf} state={state} openAISettings={openAISettings} selected={viewing ? page?.id : undefined}
       tab={navigation.sidebarTab} switchTab={navigation.setSidebarTab} openSettings={openSettings}
-      agentPlace={place.page==="ai" ? place : undefined} visitAgent={visit} openHome={()=>visit({page:"home"})}
+      agentPlace={place.page==="ai" ? place : undefined} visitAgent={visit} quickRecord={startQuickRecording}
       session={searchSession} notify={setNotice} openProject={projects} selectedProject={place.page === "projects" ? place.id : undefined}
       selectedImage={place.page === "meeting" && place.tab === "images" ? place.shot : undefined}
       selectedChat={"thread" in place ? place.thread : undefined} openChat={hit=>visit(chatPlace(hit))}
@@ -146,8 +146,6 @@ export function App({api, changes, workspace}: Props) {
         {state && <SummaryActivity api={api} act={act} state={state} open={id=>visit({page:"meeting",id,tab:"summary"})}/>}
         <ReviewShortcuts api={api} changes={changes} visit={chat=>visit(chatPlace(chat))} report={errors.report}/>
         <UpdateButton api={api} changes={changes} report={errors.report}/>
-        {state && !job && !viewing && place.page !== "ai" && <StartRecording compact={!sidebar} viewing={false}
-          disabled={!quickRecord} start={()=>quickRecord?.()}/>}
         {!sidebar && <SettingsButton open={openSettings}/>}
         {navigation.dock && <DockToggle dock={navigation.dock}/>}
       </div>
