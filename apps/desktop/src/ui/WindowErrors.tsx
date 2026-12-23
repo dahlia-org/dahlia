@@ -42,7 +42,7 @@ export function WindowErrors({local, meeting, errors, dismiss, checkAccess}: Pro
   if (!visible.length && !(meeting && errors?.length)) return null;
   return <div className="window-errors">
     {visible.map(item => <ErrorBanner key={`${item.meeting}:${item.source}`} message={item.message} close={() => local.dismiss(item)}
-      checkAccess={item.source !== "action" ? checkAccess : undefined}/>)}
+      checkAccess={item.source === "capture" || item.source === "start" && !!item.meeting ? checkAccess : undefined}/>)}
     {meeting && errors?.map(error => <ErrorBanner key={error.id} message={error.message} close={() => dismiss(meeting, error.id)}
       checkAccess={error.checkAccess ? checkAccess : undefined}/>)}
   </div>;

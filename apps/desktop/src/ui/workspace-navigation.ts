@@ -86,6 +86,7 @@ export function useWorkspaceNavigation(api: NavigationClient, changes: EventTarg
   }
 
   async function startRecording(id: string, expected?:RecordingSetup) {
+    report("", undefined, "start");
     try {
       await api.record({id,expected});
       report("", id, "start");
@@ -97,7 +98,7 @@ export function useWorkspaceNavigation(api: NavigationClient, changes: EventTarg
   async function visit(destination: Place, start:RecordingStart = false, direction?: Direction, dock=false) {
     if (navigating.current) return;
     if (pendingDockEdit() || pendingCorrection()) {
-      if (start) report(translate("編集内容を保存またはキャンセルしてから録音を開始してください。"));
+      if (start) report(translate("編集内容を保存またはキャンセルしてから録音を開始してください。"), undefined, "start");
       return;
     }
     navigating.current = true;
