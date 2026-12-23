@@ -4,6 +4,8 @@ import { chmod, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { harnessName, ModelFailure, queuedConnection, type Turn } from "../src/contract/provider";
+import { ManagedPi } from "../src/platform/pi";
+import { GenerationSlots } from "../src/main/generation-slots";
 import { Harnesses } from "../src/platform/harnesses";
 import { generationModels } from "../src/main/generation-models";
 import { codex } from "../src/platform/codex";
@@ -69,8 +71,11 @@ test("Claude SDK streams and completes through an external executable",()=>fixtu
 test("catalog and turn use the configured binary and its environment",async()=>{
   const dir=await mkdtemp(join(tmpdir(),"dahlia-launch-"));
   const binary=join(dir,"custom codex");
+  const previousPath=process.env.PATH;
+  process.env.PATH="/usr/bin:/bin";
   try {
     await Bun.write(binary,`#!${process.execPath}
+if(!process.env.PATH.split(":").includes("/opt/homebrew/bin")) process.exit(1);
 if(process.env.DAHLIA_TEST_MARKER!=="codex") process.exit(1);
 if(process.argv.includes("--version")) { console.log("codex-cli 0.179.0");process.exit(); }
 for await(const line of console) {
@@ -92,7 +97,10 @@ for await(const line of console) {
     expect((await runtime.models(false)).map(row=>row.model)).toEqual(["fixture"]);
     let dispatches=0;
     const onDispatch=()=>{dispatches++;};
-    expect(await runtime.complete({...input,background:true,thinking:"low",onDispatch},AbortSignal.timeout(3000))).toBe("ok");
+    const unused=async()=>{throw Error("Unexpected Pi access");};
+    const provider=new ManagedPi(process.execPath,dir,dir,new GenerationSlots(),{registry:()=>"",environment:unused},
+      {accounts:unused,get:unused,set:unused,remove:unused},undefined,undefined,runtime);
+    expect(await provider.complete({...input,background:true,thinking:"low",onDispatch},AbortSignal.timeout(3000))).toBe("ok");
     expect(dispatches).toBe(1);
     expect(process.env.DAHLIA_TEST_MARKER).toBeUndefined();
     await Bun.write(binary,`#!${process.execPath}
@@ -119,7 +127,11 @@ for await(const line of console) {
       await Bun.write(binary,`#!${process.execPath}\n${source}`);
       await expect(generate({primary:input,fallback},input)).rejects.toThrow("Codex");
     }
-  } finally { await rm(dir,{recursive:true,force:true}); }
+  } finally {
+    if(previousPath===undefined) delete process.env.PATH;
+    else process.env.PATH=previousPath;
+    await rm(dir,{recursive:true,force:true});
+  }
 });
 
 test("queued greetings and either end of a mixed thread require the same session and launch revision",()=>{

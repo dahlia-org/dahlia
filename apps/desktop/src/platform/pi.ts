@@ -364,7 +364,7 @@ export class ManagedPi implements IntakeProvider, ProviderRuntime {
     const result=await this.slots.run(active,{background,onWaiting},async()=>{
       checkAccount();
       const validate=()=>{ checkAccount(); beforeSend?.(); };
-      const reply=this.harnesses?.complete({...input,tools,external,onDispatch,beforeSend:validate},active,delta);
+      const reply=this.harnesses?.complete({...input,background,tools,external,onDispatch,beforeSend:validate},active,delta);
       if (reply) return reply;
       const key=await this.key(input.provider);
       return this.invoke({...input,key},active,{delta,tools,external,register,registerReviewer,onDispatch,beforeSend:validate});

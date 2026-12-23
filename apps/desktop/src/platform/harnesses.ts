@@ -12,6 +12,10 @@ const adapters={
 type Key=keyof typeof adapters;
 type Launch={read():{binary?:string};environment():Promise<Record<string,string>>};
 
+function cliPath() {
+  return [process.env.PATH,homedir()+"/.local/bin","/opt/homebrew/bin","/usr/local/bin"].filter(Boolean).join(":");
+}
+
 export class Harnesses {
   private cache=new Map<Key,Promise<Model[]>>();
   constructor(private settings:()=>Pick<Preferences,"enableCodex"|"enableClaude">,private launches?:Record<Key,Launch>) {}
@@ -20,8 +24,7 @@ export class Harnesses {
 
   private command(key:Key) {
     const {command,setting}=adapters[key];
-    const PATH=[process.env.PATH,homedir()+"/.local/bin","/opt/homebrew/bin","/usr/local/bin"].filter(Boolean).join(":");
-    const path=this.settings()[setting] && Bun.which(this.launches?.[key].read().binary || command,{PATH});
+    const path=this.settings()[setting] && Bun.which(this.launches?.[key].read().binary || command,{PATH:cliPath()});
     if (!path) throw new Error(`${command}: プロバイダーの設定と CLI を確認してください。`);
     return path;
   }
@@ -37,7 +40,7 @@ export class Harnesses {
     signal.throwIfAborted();
     turn?.check();
     if (command!==this.command(key)) throw new Error("実行設定が変更されました。");
-    return adapters[key].run(command,signal,turn,{...process.env,...variables});
+    return adapters[key].run(command,signal,turn,{...process.env,PATH:cliPath(),...variables});
   }
 
   async catalog(key:Key,refresh=false):Promise<Model[]> {
