@@ -18,27 +18,49 @@ function setup(fixture: LibraryFixture, overrides: Partial<typeof defaultRecordi
   const job: RecordingJob = {meeting: fixture.id, recording: crypto.randomUUID(), phase: "recording", source: options.source};
   const monitor = new RecordingMonitor(job, fixture.store.live, (_, message) => warnings.push(message),
     restored => changes.push(restored), display);
-  monitor.ready(options, fixture.root, {resume:async () => {}});
+  let revision = "";
+  monitor.ready(options, fixture.root, {resume:async () => {}, changeCaptions:async change => { revision = change.revision; }});
   const captions = monitor.captions;
   const show = (recording = job.recording) => captions.setOverlay({action: "show", recording});
   const hide = (overlay: string) => captions.setOverlay({action: "hide", recording: job.recording, overlay});
-  return {job, monitor, captions, windows, warnings, changes, show, hide};
+  async function change(locale:string|null, applied=true) {
+    await captions.change({recording:job.recording, expected:job.captionControl!.revision, locale});
+    captions.acknowledged(revision, applied);
+  }
+  return {job, monitor, captions, windows, warnings, changes, show, hide, change};
 }
 
 test("floating captions need a current recording with enabled captions", () => {
   using fixture = new LibraryFixture();
   expect(() => setup(fixture, {live: false}).show()).toThrow();
   const {job, windows, show} = setup(fixture);
+  expect(windows).toHaveLength(1);
   expect(() => show("previous")).toThrow();
   job.phase = "stopping";
   expect(() => show()).toThrow();
-  expect(windows).toHaveLength(0);
+  expect(windows).toHaveLength(1);
+});
+
+test("only a successful off-to-on transition reopens manually closed captions", async () => {
+  using fixture = new LibraryFixture();
+  const {job, windows, hide, change, monitor} = setup(fixture);
+  hide(job.captionOverlay!.id);
+  await change("en-US");
+  expect(job.captionOverlay).toBeUndefined();
+  await change(null);
+  await change("ja-JP", false);
+  expect(windows).toHaveLength(1);
+  await change("ja-JP");
+  expect(windows).toHaveLength(2);
+  expect(job.captionOverlay).toBeDefined();
+  await change(null);
+  expect(windows[1]!.signal.aborted).toBe(true);
+  monitor.stop();
 });
 
 test("late readiness, failure and hide from a previous caption window cannot affect its replacement", async () => {
   using fixture = new LibraryFixture();
   const {job, show, hide, windows, warnings, changes} = setup(fixture);
-  show();
   show();
   expect(windows).toHaveLength(1);
   const first = job.captionOverlay!.id;

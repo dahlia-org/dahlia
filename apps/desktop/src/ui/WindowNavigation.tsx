@@ -9,11 +9,12 @@ type Props = {
     "toggleSidebar" | "history" | "travel" | "focusSearch" | "dock">;
   changes: EventTarget;
   openSettings: () => void;
+  quickRecord?: () => void;
   capture?: (id: string) => void;
   report: (message: string) => void;
 };
 
-export function WindowNavigation({navigation, changes, openSettings, capture, report}: Props) {
+export function WindowNavigation({navigation, changes, openSettings, quickRecord, capture, report}: Props) {
   const {sidebar, toggleSidebar, history, travel, focusSearch, visit, projects, navigate, place, state} = navigation;
   const viewing = place.page === "meeting";
   const {meeting, job} = state ?? {};
@@ -53,7 +54,8 @@ export function WindowNavigation({navigation, changes, openSettings, capture, re
     else if (key === "n" && !event.shiftKey && !event.altKey && !event.ctrlKey && event.keyCode!==229) void navigate();
     else if (key === "f") focusSearch();
     else if (key === "r" && event.shiftKey) {
-      document.getElementById("action")?.click();
+      if (quickRecord) quickRecord();
+      else document.getElementById("action")?.click();
     } else if (key === "s" && event.shiftKey) {
       if (job?.phase === "recording") capture?.(job.meeting);
       else if (viewing && meeting) capture?.(meeting.id);

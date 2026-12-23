@@ -123,5 +123,6 @@ export async function exerciseAgentSidebar(
   await find(`${inbox}[aria-current=true] .agent-count`,'1');
   await click(`${row} button`,'記録係');
   await find('.agent-crumb','記録係');
+  if (document.querySelector('.workspace-bar #action')) throw Error('Quick recording shown on agent page');
   await find(`${row} [aria-current=true] .agent-count`,'1');
 }

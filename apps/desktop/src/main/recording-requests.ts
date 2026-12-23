@@ -55,7 +55,7 @@ export function recordingControls(meetings: Meetings): Handlers<RecordingControl
     stop: ({recording}) => meetings.stop(recording),
     cancel: ({recording}) => meetings.cancel(recording),
     captureWindows: ({recording}) => meetings.captureWindows(recording),
-    startAutomatic: ({recording, target}) => meetings.startAutomatic(recording, target),
+    startAutomatic: ({recording, target, expected}) => meetings.startAutomatic(recording, target, expected),
     stopAutomatic: ({recording, capture}) => meetings.stopAutomatic(recording, capture),
     captions: ({recording}) => meetings.captions(recording),
     inputLevels: ({recording}) => meetings.inputLevels(recording),

@@ -98,30 +98,39 @@ export async function exerciseLiveCaptions(
   const signal=(stage:string)=>localStorage.setItem('smoke-panel',stage);
   const until=(stage:string)=>waitFor(()=>localStorage.getItem('smoke-panel')===stage,15000);
   await verify('ja-JP','日本語');
-  if (!panel) (await find('.caption-overlay[aria-pressed=false]')).click();
-  await find('.caption-overlay[aria-pressed=true][aria-busy=false]');
+  const toggle='input[name=liveCaptionEnabled]:enabled';
+  const floating='.caption-overlay[aria-pressed=true][aria-busy=false]';
   if (panel) {
+    await find(floating);
+    signal('overlay-ready');
+    await verify('off','オフ');
+    if (document.querySelector('.live-captions,.panel-caption-toggle,.caption-overlay')) throw Error('Captions remain after disabling');
+    signal('captions-off');
+  } else {
     await until('overlay-ready');
-    await select('off');
-  } else signal('overlay-ready');
-  await verify('off','オフ');
-  if (document.querySelector('.live-captions,.panel-caption-toggle,.caption-overlay')) throw new Error('Caption controls remain after disabling captions');
-  if (panel) signal('captions-off');
-  else {
+    if (document.querySelector('.caption-overlay,select[name=liveCaptions] option[value=off]')) throw Error('Redundant caption control');
+    (await find(toggle+':checked')).click();
+    await find(toggle+':not(:checked)');
+    await verify('ja-JP','日本語');
     await until('captions-off');
-    await select(bilingual ? 'en-US' : 'ja-JP');
+    (await find(toggle+':not(:checked)')).click();
+    await find(toggle+':checked');
+    await verify('ja-JP','日本語');
+    if (bilingual) await select('en-US');
   }
   if (bilingual) {
     await verify('en-US','英語');
-    await find('.caption-overlay[aria-pressed=false]');
     if (panel) {
+      await find(floating);
       await until('english-ready');
       await select('ja-JP');
     } else signal('english-ready');
   }
   await verify('ja-JP','日本語');
-  await find('.caption-overlay[aria-pressed=false]');
-  if (panel) await find('.live-captions p:nth-of-type(2)');
+  if (panel) {
+    await find(floating);
+    await find('.live-captions p:nth-of-type(2)');
+  }
   else if (document.querySelector('.live-captions')) throw Error('Duplicate captions after resume');
 }
 
@@ -316,19 +325,12 @@ export async function exerciseCapture(
   waitFor: (check:()=>boolean,timeoutMs?:number) => Promise<void>,
 ) {
   const panel = location.pathname === "/panel.html";
-  const picker = panel ? ".panel-picker" : ".capture-dialog[open]";
-  const target = ".capture-target";
+  const target = ".capture-choice";
   const captions = 'section[aria-label="ライブ字幕"] p';
-  async function choose() {
-    (await find(target,"自動スクリーンショット")).click();
-    const option = await find(`${picker} option`,"Mock meeting") as HTMLOptionElement;
-    const select = await find(`${picker} select`) as HTMLSelectElement;
-    const start = await find(`${picker} .start-capture`) as HTMLButtonElement;
-    if (select.value || !start.disabled) throw new Error("A screen was preselected");
-    select.value = option.value;
-    select.dispatchEvent(new Event("change",{bubbles:true}));
-    await waitFor(()=>!start.disabled);
-    return {start,select};
+  async function choose(name:string) {
+    (await find(target)).dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true,cancelable:true}));
+    (await find('.capture-menu [role=menuitemradio]',name)).click();
+    await waitFor(()=>!document.querySelector('.capture-menu'));
   }
   function checkStop() {
     const stop = document.querySelector("button.record.stop")!.getBoundingClientRect();
@@ -342,27 +344,23 @@ export async function exerciseCapture(
     const toggle = await find('.panel-caption-toggle[aria-label="このパネルの字幕を隠す"]');
     toggle.click();
     await waitFor(()=>!document.querySelector(captions));
+    (await find('.caption-overlay[aria-pressed=true][aria-busy=false]')).click();
     (await find('.caption-overlay[aria-pressed=false]')).click();
     await find('.caption-overlay[aria-pressed=true][aria-busy=false]');
     if (document.querySelector(captions)) throw new Error('Floating captions reopened the hidden panel preview');
     toggle.click();
     await find(captions,"こんにちは");
-    const {start,select} = await choose();
-    checkStop();
-    (await find(`${picker} button[aria-label="一覧を更新"]`)).click();
-    await waitFor(()=>start.disabled && !select.value);
-    select.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}));
-    await waitFor(()=>!document.querySelector(picker));
-    (await choose()).start.click();
+    await find(target,"未設定");
+    await choose("Mock meeting");
     await find(".recording-panel [role=alert]","自動撮影を停止しました");
     await find(captions,"こんにちは");
     localStorage.setItem("smoke-panel","capture-failed");
     await waitFor(()=>localStorage.getItem("smoke-panel")==="retry-capture",15000);
-    (await choose()).start.click();
-    await find(`${target}.capturing`,"ウィンドウ撮影を停止");
+    await choose("Mock meeting");
+    await find(target,"Mock meeting");
     checkStop();
     localStorage.setItem("smoke-panel","capturing");
-    await find(target,"自動スクリーンショット");
+    await find(target,"未設定");
     await find(captions,"こんにちは");
     localStorage.setItem("smoke-panel","capture-ended");
     return;
@@ -370,18 +368,13 @@ export async function exerciseCapture(
   await waitFor(()=>localStorage.getItem("smoke-panel")==="capture-failed",20000);
   await find(".window-errors [role=alert]","自動撮影を停止しました");
   if (document.querySelector(captions)) throw Error('Duplicate captions while floating');
-  const floating = '.recording-dock .caption-overlay';
-  (await find(`${floating}[aria-pressed=true][aria-busy=false]`)).click();
-  (await find(`${floating}[aria-pressed=false]`)).click();
-  await find(`${floating}[aria-pressed=true][aria-busy=false]`);
-  if (document.querySelector(captions)) throw Error('Duplicate captions after reopening overlay');
-  await choose();
-  (await find(`${picker} button`,"キャンセル")).click();
-  await waitFor(()=>!document.querySelector(picker));
+  await choose("未設定");
+  checkStop();
   localStorage.setItem("smoke-panel","retry-capture");
   await waitFor(()=>localStorage.getItem("smoke-panel")==="capturing",15000);
   await waitFor(()=>!document.querySelector(".window-errors"));
-  (await find(`${target}.capturing`,"ウィンドウ撮影を停止")).click();
+  await find(target,"Mock meeting");
+  await choose("未設定");
   await waitFor(()=>localStorage.getItem("smoke-panel")==="capture-ended",15000);
   await find("#action.stop","停止");
 }

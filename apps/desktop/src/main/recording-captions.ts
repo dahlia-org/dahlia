@@ -27,18 +27,25 @@ export class RecordingCaptions {
     this.job.resumeCaptionLocale = settings.subtitleLocale || settings.locale;
     this.job.captionLocale = settings.live ? this.job.resumeCaptionLocale : undefined;
     this.syncControl();
-    this.syncSource();
+    this.syncSource(true);
   }
 
   private syncControl() {
     this.job.captionControl = this.send ? {revision:crypto.randomUUID(),pending:!!this.pending,locales:this.locales} : undefined;
   }
 
-  async change({recording,expected,locale}:RecordingControls["changeCaptions"]["params"]) {
+  async change({recording,expected,locale,resumeOnly}:RecordingControls["changeCaptions"]["params"]) {
     if (this.job.phase !== "recording" || this.job.recording !== recording || !this.send || this.pending ||
         !this.job.captionControl || this.job.captionControl.revision !== expected ||
+        (resumeOnly && (this.job.captionLocale || !locale)) ||
         (locale !== null && !this.locales.includes(locale)) || (this.job.captionLocale ?? null) === locale) {
       throw new Error("字幕の状態が変わりました。もう一度お試しください。");
+    }
+    if (resumeOnly && locale) {
+      this.job.resumeCaptionLocale = locale;
+      this.syncControl();
+      this.changed("captionChange");
+      return;
     }
     const change = this.pending = {
       revision:crypto.randomUUID(), subtitleLocale:locale ?? "", subtitleSource:locale ? this.source : undefined,
@@ -67,9 +74,10 @@ export class RecordingCaptions {
     }
     this.preview = {};
     this.revision = revision;
+    const enabling = !this.job.captionLocale && !!change.subtitleLocale;
     this.job.captionLocale = change.subtitleLocale || undefined;
     if (change.subtitleLocale) this.job.resumeCaptionLocale = change.subtitleLocale;
-    this.syncSource();
+    this.syncSource(enabling);
     this.changed("captionChange");
   };
 
@@ -81,7 +89,7 @@ export class RecordingCaptions {
     this.syncSource();
   }
 
-  syncSource() {
+  syncSource(show = false) {
     const selected = this.job.captionLocale ? this.source : undefined;
     const active = this.job.source;
     const source = selected === "both" ? active : active === "both" || selected === active ? selected : undefined;
@@ -89,6 +97,7 @@ export class RecordingCaptions {
     if (source !== "both" && source !== "mic") delete this.preview.mic;
     if (source !== "both" && source !== "system") delete this.preview.system;
     if (!source) this.hide();
+    else if (show && this.display) this.setOverlay({action:"show", recording:this.job.recording});
   }
 
   clear(track:AudioInput) { delete this.preview[track]; }

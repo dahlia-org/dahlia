@@ -92,7 +92,7 @@ export class Meetings {
   confirmedHead(recording:string) { return this.jobs.confirmedHead(recording); }
   confirmedLines(recording:string, cursor?:ConfirmedCursor) { return this.jobs.confirmedLines(recording,cursor); }
   captureWindows(recording: string) { return this.jobs.captureWindows(recording); }
-  startAutomatic(recording: string, target: CaptureTarget) { return this.jobs.startAutomatic(recording,target); }
+  startAutomatic(recording: string, target: CaptureTarget, expected?: string) { return this.jobs.startAutomatic(recording,target,expected); }
   stopAutomatic(recording: string, capture: string) { return this.jobs.stopAutomatic(recording,capture); }
   transcribe(id: string, recording: string, locale?:string, summarize = false, retryAttempt?: string) { return this.jobs.transcribe(id,recording,locale,summarize,retryAttempt); }
   cancel(recording: string) { return this.jobs.cancel(recording); }

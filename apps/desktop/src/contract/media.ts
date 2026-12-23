@@ -78,7 +78,7 @@ export type RecordingJob = {
   inputs?: {revision:string; microphone:string; pending?:AudioInput};
   recovery?: {source:AudioInput; id:string; pending:boolean};
   inputGap?: boolean;
-  automatic?: {id:string; target:"display" | "window" | "selecting"};
+  automatic?: {id:string; target:"display" | "window" | "selecting"; window?:WindowTarget};
   analyzeCaptures?: boolean;
   live?: RecordingJob["source"];
   captionOverlay?: {id:string; ready:boolean};
@@ -95,13 +95,13 @@ export type RecordingJob = {
 
 export type RecordingControls = {
   changeInput: Request<InputSelection & {recording:string; expected:string}>;
-  changeCaptions: Request<{recording:string; expected:string; locale:string | null}>;
+  changeCaptions: Request<{recording:string; expected:string; locale:string | null; resumeOnly?:boolean}>;
   setCaptionOverlay: Request<{recording:string; action:"show"} | {recording:string; action:"hide"; overlay:string}>;
   resumeInput: Request<{recording:string; interruption:string}>;
   stop: Request<{recording:string}>;
   cancel: Request<{recording:string}>;
   captureWindows: Request<{recording:string}, CaptureWindow[]>;
-  startAutomatic: Request<{recording:string; target:CaptureTarget}>;
+  startAutomatic: Request<{recording:string; target:CaptureTarget; expected?:string}>;
   stopAutomatic: Request<{recording:string; capture:string}>;
   captions: Request<{recording:string}, {mic?:string; system?:string}>;
   inputLevels: Request<{recording:string}, AudioLevels>;

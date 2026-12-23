@@ -1,9 +1,10 @@
-import { translate, useDisplayLanguage } from "./language";
+import { requestError, translate, useDisplayLanguage } from "./language";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { CalendarDays } from "lucide-react";
 import type { Client } from "../contract/api";
 import { ActiveJobs } from "./ActiveJobs";
-import { RecordingQuickControls, StartRecording } from "./RecordingQuickControls";
+import { RecordingDock } from "./RecordingDock";
+import { StartRecording } from "./StartRecording";
 import { SummaryActivity } from "./summary/SummaryActivity";
 import { AgendaProvider } from "./calendar/AgendaProvider";
 import { ShelfPublisher, type ThreadShelf } from "./chat/thread-shelf";
@@ -49,12 +50,12 @@ export function App({api, changes, workspace}: Props) {
   const setup = useSetupProgress(workspace);
   const {state, page, place, sidebar, navigate, visit, projects, openRecording, saveError, flush} = navigation;
   const viewing = place.page === "meeting";
-  const [savingRecording,setSavingRecording]=useState(false);
-  const startRecording = state && !state.job && <StartRecording compact={!sidebar} viewing={viewing} disabled={savingRecording || !!state.playback || navigation.detail.switching || (viewing && (!page || !!state.metadata?.trashed))}
-    start={()=>viewing && page ? navigation.detail.startRecording(page.id) : navigate(undefined,true)}/>;
-  const recordingControls = state && (sidebar || state.job && state.job.phase!=="transcribing") &&
-    <RecordingQuickControls key={state.job?.recording ?? "idle"} api={api} changes={changes} state={state} select={navigate}
-      notify={setNotice} floating={!sidebar} start={startRecording} setSaving={setSavingRecording}/>;
+  const job = state?.job;
+  const quickRecord = state && !job && !viewing && !state.playback && !navigation.detail.switching
+    ? () => navigate(undefined,true) : undefined;
+  const recordingControls = state && job && job.phase !== "transcribing" &&
+    <RecordingDock key={job.recording} api={api} job={job} title={state.titles[job.meeting]} floating={!sidebar}
+      visit={()=>navigate(job.meeting)} act={task=>void task.catch(error=>setNotice(requestError(error)))}/>;
   const title = page?.title.trim() || translate("新しいミーティング");
   const openSettings = () => showSettings("general");
   const openAISettings = () => showSettings("providers");
@@ -131,7 +132,7 @@ export function App({api, changes, workspace}: Props) {
       created={agent=>visit({page:"ai",agent})} removed={navigation.agentRemoved}>
     <NewChatCommands changes={changes} personal={state && !navigation.detail.switching ? thread=>visit({page:"ai",thread}) : undefined}>
     <div className="shell">
-    <WindowNavigation navigation={navigation} changes={changes} openSettings={openSettings} report={errors.report} capture={shooting ? undefined : capture}/>
+    <WindowNavigation quickRecord={quickRecord} navigation={navigation} changes={changes} openSettings={openSettings} report={errors.report} capture={shooting ? undefined : capture}/>
     <Sidebar visible={sidebar} recordingControls={recordingControls} searchOpen={navigation.searchOpen} closeSearch={navigation.closeSearch}
       api={api} changes={changes} shelf={shelf} state={state} openAISettings={openAISettings} selected={viewing ? page?.id : undefined}
       tab={navigation.sidebarTab} switchTab={navigation.setSidebarTab} openSettings={openSettings}
@@ -145,7 +146,9 @@ export function App({api, changes, workspace}: Props) {
         {state && <SummaryActivity api={api} act={act} state={state} open={id=>visit({page:"meeting",id,tab:"summary"})}/>}
         <ReviewShortcuts api={api} changes={changes} visit={chat=>visit(chatPlace(chat))} report={errors.report}/>
         <UpdateButton api={api} changes={changes} report={errors.report}/>
-        {!sidebar && <>{startRecording}<SettingsButton open={openSettings}/></>}
+        {state && !job && !viewing && place.page !== "ai" && <StartRecording compact={!sidebar} viewing={false}
+          disabled={!quickRecord} start={()=>quickRecord?.()}/>}
+        {!sidebar && <SettingsButton open={openSettings}/>}
         {navigation.dock && <DockToggle dock={navigation.dock}/>}
       </div>
       {settings && <Settings workspace={workspace} api={api} changes={changes} initial={settings} setup={setup} audioBusy={!!state?.job} close={() => showSettings(undefined)}/>}

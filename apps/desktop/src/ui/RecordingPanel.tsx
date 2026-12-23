@@ -63,7 +63,7 @@ function RecordingTools({api, job, perform, disconnected}: {api: PanelClient; jo
     <div className="panel-tools">
       <button disabled={shooting} onClick={photograph} aria-description={job.analyzeCaptures ? translate("撮影画像を AI に送信") : undefined}>
         <Camera/>{translate("撮影…")}{job.analyzeCaptures && <small>AI</small>}</button>
-      <CaptureTarget job={job} api={api} act={perform} inline/>
+      <CaptureTarget job={job} api={api} act={perform}/>
       <LiveCanvasControl job={job} api={api} act={perform}/>
     </div>
     {live && visible && <Captions key={captionLocale} api={api} recording={recording} source={live}/>}
