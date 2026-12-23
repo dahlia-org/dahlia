@@ -29,7 +29,9 @@ function toolchain() {
   const swift = Bun.which("swift");
   if (!swift) throw new Error("Swift is required to build the desktop helpers");
   const tools = [toolIdentity(swift)];
-  const compiler = process.env.SWIFT_EXEC || Bun.which("swiftc");
+  const override = process.env.SWIFT_EXEC;
+  const compiler = Bun.which(override || "swiftc");
+  if (override && !compiler) throw new Error(`Cannot find Swift compiler specified by SWIFT_EXEC: ${override}`);
   if (compiler) tools.push(toolIdentity(compiler));
   if (process.platform === "darwin") {
     const xcrun = (...args: string[]) => execFileSync("/usr/bin/xcrun", args, { encoding: "utf8" }).trim();

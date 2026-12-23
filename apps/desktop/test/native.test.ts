@@ -91,6 +91,16 @@ echo native > "$3/.build/debug/$name"
     expect(switched.exitCode, switched.stderr.toString()).toBe(0);
     expect(switched.stdout.toString()).not.toContain("Reusing");
     expect(run().stdout.toString().match(/from shared cache/g)).toHaveLength(2);
+    const compiler = join(alternate, "swiftc");
+    cpSync(join(root, "swift"), compiler);
+    const override = (value: string) => Bun.spawnSync([process.execPath, runner], {
+      cwd: root, env: { ...options.env, PATH: root + ":" + alternate, SWIFT_EXEC: value },
+    });
+    const named = override("swiftc");
+    expect(named.exitCode, named.stderr.toString()).toBe(0);
+    expect(named.stdout.toString()).not.toContain("Reusing");
+    expect(override(compiler).stdout.toString().match(/Reusing/g)).toHaveLength(2);
+    expect(override("missing-compiler").exitCode).not.toBe(0);
     // Simulate a rename between enumeration and the post-build read.
     const preload = join(root, "rename.ts");
     await Bun.write(preload, `
