@@ -55,11 +55,10 @@ function isEffort(id:string) {
 }
 
 export function needsModelOptions(setting:Setting) {
-  return setting.id==="agents.chatEffort" || !!modelGroup(setting.id);
+  return !!modelGroup(setting.id);
 }
 
 export function modelOptions(setting:Setting,settings:Preferences,models:Model[],filter:string) {
-  if (setting.id==="agents.chatEffort") return {options:["",...models.find(item=>sameModel(item,settings))?.levels ?? []]};
   const kind = modelGroup(setting.id);
   if (!kind) return {options:setting.options};
   const primary = kind==="agent" ? agentChoice(setting.agent!,agentModelKind(setting.id)!) ?? undefined : plans[kind](settings).primary;

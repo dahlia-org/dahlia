@@ -1,10 +1,10 @@
-import { closeSync, constants, fstatSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import { closeSync, constants, existsSync, fstatSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { binaryPath, type Harness, npmRegistry, piVariableLimit, piVariableName, piVariableValue, type PiLaunchSettings, type PiVariable } from "../contract/pi-launch";
+import { managedPiVersion, binaryPath, type Harness, npmRegistry, piVariableLimit, piVariableName, piVariableValue, type PiLaunchSettings, type PiVariable } from "../contract/pi-launch";
 
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 
-function decode(settings: PiLaunchSettings,harness:Harness): PiLaunchSettings {
+function decode(settings: PiLaunchSettings & {piPath?:string},harness:Harness): PiLaunchSettings {
   const {revision, registry, variables} = settings;
   if (typeof revision !== "string" || !uuid.test(revision) || !Array.isArray(variables) || variables.length > piVariableLimit) throw new Error();
   const ids = new Set<string>();
@@ -17,12 +17,22 @@ function decode(settings: PiLaunchSettings,harness:Harness): PiLaunchSettings {
     names.add(name);
     return secret ? {id, name, secret} : {id, name, secret, value: piVariableValue(row.value)};
   });
-  return {...(settings.binary!==undefined && {binary:binaryPath(settings.binary)}),revision, registry: npmRegistry(registry), variables: rows};
+  // Older Pi records stored a Bun executable in binary. Never run it as Pi.
+  const binary=harness==="Pi" ? settings.piPath : settings.binary;
+  if (settings.managed!==undefined && (harness!=="Pi" || typeof settings.managed!=="boolean")) throw new Error();
+  return {...(binary!==undefined && {binary:binaryPath(binary)}),...(settings.managed!==undefined && {managed:settings.managed}),
+    revision, registry: npmRegistry(registry), variables: rows};
 }
 
 export function piLaunchStore(root: string,harness:Harness="Pi") {
   const file = join(root, harness.toLowerCase()+"-launch.json");
   function read(): PiLaunchSettings {
+    const settings=load();
+    // Keep existing installations selected when upgrading from before the source switch.
+    if (harness==="Pi" && settings.managed===undefined && existsSync(join(root,"runtime","pi",managedPiVersion,"worker.mjs"))) settings.managed=true;
+    return settings;
+  }
+  function load(): PiLaunchSettings {
     try {
       const descriptor = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
       try {
@@ -38,7 +48,9 @@ export function piLaunchStore(root: string,harness:Harness="Pi") {
   function save(settings: PiLaunchSettings, expected: string) {
     const temporary = `${file}.${crypto.randomUUID()}`;
     try {
-      writeFileSync(temporary, JSON.stringify(decode(settings,harness)), {mode: 0o600, flag: "wx", flush: true});
+      const encode=({binary,...rest}:PiLaunchSettings)=>({...rest,piPath:binary});
+      const checked=decode(harness==="Pi" ? encode(settings) : settings,harness);
+      writeFileSync(temporary, JSON.stringify(harness==="Pi" ? encode(checked) : checked), {mode: 0o600, flag: "wx", flush: true});
       if (read().revision !== expected) throw new Error();
       renameSync(temporary, file);
     } catch {

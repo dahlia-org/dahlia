@@ -1,4 +1,4 @@
-import { Activity, Archive, AudioLines, Brain, CalendarDays, Cable, Compass, HardDrive, KeyRound, Link2, Palette, Plug, Search, Sparkles, UserRound, WandSparkles, Settings2, Boxes, SlidersHorizontal, ChartNoAxesCombined, Workflow } from "lucide-react";
+import { Activity, Archive, AudioLines, Brain, CalendarDays, Cable, Compass, HardDrive, KeyRound, Link2, Palette, Plug, Search, UserRound, WandSparkles, Settings2, Boxes, SlidersHorizontal, ChartNoAxesCombined, Workflow } from "lucide-react";
 import type { KeyboardEvent, RefObject } from "react";
 import { language, translate } from "../language";
 import { settingPages } from "../../contract/setting-navigation";
@@ -6,7 +6,7 @@ import { detailPages, parentPage, settingsGroups, type Category, type categories
 
 const icons = {
   recording: AudioLines, appearance: Palette, calendar: CalendarDays, general: Settings2,
-  permissions: KeyRound, providers: Cable, models: Sparkles, profile: UserRound, memory: Brain,
+  permissions: KeyRound, providers: Cable, profile: UserRound, memory: Brain,
   skills: WandSparkles, mcp: Plug, storage: HardDrive, backup: Archive, search: Search, meetingLinks: Link2, diagnostics: Activity,
   workspace:Boxes, runtime:SlidersHorizontal, tracing:ChartNoAxesCombined, connectors:Workflow,
 };

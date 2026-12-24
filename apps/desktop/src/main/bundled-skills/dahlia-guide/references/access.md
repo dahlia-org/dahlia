@@ -1,6 +1,6 @@
 # Access and backups
 
-In Settings → Providers → Provider accounts, enter a Databricks workspace URL and choose Add account. Repeat for other workspaces. Each host has one sign-in and its own models and MCP services. Expand a host to sign in again or disconnect it. In Settings → Connectors, expand a host to refresh, add or disable MCP services. Account changes apply immediately, even if you discard other settings.
+In Settings → Agents → Providers → Provider accounts, enter a Databricks workspace URL and choose Add account. Repeat for other workspaces. Each host has one sign-in and its own models and MCP services. Expand a host to sign in again or disconnect it. In Settings → Connectors, expand a host to refresh, add or disable MCP services. Account changes apply immediately, even if you discard other settings.
 
 Local MCP is off by default. In Settings → Dahlia MCP select the least access needed, save, then add the displayed registration to the trusted client. The app must be running. This exposes the personal workspace on this Mac to processes of the same user, not just a named client. The client selector changes the registration format, not an allowlist.
 

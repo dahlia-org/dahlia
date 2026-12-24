@@ -1,5 +1,5 @@
 import { HarnessIcon, useHarnessTabs } from "../HarnessTabs";
-import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type KeyboardEvent } from "react";
 import { Check, Search, X } from "lucide-react";
 import { sameModel } from "../../contract/generation-models";
 import { modelID, type ModelOption } from "../../contract/model-visibility";
@@ -12,10 +12,10 @@ import { chatModelOptions, modelDisambiguation, modelPageSize } from "./chat-mod
 
 type Props={
   current?:ModelChoice; custom?:ModelChoice; catalog?:ModelOption[]; error:string;
-  retry:()=>void; choose:(item:ModelOption|null)=>void;
+  children:ReactNode; retry:()=>void; choose:(item:ModelOption|null)=>void;
 };
 
-export function ChatModelList({current,custom,catalog,error,retry,choose}:Props) {
+export function ChatModelList({current,custom,catalog,error,retry,choose,children}:Props) {
   const rows=useRef<HTMLDivElement>(null);
   const search=useRef<HTMLInputElement>(null);
   const [query,filter]=useState<string>();
@@ -92,9 +92,10 @@ export function ChatModelList({current,custom,catalog,error,retry,choose}:Props)
             return <div key={modelID(item)} className="model-row"><button className="quiet model-option" type="button" aria-description={modelName(item)} aria-pressed={checked}
               onClick={()=>choose(item)}><HarnessIcon name={group}/><bdi>{modelDisplayName(item)}</bdi>{detail && <small><bdi>{detail}</bdi></small>}{checked && <Check aria-hidden/>}</button>{star(item)}</div>;
           })}
-          {!matches.length && <p role="status">{translate(starred && !models.length ? "モデルの星を押すと、ここに表示されます。" : available.length ? "一致するモデルがありません。" : "「モデル」で表示するモデルを選んでください。")}</p>}
+          {!matches.length && <p role="status">{translate(starred && !models.length ? "モデルの星を押すと、ここに表示されます。" : available.length ? "一致するモデルがありません。" : "「プロバイダー」で表示するモデルを選んでください。")}</p>}
           {limit<matches.length && <button type="button" className="quiet" onClick={()=>show(limit+modelPageSize)}>{translate("さらに表示")}</button>}
         </>}
     </div>
+    {children}
   </div>;
 }

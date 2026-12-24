@@ -2,8 +2,8 @@ import type { Handlers } from "../contract/request";
 import { includesCalendar } from "../contract/calendar-selection";
 import { validatePreferences, type PreferenceRequests, type Preferences } from "../contract/preferences";
 import type { Model, ProviderRuntime } from "../contract/provider";
-import { modelCatalog } from "../contract/model-visibility";
-import { defaultChatModel, imagePlan, samePlan, summaryPlan, validateModelChange } from "../contract/generation-models";
+import { modelCatalog, visibleModels } from "../contract/model-visibility";
+import { defaultChatModel, imagePlan, sameModel, samePlan, summaryPlan, validateModelChange } from "../contract/generation-models";
 import { requireModel as requireChatModel } from "./chat-model";
 import type { PreferenceStore } from "../storage/preferences";
 import { validateMeetingAppChanges, type MeetingApplications } from "../contract/meeting-links";
@@ -19,6 +19,7 @@ type Services = {
   confirmShorterRetention: () => Promise<boolean>;
   googleStatus: () => Promise<{drive: boolean; calendar: boolean}>;
   checkVolume?: (location:string)=>Promise<()=>void>;
+  providerChanged: (previous:Preferences,next:Preferences) => void;
   didSave: (previous: Preferences, settings: Preferences) => void | Promise<void>;
 };
 
@@ -52,7 +53,7 @@ async function validateModels(runtime: Services["runtime"], previous: Preference
 }
 
 export function preferenceRequests({
-  preferences, runtime, chooseProfile, confirmShorterRetention, googleStatus, didSave, meetingApplications, speech, checkVolume,
+  preferences, runtime, chooseProfile, confirmShorterRetention, googleStatus, providerChanged, didSave, meetingApplications, speech, checkVolume,
 }: Services): Handlers<PreferenceRequests> {
   function requireUnchanged(previous: Preferences) {
     const current = preferences.read();
@@ -66,7 +67,10 @@ export function preferenceRequests({
       const {recognition,locale} = preferences.read();
       return {...catalog,choices:recognitionLocales(catalog.locales,recognition,locale)};
     },
-    settings: async () => ({preferences: preferences.read(), installed: await runtime.installed(), version: runtime.version}),
+    settings: async () => {
+      const [installed,managedInstalled,version]=await Promise.all([runtime.installed(),runtime.managedInstalled(),runtime.activeVersion()]);
+      return {preferences:preferences.read(),installed,managedInstalled,managed:runtime.managed,version:version || runtime.version};
+    },
     switchProfile: async ({source, draft}) => {
       if (typeof draft !== "string" || !["file", "managed"].includes(source)) throw new Error("プロフィールの設定を確認してください。");
       const previous = preferences.read();
@@ -79,6 +83,31 @@ export function preferenceRequests({
       const selected = {profile: current.profilePath ? current.profile : draft, profilePath: profilePath ?? ""};
       preferences.save({...current, ...selected});
       return selected;
+    },
+    setChatDefault: async ({choice,previous})=>{
+      const current=preferences.read();
+      const before=current.model ? defaultChatModel(current) : undefined;
+      if (!sameModel(before,previous) || before?.thinking!==previous?.thinking) throw new Error("設定が変更されました。設定を開き直してください。");
+      const selected=choice===null ? null : requireChatModel(visibleModels(await runtime.models(),current.modelVisibility),choice);
+      const next:Preferences={...current,provider:selected?.provider ?? "",model:selected?.model ?? "",chatThinking:selected?.thinking ?? ""};
+      if (!next.summaryModel && !sameModel(current,next)) {
+        next.summaryThinking="";
+        next.summaryFallbackProvider=next.summaryFallbackModel="";
+      }
+      validatePreferences(next);
+      if (next.autoSummary && !next.model && !next.summaryModel) throw new Error("要約モデルを選択してください。");
+      requireUnchanged(current);
+      preferences.save(next,runtime.connectionId);
+      providerChanged(current,next);
+    },
+    setProviderPreference: async ({key,value,previous}) => {
+      if (!["enableCodex","enableClaude","enablePi","modelVisibility"].includes(key)) throw new Error("設定値を確認してください。");
+      const {previous:before,next} = preferences.edit(current=>{
+        if (JSON.stringify(current[key])!==JSON.stringify(previous)) throw new Error("設定が変更されました。設定を開き直してください。");
+        return {next:validatePreferences({...current,[key]:value}),agents:[],result:undefined};
+      });
+      providerChanged(before,next);
+      return next[key];
     },
     configure: async input => {
       if (input.baseline) requireUnchanged(validatePreferences(input.baseline));
@@ -118,6 +147,6 @@ export function preferenceRequests({
       await didSave(previous, settings);
     },
     models: async ({refresh,piOnly}) => modelCatalog(await runtime.models(refresh===true,undefined,piOnly===true),preferences.read().modelVisibility),
-    install: () => runtime.install(),
+    uninstallPi: ({revision}) => runtime.uninstall(revision),
   };
 }

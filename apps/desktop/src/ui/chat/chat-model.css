@@ -32,6 +32,8 @@
 .chat-model-list {
   width:268px; max-width:100%; display:flex; flex-direction:column; padding:6px;
 }
+.composer .chat-model-list button.chat-default-action { justify-content:flex-start; padding:7px 10px; font-size:var(--secondary); color:var(--sub); border-top:1px solid var(--line) }
+.chat-model-list > [role=alert] { color:var(--red); font-size:var(--secondary); overflow:auto }
 .chat-model-heading { display:flex; align-items:center; min-height:30px; gap:4px; font-size:var(--secondary); color:var(--sub) }
 .chat-model-heading span { padding-left:10px }
 .composer .chat-model-heading button.quiet { padding:6px; gap:6px; color:inherit }

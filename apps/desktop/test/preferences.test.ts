@@ -74,7 +74,7 @@ function fixture(checkVolume?:ReturnType<typeof storageLocations>["check"]) {
     googleStatus: async () => { calls.push("google"); return access; },
     runtime: {
       get connectionId() {return access.connection;},
-      version: "fixture", installed: async () => true, install: async () => [],
+      version: "fixture", installed: async () => true, managed:true, activeVersion:async()=>"", managedInstalled:async()=>true, uninstall:async()=>{},
       models: async (refresh,_,piOnly) => {
         calls.push(piOnly ? "pi" : refresh ? "refresh" : "models");
         return [{provider:"fixture", model:"text",levels:["low","high"]}, {provider:"fixture", model:"image", vision:true}];
@@ -85,6 +85,7 @@ function fixture(checkVolume?:ReturnType<typeof storageLocations>["check"]) {
         store.preferences.checkImageConnection(access.connection);
       },
     },
+    providerChanged:()=>{calls.push("provider");},
     didSave: (_, next) => {
       expect(store.preferences.read()).toEqual(next);
       calls.push("saved");
@@ -92,6 +93,42 @@ function fixture(checkVolume?:ReturnType<typeof storageLocations>["check"]) {
   });
   return {api, calls, access};
 }
+
+test("provider switches persist independently and reject stale or unrelated writes",async()=>{
+  const {api,calls,access}=fixture();
+  const before={...store.preferences.read(),backupLocation:"drive" as const};
+  store.preferences.save(before);
+  access.drive=false;
+  for (const key of ["enableCodex","enableClaude","enablePi"] as const) {
+    await api.setProviderPreference({key,previous:before[key],value:!before[key]});
+    await expect(api.setProviderPreference({key,previous:before[key],value:before[key]})).rejects.toThrow("設定が変更");
+  }
+  const modelVisibility={"fixture/text":false};
+  await api.setProviderPreference({key:"modelVisibility",previous:{},value:modelVisibility});
+  await expect(api.setProviderPreference({key:"enablePi",previous:false,value:{}})).rejects.toThrow();
+  await expect(api.setProviderPreference({key:"calendar" as "enablePi",previous:before.calendar,value:true})).rejects.toThrow();
+  expect(calls).toEqual(Array(4).fill("provider"));
+  expect(store.preferences.read()).toEqual({...before,enableCodex:true,enableClaude:true,enablePi:false,modelVisibility});
+});
+
+test("the composer cannot promote a hidden conversation model",async()=>{
+  const {api}=fixture();
+  await api.setProviderPreference({key:"modelVisibility",previous:{},value:{"fixture/text":false}});
+  await expect(api.setChatDefault({choice:{provider:"fixture",model:"text"}})).rejects.toThrow("利用できません");
+  expect(store.preferences.read().model).toBe("");
+});
+
+test("the composer can promote a valid choice, reject stale changes, and clear the default",async()=>{
+  const {api,calls}=fixture();
+  const choice={provider:"fixture",model:"text",thinking:"high"} as const;
+  await api.setChatDefault({choice});
+  expect(store.preferences.read()).toMatchObject({provider:"fixture",model:"text",chatThinking:"high"});
+  await expect(api.setChatDefault({choice:null})).rejects.toThrow("設定が変更");
+  await expect(api.setChatDefault({previous:choice,choice:{...choice,model:"image"}})).rejects.toThrow("推論強度");
+  await api.setChatDefault({previous:choice,choice:null});
+  expect(store.preferences.read()).toMatchObject({provider:"",model:"",chatThinking:""});
+  expect(calls).toEqual(["models","provider","models","provider"]);
+});
 
 test("changing a storage registration invalidates pending choices and resets only that destination",async()=>{
   const host="fixture.cloud.databricks.com";

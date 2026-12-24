@@ -51,9 +51,13 @@ export async function exerciseSetup(
   await check("permissions");
   (await find(next)).click();
   (await find(`${current} .harness-nav button[aria-label="Codex"]`)).click();
-  await find(`${current} legend`, "Codex");
+  await find(`${current} #harness-title`, "Codex");
+  const binary = await find(`${current} #harness-binary:enabled`);
+  if (binary.clientWidth < binary.parentElement!.clientWidth - 4) throw new Error("Provider path input is cramped");
   (await find(`${current} .harness-nav button[aria-label="Pi"]`)).click();
-  await find(`${current} legend`, "Pi");
+  await find(`${current} #harness-title`, "Pi");
+  await find(`${current} .harness-managed input[role=switch]:enabled`);
+  await find(`${current} #harness-binary[placeholder=pi]:enabled`);
   await check("providers");
   (await find(next)).click();
   await check("calendar");

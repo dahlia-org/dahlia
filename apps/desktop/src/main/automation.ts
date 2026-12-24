@@ -161,7 +161,7 @@ export class Automation {
       const harness=harnessName({provider});
       const revision=harnessRevision(this.provider,harness);
       connectionChanged=()=>harnessRevision(this.provider,harness)!==revision;
-      if (!provider || !model) throw new Error("設定でモデルを選択してください。");
+      if (!provider || !model) throw new Error("チャット入力欄で既定モデルを選択してください。");
       const policy = agentToolPolicy(agent);
       if (!["query_meetings","get_meetings"].every(name => allowsMeetingTool(policy,name,true))) {
         throw new Error("この Agent は会議検索を利用できません。");
@@ -222,7 +222,7 @@ export class Automation {
     const settings=this.store.preferences.read();
     const {provider,model,thinking}=this.store.tasks.models.resolve(task,settings);
     const revision=harnessRevision(this.provider,harnessName({provider}));
-    if (!provider || !model) throw new Error("設定でモデルを選択してください。");
+    if (!provider || !model) throw new Error("チャット入力欄で既定モデルを選択してください。");
     const profile=settings.profilePath ? await readProfile(settings.profilePath,signal) : settings.profile;
     const verify=()=>{
       signal.throwIfAborted();

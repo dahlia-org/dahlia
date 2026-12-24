@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { checkedModelVisibility, modelCatalog, modelID, toggleVisibility, visibleModels } from "../src/contract/model-visibility";
+import { setModelsVisible, checkedModelVisibility, modelCatalog, modelID, toggleVisibility, visibleModels } from "../src/contract/model-visibility";
 import { chatModel } from "../src/main/chat-model";
 import { settingsCatalog } from "../src/main/settings-actions/catalog";
 import { prepareSettings } from "../src/main/settings-actions/changes";
@@ -78,7 +78,34 @@ test("hiding a model prevents new AI choices, even during approval, but preserve
   expect(()=>prepareSettings(store,models,[request])).toThrow("Invalid choice");
   expect(()=>prepareSettings(store,models,[{id:"agents.modelVisibility",value:0}])).toThrow("Not editable");
   const settings=store.preferences.read();
-  expect(settingsCatalog(settings,models).find(item=>item.id==="agents.modelVisibility")).toMatchObject({page:"models",value:1});
+  expect(settingsCatalog(settings,models).find(item=>item.id==="agents.modelVisibility")).toMatchObject({page:"providers",value:1});
   expect(settingsCatalog(settings,models).find(item=>item.id===request.id)?.options).not.toContain(modelID(text));
   expect(await chatModel({models:async()=>models},settings)).toMatchObject({provider:text.provider,model:text.model});
+});
+
+test("disable all applies to every search hit and keeps one visible gateway model",()=>{
+  const items=Array.from({length:45},(_,i)=>({...text,model:"target-"+i}));
+  const previous={[modelID(first)]:true,[modelID(vision)]:true};
+  const catalog=modelCatalog([...models,...items],previous);
+  const filtered=setModelsVisible(previous,catalog,searchModels(catalog,"target"),false);
+  expect(visibleModels([...models,...items],filtered).map(modelID)).toEqual(models.map(modelID));
+  const all=setModelsVisible(previous,catalog,catalog,false);
+  expect(visibleModels([...models,...items],all).map(modelID)).toEqual([first,second].map(modelID));
+});
+
+test("enable all restores matching defaults and includes opt-in models without changing other results",()=>{
+  const previous={[modelID(text)]:false,[modelID(recommended)]:false};
+  const matches=searchModels(modelCatalog(models,previous),"family");
+  const next=setModelsVisible(previous,modelCatalog(models,previous),matches,true);
+  expect(next).toEqual({[modelID(vision)]:true,[modelID(recommended)]:false});
+  expect(visibleModels(models,next).filter(item=>item.provider===text.provider)).toHaveLength(2);
+});
+
+test("enabling results preserves a rescued gateway default inside or outside the filter",()=>{
+  const previous={[modelID(recommended)]:false};
+  const catalog=modelCatalog(models,previous);
+  for (const matches of [catalog.slice(0,2),catalog.slice(0,1)]) {
+    const next=setModelsVisible(previous,catalog,matches,true);
+    expect(visibleModels(models,next).map(modelID)).toEqual([first,recommended,second,text].map(modelID));
+  }
 });
