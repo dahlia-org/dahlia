@@ -9,7 +9,12 @@ await $`codesign --force --sign - ${app}/Contents/MacOS/bun`;
 // Match the Swift dev signing identity when available so rebuilds retain TCC grants.
 const defaultIdentity = "Developer ID Application: Kazuki Matsuda (XCHHYPN52N)";
 const identities = await $`security find-identity -v -p codesigning`.quiet().nothrow();
-const identity = process.env.CODESIGN_IDENTITY || (identities.text().includes(`"${defaultIdentity}"`) ? defaultIdentity : "-");
+const selected = process.env.CODESIGN_IDENTITY || defaultIdentity;
+const matches = identities.text().split("\n").filter(line => line.includes(`"${selected}"`));
+if (matches.length > 1) {
+  throw new Error("同名の署名証明書が複数あります。security find-identity -v -p codesigning で対象の SHA-1 フィンガープリントを確認し、CODESIGN_IDENTITY に指定してください。");
+}
+const identity = process.env.CODESIGN_IDENTITY || (matches.length ? defaultIdentity : "-");
 if (identity === "-") console.warn("[dev] アドホック署名では再ビルド後にアクセス権の再許可が必要になる場合があります。CODESIGN_IDENTITY で署名証明書を指定できます。");
 await $`codesign --force --timestamp=none --sign ${identity} ${app}`;
 await $`codesign --verify ${app}`;
