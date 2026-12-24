@@ -1,15 +1,39 @@
-.harness-settings { display:grid; grid-template-columns:52px minmax(0,1fr); border:1px solid var(--line); border-radius:12px; container-type:inline-size }
-.harness-nav { border-right:1px solid var(--line); background:color-mix(in srgb,var(--sub) 4%,transparent); border-radius:12px 0 0 12px }
-.harness-nav button.quiet { display:flex; align-items:center; width:100%; justify-content:center; position:relative; padding:14px 9px; border:0; border-radius:8px; font-weight:500 }
-.harness-nav button[aria-pressed=true] { background:var(--tint) }
-.harness-nav i[data-on] { width:6px; height:6px; border-radius:50%; position:absolute; right:6px; top:9px; background:var(--line) }
-.harness-nav i[data-on=true] { background:var(--color-primary) }
-.harness-body { padding:16px; min-width:0 }
-.harness-body legend .harness-icon { margin-right:8px }
-.harness-body .pi-launch-controls small { max-width:48%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
-.harness-body .details { min-width:0 }
-@container (max-width:510px) {
-  .harness-nav button.quiet { flex-direction:column; font-size:var(--secondary) }
-  .harness-nav i[data-on] { display:none }
-  .harness-body { padding:10px }
+.harness-settings { display:grid; grid-template-columns:clamp(174px,27%,224px) minmax(0,1fr); border:1px solid var(--line); border-radius:12px }
+.harness-nav { padding:8px; border-right:1px solid var(--line); background:color-mix(in srgb,var(--sub) 3%,transparent); border-radius:12px 0 0 12px; min-width:0 }
+.harness-row { display:flex; align-items:center; gap:6px; padding-right:10px; border-radius:7px }
+.harness-row + .harness-row { margin-top:3px }
+.harness-row:hover { background:var(--hover) }
+.harness-row:has(button[aria-pressed=true]) { background:var(--tint) }
+.harness-row > label { display:flex; padding-block:8px }
+.harness-nav button.quiet { flex:1; min-width:0; justify-content:start; gap:10px; padding:11px 0 11px 10px; border:0; background:none; font-size:var(--control) }
+.harness-nav button > span { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 7px }
+.harness-nav b { font-weight:550 }
+.harness-nav small { font-weight:400; font-variant-numeric:tabular-nums }
+.harness-body { padding:18px 22px; min-width:0 }
+.harness-body .details { min-inline-size:0 }
+.harness-body .harness-config { padding:0; gap:6px }
+.harness-heading,.settings-pages .harness-managed > label { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 12px }
+.harness-heading h2 { display:flex; align-items:center; gap:8px; min-height:28px }
+.harness-heading button:is(.quiet,.pi-secondary) { align-self:center; border:0; gap:6px; padding:5px 7px; margin-right:-7px; font-size:var(--secondary) }
+.harness-heading button svg { width:14px; height:14px }
+.harness-heading .pi-secondary { color:var(--color-primary) }
+.harness-launch { border:0; padding:0; margin:16px 0 10px; min-inline-size:0; display:grid; grid-template-columns:minmax(0,1fr); gap:6px }
+.harness-field { display:grid; gap:6px; margin-bottom:12px }
+.harness-field label,.harness-heading h3 { font-size:var(--control); font-weight:550 }
+.harness-field input,.harness-launch .pi-edit input:not([type=checkbox]) { font-family:ui-monospace,monospace }
+.harness-managed { display:grid; gap:5px; margin-bottom:12px }
+.settings-pages .details .harness-managed > label { display:flex; font-weight:550 }
+.harness-managed > button.quiet { justify-self:start; padding:3px 0; font-size:var(--secondary) }
+.harness-remove { display:flex; gap:8px; flex-wrap:wrap; align-items:center }
+.harness-remove small { flex-basis:100% }
+.harness-remove button:last-child { color:var(--red) }
+.harness-error { color:var(--red); font-size:var(--control) }
+@container (max-width:580px) {
+  .harness-settings { grid-template-columns:minmax(0,1fr) }
+  .harness-nav { display:grid; grid-template-columns:repeat(3,1fr); border:0; border-bottom:1px solid var(--line); border-radius:12px 12px 0 0; padding:5px }
+  .harness-row { padding:0 4px; justify-content:center; flex-wrap:wrap; gap:0 5px }
+  .harness-row + .harness-row { margin:0 }
+  .harness-nav button.quiet { padding:7px 0; flex:none; gap:5px }
+  .harness-nav small { display:none }
+  .harness-body { padding:14px }
 }

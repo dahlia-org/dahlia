@@ -1,26 +1,30 @@
-.model-visibility { min-width:0; border:1px solid var(--line); border-radius:11px; container-type:inline-size }
+.settings-pages .details .model-visibility { min-inline-size:0; container-type:inline-size; display:grid; grid-template-columns:minmax(0,1fr); padding:0; gap:10px; border:0; margin:6px 0 0 }
 .model-visibility svg { flex:none; width:14px; height:14px }
-.model-visibility button.visibility-heading { width:100%; justify-content:flex-start; flex-wrap:wrap; gap:6px; padding:10px 12px; text-align:start; font-size:var(--control) }
-.visibility-heading[aria-expanded=true] svg { transform:rotate(90deg) }
-.visibility-heading span { margin-inline-start:auto; font-size:var(--secondary); color:var(--sub); font-variant-numeric:tabular-nums }
-.model-visibility .visibility-controls { display:grid; grid-template-columns:minmax(0,1fr); min-inline-size:0; padding:0 12px 10px; gap:10px; border:0; margin:0 }
+.visibility-heading { display:flex; align-items:center; gap:4px }
+.visibility-heading h3 { margin-right:auto; font-size:var(--control); font-weight:550 }
+.visibility-heading button.quiet { padding:5px; color:var(--sub) }
 .visibility-filters,.visibility-actions { display:flex; align-items:center; gap:6px; flex-wrap:wrap }
 .visibility-filters select { flex:1; min-width:0; max-width:100%; padding:6px 9px; font-size:var(--control) }
 .visibility-filters button,.visibility-actions button { padding:5px 7px; font-size:var(--secondary); gap:5px }
 .visibility-filters button[aria-pressed=true] { background:var(--tint); color:var(--color-primary) }
-.visibility-search { position:relative }
-.visibility-search svg { position:absolute; top:50%; transform:translateY(-50%); left:10px; color:var(--sub) }
-.settings-pages .visibility-search input[type=search] { width:100%; margin:0; padding:7px 10px 7px 32px; font-size:var(--control) }
-.visibility-models { max-height:min(33vh,265px); overflow:auto; overscroll-behavior:contain; border-block:1px solid var(--line); padding-block:4px; scrollbar-gutter:stable }
-.settings-pages .details .visibility-option { display:flex; align-items:center; gap:10px; padding:8px; border-radius:7px; cursor:pointer; line-height:1.35 }
+.visibility-search { position:relative; flex:1 1 108px; max-width:230px; min-width:0 }
+.visibility-search svg { position:absolute; top:50%; transform:translateY(-50%); left:8px; color:var(--sub) }
+.settings-pages .visibility-search input[type=search] { width:100%; margin:0; height:28px; min-width:0; padding:3px 8px 3px 27px; font-size:var(--secondary) }
+.visibility-models { max-height:min(55vh,520px); overflow:auto; padding-block:2px }
+.settings-pages .details .visibility-option { display:flex; align-items:center; gap:10px; padding:5px 2px 5px 7px; border-radius:7px; cursor:pointer; line-height:1.35 }
 .visibility-option:not(:has(input:disabled)):hover,.visibility-option:focus-within { background:var(--color-muted) }
-.visibility-option span { flex:1; min-width:0; display:grid; gap:2px; overflow-wrap:anywhere }
+.visibility-option > span:first-child { flex:1; min-width:0; display:flex; align-items:baseline; gap:8px; white-space:nowrap }
+.visibility-option span > :is(bdi,small) { overflow:hidden; text-overflow:ellipsis }
+.visibility-option span > small { font-family:ui-monospace,monospace; font-size:var(--secondary); color:var(--sub) }
 .visibility-option:has(input:disabled) { cursor:default }
 .visibility-option:has(input:not(:checked)) span { color:var(--sub) }
 .settings-pages .visibility-option input[role=switch] { appearance:none; display:flex; flex:none; align-items:center; width:31px; height:18px; padding:2px; margin:0; border-radius:18px; border:none; background:color-mix(in srgb,var(--sub) 45%,var(--surface)); cursor:inherit }
 .visibility-option input[role=switch]::before { content:""; width:14px; height:14px; border-radius:50%; background:white; box-shadow:0 1px 3px #0003 }
 .settings-pages .visibility-option input[role=switch]:checked { background:var(--color-primary); justify-content:flex-end }
 .visibility-option input[role=switch]:focus-visible { outline:2px solid var(--color-primary); outline-offset:2px }
-.visibility-actions small { margin-inline-end:auto; font-variant-numeric:tabular-nums }
+.visibility-actions small { margin-inline-start:auto; font-variant-numeric:tabular-nums }
 .visibility-models p { padding:14px 6px; text-align:center; font-size:var(--control) }
-@container (width < 22rem) { .visibility-filters select { flex-basis:100% } .visibility-actions small { width:100% } }
+@container (width < 24rem) {
+  .visibility-filters select,.visibility-search { flex-basis:100%; max-width:none }
+  .visibility-actions small { margin-inline:0 auto }
+}

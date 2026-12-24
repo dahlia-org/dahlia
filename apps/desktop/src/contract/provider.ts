@@ -64,7 +64,10 @@ export interface AssistantProvider {
 export interface ProviderRuntime {
   readonly version: string;
   installed(): Promise<boolean>;
-  install(): Promise<Model[]>;
+  readonly managed:boolean;
+  activeVersion():Promise<string>;
+  managedInstalled():Promise<boolean>;
+  uninstall(revision:string):Promise<void>;
   models(refresh?:boolean,requiredProvider?:string,piOnly?:boolean): Promise<Model[]>;
   credential(provider: string, key: string|null): Promise<void>;
 }

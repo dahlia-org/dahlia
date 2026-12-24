@@ -5,6 +5,7 @@ import { npmRegistry, piVariableLimit, piVariableName, piVariableValue, type PiL
 import { GenerationSlots } from "../src/main/generation-slots";
 import { piLaunch } from "../src/main/pi-launch";
 import { RuntimeUnavailable } from "../src/contract/provider";
+import { Harnesses } from "../src/platform/harnesses";
 import { ManagedPi } from "../src/platform/pi";
 import { workerFiles } from "../src/platform/pi-resources";
 import { piLaunchStore } from "../src/storage/pi-launch";
@@ -140,11 +141,12 @@ test("managed Bun installs a locked local fixture from the chosen registry and o
   const {root, launch, change, values} = fixture();
   const name = "@earendil-works/pi-coding-agent";
   const keys=new Map([["fixture","saved"]]);
-  let locked=false;
+  let locked=false, enablePi=true;
   const provider = new ManagedPi(process.execPath, root, root, new GenerationSlots(), launch,{
     accounts:async()=>{if (locked) throw Error();return [...keys.keys()];},get:async()=>{throw new Error("Catalog must not read key values");},
     set:async(name,value)=>{keys.set(name,value);},remove:async name=>keys.delete(name),
-  });
+  },undefined,undefined,new Harnesses(()=>({enablePi,enableClaude:false,enableCodex:false})));
+  await change({action:"managed",managed:true});
   expect(await provider.models()).toEqual([]);
   await expect(provider.models(false,"fixture")).rejects.toThrow("インストール");
   const version = provider.version;
@@ -153,7 +155,7 @@ test("managed Bun installs a locked local fixture from the chosen registry and o
   const archive = Bun.spawnSync(["/usr/bin/tar", "-czf", "-", "-C", root, "package"]);
   expect(archive.exitCode).toBe(0);
   const integrity = "sha512-" + Bun.CryptoHasher.hash("sha512", archive.stdout, "base64");
-  const manifest = {name: "fixture", dependencies: {[name]: version}};
+  const manifest = {name: "dahlia-managed-pi", dependencies: {[name]: version}};
   writeFileSync(join(root, "package.json"), JSON.stringify(manifest));
   writeFileSync(join(root, "bun.lock"), JSON.stringify({lockfileVersion: 1, configVersion: 1, workspaces: {"": manifest},
     packages: {[name]: [`${name}@${version}`, "", {}, integrity]}}));
@@ -171,7 +173,16 @@ test("managed Bun installs a locked local fixture from the chosen registry and o
   try {
     await change({action: "registry", registry: `${server.url}proxy/`});
     const {variables} = await change(variable);
-    expect(await provider.install()).toEqual([{provider: "fixture", model: variable.value}]);
+    await provider.install();
+    expect(await provider.models()).toEqual([{provider: "fixture", model: variable.value}]);
+    enablePi=false;
+    expect(await provider.installed()).toBe(true);
+    expect(await provider.models()).toEqual([]);
+    expect(await provider.models(false,undefined,true)).toEqual([]);
+    await expect(provider.models(false,"fixture")).rejects.toThrow("有効");
+    await expect(provider.complete({provider:"fixture",model:"test",prompt:"test",system:""},AbortSignal.timeout(1000))).rejects.toThrow("有効");
+    enablePi=true;
+    expect(await provider.models()).toEqual([{provider:"fixture",model:variable.value}]);
     expect(requests.length).toBeGreaterThan(0);
     expect(requests.every(url => url.startsWith(`${server.url}proxy/`) && !url.includes(variable.value))).toBe(true);
     values.set(variables[0].id, "changed");
@@ -199,16 +210,9 @@ test("managed Bun installs a locked local fixture from the chosen registry and o
     expect(keys.get("fixture")).toBe("updated");
     expect(await provider.models()).toEqual([{provider:"fixture",model:"changed"}]);
     expect(provider.accountRevision).toBe(4);
-    const binary=join(root,"bun");
-    symlinkSync(process.execPath,binary);
-    await change({action:"binary",binary});
-    await provider.models(true,"fixture");
-    renameSync(binary,binary+".moved");
-    let dispatched=false;
+    await expect(change({action:"binary",binary:process.execPath})).rejects.toThrow("Pi SDK");
     const request={provider:"openai-codex",model:"example",prompt:"test",system:"",onDispatch:()=>{dispatched=true;}};
-    await expect(provider.complete(request,new AbortController().signal)).rejects.toBeInstanceOf(RuntimeUnavailable);
-    await expect(provider.models(true,"fixture")).rejects.toBeInstanceOf(RuntimeUnavailable);
-    renameSync(binary+".moved",binary);
+    let dispatched=false;
     values.delete(variables[0].id);
     await expect(provider.models(true,"fixture")).rejects.toBeInstanceOf(RuntimeUnavailable);
     await expect(provider.complete(request,new AbortController().signal)).rejects.toBeInstanceOf(RuntimeUnavailable);
@@ -217,6 +221,39 @@ test("managed Bun installs a locked local fixture from the chosen registry and o
     expect(await provider.models(false,"fixture")).toEqual([{provider:"fixture",model:"changed"}]);
     await change({action: "registry", registry: ""});
     expect(await provider.installed()).toBe(true);
+    await expect(provider.uninstall(launch.read().revision)).rejects.toThrow("オフ");
+    const external=join(root,"external/node_modules/@earendil-works");
+    const sdk=join(external,"pi-coding-agent");
+    for (const dir of [sdk,join(external,"pi-ai"),join(external,"pi-mcp")]) mkdirSync(dir,{recursive:true});
+    writeFileSync(join(sdk,"package.json"),JSON.stringify({name,version:"1.10.1",main:"index.js",bin:{pi:"cli.js"}}));
+    writeFileSync(join(sdk,"index.js"),'export const source="external";');
+    writeFileSync(join(sdk,"cli.js"),"#!/usr/bin/env node\n",{mode:0o755});
+    const binary=join(root,"pi");
+    symlinkSync(join(sdk,"cli.js"),binary);
+    writeFileSync(worker,'import {source} from "@earendil-works/pi-coding-agent";console.log(JSON.stringify({models:[{provider:"fixture",model:source}],accounts:[],keyProviders:["fixture"]}));');
+    await change({action:"binary",binary});
+    const off=await change({action:"managed",managed:false});
+    provider.launchChanged("Pi");
+    expect(await provider.activeVersion()).toBe("1.10.1");
+    expect(await provider.models()).toEqual([{provider:"fixture",model:"external"}]);
+    renameSync(binary,binary+".moved");
+    expect(await provider.installed()).toBe(false);
+    expect(await provider.models()).toEqual([]);
+    await expect(provider.complete(request,new AbortController().signal)).rejects.toBeInstanceOf(RuntimeUnavailable);
+    renameSync(binary+".moved",binary);
+    await expect(provider.uninstall("stale")).rejects.toThrow();
+    await provider.uninstall(off.revision);
+    expect(await provider.managedInstalled()).toBe(false);
+    expect(await provider.models(true)).toEqual([{provider:"fixture",model:"external"}]);
+    expect(launch.read().binary).toBe(binary);
+    expect(launch.read().variables).toEqual(variables);
+    expect(keys.get("fixture")).toBe("updated");
+    const previousPath=process.env.PATH;
+    try {
+      process.env.PATH=root;
+      await change({action:"binary",binary:""});
+      expect(await provider.activeVersion()).toBe("1.10.1");
+    } finally { process.env.PATH=previousPath; }
   } finally { server.stop(true); }
 });
 
@@ -242,4 +279,12 @@ test("launch paths and credentials stay local to the chosen harness", async()=>{
   expect(await launch.environment()).toEqual({});
   await set(codex,{action:"binary",binary:""});
   expect(codex.read().binary).toBe("");
+});
+
+
+test("legacy Pi Bun paths are never treated as Pi executables",async()=>{
+  const {file,store,change}=fixture();
+  const previous=await change({action:"registry",registry:"https://example.org/"});
+  writeFileSync(file,JSON.stringify({...previous,binary:process.execPath}));
+  expect(store.read()).toEqual(previous);
 });

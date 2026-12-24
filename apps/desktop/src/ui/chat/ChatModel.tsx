@@ -7,7 +7,7 @@ import type { ModelOption } from "../../contract/model-visibility";
 import { sameModel } from "../../contract/generation-models";
 import { modelDisplayName } from "../model-name";
 import { latestRequest, observeWorkspace } from "../workspace-changes";
-import { translate } from "../language";
+import { requestError, translate } from "../language";
 import { intensity, modelLabel } from "../reasoning";
 import { useComposerPopover } from "./useComposerPopover";
 import { ChatModelList } from "./ChatModelList";
@@ -15,7 +15,7 @@ import { chatModelChoice, reasoningSteps } from "./chat-model-options";
 import "./chat-model.css";
 
 type Props = {
-  api:Pick<Client,"models">; changes:EventTarget; current?:ModelChoice; custom?:ModelChoice; disabled:boolean;
+  api:Pick<Client,"models"|"setChatDefault">; changes:EventTarget; current?:ModelChoice; custom?:ModelChoice; disabled:boolean;
   change:(choice:ModelChoice|null)=>Promise<boolean>;
 };
 
@@ -43,6 +43,8 @@ function useChatCatalog({api,changes}:Props) {
 export function ChatModel(props:Props) {
   const {button,popup,close}=useComposerPopover(undefined,"end");
   const [open,show]=useState(false);
+  const [saving,setSaving]=useState(false);
+  const [failure,fail]=useState("");
   const {catalog,error,retry}=useChatCatalog(props);
   const choice=props.custom ?? props.current;
   const selected=catalog?.find(item=>sameModel(item,choice));
@@ -52,6 +54,17 @@ export function ChatModel(props:Props) {
   useEffect(()=>{
     if (props.disabled && open) popup.ref.current?.hidePopover();
   },[props.disabled,open,popup.ref]);
+
+  async function changeDefault() {
+    setSaving(true);
+    fail("");
+    try {
+      await props.api.setChatDefault({choice:props.custom ?? null,previous:props.current});
+      if (props.custom) await props.change(null);
+      close();
+    } catch (error) { fail(requestError(error)); }
+    finally { setSaving(false); }
+  }
 
   function choose(item:ModelOption|null) {
     if (props.disabled) return;
@@ -66,12 +79,17 @@ export function ChatModel(props:Props) {
       aria-label={choice ? translate("この会話のモデル：{0}",`${name} · ${modelLabel(choice)}`) : name}>
       {choice && <HarnessIcon name={harnessName(choice)}/>}<bdi>{name}</bdi>{level && <span>{level}</span>}
     </button>
-    <div className="chat-model-popup" {...popup} role="dialog" aria-label={translate("この会話のモデル")} onToggle={event=>{
+    <div className="chat-model-popup" inert={saving} {...popup} role="dialog" aria-label={translate("この会話のモデル")} onToggle={event=>{
       popup.onToggle(event);
       show(event.newState==="open");
+      fail("");
     }}>
       {open && !props.disabled && <>
-        <ChatModelList current={props.current} custom={props.custom} catalog={catalog} error={error} retry={retry} choose={choose}/>
+        <ChatModelList current={props.current} custom={props.custom} catalog={catalog} error={error} retry={retry} choose={choose}>
+          {failure && <p role="alert">{failure}</p>}
+          {choice && <button type="button" className="quiet chat-default-action" disabled={saving || !!props.custom && (!selected || selected.hidden)}
+            onClick={changeDefault}>{translate(props.custom ? "チャットの既定にする" : "チャットの既定を解除")}</button>}
+        </ChatModelList>
         {choice && steps.length>0 && <div className="chat-reasoning" role="group" aria-label={translate("推論強度")}>
           <div className="chat-model-heading">{translate("推論強度")}<bdi>{name}</bdi></div>
           {steps.map(thinking=><button type="button" className="quiet" key={thinking ?? "auto"}

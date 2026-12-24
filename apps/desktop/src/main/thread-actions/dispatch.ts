@@ -49,7 +49,7 @@ export class ThreadDispatch {
     if (!link || link.target.scope==="agent") throw new Error("Thread unavailable");
     const {target}=link;
     const {provider,model,thinking}=this.store.assistant.threadModel(target,thread) ?? this.defaults();
-    if (!provider || !model) throw new Error("設定でモデルを選択してください。");
+    if (!provider || !model) throw new Error("チャット入力欄で既定モデルを選択してください。");
     return {target,model:{provider,model,thinking}};
   }
 

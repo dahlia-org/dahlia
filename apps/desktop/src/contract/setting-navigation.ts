@@ -6,7 +6,6 @@ export const settingPages = {
   general: {ja:"一般", en:"General"},
   workspace: {ja:"ワークスペース", en:"Workspace"},
   tracing: {ja:"トレーシング", en:"Tracing"},
-  models: {ja:"モデル", en:"Models"},
   connectors: {ja:"コネクタ", en:"Connectors"},
   runtime: {ja:"実行環境", en:"Runtime Environment"},
   vision: {ja:"画像認識", en:"Vision"},

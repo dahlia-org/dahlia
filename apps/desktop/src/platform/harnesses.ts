@@ -12,13 +12,15 @@ const adapters={
 type Key=keyof typeof adapters;
 type Launch={read():{binary?:string};environment():Promise<Record<string,string>>};
 
-function cliPath() {
+export function cliPath() {
   return [process.env.PATH,homedir()+"/.local/bin","/opt/homebrew/bin","/usr/local/bin"].filter(Boolean).join(":");
 }
 
 export class Harnesses {
   private cache=new Map<Key,Promise<Model[]>>();
-  constructor(private settings:()=>Pick<Preferences,"enableCodex"|"enableClaude">,private launches?:Record<Key,Launch>) {}
+  constructor(private settings:()=>Pick<Preferences,"enableCodex"|"enableClaude"|"enablePi">,private launches?:Record<Key,Launch>) {}
+
+  get piEnabled() { return this.settings().enablePi; }
 
   invalidate(key:Key) { this.cache.delete(key); }
 

@@ -19,7 +19,7 @@ export type ChatServices=PluginChatRequests & OpenAgentLink & ShowCanvasRequest 
   "mySkills"|"saveSkill"|"skillVersion"|"learn"|"previewReference"|"chatImage"|"sendChat"|"retryChat"|"chatProgress"|
   "interrupt"|"reviewTool"|"setChatApproval"|"delegationPage"|"delegationResult"|"stopDelegation"|"conversations"|"refreshChat"|"markChatRead"|"searchChats"|"updateThread"|"placeThreads"> &
   Pick<LibraryRequests,"search"> & Pick<TaskRequests,"changeTask"|"moveWorker"|"resolveTask"> &
-  Pick<PreferenceRequests,"models"> & Pick<GatewayRequests,"gateways">;
+  Pick<PreferenceRequests,"models"|"setChatDefault"> & Pick<GatewayRequests,"gateways">;
 type ChatClipboardRequests={copyChatText:Request<{text:string}>};
 export type ChatClient=RequestClient<ChatServices & ChatClipboardRequests>;
 

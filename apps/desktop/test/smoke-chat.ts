@@ -304,25 +304,22 @@ export async function exerciseChat(
     await click('.reference-chips button[aria-description="参照を外す"]');
     await waitFor(()=>!document.querySelector(drafts));
   }
-  if (!withModel) return clearSibling();
+  if (!withModel) {
+    await type(question,"/learn test");
+    await find(".composer small","チャットの既定にする");
+    await find(".composer .chat-model:enabled");
+    await type(question,"");
+    return clearSibling();
+  }
   async function changeDefaults(model:"reasoning"|"test") {
-    await click('button[aria-label="設定"]');
-    await click('.settings-pages nav button','モデル');
-    const group='[data-setting="agents.chatEffort"]';
-    await click(`${group} .model-field > button:enabled`);
-    await click(`${group} .model-results button`,model);
-    await waitFor(()=>!document.querySelector(`${group} dialog[open]`));
-    if (model==='reasoning') {
-      const field=await find(`${group} select:enabled`) as HTMLSelectElement;
-      if (Array.from(field.options).map(option=>option.value).join()!==',low,high') throw new Error('Chat effort options');
-      field.value='low';
-      field.dispatchEvent(new Event('change',{bubbles:true}));
-      await waitFor(()=>field.value==='low');
-      const row=await find(`${group} label`,'推論強度');
-      if (!row.clientWidth || row.scrollWidth>row.clientWidth+1) throw new Error('Clipped chat effort');
-    } else if (document.querySelector(`${group} select`)) throw new Error('Reasoning persisted on a plain model');
-    await click('.settings-actions button:enabled','設定を保存');
-    await waitFor(()=>!document.querySelector('.settings-dialog[open]'));
+    const menu=".chat-model-popup:popover-open";
+    await click(".composer .chat-model:enabled");
+    await click(menu+" .model-option",model==="reasoning" ? "Claude Opus 5.5" : "test");
+    if (model==="reasoning") await click(menu+" .chat-reasoning button","低");
+    await waitFor(()=>!document.querySelector(menu));
+    await click(".composer .chat-model[data-custom=true]:enabled");
+    await click(menu+" .chat-default-action:enabled","チャットの既定にする");
+    await waitFor(()=>!document.querySelector(menu));
   }
   await find(approval('ask'));
   await changeDefaults('reasoning');

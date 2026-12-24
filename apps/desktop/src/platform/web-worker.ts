@@ -23,17 +23,17 @@ export async function webNode(signal:AbortSignal) {
 
 function serviceError() { return new Error(unavailable); }
 
-type Launch = {bun:string; client:string; profile:string; directory:string};
+type Launch = {bun:string; client:()=>Promise<string>; profile:string; directory:string};
 
 export function webWorker({bun,client,profile,directory}:Launch):OpenWebWorker {
   return async (entry,signal) => {
     signal.throwIfAborted();
-    const [node,agent] = await Promise.all([webNode(signal),realpath(directory)]);
+    const [node,agent,script] = await Promise.all([webNode(signal),realpath(directory),client()]);
     signal.throwIfAborted();
     const scratch = await mkdtemp(join(agent,"web-access-runtime-"));
     const ready = Promise.withResolvers<void>();
     let pending:ReturnType<typeof Promise.withResolvers<string>> | undefined;
-    const start = () => Bun.spawn([bun,"--no-install",client],{
+    const start = () => Bun.spawn([bun,"--no-install",script],{
       cwd:scratch,env:{HOME:scratch,TMPDIR:scratch,PATH:"/usr/bin:/bin"},serialization:"json",
       stdin:new Blob([JSON.stringify({node,agent,entry,profile,scratch})]),stdout:"ignore",stderr:"ignore",
       ipc(message:{ready?:boolean; text?:string}) {

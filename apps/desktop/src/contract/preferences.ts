@@ -1,5 +1,5 @@
-import type { Model } from "./provider";
 import { checkedModelVisibility, type ModelOption, type ModelVisibility } from "./model-visibility";
+import type { ModelChoice } from "./provider";
 import type { Request } from "./request";
 import type { McpAccess, McpClient } from "./mcp-registration";
 import type { BackupLocation } from "./backups";
@@ -18,22 +18,26 @@ export type McpConfigRequest = {
   mcpConfig: Request<{client:McpClient; write:boolean; copy?:boolean}, {registration:string; error?:string}>;
 };
 
+export type ProviderPreference = "enableCodex" | "enableClaude" | "enablePi" | "modelVisibility";
+
 export type PreferenceRequests = {
+  setChatDefault: Request<{choice:ModelChoice|null; previous?:ModelChoice}>;
+  setProviderPreference: Request<{key:ProviderPreference; value:boolean|ModelVisibility; previous:boolean|ModelVisibility},boolean|ModelVisibility>;
   speechCatalog: Request<{}, SpeechCatalog & {verified:boolean; choices:string[]}>;
   meetingApplications: Request<{}, MeetingApplication[]>;
-  settings: Request<{}, {preferences: Preferences; installed: boolean; version: string}>;
+  settings: Request<{}, {preferences: Preferences; installed: boolean; managedInstalled:boolean; managed:boolean; version: string}>;
   switchProfile: Request<{source:"file"|"managed"; draft:string},Pick<Preferences,"profile"|"profilePath">|null>;
   configure: Request<{preferences: Preferences; baseline?:Preferences; key?: string}>;
-  install: Request<{}, Model[]>;
+  uninstallPi: Request<{revision:string}>;
   models: Request<{refresh?:boolean;piOnly?:boolean}, ModelOption[]>;
 };
 
 export type Preferences = Appearance & MenuBarPreferences & CalendarPreferences & MeetingLinkPreferences & RecordingPreferences &
-  AIPreferences & SearchPreferences & NotificationPreferences & {enableCodex:boolean; enableClaude:boolean; mcp: McpAccess; backupLocation: BackupLocation; modelVisibility:ModelVisibility};
+  AIPreferences & SearchPreferences & NotificationPreferences & {enableCodex:boolean; enableClaude:boolean; enablePi:boolean; mcp: McpAccess; backupLocation: BackupLocation; modelVisibility:ModelVisibility};
 
 export const defaultPreferences: Preferences = {
   ...defaultAppearance, ...defaultMenuBar, ...defaultCalendar, ...defaultMeetingLinks, ...defaultRecording, ...defaultAI, ...defaultSearch,
-  enableCodex:false, enableClaude:false, mcp: "off", backupLocation: "mac", meetingDetection:true, notificationPresentation: "systemNotification", modelVisibility:{},
+  enableCodex:false, enableClaude:false, enablePi:true, mcp: "off", backupLocation: "mac", meetingDetection:true, notificationPresentation: "systemNotification", modelVisibility:{},
 };
 
 export function validatePreferences(input: Preferences): Preferences {

@@ -14,7 +14,7 @@ export async function exerciseWebWorker(bun:string,client:string,profile:string)
     await copyFile(join(import.meta.dir,"fixtures/web-standalone.mjs"),entry);
     await writeFile(join(directory,"private.txt"),"unavailable");
     webSettingsStore(directory).save({search:false,keys:{}});
-    const open = webWorker({bun,client,profile,directory});
+    const open = webWorker({bun,client:async()=>client,profile,directory});
     const call = await open(entry,controller.signal);
     const url = "https://example.com/";
     for (const count of [1,2]) {

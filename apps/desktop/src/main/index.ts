@@ -134,7 +134,7 @@ const plugins = chatPlugins(store.plugins, pluginDownloader(resolve("bun"), laun
 const webDirectory = resolve(root,"providers/web-access");
 const web = webAccess({
   settings:webSettingsStore(webDirectory), packages:webPackageManager(resolve("bun"),webDirectory,launch.registry), node:webNode,
-  open:webWorker({bun:resolve("bun"),client:provider.webClient(),profile:resolve("../Resources/pi/web-access.sb"),directory:webDirectory}),
+  open:webWorker({bun:resolve("bun"),client:()=>provider.webClient(),profile:resolve("../Resources/pi/web-access.sb"),directory:webDirectory}),
 });
 const chatFiles = chatFileAccess({
   storage: chatFileGrants(root), perform: nativeChatFiles(nativeHelper, homedir()),
@@ -187,7 +187,7 @@ const assistant: Assistant = new Assistant(store, provider, changed, {
     changed({kind:"calendar"});
     void tray.updateAgenda(store.preferences.read(),true);
   }),
-  settings:{runtime:{managedPi:true,pluginCount:()=>store.plugins.count(),fileAccess:chatFiles.summary,launch:launch.summary},language:shell.language,refresh:refreshPreferences,meetingApplications:meetingApps.list,open:destination=>{
+  settings:{runtime:{get managedPi(){return provider.managed;},pluginCount:()=>store.plugins.count(),fileAccess:chatFiles.summary,launch:launch.summary},language:shell.language,refresh:refreshPreferences,meetingApplications:meetingApps.list,open:destination=>{
     revealWindow(window);
     return rpc.request.revealSetting(destination);
   }},
@@ -330,6 +330,10 @@ function refreshPreferences(previous:Preferences,next:Preferences) {
   changed({kind:"preferences"});
 }
 const preferences = preferenceRequests({
+  providerChanged:(previous,next)=>{
+    assistant.preferencesChanged(previous,next);
+    changed({kind:"preferences"});
+  },
   speech,
   preferences: store.preferences,
   meetingApplications: meetingApps.list,
@@ -368,7 +372,7 @@ const drafts=new ChatDrafts(chatRequests.prepareChatImage,changed);
 const outboxes=new ChatOutboxes(chatRequests,address=>assistant.outboxState(address),changed);
 const chats=chatWindows({store,appearance,changed,
   services:()=>({openAgentLink:links.openAgentLink,showCanvas:({id})=>canvases.show(id),...plugins.chat,...assistant.requests(id=>meetings.materializeMeeting(id)),...outboxes.requests,...drafts.requests,
-    ...libraryRequests(store,meetings,changed,drawingCanvas),...automation.requests(),models:preferences.models,gateways:()=>provider.gateways()}),
+    ...libraryRequests(store,meetings,changed,drawingCanvas),...automation.requests(),models:preferences.models,setChatDefault:preferences.setChatDefault,gateways:()=>provider.gateways()}),
   showMain:destination=>{revealWindow(window);rpc.send.showMain(destination);},
   openGatewaySettings:()=>{revealWindow(window);return rpc.request.revealSetting(gatewayDestination);},
 });
@@ -415,6 +419,10 @@ const rpc = BrowserView.defineRPC<API>({
       changePiLaunch:async request=>{
         const {harness="Pi"}=request;
         if (!Object.hasOwn(launches,harness)) throw new Error("実行設定を読み込めませんでした。");
+        if (harness==="Pi" && request.change?.action==="managed" && request.change.managed===true && !await provider.managedInstalled()) {
+          if (request.revision!==launch.read().revision) throw new Error("実行設定が変更されました。開き直して再試行してください。");
+          await provider.install();
+        }
         const result=await launches[harness].handlers.changePiLaunch(request);
         if (request.change.action!=="registry") {
           provider.launchChanged(harness);
@@ -454,7 +462,7 @@ const rpc = BrowserView.defineRPC<API>({
       signOut:({provider:name})=>provider.signOut(name),
       gateways:()=>provider.gateways(),
       gatewayLogin:({host,service,adding})=>provider.gatewayLogin(host,service,Utils.openExternal,adding),
-      ...reviewTriageRequests(store.preferences,{supportsTriage:host=>provider.supportsTriage(host),gatewayLogout:locations.signOut},()=>changed({kind:"preferences"})),
+      ...reviewTriageRequests(store.preferences,{supportsTriage:host=>provider.supportsTriage(host),gatewayLogout:locations.signOut},refreshPreferences),
       gatewayRefresh:({host})=>provider.gatewayRefresh(host),
       gatewayServices:input=>provider.gatewayServices(input),
       mcpConfig: async ({client,write,copy})=>{

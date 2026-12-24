@@ -12,6 +12,7 @@ type Props = {
   close: () => void;
   save: () => void;
   pending: string;
+  launchBusy: boolean;
   error: string;
   resolve?: (keepEdits:boolean)=>void;
   guide?: () => void;
@@ -32,7 +33,7 @@ function outside(panel:HTMLDialogElement, event:React.MouseEvent) {
   return event.target===panel && (event.clientX<rect.left || event.clientX>=rect.right || event.clientY<rect.top || event.clientY>=rect.bottom);
 }
 
-export function SettingsDialog({workspace, initial, pages, close, save, pending, error, resolve, guide, resume, dirty}: Props) {
+export function SettingsDialog({workspace, initial, pages, close, save, pending, launchBusy, error, resolve, guide, resume, dirty}: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const backdrop=useRef(false);
   const [discard,confirmDiscard]=useState(false);
@@ -45,6 +46,7 @@ export function SettingsDialog({workspace, initial, pages, close, save, pending,
   const [selected, select] = useState<Category>(initial.page);
   const matches = matchingCategories(query);
   const active = matches.find(item => item.id === selected) ?? matches[0];
+  const autoSave = active?.id==="providers";
   const showGuide = matchesSetupGuide(query);
   const guideTitle = translate(resume ? "初期設定を再開" : "初期設定ガイド");
   const saveFirst = translate("変更を保存してからガイドを開いてください。");
@@ -83,7 +85,7 @@ export function SettingsDialog({workspace, initial, pages, close, save, pending,
   }, [active]);
 
   function submit(form: HTMLFormElement) {
-    if (pending || !pages || resolve) return;
+    if (autoSave || pending || !pages || resolve) return;
     const invalid = form.querySelector("input:invalid, textarea:invalid, select:invalid");
     if (!invalid) return save();
     const target = invalid.closest<HTMLElement>("[data-category]")?.dataset.category;
@@ -106,6 +108,7 @@ export function SettingsDialog({workspace, initial, pages, close, save, pending,
       if (dirty || resolve) confirmDiscard(true);
       else close();
     }}
+    onCancel={event=>{if (launchBusy && event.target===event.currentTarget) event.preventDefault();}}
     onClose={event => { if (event.target === event.currentTarget) close(); }}
     onKeyDown={event => {
       if (event.nativeEvent.isComposing || (event.target as HTMLElement).closest("dialog") !== dialog.current) return;
@@ -145,7 +148,7 @@ export function SettingsDialog({workspace, initial, pages, close, save, pending,
         }}/>
       {!query && <kbd aria-hidden="true">⌘F</kbd>}</div>
       <h2><span>{translate("設定")}　/　</span>{active ? settingPages[active.id][language()] : showGuide ? guideTitle : translate("検索")}</h2>
-      <button type="button" aria-description={translate("閉じる")} onClick={close}><X aria-hidden/><span className="sr-only">{translate("閉じる")}</span></button>
+      <button type="button" aria-description={translate("閉じる")} disabled={launchBusy} onClick={close}><X aria-hidden/><span className="sr-only">{translate("閉じる")}</span></button>
     </div>
     {pages && <div className="settings-pages">
       <SettingsNavigation navigation={navigation} search={search} matches={matches} active={active?.id} select={choose}
@@ -164,14 +167,14 @@ export function SettingsDialog({workspace, initial, pages, close, save, pending,
         </section>)}
       </form>
     </div>}
-    <div className="settings-actions">
+    {(!autoSave || pending || error || discard || resolve) && <div className="settings-actions">
       {pending && <p role="status">{pending}</p>}
       {error && <p role="alert">{error}</p>}
       {discard ? <div className="setting-conflict" role="alert">
         <span>{translate("変更を破棄しますか？")}</span>
         <button type="button" autoFocus onClick={()=>confirmDiscard(false)}>{translate("編集を続ける")}</button>
         <button type="button" disabled={!!pending} onClick={close}>{translate("変更を破棄")}</button>
-      </div> : resolve ? <SettingConflict resolve={resolve}/> : <button type="submit" form="preferences" disabled={!pages || !!pending}>{translate("設定を保存")}</button>}
-    </div>
+      </div> : resolve ? <SettingConflict resolve={resolve}/> : !autoSave && <button type="submit" form="preferences" disabled={!pages || !!pending}>{translate("設定を保存")}</button>}
+    </div>}
   </dialog>;
 }

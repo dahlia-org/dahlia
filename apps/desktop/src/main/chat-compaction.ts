@@ -24,7 +24,7 @@ export async function compactChat(store: Pick<Store,"assistant"|"preferences"|"l
   signal.throwIfAborted();
   const settings=store.preferences.read();
   const {provider,model,thinking}=choice ?? defaultChatModel(settings);
-  if (!provider || !model) throw new Error("設定でモデルを選択してください。");
+  if (!provider || !model) throw new Error("チャット入力欄で既定モデルを選択してください。");
   const agent=scope==="agent" ? assistant.agent(id) : undefined;
   function validate() {
     signal.throwIfAborted();

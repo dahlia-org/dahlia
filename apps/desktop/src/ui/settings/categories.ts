@@ -8,7 +8,6 @@ const keywords = {
   tracing: "OpenTelemetry OTLP traces",
   connectors: "外部 MCP サービス 接続を管理 一覧を更新 直接追加 external services connectors manage connections",
   runtime: "Pi 内蔵 Bun インストール npm レジストリ 取得先 環境変数 キーチェーン registry environment variables managed runtime チャット 実行中の追加送信 待機列 追加指示 Queue Steer chat follow-up クラッシュのあとにチャットを続ける 再起動 復帰 再開 crash restart resume AI 審査モデル 承認 auto review approval OpenJev 事前審査 トリアージ triage カスタム指示 instructions",
-  models: "チャットの既定モデル 推論強度 モデルの表示設定 候補 非表示 モデルの API キー default chat model reasoning effort model visibility hidden models model API keys",
   vision: "画像解析 スクリーンショット 文字認識 Apple Vision OCR screenshots ライブ Canvas vision fallback model",
   recording: `録音元 内蔵マイク 入力音量 サウンド設定 入力機器 Mac の音声 エコー 音声解析 待機時間 初版 確定 発話 自動停止 認識言語の候補 範囲 地域 自動判定 処理場所 端末内 ローカル Apple Speech WhisperKit recording transcription input volume sound settings recognition languages region scope processing location local`,
   subtitles: "録音 認識言語 対象 マイク Mac の音声 発話数 翻訳先 インストール captions subtitles source microphone language translation translate installed",
@@ -18,7 +17,7 @@ const keywords = {
   calendar: `アカウント 接続 解除 予定表 選択 複数 取得元 カレンダーソース 絞り込み 終日 不在 未回答 仮承諾 辞退 通話リンク 参加者 自動録音 Mac Google Drive Calendar Sources select calendars filters all day invitations ${meetingNotifications}`,
   meetingLinks: "カレンダー 通話リンク 開く アプリ ブラウザ 参加 既定 Google Meet Zoom Microsoft Teams Slack macOS default browser app join conference",
   permissions: "Mac の音声 権限 許可 マイク 画面収録 撮影 カレンダー システム設定 システムオーディオ privacy permissions system audio microphone screen recording",
-  providers: "AI と接続 AI connections プロバイダーアカウントを追加 再ログイン Codex App Server Claude Agent SDK Pi SDK パス 実行ファイル 環境変数 binary path environment variables provider accounts add ログイン サブスクリプション ChatGPT OpenAI Anthropic Claude Databricks Unity Gateway ワークスペース URL 詳細設定 Advanced Settings workspace",
+  providers: "モデルの表示設定 候補 非表示 モデルの API キー model visibility hidden models model API keys AI と接続 AI connections プロバイダーアカウントを追加 再ログイン Codex App Server Claude Agent SDK Pi SDK 内蔵 Bun 管理版 インストール アンインストール uninstall パス 実行ファイル 環境変数 binary path environment variables provider accounts add ログイン サブスクリプション ChatGPT OpenAI Anthropic Claude Databricks Unity Gateway ワークスペース URL 詳細設定 Advanced Settings workspace",
   generation: "生成と要約 AI 代替モデル フォールバック 推論強度 要約生成 自動要約 要約スタイル 詳細度 簡潔 標準 講演 セッション イベント時系列 指示 summary fallback model reasoning effort",
   profile: "AI チャット 自己紹介 外部テキストファイル 要約 profile",
   files: "AI チャット ファイルアクセス 作業フォルダ 追加の許可 アクセス権 読み取りのみ 読み書き セキュリティ 文書 file access working folder directory read write security permissions",
@@ -33,11 +32,11 @@ const keywords = {
 
 export type Category = SettingsPage;
 export const settingsGroups = [
-  {title:"アカウント", pages:["profile","providers","storage"]},
+  {title:"アカウント", pages:["profile","storage"]},
   {title:"このMac", pages:["general","appearance","permissions"]},
   {title:"ミーティング", pages:["recording","calendar","meetingLinks"]},
   {title:"データ", pages:["workspace","backup","search","tracing"]},
-  {title:"エージェント", pages:["models","connectors","skills","memory","runtime"]},
+  {title:"エージェント", pages:["providers","connectors","skills","memory","runtime"]},
   {title:"開発者向け", pages:["mcp","diagnostics"]},
 ] as const satisfies readonly {title:string;pages:readonly Category[]}[];
 
@@ -62,6 +61,7 @@ const selectionKey = (workspace:string) => `settings-category:${workspace}`;
 export function savedCategory(workspace:string):Category {
   try {
     const saved = localStorage.getItem(selectionKey(workspace));
+    if (saved==="models") return "providers";
     return settingsGroups.flatMap(group=>group.pages).find(page=>page===saved) ?? "general";
   } catch { return "general"; }
 }
@@ -88,6 +88,7 @@ export function matchingCategories(query: string) {
   const words = searchWords(query);
   return categories.filter(({ id, title, terms }) => {
     const text = `${title} ${settingPages[id].en} ${terms}`.toLowerCase();
-    return words.every(word => text.includes(word));
+    return words.every(word => text.includes(word)) ||
+      id==="providers" && words.every(word => "use dahlia-managed pi".includes(word));
   });
 }

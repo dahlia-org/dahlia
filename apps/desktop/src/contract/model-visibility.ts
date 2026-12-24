@@ -45,13 +45,29 @@ export function visibleModels(models:Model[], visibility:ModelVisibility) {
 }
 
 export function toggleVisibility(visibility:ModelVisibility, catalog:ModelOption[], item:ModelOption):ModelVisibility {
+  return setModelsVisible(visibility,catalog,[item],!!item.hidden);
+}
+
+export function setModelsVisible(visibility:ModelVisibility, catalog:ModelOption[], matches:ModelOption[], visible:boolean):ModelVisibility {
   const next = {...visibility};
-  const shown = catalog.filter(other=>other.provider===item.provider && !other.hidden);
-  if (isGateway(item.provider) && !item.hidden && shown.length<=1) return visibility;
-  for (const other of shown) {
-    if (next[modelID(other)]===false) delete next[modelID(other)];
+  const providers = new Set(matches.map(item=>item.provider));
+  const remaining = new Map<string,number>();
+  for (const item of catalog) {
+    if (item.hidden || !providers.has(item.provider)) continue;
+    remaining.set(item.provider,(remaining.get(item.provider) ?? 0)+1);
+    // Keep a gateway's rescued default visible when another model becomes available.
+    if (visible && next[modelID(item)]===false) delete next[modelID(item)];
   }
-  if (!!item.hidden===item.defaultVisible) delete next[modelID(item)];
-  else next[modelID(item)] = !!item.hidden;
+  for (let i=matches.length-1;i>=0;i--) {
+    const item=matches[i]!;
+    if (visible===!item.hidden) continue;
+    if (!visible && isGateway(item.provider)) {
+      const count=remaining.get(item.provider) ?? 0;
+      if (count<=1) continue;
+      remaining.set(item.provider,count-1);
+    }
+    if (visible===item.defaultVisible) delete next[modelID(item)];
+    else next[modelID(item)]=visible;
+  }
   return checkedModelVisibility(next);
 }

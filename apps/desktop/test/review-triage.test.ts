@@ -106,3 +106,59 @@ test("turning off or disconnecting invalidates outstanding triage checks and nev
   expect(verified).toEqual([host,other,other,host]);
   expect(removed).toEqual([other,other,host]);
 });
+
+test("gateway logout persists model cleanup only after success and preserves concurrent edits",async()=>{
+  using fixture=new LibraryFixture();
+  const {preferences}=fixture.store;
+  const initial=preferences.read();
+  preferences.save({...initial,provider:host,model:"chat",chatThinking:"high",summaryProvider:host,summaryModel:"summary",
+    summaryThinking:"low",summaryFallbackProvider:other,summaryFallbackModel:"backup",autoSummary:true,
+    imageProvider:other,imageModel:"vision",imageFallbackProvider:host,imageFallbackModel:"fallback",
+    dreamProvider:host,dreamModel:"memory",reviewProvider:other,reviewModel:"review"});
+  let fail=true;
+  const {gatewayLogout}=reviewTriageRequests(preferences,{
+    supportsTriage:async()=>false,
+    async gatewayLogout() {
+      if (fail) throw new Error("logout failed");
+      preferences.save({...preferences.read(),language:"English"});
+    },
+  },()=>{});
+  const before=preferences.read();
+  await expect(gatewayLogout({host})).rejects.toThrow("logout failed");
+  expect(preferences.read()).toEqual(before);
+  fail=false;
+  await gatewayLogout({host});
+  expect(fixture.reopen().preferences.read()).toEqual({...before,language:"English",provider:"",model:"",chatThinking:"",
+    summaryProvider:"",summaryModel:"",summaryThinking:"",summaryFallbackProvider:"",summaryFallbackModel:"",autoSummary:false,
+    imageFallbackProvider:"",imageFallbackModel:"",dreamProvider:"",dreamModel:"",memoryReview:false});
+});
+
+test("disconnecting the image source stops image automation but retains the independent summary plan",async()=>{
+  using fixture=new LibraryFixture();
+  const {preferences}=fixture.store;
+  preferences.save({...preferences.read(),provider:host,model:"chat",summaryProvider:other,summaryModel:"summary",
+    summaryThinking:"low",autoSummary:true,imageProvider:host,imageModel:"vision",imageFallbackProvider:other,
+    imageFallbackModel:"fallback",summaryImages:true,liveCanvas:true});
+  const {gatewayLogout}=reviewTriageRequests(preferences,{
+    supportsTriage:async()=>false,gatewayLogout:async()=>{},
+  },()=>{});
+  await gatewayLogout({host});
+  expect(fixture.reopen().preferences.read()).toMatchObject({provider:"",model:"",autoSummary:true,
+    summaryProvider:other,summaryModel:"summary",summaryThinking:"low",imageProvider:"",imageModel:"",
+    imageFallbackProvider:"",imageFallbackModel:"",summaryImages:false,liveCanvas:false});
+});
+
+for (const workflow of ["summary","dream"] as const) {
+  test(`disconnecting the explicit ${workflow} gateway pauses only that automation instead of routing to chat`,async()=>{
+    using fixture=new LibraryFixture();
+    const {preferences}=fixture.store;
+    preferences.save({...preferences.read(),provider:other,model:"chat",autoSummary:true,memoryReview:true,
+      [`${workflow}Provider`]:host,[`${workflow}Model`]:"dedicated"});
+    const {gatewayLogout}=reviewTriageRequests(preferences,{
+      supportsTriage:async()=>false,gatewayLogout:async()=>{},
+    },()=>{});
+    await gatewayLogout({host});
+    expect(fixture.reopen().preferences.read()).toMatchObject({provider:other,model:"chat",
+      [`${workflow}Provider`]:"",[`${workflow}Model`]:"",autoSummary:workflow!=="summary",memoryReview:workflow!=="dream"});
+  });
+}

@@ -122,7 +122,7 @@ test("the setting catalog is opt-in, localized, and never projects arbitrary use
   expect(entries.some(item=>["meetings.analyzeCaptures","summary.imageAnalysis","summary.imageFallbackModel"].includes(item.id))).toBe(false);
   expect(entries.find(item=>item.id==="agents.memory")).toMatchObject({current:true,changeable:false});
   expect(entries.find(item=>item.id==="agents.memoryReview")).toMatchObject({current:true,changeable:false});
-  expect(entries.find(item=>item.id==="agents.chatEffort")).toMatchObject({current:"",options:[""],changeable:false});
+  expect(entries.some(item=>["agents.chatModel","agents.chatEffort"].includes(item.id))).toBe(false);
   expect(entries.find(item=>item.id==="summary.imageModel")).toMatchObject({options:["","fixture/vision"]});
   expect(JSON.parse(await tools.execute("settings_search",{query:"ＤＡＲＫ mode"})).settings).toMatchObject([
     {label:"テーマ",id:dark.id,current:"system",location:"設定 → 外観",applies:"now"},
@@ -132,10 +132,10 @@ test("the setting catalog is opt-in, localized, and never projects arbitrary use
   await tools.execute("settings_open",{id:"general.permissions"});
   await tools.execute("settings_open",{id:"appearance.enabledLanguages"});
   await tools.execute("settings_open",{id:"agents.memoryReview"});
-  await tools.execute("settings_open",{id:"agents.chatEffort"});
+  await tools.execute("settings_open",{id:"agents.modelVisibility"});
   expect(opened).toEqual([{page:"general",focus:"general.audioRetention"},{page:"permissions",focus:"general.permissions"},
     {page:"recording",focus:"appearance.enabledLanguages"},{page:"memory",focus:"agents.memoryReview"},
-    {page:"models",focus:"agents.chatEffort"}]);
+    {page:"providers",focus:"agents.modelVisibility"}]);
   expect(entries.find(item=>item.id==="general.permissions")).not.toHaveProperty("current");
   await expect(Promise.resolve(tools.execute("settings_open",{id:"mcp"}))).rejects.toThrow();
   await finish();
@@ -617,6 +617,5 @@ test("model search caps results, filters alternatives and reports supported reas
   expect((await search(primary.id,"SAMPLE-48")).options).toEqual(["","fixture/sample-48"]);
   expect((await search(fallback.id,"other")).options).toEqual(["","other/photo"]);
   expect((await search(effort.id)).options).toEqual(["","low","high"]);
-  expect(await search("agents.chatEffort")).toMatchObject({options:["","medium"],changeable:false});
   await finish();
 });

@@ -13,7 +13,7 @@ export function configureModel(store: Store) {
 
 export function assistantService(store: Store, complete: AssistantProvider["complete"], settings?:SettingServices, calendar?:CalendarSourceFactory,workerChannel?:WorkerChannel) {
   const provider: AssistantProvider & ProviderRuntime = {
-    version: "1", installed: async () => true, install: async () => [],
+    version: "1", installed: async () => true, managed:true, activeVersion:async()=>"", managedInstalled:async()=>true, uninstall:async()=>{},
     models: async () => [{provider:"fixture",model:"mock"},{provider:"fixture",model:"vision",vision:true},
       {provider:"test",model:"special"}], credential: async () => {}, complete,
   };
@@ -36,6 +36,7 @@ export function assistantRequests(
     ...preferenceRequests({
       preferences: store.preferences, runtime: provider, chooseProfile, meetingApplications:async()=>[],
       googleStatus: async () => ({drive: false, calendar: false}), confirmShorterRetention: async () => false,
+      providerChanged:(previous,next)=>service.preferencesChanged(previous,next),
       didSave: (previous, next) => service.preferencesChanged(previous, next),
     }),
   };

@@ -747,6 +747,12 @@ media.watch = async (_settings,target,signal) => {
 };
 const saveSmokeEdit = store.edit.bind(store);
 let smokeSaveFailure = 0;
+// Keep the smoke workspace independent of any external Pi on the developer's PATH.
+let smokeManaged=false;
+smokeProvider.managedInstalled=async()=>smokeManaged;
+smokeProvider.installed=async()=>smokeManaged && smokeProvider.managed;
+smokeProvider.install=async()=>{smokeManaged=true;};
+smokeProvider.uninstall=async()=>{smokeManaged=false;};
 let summaryMeeting;
 const summaryGates={writing:Promise.withResolvers()};
 let restoreBatchFixture;
@@ -822,6 +828,7 @@ if (${audio}) {
     throw new SpeechStalled('simulated stall');
   };
   const fixtureHost='fixture.cloud.databricks.com';
+  store.preferences.save({...store.preferences.read(),dreamProvider:fixtureHost,dreamModel:'test'});
   Object.assign(smokeProvider.volumes,(${storageFixture.toString()})(fixtureHost,smokeWrite));
   const offered=['system.ai.google_calendar','system.ai.google_drive'];
   let enabledServices=[...offered];

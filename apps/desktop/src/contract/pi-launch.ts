@@ -6,8 +6,9 @@ export type PiVariable = { id: string; name: string } & (
 );
 
 export type Harness = "Codex" | "Claude" | "Pi";
-export type PiLaunchSettings = { binary?:string; revision: string; registry: string; variables: PiVariable[] };
+export type PiLaunchSettings = { binary?:string; managed?:boolean; revision: string; registry: string; variables: PiVariable[] };
 export type PiLaunchChange =
+  | { action:"managed"; managed:boolean }
   | { action:"binary"; binary:string }
   | { action: "registry"; registry: string }
   | { action: "set"; id?: string; name: string; secret: boolean; value: string }
@@ -18,6 +19,7 @@ export type PiLaunchRequests = {
   changePiLaunch: Request<{harness?:Harness; revision: string; change: PiLaunchChange}, PiLaunchSettings>;
 };
 
+export const managedPiVersion = "1.10.0";
 export const piVariableLimit = 32;
 
 export function npmRegistry(value: string) {

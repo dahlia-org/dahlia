@@ -153,6 +153,7 @@ export function ChatComposer({api,changes,target,agent,thread,field,prompt,edit,
       edit={editQuestion} command={command} send={submit} canCompact={canCompact && !fresh}/>
     <ImageAttachments draft={pictures} disabled={inputDisabled} textOnly={textOnly || organizing} destination={destination && `${destination.provider} / ${destination.model}`}/>
     <ChatReferences thread={thread} meetings={!!target.scope} disabled={disabled} api={api} items={attached} change={references=>materials.change({action:"references",references})} expanded={picking} toggle={setPicking} removeOnly={textOnly || organizing}/>
+    {learning && !defaultModel && <small>{translate("モデルを選び、同じメニューで「チャットの既定にする」を選択してください。")}</small>}
     {learning && <small>{translate("入力と現在のセッションの直近40件までを送ります。スキルは確認後に保存されます。")}</small>}
     {compacting && <small role="status">{canCompact ? translate("前の要約とその後の発言を最大40件送ります。元の履歴は残り、次の質問から要約を使います。") : translate("回答のある会話で使えます。")}</small>}
     <div className="composer-actions">
@@ -176,7 +177,7 @@ export function ChatComposer({api,changes,target,agent,thread,field,prompt,edit,
     </ComposerAdd>}
     {destination && !textOnly && !organizing && approval && (!workerLimit || servicesAllowed) &&
       <ApprovalPicker mode={approval} workerLimit={workerLimit} disabled={inputDisabled} change={changeApproval}/>}
-    {learning ? defaultModel && <small>{translate("/learn の送信先：{0}",`${defaultModel.provider} / ${defaultModel.model}`)}</small>
+    {learning && defaultModel ? <small>{translate("/learn の送信先：{0}",`${defaultModel.provider} / ${defaultModel.model}`)}</small>
       : <ChatModel api={api} changes={changes} current={defaultModel} custom={choice} disabled={disabled || running || waiting} change={choice=>materials.change({action:"model",choice})}/>}
     {stop && (inputDisabled || (!prompt.trim() && !attached.length && !hasImages)) ? <button className="primary composer-send" type="button" disabled={stopping}
         onClick={()=>{setStopping(true);void stop().finally(()=>setStopping(false));}}><Square aria-hidden fill="currentColor"/><span>{translate("中止")}</span></button>

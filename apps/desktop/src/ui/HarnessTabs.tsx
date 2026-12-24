@@ -36,7 +36,7 @@ export function useModelStars() {
   const raw=useSyncExternalStore(subscribe,snapshot);
   const ids=useMemo(()=>parse(raw),[raw]);
   const [failed,fail]=useState(false);
-  function star(item:Model) {
+  function star(item:Model,disabled=false) {
     const id=modelID(item);
     const checked=ids.has(id);
     function toggle() {
@@ -49,7 +49,7 @@ export function useModelStars() {
         fail(false);
       } catch { fail(true); }
     }
-    return <button type="button" className="quiet model-star" aria-pressed={checked} onClick={toggle}
+    return <button type="button" className="quiet model-star" disabled={disabled} aria-pressed={checked} onClick={toggle}
       aria-label={translate(checked ? "お気に入りから外す" : "お気に入りに追加")+" · "+modelName(item)}>
       <Star aria-hidden fill={checked ? "currentColor" : "none"}/>
     </button>;
