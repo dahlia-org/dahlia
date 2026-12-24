@@ -39,7 +39,7 @@ test("another meeting opens the active meeting instead of starting or stopping",
   const open=mock((_meeting:string)=>{});
   for (const phase of ["starting","recording","stopping"] as const) {
     const button=StartRecording({...props,meeting:"other-meeting",job:{...job,phase},disabled:true,open})!;
-    expect(renderToStaticMarkup(button)).toContain("別のミーティングで録音中");
+    expect(renderToStaticMarkup(button)).toContain(phase === "recording" ? "別のミーティングで録音中" : "録音先のミーティングを開く");
     expect(button.props.disabled).toBeUndefined();
     button.props.onClick();
   }
@@ -57,4 +57,9 @@ test("recording actions use English labels when selected",()=>{
   expect(renderToStaticMarkup(StartRecording(props))).toContain("Start recording");
   expect(renderToStaticMarkup(StartRecording({...props,job}))).toContain("Stop recording");
   expect(renderToStaticMarkup(StartRecording({...props,job,meeting:"other-meeting"}))).toContain("Recording in another meeting");
+  for (const phase of ["starting","stopping"] as const) {
+    const markup=renderToStaticMarkup(StartRecording({...props,job:{...job,phase},meeting:"other-meeting"}));
+    expect(markup).toContain("Go to recording meeting");
+    expect(markup).not.toContain("Recording in another meeting");
+  }
 });

@@ -9,7 +9,7 @@ export function StartRecording({meeting,job,disabled,start,stop,open}:Props) {
   if (job?.phase === "transcribing") return null;
   if (job && job.meeting !== meeting) {
     return <button className="record-elsewhere electrobun-webkit-app-region-no-drag" onClick={()=>open(job.meeting)}>
-      <AudioLines/>{translate("別のミーティングで録音中")}</button>;
+      <AudioLines/>{translate(job.phase === "recording" ? "別のミーティングで録音中" : "録音先のミーティングを開く")}</button>;
   }
   if (job) {
     return <button className="record stop electrobun-webkit-app-region-no-drag" disabled={job.phase !== "recording"}

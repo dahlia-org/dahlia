@@ -95,6 +95,7 @@ export const workspace = {
   "サイドバーの幅": "Sidebar width",
   "録音を開始": "Start recording",
   "別のミーティングで録音中": "Recording in another meeting",
+  "録音先のミーティングを開く": "Go to recording meeting",
   "メモから始める": "Start with notes",
   "ミーティングを始める": "Start a meeting",
   "会話を録音して文字に残すか、先にメモを準備できます。": "Record and transcribe a conversation, or prepare your notes first.",
