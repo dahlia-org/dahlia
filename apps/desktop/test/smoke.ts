@@ -827,6 +827,7 @@ if (${audio}) {
     throw new SpeechStalled('simulated stall');
   };
   const fixtureHost='fixture.cloud.databricks.com';
+  store.preferences.save({...store.preferences.read(),dreamProvider:fixtureHost,dreamModel:'test'});
   Object.assign(smokeProvider.volumes,(${storageFixture.toString()})(fixtureHost,smokeWrite));
   const offered=['system.ai.google_calendar','system.ai.google_drive'];
   let enabledServices=[...offered];

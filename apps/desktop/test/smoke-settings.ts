@@ -279,6 +279,8 @@ export async function exerciseSettings(
     (await find(add)).click();
     const second=`${accounts} .gateway-account[data-host="second.cloud.databricks.com"]`;
     await find(`${second} button:enabled`,'再ログイン');
+    await find(`${accounts} [data-host="fixture.cloud.databricks.com"] #dream-disconnect`,"会話履歴は残ります");
+    if (document.querySelector(`${second} #dream-disconnect`)) throw new Error("Unrelated gateway shows Dreaming warning");
     (await find(`${second} button:enabled`,'接続を解除')).click();
     await waitFor(()=>!document.querySelector(second));
     await find(`${accounts} .gateway-account`,'fixture.cloud.databricks.com');

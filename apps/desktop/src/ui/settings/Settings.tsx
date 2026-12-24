@@ -1,3 +1,4 @@
+import { allowsMemoryReview } from "../../contract/ai-preferences";
 import { disconnectModels } from "../../contract/model-preferences";
 import type { Harness } from "../../contract/pi-launch";
 import { harnessName } from "../../contract/provider";
@@ -177,7 +178,7 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
   const microphoneTest = settings && <MicrophoneTest key={settings.locale} api={api} settings={settings} blocked={audioBusy}/>;
   const resolve = draft?.conflicts.length ? (keepEdits:boolean)=>setDraft(current=>current && resolvePreferences(current,keepEdits)) : undefined;
   const dirty = !!draft && JSON.stringify(draft.base) !== JSON.stringify(draft.value);
-  const gateway = useGatewaySettings({api,installed,accounts,setAccounts,disabled:!!pending,lock:setProviderConnecting,reload,disconnected});
+  const gateway = useGatewaySettings({api,installed,dreamHost:draft && allowsMemoryReview(draft.base) ? draft.base.dreamProvider : undefined,accounts,setAccounts,disabled:!!pending,lock:setProviderConnecting,reload,disconnected});
   const focus=destination.focus;
   const harness=selected ?? (focus==="providers.claude" ? "Claude" : focus==="providers.codex" ? "Codex" :
     focus?.startsWith("providers.") ? "Pi" : draft?.base.enableCodex ? "Codex" : draft?.base.enableClaude ? "Claude" : installed ? "Pi" : "Codex");

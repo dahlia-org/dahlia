@@ -454,6 +454,7 @@ export const settings = {
   "ブラウザでログイン": "Sign in with browser",
   "サービスを保存中…": "Saving services…",
   "件有効": "enabled",
+  "接続を解除すると Dreaming が停止し、整理待ちの対話は再開後も自動整理されません。会話履歴は残ります。": "Disconnecting stops Dreaming. Pending conversations will be skipped even after you turn it back on. Your chat history is kept.",
   "接続を解除中…": "Disconnecting…",
   "接続を解除": "Disconnect",
   "接続済み": "Connected",
