@@ -44,7 +44,7 @@ export function App({api, changes, workspace}: Props) {
   const errors = useWindowErrors();
   const [shooting, setShooting] = useState(false);
   const navigation = useWorkspaceNavigation(api, changes, workspace, errors.report);
-  const {settings,showSettings,showSetup,editAgent,handled} = useSettingRoute(changes,navigation);
+  const {settings,showSettings,showSetup,showAgentSettings,editAgent,handled} = useSettingRoute(changes,navigation);
   useAgentLink(api,changes,navigation,!!settings,errors.report);
   const setup = useSetupProgress(workspace);
   const {state, page, place, sidebar, navigate, visit, projects, openRecording, saveError, flush} = navigation;
@@ -128,7 +128,7 @@ export function App({api, changes, workspace}: Props) {
 
   return <AgendaProvider api={api} changes={changes} active={!!state?.calendarEnabled && !settings}
     plan={state?.joinPlan} blocked={!!(state?.job || state?.playback)}>
-    <AgentDirectory api={api} changes={changes} mode={!state ? "hidden" : place.page==="ai" ? "full" : sidebar && (navigation.sidebarTab==="chat" || navigation.sidebarTab==="home") ? "sidebar" : "hidden"}
+    <AgentDirectory showAgentSettings={showAgentSettings} api={api} changes={changes} mode={!state ? "hidden" : place.page==="ai" ? "full" : sidebar && (navigation.sidebarTab==="chat" || navigation.sidebarTab==="home") ? "sidebar" : "hidden"}
       created={agent=>visit({page:"ai",agent})} removed={navigation.agentRemoved}>
     <NewChatCommands changes={changes} personal={state && !navigation.detail.switching ? thread=>visit({page:"ai",thread}) : undefined}>
     <div className="shell">

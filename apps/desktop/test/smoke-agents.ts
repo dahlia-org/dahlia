@@ -33,9 +33,9 @@ export async function exerciseAgents(
     element.click();
   }
   async function editAgent() {
-    const name=(await find('.agent-crumb span:not(.agent-avatar)')).innerText;
-    await click(`.agent-sidebar-row [aria-label="${name} の操作"]`);
-    await click('.agent-row-menu:popover-open button','Agent の設定');
+    document.querySelector<HTMLButtonElement>('.dock-toggle[aria-expanded=false]')?.click();
+    await click('#agent-panel-schedules');
+    await click('.agent-task-toolbar .automation-status');
     await find(`${dialog} .editor-fields`);
   }
   async function holdIntroduction() {
@@ -193,6 +193,7 @@ export async function exerciseAgents(
     await click(`${history} .related-toggle[aria-expanded=true]`);
     await find('.approval-trigger[data-approval=autoReview]');
   }
+  await click("#agent-panel-tasks");
   await agentDock(find,type,waitFor,focused);
   await agentSidebar(find,type,waitFor,focused,'ready');
   await memory(find,waitFor);

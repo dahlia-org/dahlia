@@ -14,7 +14,11 @@ export function requestSetting(changes:EventTarget,destination:SettingsDestinati
 
 export function useSettingRoute(changes:EventTarget, navigation:WorkspaceNavigation) {
   const [settings,select] = useState<Selection>();
-  const [editAgent,edit] = useState<AgentDestination>();
+  const [editAgent,edit] = useState<AgentDestination | {agent:string}>();
+  const {place,dock}=navigation;
+  useEffect(()=>{
+    if (editAgent && (place.page!=="ai" || place.agent!==editAgent.agent)) edit(undefined);
+  },[place,editAgent]);
   const routing = useRef(false);
   const reveal = useEffectEvent(async (destination:SettingsDestination)=>{
     if (routing.current || document.body.inert || !navigation.state) return false;
@@ -40,6 +44,10 @@ export function useSettingRoute(changes:EventTarget, navigation:WorkspaceNavigat
     changes.addEventListener("revealSetting",handle);
     return ()=>changes.removeEventListener("revealSetting",handle);
   },[changes]);
-  return {settings,showSettings:(page?:SettingsPage)=>select(page && {page}),showSetup:()=>select({page:"recording",guide:true}),
+  async function showAgentSettings(agent:string) {
+    const current=place.page==="ai" && place.agent===agent && dock?.kind==="agent";
+    if (current || await navigation.visit({page:"ai",agent},false,undefined,true)) edit({agent});
+  }
+  return {settings,showAgentSettings,showSettings:(page?:SettingsPage)=>select(page && {page}),showSetup:()=>select({page:"recording",guide:true}),
     editAgent,handled:()=>edit(undefined)};
 }
