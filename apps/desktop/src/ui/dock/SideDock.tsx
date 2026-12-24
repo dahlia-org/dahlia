@@ -20,11 +20,11 @@ export function SideDock({dock:{kind,available},label,children}:{dock:WorkspaceD
   const {overlay,width,maximum}=dockLayout(available,preferred);
   const panel=useRef<HTMLElement>(null);
   useLayoutEffect(()=>{
-    if (kind!=="agent" || overlay) return;
+    if (overlay) return;
     const main=panel.current?.closest("main");
-    main?.style.setProperty("--agent-panel-width",width+"px");
-    return ()=>{main?.style.removeProperty("--agent-panel-width");};
-  },[kind,overlay,width]);
+    main?.style.setProperty("--side-dock-width",width+"px");
+    return ()=>{main?.style.removeProperty("--side-dock-width");};
+  },[overlay,width]);
   return <section ref={panel} id={`${kind}-dock`} className={`side-dock ${kind}-dock`} role="complementary" aria-label={label}
     style={{width}} data-overlay={overlay || undefined}>
     {!overlay && <DockDivider kind={kind} width={width} maximum={maximum} resize={resize}/>}
