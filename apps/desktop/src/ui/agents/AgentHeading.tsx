@@ -1,7 +1,6 @@
 import { useContext, useState } from "react";
 import { FolderOpen, History, Settings2, SquareArrowOutUpRight } from "lucide-react";
 import type { Client } from "../../contract/api";
-import type { Agent } from "../../contract/assistant";
 import { ThreadPicker } from "../chat/ThreadPicker";
 import type { ThreadShelf } from "../chat/thread-shelf";
 import { ChatPlacement } from "../chat/window-placement";
@@ -11,16 +10,18 @@ import { useAgentDirectory } from "./AgentDirectory";
 import { AgentLinkButton } from "./AgentLinkButton";
 import { AgentSwitcher } from "./AgentSwitcher";
 
-type Props={api:Client;current?:Agent;place:AgentPlace;visit:(place:AgentPlace)=>void;shelf?:ThreadShelf;settings:()=>void};
+// Rendered in the window's top bar so it lines up with the sidebar controls.
+type Props={api:Client;place:AgentPlace;visit:(place:AgentPlace)=>void;shelf?:ThreadShelf;settings:()=>void;overlay?:boolean};
 
-export function AgentHeading({api,current,place,visit,shelf,settings}:Props) {
+export function AgentHeading({api,place,visit,shelf,settings,overlay}:Props) {
   const {agents,counts}=useAgentDirectory();
+  const current=agents?.find(agent=>agent.id===place.agent);
   const [history,browse]=useState(false);
   const placement=useContext(ChatPlacement);
   const chat=current && shelf?.target.scope==="agent" && shelf.target.id===current.id &&
     (!place.section || place.section==="chat") ? shelf : undefined;
   const location=chat && "thread" in place && place.thread!==undefined && {...chat.target,thread:place.thread,position:place.position};
-  return <><nav className="agent-heading" aria-label={translate("Agent のページ")}>
+  return <nav className="agent-heading electrobun-webkit-app-region-no-drag" inert={!!current && overlay} aria-label={translate("Agent のページ")}>
     <AgentSwitcher agents={agents ?? []} current={current} counts={counts} visit={visit} allInbox={!current && place.section==="inbox"}>
       {close=>current && <>
         <hr/>
@@ -34,7 +35,6 @@ export function AgentHeading({api,current,place,visit,shelf,settings}:Props) {
     {current && <button className="agent-settings" aria-label={translate("Agent の設定")} onClick={settings}>
       <Settings2 aria-hidden/>
     </button>}
-  </nav>
     {history && chat && <ThreadPicker api={api} {...chat} close={()=>browse(false)}/>}
-  </>;
+  </nav>;
 }

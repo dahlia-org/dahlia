@@ -20,6 +20,9 @@ export async function exerciseAgentDock(
   const split=await find('.workspace-split');
   async function checkPanelHeader() {
     const panel=await find('.agent-dock');
+    if ((await find('.workspace-bar')).getBoundingClientRect().right>panel.getBoundingClientRect().left+1) {
+      throw new Error('Agent panel covers workspace toolbar');
+    }
     const toggle=(await find('.dock-toggle[aria-expanded=true]')).getBoundingClientRect();
     const center=toggle.top+toggle.height/2;
     const tabs=panel.querySelectorAll<HTMLElement>('.agent-panel-tabs [role=tab]');

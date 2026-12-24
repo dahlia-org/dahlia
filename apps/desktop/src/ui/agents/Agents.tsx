@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, type RefObject } from "react";
 import type { Client } from "../../contract/api";
 import type { AgentDestination } from "../../contract/setting-navigation";
 import type { ThreadShelf } from "../chat/thread-shelf";
@@ -8,7 +8,6 @@ import { translate } from "../language";
 import type { AgentPlace } from "../navigation";
 import { useAgentDirectory } from "./AgentDirectory";
 import { AgentDock } from "./AgentDock";
-import { AgentHeading } from "./AgentHeading";
 import { AgentViews } from "./AgentViews";
 import { AgentViewEditor } from "./AgentViewEditor";
 import { useAgentViews } from "./useAgentViews";
@@ -17,13 +16,12 @@ type Props = {
   shelf?:ThreadShelf; api: Client; changes: EventTarget; workspace: string; configureChat?: () => void;
   place: AgentPlace; visit: (place: AgentPlace) => void;
   editAgent?:AgentDestination | {agent:string}; handled:()=>void; dock?:WorkspaceDock;
-  resolveThread: (thread: string) => void;
+  resolveThread: (thread: string) => void; settings:RefObject<(()=>void) | null>;
 };
 
-export function Agents({api,shelf, changes, workspace, configureChat, place, visit, resolveThread,editAgent,handled,dock}: Props) {
+export function Agents({api,shelf, changes, workspace, configureChat, place, visit, resolveThread,editAgent,handled,dock,settings}: Props) {
   const {agents, error, retry, edit:setEditor} = useAgentDirectory();
   const current = agents?.find(agent => agent.id === place.agent);
-  const settings=useRef<()=>void>(null);
   useEffect(()=>{
     if (!editAgent || !agents) return;
     if (current?.id===editAgent.agent) {
@@ -40,7 +38,6 @@ export function Agents({api,shelf, changes, workspace, configureChat, place, vis
   const obscured=panelOpen && dock.overlay;
   return <><div className="panel agents" inert={obscured}>
     {error && <div className="actions" role="alert">{error}<button onClick={retry}>{translate("再試行")}</button></div>}
-    <AgentHeading key={`heading:${place.agent ?? "personal"}`} current={current} place={place} visit={visit} api={api} shelf={shelf} settings={()=>settings.current?.()}/>
     {views.failure && <div className="actions" role="alert">{views.failure}<button onClick={views.dismiss}>{translate("閉じる")}</button></div>}
     {views.editing && <AgentViewEditor initial={views.editing.initial} save={views.save} close={views.close}/>}
     {missing ? <p className="empty">{agents ? translate("Agent が見つかりません。") : translate("読み込み中…")}</p>

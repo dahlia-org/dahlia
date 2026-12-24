@@ -13,6 +13,7 @@ import { NewChatCommands } from "./chat/NewChatCommands";
 import { DockToggle } from "./dock/SideDock";
 import { ReviewShortcuts } from "./chat/ReviewShortcuts";
 import type { MainDestination } from "../contract/chat-window";
+import { AgentHeading } from "./agents/AgentHeading";
 import { Agents } from "./agents/Agents";
 import { AgentDirectory } from "./agents/AgentDirectory";
 import { useAgentLink } from "./agents/useAgentLink";
@@ -40,6 +41,7 @@ export function App({api, changes, workspace}: Props) {
   useDisplayLanguage();
   const [notice, setNotice] = useState("");
   const [shelf,publish]=useState<ThreadShelf>();
+  const agentSettings=useRef<()=>void>(null);
   const searchSession = useRef<SearchLocation>({filter: {}});
   const errors = useWindowErrors();
   const [shooting, setShooting] = useState(false);
@@ -113,7 +115,7 @@ export function App({api, changes, workspace}: Props) {
         guide={setup.completed ? undefined : showSetup} resume={!!setup.resume}/>;
       case "projects": return <Projects key={place.id} place={place} change={navigation.changeProjectView} {...links}
         create={project => visit({page: "meeting", project})}/>;
-      case "ai": return <Agents shelf={shelf} workspace={state.workspace} api={api} changes={changes} place={place} visit={visit}
+      case "ai": return <Agents settings={agentSettings} shelf={shelf} workspace={state.workspace} api={api} changes={changes} place={place} visit={visit}
         editAgent={editAgent} handled={handled} dock={navigation.dock}
         resolveThread={navigation.resolveThread}
         configureChat={state.generation.chatConfigured ? undefined : openAISettings}/>;
@@ -141,19 +143,20 @@ export function App({api, changes, workspace}: Props) {
       selectedImage={place.page === "meeting" && place.tab === "images" ? place.shot : undefined}
       selectedChat={"thread" in place ? place.thread : undefined} openChat={hit=>visit(chatPlace(hit))}
       select={(id, tab, query, shot) => visit({page: "meeting", id, tab, query, shot})} create={() => navigate()}/>
-    <main>
+    <ChatPlacement.Provider value={navigation.placement}><main>
       <div className="toolbar workspace-bar electrobun-webkit-app-region-drag">
+        {state && place.page==="ai" && <AgentHeading key={`heading:${place.agent ?? "personal"}`} api={api} place={place} visit={visit} shelf={shelf} settings={()=>agentSettings.current?.()}
+          overlay={navigation.dock?.kind==="agent" && navigation.dock.open && navigation.dock.overlay}/>}
         {state && <SummaryActivity api={api} act={act} state={state} open={id=>visit({page:"meeting",id,tab:"summary"})}/>}
         <ReviewShortcuts api={api} changes={changes} visit={chat=>visit(chatPlace(chat))} report={errors.report}/>
         <UpdateButton api={api} changes={changes} report={errors.report}/>
         {!sidebar && <SettingsButton open={openSettings}/>}
-        {navigation.dock && <DockToggle dock={navigation.dock}/>}
       </div>
+      {navigation.dock && <DockToggle dock={navigation.dock}/>}
       {settings && <Settings workspace={workspace} api={api} changes={changes} initial={settings} setup={setup} audioBusy={!!state?.job} close={() => showSettings(undefined)}/>}
       {state && <TranscriptionNotice api={api} state={state} act={act} openRecording={openRecording}/>}
       {state && <ActiveJobs api={api} act={act} state={state} viewing={viewing} navigate={navigate}/>}
       <ServiceConnections.Provider value={{changes, manage:()=>requestSetting(changes,gatewayDestination)}}>
-        <ChatPlacement.Provider value={navigation.placement}>
           <ShelfPublisher.Provider value={publish}>
             <div className="workspace-split" ref={navigation.split}>
               <div className="workspace-page">{content()}</div>
@@ -162,12 +165,11 @@ export function App({api, changes, workspace}: Props) {
                 expand={(thread,position)=>visit({page:"ai",thread,position})}/>}
             </div>
           </ShelfPublisher.Provider>
-        </ChatPlacement.Provider>
       </ServiceConnections.Provider>
       <WindowErrors local={errors} meeting={viewing ? page?.id : undefined} errors={state?.errors} checkAccess={checkAccess}
         dismiss={(id, errorId) => act(api.dismissMeetingError({id, errorId}), id)}/>
       {saveError && <div className="error-banner" role="alert"><span>{saveError}</span><button onClick={() => void flush()}>{translate("再試行")}</button></div>}
-    </main>
+    </main></ChatPlacement.Provider>
     {notice && <div className="toast" role="status">{notice}</div>}
   </div></NewChatCommands></AgentDirectory></AgendaProvider>;
 }

@@ -156,7 +156,21 @@ export async function exerciseAgents(
   }
   await click(`${dialog} .primary:enabled`, 'Agent を保存');
   await close();
-  await find('.agent-crumb', '記録係');
+  const heading=await find('.workspace-bar .agent-heading', '記録係');
+  for (const control of heading.querySelectorAll('button')) {
+    if (!control.closest('.electrobun-webkit-app-region-no-drag')) throw new Error('Agent heading control starts native window drag');
+  }
+  await click('.agent-crumb');
+  const headingMenu=await find('.agent-list:popover-open');
+  for (const control of headingMenu.querySelectorAll('button')) {
+    if (!control.closest('.electrobun-webkit-app-region-no-drag')) throw new Error('Agent menu control starts native window drag');
+  }
+  await click('.agent-list:popover-open button','会話履歴');
+  const headingHistory=await find('.thread-picker');
+  for (const control of [headingHistory,...headingHistory.querySelectorAll('input,button')]) {
+    if (!control.closest('.electrobun-webkit-app-region-no-drag')) throw new Error('Agent history control starts native window drag');
+  }
+  await click('.thread-picker button[aria-label="閉じる"]');
   if (withModel) {
     await find('.chat article[data-role=assistant]','まずは宿題を整理しましょう');
     await find('.agent-sidebar-row [aria-current=true]','記録係');

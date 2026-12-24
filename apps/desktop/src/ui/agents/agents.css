@@ -1,7 +1,7 @@
 .agents { overflow:auto; padding-bottom:12px }
 .agents h2 { font-size:1.28rem; font-weight:650; letter-spacing:-.025em }
 .agent-heading,.agent-task-toolbar,.agent-task-meta,.agent-filters { display:flex; align-items:center; gap:6px }
-.agent-heading { margin:12px -6px 4px; padding-bottom:10px; flex:none; border-bottom:1px solid var(--line); white-space:nowrap }
+.agent-heading { flex:1; min-width:0; margin-inline-start:-6px; color:var(--color-foreground); font-size:var(--control) }
 .agent-switcher { min-width:0 }
 .agent-switcher > button { max-width:100%; padding:5px 6px; gap:4px; letter-spacing:-.025em; font-size:1.14rem; font-weight:550 }
 .agent-switcher > .agent-crumb { font-size:1.32rem; font-weight:650 }

@@ -13,8 +13,18 @@ export async function exerciseChatDock(
   const chatTab=await find('#sidebar-chat[aria-selected=true]');
   await find('aside .thread-directory [data-draft]','個人の下書き');
   await click('.dock-toggle[aria-expanded=false]');
-  await find('.dock-thread-title','個人チャット');
+  await find('.chat-dock .dock-thread-title');
   await waitFor(restored);
+  const toggle=await find('.dock-toggle[aria-expanded=true]');
+  const icon=toggle.querySelector('svg')!;
+  const iconBounds=icon.getBoundingClientRect();
+  const panelBounds=(await find('.chat-dock')).getBoundingClientRect();
+  const toolbarBounds=(await find('.workspace-bar')).getBoundingClientRect();
+  if (!iconBounds.width || !iconBounds.height || getComputedStyle(icon).visibility!=='visible' ||
+      !toggle.contains(document.elementFromPoint(iconBounds.left+iconBounds.width/2,iconBounds.top+iconBounds.height/2)) ||
+      Math.abs(panelBounds.top-toolbarBounds.top)>1) {
+    throw new Error('Chat panel close icon is covered or its border does not reach the toolbar');
+  }
   const divider=await find('.chat-dock .dock-divider');
   const initial=Number(divider.ariaValueNow);
   const resize=(key:string)=>divider.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
@@ -52,8 +62,10 @@ export async function exerciseChatDock(
   await waitFor(()=>document.querySelector<HTMLTextAreaElement>(question)?.value==='パネルの下書き');
   await type(question,'');
   await waitFor(()=>document.querySelectorAll(drafts).length===1);
-  await click('.chat-dock .history-trigger:enabled');
-  await click('.thread-picker [data-draft]','個人の下書き');
+  if (document.querySelector('.chat-dock :is(.history-trigger,.move-chat,[aria-label="対応済みにする"])')) {
+    throw new Error('Panel header kept main chat controls');
+  }
+  await click(`${drafts}[aria-current=false]:enabled`,'個人の下書き');
   await waitFor(restored);
   await find(`${drafts}[aria-current=true]`,'個人の下書き');
   if (!meeting.isConnected || !forward.matches(':enabled') || !chatTab.matches('[aria-selected=true]') ||
@@ -73,6 +85,35 @@ export async function exerciseChatDock(
   if (document.querySelector('.chat-dock,.dock-toggle')) throw new Error('Panel over meeting chat');
   await tab('要約');
   await waitFor(restored);
+  const shell=await find('.shell');
+  const shellWidth=shell.style.width;
+  await click('.window-navigation [aria-label="サイドバーを閉じる"]');
+  await waitFor(()=>!document.querySelector('aside'));
+  shell.style.width='700px';
+  await find('.chat-dock[data-overlay]');
+  await waitFor(()=>shell.clientWidth===700);
+  const settings=await find('.workspace-bar [aria-label="設定"]');
+  const settingsBounds=settings.getBoundingClientRect();
+  const overlayBounds=(await find('.chat-dock')).getBoundingClientRect();
+  if (document.querySelector('.workspace-page')!.clientWidth!==700 || settingsBounds.right>overlayBounds.left || !settings.contains(document.elementFromPoint(
+    settingsBounds.left+settingsBounds.width/2,settingsBounds.top+settingsBounds.height/2))) {
+    throw new Error('Chat overlay covers workspace Settings');
+  }
+  settings.focus();
+  if (document.activeElement!==settings) throw new Error('Workspace Settings cannot receive focus');
+  settings.click();
+  await find('.settings-dialog[open]');
+  await click('.settings-dialog button','閉じる');
+  await waitFor(()=>!document.querySelector('.settings-dialog[open]'));
+  const close=await find('.dock-toggle[aria-expanded=true]');
+  const closeBounds=close.getBoundingClientRect();
+  if (!close.contains(document.elementFromPoint(closeBounds.left+closeBounds.width/2,closeBounds.top+closeBounds.height/2))) {
+    throw new Error('Chat overlay close toggle is covered');
+  }
   await click('.dock-toggle[aria-expanded=true]');
   await waitFor(()=>!document.querySelector('.chat-dock'));
+  await waitFor(()=>!document.querySelector('main')!.style.getPropertyValue('--side-dock-width'));
+  shell.style.width=shellWidth;
+  await click('.window-navigation [aria-label="サイドバーを開く"]');
+  await find('aside');
 }

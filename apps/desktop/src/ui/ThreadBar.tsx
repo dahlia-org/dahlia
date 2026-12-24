@@ -47,20 +47,23 @@ export function ThreadBar({api,target,threads,agentThread,selected,disabled,runn
   </form>;
   return <><div className="thread-bar">
     {windowLabel && <bdi className="chat-owner">{windowLabel}</bdi>}
-    {(!agent || standalone) && <button className="quiet history-trigger" aria-label={translate("会話履歴")} aria-description={unread ? translate("未読") : undefined} aria-haspopup="dialog" aria-expanded={browsing} disabled={active || !hasHistory} onClick={()=>browse(true)}>
+    {expand && (selected && !selected.archived
+      ? <button className="quiet dock-thread-title" disabled={active || running} aria-description={translate("会話名を変更")} onClick={() => setTitle(selected.title)}><bdi>{selected.title || translate("新しい会話")}</bdi></button>
+      : <span className="dock-thread-title"><bdi>{selected?.title || translate("新しい会話")}</bdi></span>)}
+    {!expand && (!agent || standalone) && <button className="quiet history-trigger" aria-label={translate("会話履歴")} aria-description={unread ? translate("未読") : undefined} aria-haspopup="dialog" aria-expanded={browsing} disabled={active || !hasHistory} onClick={()=>browse(true)}>
       {selected?.settled && !selected.archived ? <CheckCheck aria-label={translate("対応済み")}/> : <History/>}
-      {expand ? <span className="dock-thread-title"><small>{translate("個人チャット")}</small><bdi>{selected?.title || translate("新しい会話")}</bdi></span>
-        : <bdi>{selected?.title || translate("新しい会話")}</bdi>}
+      <bdi>{selected?.title || translate("新しい会話")}</bdi>
       {unread && <i className="reply-dot" aria-hidden/>}{hasHistory && <ChevronDown/>}
     </button>}
     {selected && !direct && <>
-      <button className="quiet" disabled={active || running} aria-label={translate("会話名を変更")} onClick={() => setTitle(selected.title)}><Pencil/></button>
-      {(!selected.worker || selected.archived) && <button className="quiet" disabled={active || !!selected.activity || selected.archived && running}
+      {!expand && <button className="quiet" disabled={active || running} aria-label={translate("会話名を変更")} onClick={() => setTitle(selected.title)}><Pencil/></button>}
+      {/* The side panel header keeps only archive restore; settling stays in the sidebar list. */}
+      {(!selected.worker || selected.archived) && (!expand || selected.archived) && <button className="quiet" disabled={active || !!selected.activity || selected.archived && running}
         aria-label={action} onClick={save}>{selected.archived ? <ArchiveRestore/> : selected.settled ? <CornerUpLeft/> : <CheckCheck/>}</button>}
     </>}
     {!agent && <button className="quiet" disabled={active || !drafts.canCreate} aria-label={translate("新しい会話")} aria-description={translate("新しい会話 (⇧⌘N)")} onClick={start}><SquarePen/></button>}
     {expand && <button className="quiet expand-chat" type="button" disabled={active} aria-label={translate("チャットをメインに表示")} onClick={expand}><Maximize2/></button>}
-    {moveWindow && (!agent || standalone) && <button className="quiet move-chat" type="button" disabled={active && !standalone} aria-label={destination} onClick={moveWindow}>
+    {moveWindow && !expand && (!agent || standalone) && <button className="quiet move-chat" type="button" disabled={active && !standalone} aria-label={destination} onClick={moveWindow}>
       {standalone ? <PanelLeftOpen/> : <SquareArrowOutUpRight/>}</button>}
   </div>
     {browsing && !disabled && <ThreadPicker api={api} target={target} threads={threads} agentThread={agentThread} selected={selected} drafts={drafts} open={open} close={()=>browse(false)}/>}

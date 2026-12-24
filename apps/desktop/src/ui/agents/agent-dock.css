@@ -1,9 +1,3 @@
-main:has(.agent-dock) { position:relative }
-main:has(.agent-dock) > :is(.workspace-bar,.active-job,.window-errors,.error-banner) { margin-right:var(--agent-panel-width,0px) }
-main:has(.agent-dock) .dock-toggle { position:absolute; right:12px; top:calc((var(--workspace-bar-height) - 28px)/2); z-index:3 }
-.workspace-split:has(.agent-dock) { position:static }
-.workspace-page:has(> .agent-dock) { margin-right:var(--agent-panel-width,0px) }
-.side-dock.agent-dock { position:absolute; inset:0 0 0 auto; display:flex; flex-direction:column; min-width:0 }
 button.agent-panel-backdrop,button.agent-panel-backdrop:hover { position:absolute; inset:0; z-index:1; background:#10101e33; border:0; border-radius:0 }
 .agent-panel-tabs { display:flex; flex:none; align-items:center; height:var(--workspace-bar-height); padding:0 52px 0 12px; gap:4px; box-shadow:inset 0 -1px var(--line) }
 .agent-panel-tabs button { flex:none; height:30px; min-width:30px; color:var(--sub); gap:5px; padding:0 7px; border-radius:7px; font-size:var(--control); white-space:nowrap }

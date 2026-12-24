@@ -73,7 +73,7 @@ aside { background:var(--color-muted); border-right:1px solid var(--line); width
 /* Center the workspace controls on the native unified toolbar. */
 .shell > aside > .toolbar, .shell > main > .toolbar { height:var(--workspace-bar-height) }
 .window-navigation { position:absolute; top:12px; left:90px; height:28px; z-index:3; display:flex; gap:4px }
-.window-navigation button, .workspace-bar > .dock-toggle { width:28px; height:28px; padding:0 }
+.window-navigation button, main > .dock-toggle { width:28px; height:28px; padding:0 }
 .window-navigation + main > .toolbar { margin-left:220px }
 .toolbar b { font-weight:500; color:var(--color-foreground) }
 .agent-views,.agent-document,.agent-window { display:flex; flex:1; flex-direction:column; min-width:0; min-height:280px; gap:10px }
