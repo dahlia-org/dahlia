@@ -13,7 +13,7 @@ export function newAgentDraft(template?:Template):AgentDraft {
   return {
     agent:{id:"",revision:0,name:template?.name ?? "",...appearance,language:automaticLanguage,
       soul:template ? translate(template.soul) : "",skills:[...template?.skills ?? []],
-      memory:emptyMemory,remember:false,dreaming:false,paused:true},
+      memory:emptyMemory,dreaming:false,paused:true},
     schedules:template?.schedules.map(item=>({...item,prompt:translate(item.prompt)})) ?? [],
   };
 }

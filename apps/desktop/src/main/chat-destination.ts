@@ -11,7 +11,7 @@ export function pinChatDestination(store: Pick<Store,"assistant"|"preferences"|"
     const {provider,model,thinking}=choice ?? defaults(store.preferences.read());
     const agent=target.scope==="agent" ? store.assistant.agent(target.id) : undefined;
     return {provider,model,thinking,accountRevision:runtime.accountRevision,
-      agentRevision:agent?.revision,memoryRevision:agent?.remember ? store.preferences.memoryRevision() : undefined};
+      agentRevision:agent?.revision,memoryRevision:agent ? store.preferences.memoryRevision() : undefined};
   }
   const destination=expected ?? current();
   function validate() {

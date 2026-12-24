@@ -53,7 +53,7 @@ export class Store {
   readonly imageJobs: ImageJobs;
   readonly imageAnalysis: ImageAnalysis;
 
-  constructor(private root: string,connectionId?:string) {
+  constructor(private root: string,connectionId?:string,userHome=root) {
     mkdirSync(root, { recursive: true, mode: 0o700 });
     this.db = new Database(join(root, databaseName));
     try {
@@ -74,7 +74,7 @@ export class Store {
       this.summaryExports = new SummaryExports(this.db, this.workspace);
       this.preferences = new PreferenceStore(this.db, this.workspace);
       this.plugins = new ChatPlugins(this.db);
-      this.assistant = new AssistantStore(this.db, this.workspace,root,()=>this.preferences.activeReviewRevision());
+      this.assistant = new AssistantStore(this.db, this.workspace,root,()=>this.preferences.activeReviewRevision(),userHome);
       const settings=this.preferences.read();
       if (settings.analyzeCaptures || settings.summaryImages) {
         this.preferences.save({...settings,analyzeCaptures:false,summaryImages:false});

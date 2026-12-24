@@ -1,5 +1,5 @@
 import type { Agent, AssistantRequests, ChatTarget } from "../contract/assistant";
-import { allowsAgentTool, allowsMeetingTool } from "../contract/agent-tools";
+import { chatToolPolicy, allowsAgentTool, allowsMeetingTool } from "../contract/agent-tools";
 import type { Model, ModelChoice, ProviderRuntime, ToolAccess } from "../contract/provider";
 import type { WorkspaceChange } from "../contract/workspace";
 import type { Store } from "../storage/store";
@@ -60,7 +60,7 @@ function combineTools(signal:AbortSignal, beforeTool:()=>void, ...groups:(ToolAc
 
 function canvasAccess({store,target,signal,agent,thread,search,beforeSend,changed,createCanvas,includeCanvas}:Context) {
   const meeting=target.scope===undefined ? target.id : undefined;
-  const policy=agent?.bundle?.tools;
+  const policy=chatToolPolicy(agent);
   if (!beforeSend || (!meeting && !(search && includeCanvas)) || !allowsMeetingTool(policy,readCanvasTool.name)) return;
   return chatCanvas(store,{
     origin:"Chat",changed:id=>changed({kind:"canvas",id}),
@@ -87,7 +87,8 @@ export async function chatTools(context:Context) {
     if (!canvas || context.target.scope!==undefined) throw new Error("Canvas unavailable");
     return {...canvas,tools:combineTools(signal,beforeTool,canvas.tools)};
   }
-  const guide = direct && allowsAgentTool(agent?.bundle?.tools,"dahlia_guide") ? guideTool : undefined;
+  const policy=chatToolPolicy(agent);
+  const guide = direct && allowsAgentTool(policy,"dahlia_guide") ? guideTool : undefined;
   const routing = agent && direct ? await workerRouting(agent,context.selected.provider,context.runtime,store.preferences.read().modelVisibility) : undefined;
   signal.throwIfAborted();
   const actions = agent && direct ? agentActions({...context,agent,routing}) : undefined;
@@ -102,10 +103,10 @@ export async function chatTools(context:Context) {
       if (!store.assistant.directConversation(agent.id,thread) || store.assistant.agent(agent.id).revision !== agent.revision) throw new Error("Conversation changed");
     } else store.assistant.directory.requireCaller(thread,context.attempt);
   };
-  const internet = web && webTools({session:web,policy:agent?.bundle?.tools,reviews:context.reviews,validate});
+  const internet = web && webTools({session:web,policy,reviews:context.reviews,validate});
   const mcp = direct && context.beforeSend ? chatMcp({feed:store.feed,budget:context.budget,signal,validate,
     meeting:context.followTranscript && context.target.scope === undefined ? context.target.id : undefined,
-    search:!!search,agent:!!agent,policy:agent?.bundle?.tools}) : undefined;
+    search:!!search,agent:!!agent,policy}) : undefined;
   const files = !agent && context.target.scope !== "agent" && context.files && context.beforeSend ? chatFileTools({
     session: context.files, signal, reviews: context.reviews, validate,
   }) : undefined;

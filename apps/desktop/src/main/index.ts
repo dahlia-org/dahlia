@@ -125,7 +125,7 @@ const {root,store,provider,launch,launches} = withDataDirectory(homedir(), root 
     Codex:piLaunch(piLaunchStore(root,"Codex"),piSecrets(root+"/codex")),
     Claude:piLaunch(piLaunchStore(root,"Claude"),piSecrets(root+"/claude")),
   };
-  const store=new Store(root,connection.id);
+  const store=new Store(root,connection.id,homedir());
   const provider=new ManagedPi(resolve("bun"),resolve("../Resources/pi"),root,new GenerationSlots(),launch,modelKeys(nativeHelper,profile),
     ()=>changed({kind:"preferences",providerAccounts:true}),connection,new Harnesses(()=>store.preferences.read(),launches));
   return {root,store,provider,launch,launches};

@@ -9,10 +9,15 @@ export function workerPolicy(policy: AgentToolPolicy | undefined, denied: string
   return {allowed:policy?.allowed, denied:policy?.denied ?? [], workers:{denied:[...new Set([...inherited, ...denied])]}};
 }
 
-export function chatToolPolicy(policy:AgentToolPolicy|undefined,worker:boolean,denied?:string[]|null) {
-  if (!worker) return policy;
-  const effective=workerPolicy(policy,denied===null ? ["*"] : denied);
-  return {...effective,denied:[...effective.denied,...effective.workers.denied]};
+export function chatToolPolicy(agent?:{bundle?:{tools:AgentToolPolicy};workerDenied?:string[]|null},worker=false) {
+  return restrictedTools(agent?.bundle?.tools,agent?.workerDenied,worker);
+}
+
+export function restrictedTools(policy:AgentToolPolicy|undefined,local?:string[]|null,worker=false) {
+  const denied=local===null ? ["*"] : local ?? [];
+  const extra=worker ? [...denied,...(policy?.workers.denied ?? [])] : denied;
+  if (!extra.length) return policy;
+  return {allowed:policy?.allowed,denied:[...(policy?.denied ?? []),...extra],workers:policy?.workers ?? {denied:[]}};
 }
 
 export function availableMeetingTools(policy?: AgentToolPolicy, worker = false) {
@@ -54,7 +59,7 @@ function exactTool(pattern:string, name:MeetingSearchName) {
 }
 
 export function workerToolLock(policy:AgentToolPolicy | undefined, denied:string[], name:MeetingSearchName) {
-  if (!allowsMeetingTool(policy,name,true)) return "package";
+  if (!allowsMeetingTool(policy,name)) return "package";
   if (denied.includes(allMeetingTools)) return "paused";
   if (denied.some(pattern=>!exactTool(pattern,name) && matchesMeetingTool(pattern,name))) return "pattern";
 }

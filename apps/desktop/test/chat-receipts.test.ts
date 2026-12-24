@@ -128,7 +128,7 @@ test("only a page containing the exact answer has a receipt; model context and r
 test("failed runs and task replies leave the last manual receipt and task decisions independent",()=>{
   using fixture=new LibraryFixture();
   const {assistant,tasks}=fixture.store;
-  const id=assistant.saveAgent({id:"",name:"Guide",soul:"",memory:emptyMemory,skills:[],remember:false,dreaming:false,
+  const id=assistant.saveAgent({id:"",name:"Guide",soul:"",memory:emptyMemory,skills:[],dreaming:false,
     paused:false,revision:0,language:"日本語"});
   const agent={id,scope:"agent"} as const;
   const task=tasks.assign({agent:id,prompt:"Check"});

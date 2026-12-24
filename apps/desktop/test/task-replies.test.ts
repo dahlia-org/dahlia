@@ -8,7 +8,7 @@ import { databaseName } from "../src/storage/store";
 import { configureModel } from "./fixtures/assistant";
 import { LibraryFixture } from "./fixtures/library";
 
-const initial = {id:"", name:"係", soul:"", skills:[], memory:emptyMemory, remember:true, dreaming:true, paused:false, revision:0, language:"日本語"};
+const initial = {id:"", name:"係", soul:"", skills:[], memory:emptyMemory, dreaming:true, paused:false, revision:0, language:"日本語"};
 
 test("only complete, short requests for a decision are actionable", () => {
   expect(taskResult('```json\n{"kind":"question","body":"When?"}\n```')).toEqual({kind:"question",body:"When?"});

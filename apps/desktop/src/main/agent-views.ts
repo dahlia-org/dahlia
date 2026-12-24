@@ -22,6 +22,10 @@ export function agentViews(assistant:AssistantStore,helper:string,appearance:()=
     saveReviewDocument:({id,body,version})=>visibleReview(assistant.home(id).editReview(body,version)),
     agentViewCatalog:({id})=>assistant.viewReader(id).catalog(),
     agentHome:({id})=>assistant.home(id).inspect(),
+    agentSkills:({id})=>assistant.agentSkills(id),
+    openAgentSkills:({id})=>{
+      if (!Utils.openPath(assistant.skillFolder(id))) throw new Error("Finder でフォルダを開けませんでした。");
+    },
     revealAgent:({id})=>{ Utils.showItemInFolder(assistant.home(id).path); },
     registerView:input=>assistant.home(input.id).register(input),
     launchAgentView:({id,path,revision})=>previews.launch(`${id}/${path}`,()=>assistant.home(id).project(path,revision),async project=>{

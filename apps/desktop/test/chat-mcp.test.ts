@@ -152,6 +152,18 @@ test("meeting queries and event reads share one budget, returning the last safe 
   } finally { await chat.finish(); }
 });
 
+test("agent restrictions apply to direct chat tools and transcript subscriptions",async()=>{
+  using fixture=new LibraryFixture();
+  const id=fixture.store.assistant.saveAgent({...initial,workerDenied:["get_meeting_transcript","schedule"]});
+  const chat=await openChat(fixture,{id,scope:"agent",searchMeetings:true,prompt:"Search"});
+  try {
+    expect(chat.names).toContain("query_meetings");
+    expect(chat.names).not.toContain("get_meeting_transcript");
+    expect(chat.names).not.toContain("subscribe_mcp_events");
+    expect(chat.names).not.toContain("schedule");
+  } finally { await chat.finish(); }
+});
+
 test("only direct Agents with meeting search and the complete read policy may follow; no resource access",async()=>{
   using fixture=new LibraryFixture();
   const {store,id}=fixture;

@@ -1,4 +1,4 @@
-import { MessageCircle, Moon, Pause } from "lucide-react";
+import { MessageCircle, Moon } from "lucide-react";
 import { allowsMemoryReview, type AIPreferences, type MemoryPreferences } from "../../contract/ai-preferences";
 import type { MemoryStatus } from "../../contract/assistant";
 import type { ModelOption } from "../../contract/model-visibility";
@@ -12,15 +12,14 @@ type Props = MemorySource & {
 };
 
 function MemoryScope({agents,settings}:Pick<MemoryStatus,"agents"> & {settings:MemoryPreferences}) {
-  if (!agents.length) return <small>{translate("対象の Agent はいません。各 Agent の設定でメモリーの共有を選べます。")}</small>;
+  if (!agents.length) return <small>{translate("対象の Agent はいません。")}</small>;
   return <div className="memory-scope">
     <h3>{translate("保存後の共有範囲")}</h3>
     <ul aria-live="polite">
       {agents.map(agent=>{
         const review=allowsMemoryReview(settings) && agent.dreaming;
-        const Icon=!settings.agentMemory ? Pause : review && !agent.paused ? Moon : MessageCircle;
-        const label=!settings.agentMemory ? translate("共有なし")
-          : !review ? translate("対話のみ") : agent.paused ? translate("対話のみ · 自動実行を停止中") : translate("対話と自動整理");
+        const Icon=review && !agent.paused ? Moon : MessageCircle;
+        const label=!review ? translate("対話のみ") : agent.paused ? translate("対話のみ · 自動実行を停止中") : translate("対話と自動整理");
         return <li key={agent.id}><bdi>{agent.name}</bdi><span><Icon aria-hidden="true"/>{label}</span></li>;
       })}
     </ul>
@@ -33,15 +32,9 @@ export function MemorySettings({api,changes,settings,update,disabled,catalog}:Pr
   const fallback=settings.model ? `${translate("チャットと同じ")} · ${settings.provider} / ${settings.model}` : translate("チャットと同じ");
   return <fieldset disabled={disabled} className="details memory-settings">
     <legend>{translate("メモリー")}</legend>
-    <div data-setting="agents.memory" className="memory-switch">
-      <label><input type="checkbox" checked={settings.agentMemory} aria-describedby="memory-sharing"
-        onChange={event=>update({agentMemory:event.target.checked})}/>{translate("Agent のメモリーを使う")}</label>
-      <small id="memory-sharing">{settings.agentMemory
-        ? translate("共有を許可した Agent との対話にだけ、その Agent のメモリーを添えます。")
-        : translate("すべての Agent で共有と自動整理を停止します。本文と個別設定は残ります。過去の回答に含まれる内容は、引き続き会話履歴として送られます。")}</small>
-    </div>
+    <small>{translate("Agent とのチャットでは、毎回その Agent の MEMORY.md の先頭200行を参照情報としてモデルに送ります。")}</small>
     <div data-setting="agents.memoryReview" className="memory-switch">
-      <label><input type="checkbox" disabled={!settings.agentMemory} checked={review} aria-describedby="memory-review"
+      <label><input type="checkbox" checked={review} aria-describedby="memory-review"
         onChange={event=>update({memoryReview:event.target.checked})}/>{translate("メモリーの自動整理（Dreaming）")}</label>
       <small id="memory-review">{review
         ? translate("毎日 4 時以降の待機中に、新しい対話とメモリーを整理用のモデルに送ります。自動実行と自動整理の両方を許可した Agent が対象です。")

@@ -1,11 +1,11 @@
 import { ArrowUpLeft, CalendarClock, ListChecks, Sparkles, Workflow } from "lucide-react";
 import type { Agent } from "../../contract/assistant";
-import { allowsAgentTool } from "../../contract/agent-tools";
+import { chatToolPolicy, allowsAgentTool } from "../../contract/agent-tools";
 import { translate } from "../language";
 import { AgentAvatar } from "./AgentAvatar";
 
 function starters(agent:Agent) {
-  const policy = agent.bundle?.tools;
+  const policy = chatToolPolicy(agent);
   const tracking = agent.skills.includes("action-items") && agent.skills.includes("meeting-search");
   const examples = [{Icon:Sparkles, text:agent.soul.trim() ? translate("何を任せられますか？ まず一つ例を見せてください。") : translate("私に合う役割を一緒に決めてください。") }];
   if (tracking && allowsAgentTool(policy,"review_list")) examples.push({Icon:ListChecks,text:translate("継続リストから今日が期限の宿題を教えてください。")});

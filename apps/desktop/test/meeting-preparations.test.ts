@@ -11,7 +11,7 @@ import { databaseName, type Store } from "../src/storage/store";
 import { configureModel } from "./fixtures/assistant";
 import { LibraryFixture } from "./fixtures/library";
 
-const blank = {id:"", name:"Prep", soul:"", skills:[], memory:emptyMemory, remember:false, dreaming:false,
+const blank = {id:"", name:"Prep", soul:"", skills:[], memory:emptyMemory, dreaming:false,
   paused:false, revision:0, language:"日本語"};
 const prep = templates[0].schedules[0];
 const weekly = templates[3].schedules[0];

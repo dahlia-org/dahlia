@@ -76,7 +76,8 @@ export async function exerciseIntake(
   const consent='.intake-consent input';
   const retention='.intake-retention input';
   const close=()=>waitFor(()=>!document.querySelector(editor));
-  await click('#agent-panel-schedules');
+  await click('#agent-panel-settings');
+  await click('.schedule-link:enabled');
   await click('.intake-heading button','取り込み元を追加');
   if (!withModel) {
     await find('.intake-setup button','コネクタを開く');
@@ -169,7 +170,8 @@ export async function exerciseIntake(
   await click('.event-detail button','元のメッセージを開く');
   await click('.event-detail button:enabled','見送る');
   await find('.event-detail .agent-task[data-unread=false]','見送り済み');
-  await click('#agent-panel-schedules');
+  await click('#agent-panel-settings');
+  await click('.schedule-link:enabled');
   await click(`${source} > .actions > button`,'取り込み元を削除');
   await click(`${source} dialog[open] button`,'取り込み元を削除');
   await waitFor(()=>!document.querySelector(source));

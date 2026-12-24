@@ -18,7 +18,7 @@ export function installDefinition(db: Database, input: PackageInstall, create: (
       selected.some(index => !Number.isSafeInteger(index) || !schedules[index]) ||
       typeof name !== "string" || !name.trim() || name.length > 80 || /[\p{Cc}\p{Cf}]/u.test(name)) throw invalid();
   const agent = create({id:"", name, soul, ...avatarFor({id:definition.id,...definition.identity}), language:automaticLanguage, skills:[],
-    memory:emptyMemory, paused:true, remember:false, dreaming:false, revision:0});
+    memory:emptyMemory, paused:true,  dreaming:false, revision:0});
   const manifest = {...definition,automation:{sources:retained,schedules:[]}};
   db.run("INSERT INTO agent_packages(agent,definition,assets,instructions) VALUES (?,?,?,?)",
     [agent, JSON.stringify(manifest), JSON.stringify(assets), skills]);

@@ -1,8 +1,9 @@
+import { exportPlan } from "../src/storage/agent-package/export";
 import { expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
 import { join } from "node:path";
 import { emptyMemory } from "../src/contract/assistant";
-import { allMeetingTools, meetingSearchNames, toggleWorkerTool, workerMeetingTools, workerToolLock } from "../src/contract/agent-tools";
+import { availableMeetingTools, chatToolPolicy, allMeetingTools, meetingSearchNames, toggleWorkerTool, workerMeetingTools, workerToolLock } from "../src/contract/agent-tools";
 import type { Completion } from "../src/contract/provider";
 import { Automation } from "../src/main/automation";
 import { searchTools } from "../src/main/meeting-tools";
@@ -10,10 +11,10 @@ import { databaseName } from "../src/storage/store";
 import { configureModel } from "./fixtures/assistant";
 import { LibraryFixture } from "./fixtures/library";
 
-const initial = {id:"", name:"Worker", soul:"", skills:[], memory:emptyMemory, remember:false, dreaming:false,
+const initial = {id:"", name:"Worker", soul:"", skills:[], memory:emptyMemory, dreaming:false,
   paused:false, revision:0, language:"English"};
 
-test("worker toggles only change exact denials, never inherited, wildcard or suspended access",()=>{
+test("agent toggles only change exact denials, never inherited, wildcard or suspended access",()=>{
   const policy = {allowed:["query_*","get_meetings"],denied:["*projects"],workers:{denied:["get_meetings"]}};
   const denied = ["mcp__gmail__*","mcp__dahlia__query_meetings","query_meetings"];
   expect(workerMeetingTools(policy,denied)).toEqual([]);
@@ -23,7 +24,12 @@ test("worker toggles only change exact denials, never inherited, wildcard or sus
   expect(enabled).toEqual(["mcp__gmail__*"]);
   expect(workerMeetingTools(policy,enabled)).toEqual(["query_meetings"]);
   expect(toggleWorkerTool(policy,enabled,"query_meetings")).toEqual([...enabled,"query_meetings"]);
-  for (const name of meetingSearchNames.slice(1)) {
+  const agent={bundle:{tools:policy,skills:[]},workerDenied:denied};
+  expect(availableMeetingTools(chatToolPolicy(agent))).toEqual(["get_meetings"]);
+  expect(availableMeetingTools(chatToolPolicy(agent,true))).toEqual([]);
+  expect(availableMeetingTools(chatToolPolicy({workerDenied:null}))).toEqual([]);
+  expect(toggleWorkerTool(policy,denied,"get_meetings")).toEqual([...denied,"get_meetings"]);
+  for (const name of ["query_projects","get_meeting_transcript"] as const) {
     expect(workerToolLock(policy,denied,name)).toBe("package");
     expect(toggleWorkerTool(policy,denied,name)).toBe(denied);
   }
@@ -128,4 +134,13 @@ test("a corrupt local policy cannot launch work or prevent repairing the agent",
   expect(store.tasks.inbox(agent).tasks[0]).toMatchObject({status:"failed",error:expect.stringContaining("禁止設定")});
   store.assistant.saveAgent({...store.assistant.agent(agent), workerDenied:["*"]});
   expect(store.assistant.agent(agent).workerDenied).toEqual(["*"]);
+});
+
+test("export preserves local blocks for direct chats and workers",()=>{
+  using fixture=new LibraryFixture();
+  const {assistant}=fixture.store;
+  const id=assistant.saveAgent({...initial,workerDenied:["get_meeting_transcript"]});
+  const {tools}=exportPlan(assistant,id).finish(new Map()).definition;
+  expect(tools.denied).toContain("get_meeting_transcript");
+  expect(workerMeetingTools(tools)).not.toContain("get_meeting_transcript");
 });

@@ -27,7 +27,7 @@ function event(start:number,overrides:Partial<CalendarEntry>={}):CalendarEntry {
 function create(store:Store,calendar:CalendarRule) {
   configureModel(store);
   store.preferences.save({...store.preferences.read(),calendar:true,calendarSource:"both"});
-  const agent=store.assistant.saveAgent({id:"",name:"Planner",soul:"",skills:[],memory:emptyMemory,remember:false,dreaming:false,
+  const agent=store.assistant.saveAgent({id:"",name:"Planner",soul:"",skills:[],memory:emptyMemory,dreaming:false,
     paused:false,revision:0,language:"日本語"});
   const id=store.tasks.schedule({agent,trigger:"calendar",minutes:0,prompt:"Plan",calendar});
   return {id,agent};

@@ -21,7 +21,7 @@ const report = {title:"確認待ち",body:"今日中に連絡"};
 function setup(store:Store) {
   configureModel(store);
   const agent = store.assistant.saveAgent({id:"",name:template.name,soul:template.soul,skills:[...template.skills],memory:emptyMemory,
-    remember:false,dreaming:false,paused:false,revision:0,language:"日本語"});
+    dreaming:false,paused:false,revision:0,language:"日本語"});
   const id = store.tasks.schedule({...schedule,agent},start-1);
   return {agent,id,home:store.assistant.home(agent)};
 }

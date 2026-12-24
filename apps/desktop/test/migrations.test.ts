@@ -10,7 +10,7 @@ import { initial } from "./fixtures/agent-conversation";
 
 const temporaryDirectory = temporaryDirectories();
 
-test("v86 keeps manual confirmation for existing workers without changing their chats",()=>{
+test("v86 preserves worker conversations and ownership",()=>{
   const root=temporaryDirectory();
   const store=new Store(root);
   const id=store.assistant.saveAgent({...initial,paused:false});
@@ -25,12 +25,11 @@ test("v86 keeps manual confirmation for existing workers without changing their 
   const reopened=new Store(root);
   try {
     const {assistant}=reopened;
-    expect(assistant.agent(id).workerApproval).toBe("ask");
-    expect(assistant.workerLimit(id,thread)).toBe("ask");
+    expect(assistant.agent(id)).not.toHaveProperty("workerApproval");
+    expect(assistant.isWorker(id,thread)).toBe(true);
     expect(assistant.conversations(target,thread).messages.at(-1)?.body).toBe("Original");
     const other=assistant.saveAgent({...initial,name:"New"});
-    expect(assistant.agent(other).workerApproval).toBe("autoReview");
-    expect(assistant.workerLimit(other,thread)).toBeUndefined();
+    expect(assistant.isWorker(other,thread)).toBe(false);
   } finally {reopened.close();}
 });
 
@@ -105,7 +104,7 @@ test("v79 keeps existing Agent memory opt-ins and starts without any revocations
   const reopened=new Store(root);
   try {
     expect(reopened.preferences.read()).toEqual(settings);
-    expect(reopened.assistant.agent(id)).toMatchObject({remember:true,dreaming:true,memory:initial.memory,revision:1});
+    expect(reopened.assistant.agent(id)).toMatchObject({dreaming:true,memory:initial.memory,revision:1});
     expect(reopened.preferences.memoryRevision()).toBeUndefined();
     expect(reopened.preferences.activeReviewRevision()).toBe(0);
   } finally { reopened.close(); }

@@ -1,6 +1,6 @@
 import { harnessName, harnessRevision, queuedConnection } from "../contract/provider";
 import { sameChoice } from "../contract/agent-model";
-import { allowsAgentTool } from "../contract/agent-tools";
+import { chatToolPolicy, allowsAgentTool } from "../contract/agent-tools";
 import type { DisplayLanguage } from "../contract/appearance";
 import type { Agent, ChatTarget, GreetingStatus } from "../contract/assistant";
 import { sameModel } from "../contract/generation-models";
@@ -24,7 +24,7 @@ type Turn={kind:"notice";count:number;now:number} | {kind:"greeting";validate:()
 type Run=ReturnType<AssistantRuns["begin"]>;
 
 function visibleCount(agent:Agent,pending:{count:number;incoming:number}) {
-  const policy=agent.bundle?.tools;
+  const policy=chatToolPolicy(agent);
   if (!allowsAgentTool(policy,"inbox_read")) return 0;
   return pending.count-(allowsAgentTool(policy,"thread_list") ? 0 : pending.incoming);
 }

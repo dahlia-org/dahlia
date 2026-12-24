@@ -1,4 +1,4 @@
-import { allowsAgentTool } from "../contract/agent-tools";
+import { chatToolPolicy, allowsAgentTool } from "../contract/agent-tools";
 import type { Agent, ChatTarget } from "../contract/assistant";
 import { delegationActive, type Delegation, type DelegationReview } from "../contract/delegations";
 import { thinkingLevels, type ModelChoice, type ProviderRuntime, type ToolAccess } from "../contract/provider";
@@ -43,7 +43,8 @@ function result(item:Delegation) {
 
 export function delegationTools(context:Context) {
   const {store,agent,thread,attempt,target,signal,delegations,reviews,waits}=context;
-  const definitions=[launch,status,cancel].filter(item=>allowsAgentTool(agent?.bundle?.tools,item.name) &&
+  const policy=chatToolPolicy(agent);
+  const definitions=[launch,status,cancel].filter(item=>allowsAgentTool(policy,item.name) &&
     (item!==launch || !agent?.paused && agent?.workerDenied!==null));
   if (!definitions.length) return;
   const {provider,model,thinking}=context.selected;

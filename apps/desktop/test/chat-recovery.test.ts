@@ -50,19 +50,17 @@ test("connection generation survives launch, rotates on changes and never shares
   expect(new ProviderConnection(directory).id).toBe(profile.id);
 });
 
-test("a revoked memory grant cannot be replayed after restart; pausing Dreaming alone preserves chat recovery",async()=>{
-  for (const key of ["agentMemory","memoryReview"] as const) {
-    using fixture=new LibraryFixture();
-    const {api}=client(fixture);
-    const id=await api.saveAgent(initial);
-    const {preferences}=fixture.store;
-    const saved=preferences.read();
-    await api.sendChat({scope:"agent",id,prompt:"Interrupted question"});
-    preferences.save({...saved,[key]:false});
-    preferences.save(saved);
-    const {requests}=await restart(fixture);
-    expect(requests,key).toHaveLength(key==="agentMemory" ? 0 : 1);
-  }
+test("pausing Dreaming preserves chat recovery",async()=>{
+  using fixture=new LibraryFixture();
+  const {api}=client(fixture);
+  const id=await api.saveAgent(initial);
+  const {preferences}=fixture.store;
+  const saved=preferences.read();
+  await api.sendChat({scope:"agent",id,prompt:"Interrupted question"});
+  preferences.save({...saved,memoryReview:false});
+  preferences.save(saved);
+  const {requests}=await restart(fixture);
+  expect(requests).toHaveLength(1);
 });
 
 test("interrupted default chats only resume at the originally selected effort",async()=>{

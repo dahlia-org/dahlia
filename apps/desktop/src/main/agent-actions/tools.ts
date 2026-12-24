@@ -1,4 +1,4 @@
-import { allowsAgentTool } from "../../contract/agent-tools";
+import { chatToolPolicy, allowsAgentTool } from "../../contract/agent-tools";
 import type { Agent } from "../../contract/assistant";
 import type { Model, ToolAccess } from "../../contract/provider";
 import { sharesWorkerData } from "../../contract/tool-review";
@@ -26,10 +26,11 @@ type Context = {
 
 export function agentActions({store,agent,thread,defaults,signal,reviews,waits,attempt,changed,stopped,routing,beforeSend,workerChannel,notice}:Context) {
   const {assistant,tasks} = store;
-  const includeTasks=allowsAgentTool(agent.bundle?.tools,"thread_list");
-  const inbox=inboxTools(includeTasks,["inbox_read","event_close"].every(name=>allowsAgentTool(agent.bundle?.tools,name)),!!notice);
+  const policy=chatToolPolicy(agent);
+  const includeTasks=allowsAgentTool(policy,"thread_list");
+  const inbox=inboxTools(includeTasks,["inbox_read","event_close"].every(name=>allowsAgentTool(policy,name)),!!notice);
   const definitions = [scheduleTool,checklistTool,soulTool,reminderTool,...inbox,...workerTools(agent,routing),waitTool]
-    .filter(item=>(!notice || notice.allows(item.name)) && allowsAgentTool(agent.bundle?.tools,item.name));
+    .filter(item=>(!notice || notice.allows(item.name)) && allowsAgentTool(policy,item.name));
   if (!definitions.length || !assistant.directConversation(agent.id,thread)) return;
   const connection = tasks.models.manual().connection;
   const current = () => {

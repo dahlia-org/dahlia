@@ -1,5 +1,5 @@
 import { agentModelKind } from "../../contract/agent-model";
-import { allowsAgentTool } from "../../contract/agent-tools";
+import { chatToolPolicy, allowsAgentTool } from "../../contract/agent-tools";
 import type { DisplayLanguage } from "../../contract/appearance";
 import type { Agent } from "../../contract/assistant";
 import type { Preferences } from "../../contract/preferences";
@@ -65,7 +65,8 @@ function search(query:unknown,scope:unknown) {
 
 export function settingsTools({store,runtime,agent,thread,signal,reviews,services,savedAgent}:Context) {
   const context = {preferences:store.preferences,workspace:store.workspace,agent:agent?.id};
-  const definitions = schemas.filter(schema=>allowsAgentTool(agent?.bundle?.tools,schema.name));
+  const policy=chatToolPolicy(agent);
+  const definitions = schemas.filter(schema=>allowsAgentTool(policy,schema.name));
   const defaults = store.preferences.read();
   let agentRevision = agent?.revision;
   let pending = false, declined = false, attempted = false, count = 0;

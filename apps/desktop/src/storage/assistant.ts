@@ -5,7 +5,7 @@ import { saveAgentModels } from "./agent-model";
 import type { ModelChoice, Thinking } from "../contract/provider";
 import { readSchedule, type ScheduleRow } from "./schedule-row";
 import { SkillStore } from "./skills";
-import { AgentHome } from "./agent-home";
+import { AgentHome, localSkills, skillDirectory } from "./agent-home";
 import { AgentTurnStore, type GreetingDestination } from "./agent-turns";
 import { installDefinition, installedDefinition, type PackageInstall } from "./agent-package/installed";
 import { toolPolicy, type Definition } from "./agent-package/definition";
@@ -22,13 +22,13 @@ import { ConversationSearch } from "./chat-search";
 import { ThreadDirectory } from "./thread-directory";
 import { conversationPage, referenceTurns, saveChatImages, saveCompaction, sessionContext, sessionHistory } from "./conversation-log";
 import { continueThread, listThreads, placeThreads, readThread } from "./worker-threads";
-import { readRestrictions, readWorkerApproval, saveWorkerApproval, workerRestrictions } from "./worker-tools";
+import { readRestrictions, workerRestrictions } from "./worker-tools";
 
 type AgentRow = Omit<Agent, "skills" | "workerDenied" | "smartRouting" | "avatar" | "color"> & {
   skills:string; manifest:string|null; workerDenied:string; smartRouting:number; avatar:string|null; color:string|null;
 };
 const agentManifest = `(SELECT definition FROM agent_packages WHERE agent=agents.id)`;
-const agentFields = `id,name,soul,skills,memory,remember,dreaming,paused,language,revision,workerDenied,workerApproval,smartRouting,avatar,color,
+const agentFields = `id,name,soul,skills,memory,dreaming,paused,language,revision,workerDenied,smartRouting,avatar,color,
   ${agentManifest} AS manifest`;
 type IdentityRow = Pick<AgentRow,"id"|"name"|"avatar"|"color"|"manifest">;
 
@@ -40,8 +40,7 @@ function readIdentity({id,name,avatar,color}:Omit<IdentityRow,"manifest">,defini
 function readAgent({manifest, workerDenied, ...row}: AgentRow): Agent {
   const definition = manifest === null ? undefined : JSON.parse(manifest);
   const agent:Agent = {...row, ...readIdentity(row,definition), workerDenied:readRestrictions(workerDenied), skills: JSON.parse(row.skills),
-    remember: !!row.remember, dreaming: !!row.dreaming, paused: !!row.paused, smartRouting:row.smartRouting===1,
-    workerApproval:readWorkerApproval(row.workerApproval)};
+    dreaming: !!row.dreaming, paused: !!row.paused, smartRouting:row.smartRouting===1};
   if (definition) agent.bundle = {skills:definition.skills, tools:toolPolicy(definition.tools)};
   return agent;
 }
@@ -54,7 +53,7 @@ export class AssistantStore {
   readonly work:ChatWorkStore;
   private attempts:ChatAttempts;
   private search:ConversationSearch;
-  constructor(private db: Database, private workspace: string, private root:string, private activeReviewRevision:()=>number|undefined) {
+  constructor(private db: Database, private workspace: string, private root:string, private activeReviewRevision:()=>number|undefined, private userHome:string) {
     this.skills=new SkillStore(db,workspace);
     this.turns=new AgentTurnStore(db,workspace);
     this.attempts=new ChatAttempts(db);
@@ -105,9 +104,25 @@ export class AssistantStore {
     return {agent, home, schedules, ...exportSources(this.db,id), installed:installedDefinition(this.db, id)};
   }
 
-  packageInstructions(agent?: Agent) {
-    if (!agent?.bundle) return "";
-    return this.db.query<{instructions:string}, [string]>("SELECT instructions FROM agent_packages WHERE agent=?").get(agent.id)!.instructions;
+  skillFolder(id:string) {
+    return skillDirectory(this.db,this.userHome,this.agent(id),true)!;
+  }
+
+  agentSkills(id:string) {
+    const {items,skipped}=localSkills(this.db,this.userHome,this.agent(id));
+    return {items:items.map(({name,description})=>({name,description})),skipped};
+  }
+
+  skillInstructions(agent?:Agent) {
+    if (!agent) return "";
+    const bundled=agent.bundle ? this.db.query<{instructions:string}, [string]>("SELECT instructions FROM agent_packages WHERE agent=?").get(agent.id)!.instructions : "";
+    try {
+      const {items}=localSkills(this.db,this.userHome,agent);
+      return [bundled,...items.map(item=>item.body)].filter(Boolean).join("\n\n");
+    } catch {
+      // The Skills panel reports folder errors without blocking unrelated chats.
+      return bundled;
+    }
   }
 
   removeAgent(input: AssistantRequests["removeAgent"]["params"], trash?: TrashHome) {
@@ -150,14 +165,9 @@ export class AssistantStore {
     return id;
   }
 
-  saveWorkerApproval(input:AssistantRequests["saveWorkerApproval"]["params"]) {
-    return saveWorkerApproval(this.db,this.workspace,input.id,input);
-  }
-
-  workerLimit(agent:string,thread:string) {
-    const row=this.db.query<{workerApproval:string},[string,string,string]>(`SELECT a.workerApproval FROM agents a
+  isWorker(agent:string,thread:string) {
+    return !!this.db.query(`SELECT 1 FROM agents a
       JOIN tasks t ON t.agent=a.id WHERE a.workspace=? AND a.id=? AND t.thread=?`).get(this.workspace,agent,thread);
-    return row ? readWorkerApproval(row.workerApproval) : undefined;
   }
 
   saveAgent(input:AssistantRequests["saveAgent"]["params"],introduction?:GreetingDestination) {
@@ -173,7 +183,6 @@ export class AssistantStore {
         this.db.run("UPDATE agents SET smartRouting=? WHERE id=?",[Number(input.smartRouting),id]);
       }
       saveAgentModels(this.db,this.workspace,id,input);
-      if (input.workerApprovalEdit) saveWorkerApproval(this.db,this.workspace,id,input.workerApprovalEdit);
       if (input.workerDenied != null) {
         const denied = workerRestrictions(input.workerDenied);
         this.db.run("UPDATE agents SET workerDenied=? WHERE id=?", [JSON.stringify(denied), id]);
@@ -189,21 +198,21 @@ export class AssistantStore {
     return saved;
   }
 
-  private writeAgent({id,name,soul,skills,memory,remember,dreaming,paused,language,revision,avatar,color}:Agent,
+  private writeAgent({id,name,soul,skills,memory,dreaming,paused,language,revision,avatar,color}:Agent,
     {newID,previousName}:{newID?:string;previousName?:string}) {
     this.skills.instructions(skills);
     const appearance = agentAvatar(avatar,color);
     if (!appearance && (avatar!==undefined || color!==undefined)) throw new Error("アイコンと背景色を確認してください。");
     const next=this.checkedName(id,name,previousName);
-    if (typeof dreaming!=="boolean" || dreaming && !remember) throw new Error("メモリーを有効にしてください。");
+    if (typeof dreaming!=="boolean") throw new Error("自動整理の設定を確認してください。");
     const headings = memory.split("\n").filter(line=>/^#{1,2}\s/.test(line));
-    if (!language.trim() || typeof soul!=="string" || typeof remember!=="boolean" || typeof paused!=="boolean") {
+    if (!language.trim() || typeof soul!=="string" || typeof paused!=="boolean") {
       throw new Error("Agent の名前と言語を確認してください。");
     }
     if ([...memory].length>8000 || headings.join("\n")!=="# MEMORY.md\n## Facts\n## Preferences\n## Commitments") {
       throw new Error("メモリーは 4 つの見出しを残し、8,000 文字以内で入力してください。");
     }
-    const values = [next,soul,JSON.stringify(skills),memory,Number(remember),Number(dreaming),Number(paused),language.trim()];
+    const values = [next,soul,JSON.stringify(skills),memory,1,Number(dreaming),Number(paused),language.trim()];
     if (!id) {
       id = newID ?? crypto.randomUUID();
       this.db.run(`INSERT INTO agents(id,workspace,name,soul,skills,memory,remember,dreaming,paused,language,revision)
@@ -471,7 +480,7 @@ export class AssistantStore {
       const eligible=role==="assistant" && dialogue && reviewRevision!==undefined && reviewRevision===this.activeReviewRevision();
       this.db.run(`INSERT INTO messages(thread,role,body,created,task,pending_memory) VALUES (?,?,?,?,?,EXISTS(
         SELECT 1 FROM threads t JOIN agents a ON a.id=t.agent WHERE t.id=? AND t.private_dialogue=1
-          AND a.remember=1 AND a.dreaming=1 AND a.revision=?))`,
+          AND a.dreaming=1 AND a.revision=?))`,
         [thread,role,body,now,task ?? null,thread,eligible ? dialogueRevision : null]);
       return thread;
     })();

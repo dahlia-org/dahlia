@@ -84,8 +84,8 @@ function TemplatePreview({template}: {template:Template}) {
         <b>{scheduleLabel(item)}</b><p>{translate(item.prompt)}</p><small>{sharingScope(item.trigger)}</small>
       </div>)}
     </> : <p>{translate("予定はありません。作成後に追加できます。")}</p>}
-    <h4><ShieldCheck/>{translate("ワーカーのツール")}</h4>
-    <small>{translate("単発タスクで許可できる範囲です。設定だけで会議を共有することはありません。")}</small>
+    <h4><ShieldCheck/>{translate("エージェントのツール")}</h4>
+    <small>{translate("チャットとタスクで利用できる範囲です。会議の共有には別途許可が必要です。")}</small>
     <ul className="template-access">{workerMeetingTools().map(name=><li key={name}>{translate(meetingAccessLabels[name])}</li>)}</ul>
   </section>;
 }

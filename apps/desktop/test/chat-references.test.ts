@@ -83,7 +83,7 @@ test("a referenced dialogue is excluded from memory and a failed send cannot rep
   using fixture=new LibraryFixture();
   const {store}=fixture;
   const chat=store.assistant;
-  const id=chat.saveAgent({id:"",name:"係",soul:"役割",skills:[],memory:emptyMemory,remember:true,dreaming:true,paused:false,revision:0,language:"日本語"});
+  const id=chat.saveAgent({id:"",name:"係",soul:"役割",skills:[],memory:emptyMemory,dreaming:true,paused:false,revision:0,language:"日本語"});
   const agent={id,scope:"agent"} as const;
   const source={kind:"thread",id:chat.append(personal,undefined,"user","対象")} as const;
   const references=[{...source,digest:previewReference(store,source).digest}];
