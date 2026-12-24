@@ -130,7 +130,7 @@ test("gateway logout persists model cleanup only after success and preserves con
   await gatewayLogout({host});
   expect(fixture.reopen().preferences.read()).toEqual({...before,language:"English",provider:"",model:"",chatThinking:"",
     summaryProvider:"",summaryModel:"",summaryThinking:"",summaryFallbackProvider:"",summaryFallbackModel:"",autoSummary:false,
-    imageFallbackProvider:"",imageFallbackModel:"",dreamProvider:"",dreamModel:""});
+    imageFallbackProvider:"",imageFallbackModel:"",dreamProvider:"",dreamModel:"",memoryReview:false});
 });
 
 test("disconnecting the image source stops image automation but retains the independent summary plan",async()=>{
@@ -147,3 +147,18 @@ test("disconnecting the image source stops image automation but retains the inde
     summaryProvider:other,summaryModel:"summary",summaryThinking:"low",imageProvider:"",imageModel:"",
     imageFallbackProvider:"",imageFallbackModel:"",summaryImages:false,liveCanvas:false});
 });
+
+for (const workflow of ["summary","dream"] as const) {
+  test(`disconnecting the explicit ${workflow} gateway pauses only that automation instead of routing to chat`,async()=>{
+    using fixture=new LibraryFixture();
+    const {preferences}=fixture.store;
+    preferences.save({...preferences.read(),provider:other,model:"chat",autoSummary:true,memoryReview:true,
+      [`${workflow}Provider`]:host,[`${workflow}Model`]:"dedicated"});
+    const {gatewayLogout}=reviewTriageRequests(preferences,{
+      supportsTriage:async()=>false,gatewayLogout:async()=>{},
+    },()=>{});
+    await gatewayLogout({host});
+    expect(fixture.reopen().preferences.read()).toMatchObject({provider:other,model:"chat",
+      [`${workflow}Provider`]:"",[`${workflow}Model`]:"",autoSummary:workflow!=="summary",memoryReview:workflow!=="dream"});
+  });
+}

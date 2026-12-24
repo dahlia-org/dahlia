@@ -20,6 +20,9 @@ export function updateModelPreferences(previous:Preferences, patch:Partial<Prefe
 
 export function disconnectModels(current:Preferences, host:string) {
   const patch:Partial<Preferences> = {};
+  // Clearing an explicit destination would otherwise route automation to the chat default.
+  if (current.summaryProvider===host) patch.autoSummary=false;
+  if (current.dreamProvider===host) patch.memoryReview=false;
   if (current.provider===host) patch.provider=patch.model="";
   for (const key of ["summary","summaryFallback","image","imageFallback","dream"] as const) {
     if (current[`${key}Provider`]===host) patch[`${key}Provider`]=patch[`${key}Model`]="";
