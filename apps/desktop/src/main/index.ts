@@ -462,7 +462,7 @@ const rpc = BrowserView.defineRPC<API>({
       signOut:({provider:name})=>provider.signOut(name),
       gateways:()=>provider.gateways(),
       gatewayLogin:({host,service,adding})=>provider.gatewayLogin(host,service,Utils.openExternal,adding),
-      ...reviewTriageRequests(store.preferences,{supportsTriage:host=>provider.supportsTriage(host),gatewayLogout:locations.signOut},()=>changed({kind:"preferences"})),
+      ...reviewTriageRequests(store.preferences,{supportsTriage:host=>provider.supportsTriage(host),gatewayLogout:locations.signOut},refreshPreferences),
       gatewayRefresh:({host})=>provider.gatewayRefresh(host),
       gatewayServices:input=>provider.gatewayServices(input),
       mcpConfig: async ({client,write,copy})=>{

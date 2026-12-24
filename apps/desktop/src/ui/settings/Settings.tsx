@@ -1,3 +1,4 @@
+import { disconnectModels } from "../../contract/model-preferences";
 import type { Harness } from "../../contract/pi-launch";
 import { harnessName } from "../../contract/provider";
 import { HarnessIcon } from "../HarnessTabs";
@@ -125,13 +126,11 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
   }
 
   function disconnected(host: string) {
-    if (volumeHost(settings?.backupLocation)===host) update({backupLocation:"mac"});
-    if (settings?.provider === host) update({provider: "", model: ""});
-    if (settings?.imageProvider === host) update({imageProvider: "", imageModel: ""});
-    if (settings?.summaryProvider === host) update({summaryProvider: "", summaryModel: ""});
-    if (settings?.summaryFallbackProvider === host) update({summaryFallbackProvider:"",summaryFallbackModel:""});
-    if (settings?.imageFallbackProvider === host) update({imageFallbackProvider:"",imageFallbackModel:""});
-    if (settings?.dreamProvider === host) update({dreamProvider: "", dreamModel: ""});
+    setDraft(current=>{
+      if (!current) return current;
+      const value=disconnectModels(current.value,host);
+      return {...current,value:volumeHost(value.backupLocation)===host ? {...value,backupLocation:"mac"} : value};
+    });
   }
 
   function switchProfile(source: "file" | "managed") {
