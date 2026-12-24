@@ -16,19 +16,22 @@ import { Inbox } from "./Inbox";
 type Props = {
   shelf?:ThreadShelf; api: Client; changes: EventTarget; workspace: string; configureChat?: () => void;
   place: AgentPlace; visit: (place: AgentPlace) => void;
-  editAgent?:AgentDestination; handled:()=>void; dock?:WorkspaceDock;
+  editAgent?:AgentDestination | {agent:string}; handled:()=>void; dock?:WorkspaceDock;
   resolveThread: (thread: string) => void;
 };
 
 export function Agents({api,shelf, changes, workspace, configureChat, place, visit, resolveThread,editAgent,handled,dock}: Props) {
   const {agents, error, retry, edit:setEditor} = useAgentDirectory();
   const current = agents?.find(agent => agent.id === place.agent);
-  useEffect(()=>{
-    if (!editAgent || !agents && !error) return;
-    if (current?.id===editAgent.agent) setEditor({agent:current,focus:editAgent.focus});
-    handled();
-  },[editAgent,agents,error,current,setEditor,handled]);
   const settings=useRef<()=>void>(null);
+  useEffect(()=>{
+    if (!editAgent || !agents) return;
+    if (current?.id===editAgent.agent) {
+      if ("focus" in editAgent) setEditor({agent:current,focus:editAgent.focus});
+      else settings.current?.();
+    }
+    handled();
+  },[editAgent,agents,current,setEditor,handled]);
   const views=useAgentViews(api,place,visit);
   const thread = "thread" in place ? place.thread : undefined;
   const position = "position" in place ? place.position : undefined;

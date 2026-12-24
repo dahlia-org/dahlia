@@ -7,7 +7,7 @@ import { useAgentDirectory } from "./AgentDirectory";
 type Props={agent:AgentIdentity;children:ReactNode};
 
 export function AgentRowActions({agent,children}:Props) {
-  const {edit}=useAgentDirectory();
+  const {edit,showAgentSettings}=useAgentDirectory();
   const id=useId();
   const trigger=useRef<HTMLButtonElement>(null);
   const menu=useRef<HTMLDivElement>(null);
@@ -40,7 +40,7 @@ export function AgentRowActions({agent,children}:Props) {
     const next=event.key==="Home" ? 0 : event.key==="End" ? buttons.length-1 : index+(event.key==="ArrowUp" ? -1 : 1);
     buttons[(next+buttons.length)%buttons.length]?.focus();
   }
-  function choose(action?:"identity"|"remove") {
+  function choose(action:"identity"|"remove") {
     close();
     edit({agent:agent.id,action,focus:"agent.name"});
   }
@@ -62,7 +62,7 @@ export function AgentRowActions({agent,children}:Props) {
       }}><Ellipsis/></button>
     <div ref={menu} id={id} popover="auto" className="agent-row-menu" role="menu" aria-label={label} onKeyDown={navigate}>
       <button type="button" role="menuitem" tabIndex={-1} onClick={()=>choose("identity")}><Pencil/>{translate("名前とアイコンを変更")}</button>
-      <button type="button" role="menuitem" tabIndex={-1} onClick={()=>choose()}><Settings2/>{translate("Agent の設定")}</button>
+      <button type="button" role="menuitem" tabIndex={-1} onClick={()=>{close();showAgentSettings(agent.id);}}><Settings2/>{translate("Agent の設定")}</button>
       <button type="button" role="menuitem" tabIndex={-1} onClick={()=>choose("remove")}><Trash2/>{translate("Agent を削除…")}</button>
     </div>
   </div>;

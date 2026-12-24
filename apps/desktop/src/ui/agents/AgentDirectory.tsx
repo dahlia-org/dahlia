@@ -7,8 +7,8 @@ import { latestRequest, observeWorkspace } from "../workspace-changes";
 import { AgentDialog, type EditorTarget } from "./AgentDialog";
 
 type Directory = {roster?:AgentIdentity[]; agents?:Agent[]};
-type State = Directory & {counts:InboxCounts; error:string; retry:()=>void; edit:(target:EditorTarget)=>void};
-type Props = {api:Client; changes:EventTarget; mode:"hidden"|"sidebar"|"full"; children:ReactNode;
+type State = Directory & {showAgentSettings:(agent:string)=>void; counts:InboxCounts; error:string; retry:()=>void; edit:(target:EditorTarget)=>void};
+type Props = Pick<State,"showAgentSettings"> & {api:Client; changes:EventTarget; mode:"hidden"|"sidebar"|"full"; children:ReactNode;
   created:(id:string)=>void; removed:(id:string)=>void};
 const context=createContext<State | null>(null);
 
@@ -18,7 +18,7 @@ export function useAgentDirectory() {
   return directory;
 }
 
-export function AgentDirectory({api,changes,mode,children,created,removed}:Props) {
+export function AgentDirectory({api,changes,mode,children,showAgentSettings,created,removed}:Props) {
   const [editor,edit]=useState<EditorTarget>();
   const [directory,update]=useState<Directory>({});
   const [counts,setCounts]=useState<InboxCounts>({total:0,byAgent:{}});
@@ -50,7 +50,7 @@ export function AgentDirectory({api,changes,mode,children,created,removed}:Props
     void count();
     return ()=>{unsubscribe();list.cancel();unread.cancel();};
   },[api,changes,mode,revision]);
-  return <context.Provider value={{...directory,counts,edit,error:listError || countError,retry:()=>refresh(value=>value+1)}}>
+  return <context.Provider value={{...directory,counts,showAgentSettings,edit,error:listError || countError,retry:()=>refresh(value=>value+1)}}>
     {children}
     {editor && <AgentDialog target={editor} api={api} changes={changes} close={()=>edit(undefined)} created={created} removed={removed}/>}
   </context.Provider>;

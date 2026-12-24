@@ -108,10 +108,10 @@ export async function exerciseAgentSidebar(
   }
   await click(actions);
   await click(`${menu} button`,'Agent の設定');
-  await focused(`${editor} ${name}`);
-  await find(`${editor} .editor-remove`,'Agent を削除');
-  await click(`${editor} button`,'キャンセル');
-  await closed();
+  await focused('#agent-panel-settings[aria-selected=true]');
+  await find('.agent-panel-settings .editor-remove','Agent を削除');
+  if (document.querySelector(editor)) throw Error('Sidebar opened a modal editor');
+  await click('.window-navigation button[aria-label="戻る"]:enabled');
   await find(".home");
   await click(inbox);
   await find(`${inbox}[aria-current=true]`);
