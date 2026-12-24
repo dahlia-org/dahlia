@@ -26,9 +26,10 @@ type Props = {
   notify: (message: string) => void;
   openAISettings: () => void;
   capture?: (id: string) => void;
+  open: (id: string) => void;
 };
 
-function MeetingHeader({api, state, page, detail, act, capture}: Pick<Props, "api" | "state" | "page" | "detail" | "act" | "capture">) {
+function MeetingHeader({api, state, page, detail, act, capture, open}: Pick<Props, "api" | "state" | "page" | "detail" | "act" | "capture" | "open">) {
   const {id, title, created} = page;
   const {job, metadata} = state;
   const membership = metadata?.projects ?? (page.initialProject ? [page.initialProject] : []);
@@ -53,8 +54,8 @@ function MeetingHeader({api, state, page, detail, act, capture}: Pick<Props, "ap
       </div>
     </div>
     <div className="actions">
-      {!job && <StartRecording disabled={!!state.playback || switching || !!metadata?.trashed}
-        start={()=>detail.startRecording(id)}/>}
+      <StartRecording meeting={id} job={job} disabled={!!state.playback || switching || !!metadata?.trashed}
+        start={()=>detail.startRecording(id)} stop={recording=>act(api.stop({recording}))} open={open}/>
       <button id="capture" className="icon" aria-label={translate("スクリーンショットを撮る")}
         aria-description={state.joinPlan.analyzeCaptures ? translate("撮影画像を AI に送信") : undefined}
         disabled={!capture} onClick={() => capture?.(id)}><Camera/>{state.joinPlan.analyzeCaptures && <span>AI</span>}</button>

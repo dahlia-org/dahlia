@@ -119,7 +119,6 @@ header { display:flex; gap:12px; flex-wrap:wrap; justify-content:space-between; 
 .notes button { min-width:30px; min-height:30px }
 .notes button:nth-child(6) { margin-left:10px }
 .notes button[aria-pressed=true] { color:var(--color-primary); background:var(--tint) }
-.notes .dahlia-document:focus-visible { box-shadow:-2px 0 var(--color-ring); padding-left:6px }
 .meta { font-size:var(--secondary); color:var(--sub); margin-top:6px }
 .meeting-header .meta > span { display:inline-flex; align-items:center; gap:5px; margin-inline-end:4px }
 .meta svg,.session svg { width:13px }
@@ -132,8 +131,10 @@ header .actions button:not(.record,.icon) { padding:5px 9px; border:1px solid va
 .record { height:31px; padding:0 13px; border-radius:7px; color:white; font-size:12px; font-weight:600 }
 .record,.record:enabled:hover { background-color:#d92e3b }
 .record:enabled:hover { filter:brightness(.94) }
-.stop,.stop:enabled:hover { background:color-mix(in srgb,var(--red) 10%,transparent); color:var(--red) }
+.stop { background:color-mix(in srgb,var(--red) 10%,transparent); color:var(--red) }
+.stop:enabled:hover { background:color-mix(in srgb,var(--red) 18%,transparent); filter:none }
 .stop svg { width:10px }
+.record-elsewhere { height:31px; gap:6px; color:var(--red) }
 .tabs [role=tablist] { width:100%; height:40px; overflow-x:auto; scrollbar-width:none; justify-content:flex-start; flex:none; border-bottom:1px solid var(--line); gap:clamp(9px,2.45cqw,24px); padding:0; border-radius:0; background:none }
 .tabs [role=tab] { flex:none; height:40px; padding:0 2px; gap:5px; font-size:var(--control); font-weight:550; background:none; border-radius:0; box-shadow:none; border-bottom:2px solid transparent }
 .tabs [role=tab]:focus-visible { outline-offset:-3px }

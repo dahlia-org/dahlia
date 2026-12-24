@@ -463,7 +463,7 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
   await find('.dahlia-document strong', '確認完了');
   if (audio) {
     await tab('文字起こし');
-    (await find('.meeting-header #action','この会議に録音')).click();
+    (await find('.meeting-header #action','録音を開始')).click();
     await find('#action.stop','停止');
     const deadline=Date.now()+(translation ? 30_000 : 15_000);
     const expected=translation ? /\b(hello|hi|monday|today|recording)\b/i : /こんにちは/;
@@ -481,7 +481,7 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
     await find('.dock-controls select[name=liveCaptions]:enabled');
     await find('.dock-controls input[name=liveCaptionEnabled]:checked');
     await find('.dock-controls input[name=liveCanvas]');
-    if (document.querySelector('main .record.stop,main .input-levels,main .caption-controls')) throw Error('Duplicate recording controls');
+    if (document.querySelector('main .input-levels,main .caption-controls')) throw Error('Duplicate recording controls');
     (await find('.dock-expand[aria-expanded=true]')).click();
     await waitFor(()=>!document.querySelector('.dock-controls'));
     await find('.recording-dock .input-levels [role=meter]');
@@ -496,7 +496,8 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
     await tab('文字起こし');
     await find('.tabs .empty b','文字起こし');
     if (document.querySelector('.tabs .empty kbd')) throw new Error('Stop shortcut presented as record');
-    (await find('.dock-meeting[aria-label="録音中の会議へ"]')).click();
+    (await find('.meeting-header .record-elsewhere','別のミーティングで録音中')).click();
+    await find('.meeting-header .record.stop:enabled','録音を停止');
     await find('.recording-dock #action.stop', '停止');
     await find('.window-errors [role=alert]', 'キャンバスの更新');
     (await find('.window-errors [role=alert]', 'キャンバスの更新')).querySelector('button')!.click();
@@ -504,7 +505,7 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
     await find('.recording-dock #action.stop', '停止');
     await capture(find,waitFor);
     await wait(7000);
-    (await find('.recording-dock #action.stop')).click();
+    (await find('.meeting-header .record.stop','録音を停止')).click();
     await find('.active-job button','1分間進まなかった');
     (await find('.active-job button','通知を閉じる')).click();
     await waitFor(()=>!document.querySelector('.active-job [class=return]'));
