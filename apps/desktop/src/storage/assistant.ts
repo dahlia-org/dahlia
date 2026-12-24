@@ -1,3 +1,4 @@
+import { bindSkillFolders } from "./skill-folders";
 import type { Database } from "bun:sqlite";
 import type { AgentModelEdits } from "../contract/agent-model";
 import { agentAvatar, avatarFor } from "../contract/agent-avatar";
@@ -217,9 +218,7 @@ export class AssistantStore {
       id = newID ?? crypto.randomUUID();
       this.db.run(`INSERT INTO agents(id,workspace,name,soul,skills,memory,remember,dreaming,paused,language,revision)
         VALUES (?,?,?,?,?,?,?,?,?,?,1)`,[id,this.workspace,...values]);
-      this.db.run(`INSERT INTO agent_skill_folders(agent,name)
-        SELECT ?1,CASE WHEN EXISTS(SELECT 1 FROM agent_skill_folders WHERE name=?2)
-          THEN 'agent-' || ?1 ELSE ?2 END`,[id,next]);
+      bindSkillFolders(this.db,[{agent:id,name:next}]);
     } else if (!this.db.run(`UPDATE agents SET name=?,soul=?,skills=?,memory=?,remember=?,dreaming=?,paused=?,language=?,revision=revision+1
       WHERE workspace=? AND id=? AND revision=?`,[...values,this.workspace,id,revision]).changes) {
       throw new Error("Agent の設定が変更されました。開き直してください。");

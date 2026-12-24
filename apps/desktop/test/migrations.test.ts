@@ -10,6 +10,20 @@ import { initial } from "./fixtures/agent-conversation";
 
 const temporaryDirectory = temporaryDirectories();
 
+test("v88 repairs invalid and aliased skill reservations in original allocation order",()=>{
+  const root=temporaryDirectory();
+  const store=new Store(root);
+  const ids=["Café","Cafe\u0301","R / D"].map(name=>store.assistant.saveAgent({...initial,name}));
+  store.close();
+  const db=new Database(join(root,"dahlia-electrobun.sqlite"));
+  db.exec("UPDATE agent_skill_folders SET name=(SELECT name FROM agents WHERE id=agent); PRAGMA user_version=88");
+  db.close();
+  const reopened=new Store(root);
+  try {
+    expect(ids.map(id=>reopened.assistant.agentSkills(id).folder)).toEqual(["Café","agent-"+ids[1],"agent-"+ids[2]]);
+  } finally { reopened.close(); }
+});
+
 test("v87 binds existing agents to their current skills folders",()=>{
   const root=temporaryDirectory();
   const store=new Store(root);

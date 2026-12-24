@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { existsSync, linkSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { linkSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { initial } from "./fixtures/agent-conversation";
 import { assistantRequests } from "./fixtures/assistant";
@@ -50,7 +50,10 @@ test("unsafe and invalid local skills are excluded from the catalog and the mode
   expect(assistant.agentSkills(id)).toMatchObject({items:[],skipped:["alias","hidden","invalid","linked"]});
   expect(assistant.skillInstructions(assistant.agent(id))).toBe("");
   const unsafe=assistant.saveAgent({...initial,name:"../other"});
-  expect(()=>assistant.skillFolder(unsafe)).toThrow();
+  const safe=assistant.skillFolder(unsafe);
+  expect(safe).toBe(join(fixture.root,"Dahlia","agents","agent-"+unsafe,"skills"));
+  assistant.saveAgent({...assistant.agent(unsafe),name:"Corrected"});
+  expect(assistant.skillFolder(unsafe)).toBe(safe);
 });
 
 test("filesystem aliases cannot share skills between agents",()=>{
@@ -61,10 +64,8 @@ test("filesystem aliases cannot share skills between agents",()=>{
   mkdirSync(join(path,"local"));
   writeFileSync(join(path,"local","SKILL.md"),skill("local","Private instruction"));
   const alias=assistant.saveAgent({...initial,name:"Cafe\u0301"});
-  if (existsSync(join(path,"..","..","Cafe\u0301","skills"))) {
-    expect(()=>assistant.skillFolder(alias)).toThrow();
-    expect(()=>assistant.agentSkills(first)).toThrow();
-  }
+  expect(assistant.skillFolder(alias)).not.toBe(path);
+  expect(assistant.skillInstructions(assistant.agent(first))).toContain("Private instruction");
   expect(assistant.skillInstructions(assistant.agent(alias))).not.toContain("Private instruction");
 });
 

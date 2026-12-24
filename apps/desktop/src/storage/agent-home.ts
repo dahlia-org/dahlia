@@ -1,3 +1,4 @@
+import { validFolder } from "./skill-folders";
 import { scanContent } from "../../../../packages/pi-shared/pi-hermes-skills/guard";
 import type { Database } from "bun:sqlite";
 import { closeSync, constants, fstatSync, linkSync, lstatSync, mkdirSync, openSync, readdirSync, readSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
@@ -40,7 +41,7 @@ function read(file:string,max=4*1024*1024,version?:string) {
 
 export function skillDirectory(db:Database,home:string,agent:Agent,create:boolean) {
   const name=db.query<{name:string},[string]>("SELECT name FROM agent_skill_folders WHERE agent=?").get(agent.id)?.name;
-  if (!name || name==="." || name===".." || /[\/\\\p{Cc}]/u.test(name)) throw unsafe();
+  if (!name || !validFolder(name)) throw unsafe();
   let path=home;
   for (const part of ["Dahlia","agents",name]) {
     if (!create && !lstatSync(join(path,part),{throwIfNoEntry:false})) return {folder:name,path:undefined};
@@ -49,7 +50,7 @@ export function skillDirectory(db:Database,home:string,agent:Agent,create:boolea
   const own=lstatSync(path,{bigint:true});
   const others=db.query<{name:string},[string]>("SELECT name FROM agent_skill_folders WHERE agent<>?").all(agent.id);
   for (const other of others) {
-    if (/[\/\\\p{Cc}]/u.test(other.name)) continue;
+    if (!validFolder(other.name)) continue;
     const entry=lstatSync(join(home,"Dahlia","agents",other.name),{bigint:true,throwIfNoEntry:false});
     if (entry?.ino===own.ino && entry.dev===own.dev) throw unsafe();
   }
