@@ -34,7 +34,8 @@ export async function exerciseAgents(
   }
   async function editAgent() {
     document.querySelector<HTMLButtonElement>('.dock-toggle[aria-expanded=false]')?.click();
-    await click('#agent-panel-schedules');
+    await click('#agent-panel-settings');
+    await click('.schedule-link:enabled');
     await click('.agent-task-toolbar .automation-status');
     await find(`${dialog} .editor-fields`);
   }
@@ -155,7 +156,9 @@ export async function exerciseAgents(
   }
   await click(`${dialog} .primary:enabled`, 'Agent を保存');
   await close();
-  const heading=await find('.workspace-bar .agent-heading', '記録係');
+  const heading=await find('.agents > .agent-heading', '記録係');
+  if (document.querySelector('.workspace-bar .agent-heading') ||
+      heading.getBoundingClientRect().top!==heading.parentElement!.getBoundingClientRect().top) throw new Error('Misplaced agent heading');
   for (const control of heading.querySelectorAll('button')) {
     if (!control.closest('.electrobun-webkit-app-region-no-drag')) throw new Error('Agent heading control starts native window drag');
   }

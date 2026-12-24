@@ -9,7 +9,7 @@ export async function exerciseNewChat(
   waitFor:(check:()=>boolean)=>Promise<void>,
 ) {
   const click=async (selector:string,text?:string)=>(await find(selector,text)).click();
-  const fresh='.thread-bar button[aria-label="新しい会話"]:enabled';
+  const fresh='aside .thread-create:enabled';
   const starter='.new-chat .starter-list button';
   const send='.composer button.primary:enabled';
   const question='.composer textarea[aria-label="質問"]';

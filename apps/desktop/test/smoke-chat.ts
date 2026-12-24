@@ -8,6 +8,11 @@ export async function exerciseChat(
 ) {
   const click = async (selector:string,label?:string)=>(await find(selector,label)).click();
   const history = '.thread-bar .history-trigger:enabled';
+  async function openHistory() {
+    if (document.querySelector(history)) return click(history);
+    await click('.agent-crumb');
+    await click('.agent-list:popover-open button:enabled','会話履歴');
+  }
   const question = '.composer textarea[aria-label="質問"]';
   const newChat=(modifiers:KeyboardEventInit={})=>window.dispatchEvent(new KeyboardEvent('keydown',{
     key:'N',metaKey:true,shiftKey:true,cancelable:true,...modifiers,
@@ -46,7 +51,7 @@ export async function exerciseChat(
   await find('.reference-chips pre','履歴の発言 #11。');
   await click('.reference-chips button[aria-description="参照を外す"]');
   await waitFor(()=>!document.querySelector('.reference-chips'));
-  await click(history);
+  await openHistory();
   await type('.thread-picker input','見つからない会話');
   await find('.thread-picker [role=status]','一致する会話はありません');
   await type('.thread-picker input','検索用 dahlia');
@@ -60,7 +65,7 @@ export async function exerciseChat(
   }
   await click('.chat-pages button:enabled','最新の発言');
   await waitFor(()=>document.querySelectorAll('.chat-pages button').length===2);
-  await click(history);
+  await openHistory();
   await type('.thread-picker input','dahlia #7。');
   await find('.thread-results mark','#7。');
   await click('.thread-results [data-choice]','履歴の発言 #7。');
@@ -149,7 +154,7 @@ export async function exerciseChat(
   await click('.thread-results button','中断の復旧確認');
   await find('.chat-failure[data-status=interrupted]','自動で再送はしていません');
   if (document.querySelector('.chat-failure button')) throw new Error('Archived thread can be retried');
-  await click('.thread-bar button[aria-label="新しい会話"]:enabled');
+  await click('aside .thread-create:enabled');
   const input = await find(`${question}:enabled`) as HTMLTextAreaElement;
   await waitFor(()=>document.activeElement===input);
   const press = (key:string,isComposing=false)=>input.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true,isComposing}));
@@ -246,12 +251,12 @@ export async function exerciseChat(
   await waitFor(()=>document.querySelector<HTMLTextAreaElement>(`${question}:enabled`)?.value==='');
   const blank=await find(`${question}:enabled`);
   await waitFor(()=>document.activeElement===blank);
-  (await find(history)).focus();
+  (await find('.agent-crumb')).focus();
   newChat();
   await waitFor(()=>document.activeElement===blank && blank.isConnected);
   if (document.querySelector('.chat-attachments img,.chat-disclosure[role=status]')) throw new Error('The new draft inherited temporary materials');
   if (withModel) await find(approval('autoReview'));
-  if (document.querySelector('.thread-bar button[aria-label="新しい会話"]:enabled')) throw new Error('Can open another blank draft');
+  if (document.querySelector('aside .thread-create:enabled')) throw new Error('Can open another blank draft');
   window.dispatchEvent(new KeyboardEvent('keydown',{key:'0',ctrlKey:true,cancelable:true}));
   await find('.home');
   await click('.window-navigation button[aria-label="戻る"]:enabled');
@@ -272,7 +277,7 @@ export async function exerciseChat(
   await click('.window-navigation button[aria-label="進む"]:enabled');
   await waitFor(()=>document.querySelector<HTMLTextAreaElement>(`${question}:enabled`)?.value===sibling);
   await find('.reference-chips summary','動作確認');
-  await click(history);
+  await openHistory();
   await type('.thread-picker input',sibling);
   await find('.thread-results [role=status]','一致する会話はありません');
   if (document.querySelector('.thread-picker [data-draft]')) throw new Error('Unsent text in search results');
@@ -283,7 +288,8 @@ export async function exerciseChat(
   if (document.querySelector('.reference-chips')) throw new Error('The original draft inherited sibling references');
   if (withModel) await find(approval('ask'));
   localStorage.removeItem('smoke-chat-window');
-  await click('.thread-bar .move-chat[aria-label="別ウィンドウで開く"]:enabled');
+  await click('.agent-crumb');
+  await click('.agent-list:popover-open button:enabled','別ウィンドウで開く');
   await find('.chat-elsewhere','この会話は別ウィンドウで開いています。');
   await waitFor(()=>localStorage.getItem('smoke-chat-window')==='ready',25_000);
   await closeGatewaySettings();
@@ -450,8 +456,8 @@ export async function exerciseChat(
   await click('.composer button.primary:enabled','会話を圧縮');
   await find('.chat-running','圧縮できる新しい会話はありません');
   await click('.chat-running button[aria-label="閉じる"]');
-  await click('.thread-bar button[aria-label="新しい会話"]:enabled');
-  await find('.thread-bar .history-trigger','新しい会話');
+  await click('aside .thread-create:enabled');
+  await waitFor(()=>!document.querySelector('.agents .thread-bar'));
   await find('.composer .chat-model:enabled','test');
   const enter=async(metaKey=false)=>{
     const field=await find(`${question}:enabled`);
@@ -480,8 +486,8 @@ export async function exerciseChat(
   await find('.chat-queue .reference-chips pre','履歴の発言 #11。');
   await click('.chat-queue .reference-chips button[aria-description="参照を外す"]');
   await type('.chat-queue textarea','編集後');
-  await click('.thread-bar button[aria-label="新しい会話"]:enabled');
-  await find('.thread-bar .history-trigger','新しい会話');
+  await click('aside .thread-create:enabled');
+  await waitFor(()=>!document.querySelector('.agents .thread-bar'));
   await waitFor(()=>!document.querySelector('.chat-running'));
   await type(`${question}:enabled`,'並行の質問');
   await enter();
@@ -520,8 +526,8 @@ export async function exerciseChat(
   await waitFor(()=>!document.querySelector('.chat-queue'));
   if (document.querySelectorAll('.chat .session-divider').length!==1) throw new Error('Incorrect session boundary count');
 
-  await click('.thread-bar button[aria-label="新しい会話"]:enabled');
-  await find('.thread-bar .history-trigger','新しい会話');
+  await click('aside .thread-create:enabled');
+  await waitFor(()=>!document.querySelector('.agents .thread-bar'));
   await find(approval('autoReview'));
   for (const [prompt,decision,before,after,reply] of [
     ['文字サイズの変更を見送る','拒否',14,17,'変更を見送りました'],

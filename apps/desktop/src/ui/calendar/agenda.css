@@ -35,8 +35,9 @@
 .agenda-caption { flex:1; min-width:0 }
 .agenda-caption strong { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-weight:550; margin-top:3px }
 .agenda-item[aria-describedby] { background:var(--hover) }
-.event-hint { position:fixed; inset:auto; margin:0; width:min(26rem,100vw - 16px); max-height:calc(100vh - 16px); pointer-events:none; padding:14px 16px; overflow:hidden; border-radius:14px; border:1px solid var(--line); background:var(--surface); color:var(--color-foreground); font-size:var(--control); box-shadow:0 4px 8px #1111290a,0 14px 42px #11112928; overflow-wrap:anywhere }
-.event-hint:popover-open { display:grid; gap:7px }
+.event-hint { position:fixed; inset:auto; margin:0; height:auto; width:min(26rem,100vw - 16px); max-height:calc(100vh - 16px); pointer-events:none; padding:14px 16px; overflow:hidden; border-radius:14px; border:1px solid var(--line); background:var(--surface); color:var(--color-foreground); font-size:var(--control); box-shadow:0 4px 8px #1111290a,0 14px 42px #11112928; overflow-wrap:anywhere }
+.event-hint:popover-open { display:block }
+.event-hint > div + div { margin-top:7px }
 .event-hint:has(section) { width:min(34rem,100vw - 16px) }
 .event-hint > div { display:flex; align-items:flex-start; gap:9px; min-width:0 }
 .event-hint strong,.event-hint section { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden }
@@ -44,42 +45,71 @@
 .event-hint small { margin-left:auto; flex:none; color:var(--sub); font-size:var(--secondary); line-height:1.9 }
 .event-hint bdi { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .event-hint svg { margin-top:2px; height:15px; width:15px; color:var(--sub) }
-.event-hint section { -webkit-line-clamp:6; border-top:1px solid var(--line); padding-top:9px; margin-top:4px; color:var(--sub); line-height:1.65; white-space:pre-line; font-size:var(--secondary) }
+.event-hint section { -webkit-line-clamp:6; border-top:1px solid var(--line); padding-top:9px; margin-top:11px; color:var(--sub); line-height:1.65; white-space:pre-line; font-size:var(--secondary) }
 .agenda time,.agenda-item > svg { color:var(--sub); font-size:var(--secondary) }
 .agenda time { display:flex; align-items:center; flex-wrap:wrap; gap:6px }
-.agenda em,.agenda-item > .reserved { color:var(--color-primary); font-style:normal; font-weight:600 }
-.agenda em { border-radius:5px; padding:1px 6px; font-size:var(--secondary); background:var(--tint) }
-.agenda-more { justify-content:center; color:var(--color-primary); margin-top:4px }
+.agenda-item > .reserved { color:var(--color-primary); font-style:normal; font-weight:600 }
+.event-status { display:inline-flex; align-items:center; gap:4px; flex:none; white-space:nowrap; font-size:var(--secondary); color:var(--sub) }
+.event-status svg { width:14px; height:14px; color:inherit; margin:0; stroke-width:2.1 }
+[data-response=accepted] { color:light-dark(#19815c,#63d8ac) }
+[data-response=tentative] { color:light-dark(#ad670d,#ffbf64) }
+[data-response=declined] { color:var(--red) }
+[data-response=unconfirmed] { color:light-dark(#3573be,#86bafa) }
+[data-response=organizer] { color:var(--color-primary) }
+.agenda-more { justify-content:flex-start; color:var(--color-primary); margin-top:4px }
+aside .agenda-more button { width:100%; justify-content:flex-start }
 aside .agenda-list { max-height:24vh }
-aside .agenda .agenda-list .agenda-item { padding:7px; font-size:var(--control); gap:5px }
+aside .agenda .agenda-list .agenda-item { padding:5px 7px; min-height:30px; font-size:var(--control); gap:5px }
+aside .agenda-heading .lucide-calendar-days { display:none }
+.agenda-row { display:flex; flex-wrap:wrap; align-items:center; border-radius:8px }
+.agenda-row .agenda-item { flex:1; min-width:0 }
+.agenda-row .agenda-caption { display:flex; align-items:center; gap:6px }
+.agenda-row .agenda-caption strong { flex:1; margin:0; font-weight:500 }
+.agenda-row .agenda-caption time { order:1; display:block; white-space:nowrap; max-width:65%; overflow:hidden; text-overflow:ellipsis }
+.linked-event time,.event-reply { display:flex; align-items:center; flex-wrap:wrap; gap:6px }
+.event-reply { margin-bottom:10px }
+.event-reply :is(select,button) { padding:5px 8px; border:1px solid var(--line); border-radius:7px; font-size:var(--control) }
+.event-reply small { color:var(--sub); font-size:var(--secondary) }
+.agenda-join { display:none; padding:4px 8px; font-size:var(--secondary); color:var(--color-primary) }
+.agenda-row:has(.agenda-join):is(:hover,:focus-within) { background:var(--hover) }
+.agenda-row:has(.agenda-join) .agenda-item { background:transparent }
+.agenda-row:is(:hover,:focus-within) .agenda-join { display:flex }
+.agenda-row:has(.agenda-join):is(:hover,:focus-within) .agenda-caption time { display:none }
+.agenda-row > p { width:100% }
 aside .agenda-heading button:first-child { flex:1 }
-aside .agenda-heading button:first-child svg:last-child { margin-left:auto }
-.agenda .event-sheet { margin:auto; width:min(460px,90vw); max-height:85vh; overflow:auto; padding:19px 22px 22px; border:1px solid var(--line); border-radius:17px; background:var(--surface); color:var(--color-foreground); box-shadow:0 18px 55px #07061d33; overflow-wrap:anywhere; font-size:var(--control) }
+aside .agenda-heading { gap:0 }
+aside .agenda-heading button:first-child span { display:none }
+.agenda dialog.event-sheet { margin:auto; width:min(460px,90vw); max-height:85vh; overflow:auto; padding:19px 22px 22px; border:1px solid var(--line); border-radius:17px; background:var(--surface); color:var(--color-foreground); box-shadow:0 18px 55px #07061d33; overflow-wrap:anywhere; font-size:var(--control) }
 .event-sheet::backdrop { background:rgb(18 16 36 / 24%) }
 .event-heading { justify-content:space-between }
 .event-heading time { font-size:var(--control) }
 .agenda .event-sheet .icon { border:none; padding:4px; color:var(--sub) }
 .agenda .event-sheet h2 { font-size:1.35rem; letter-spacing:-.02em; font-weight:650; margin:8px 0 16px }
 .agenda .event-sheet h2:has(+ .calendar-page) { margin-bottom:3px }
-.agenda .event-sheet .calendar-page { margin:0 0 14px -5px; padding:4px 5px; color:var(--color-primary); font-size:var(--secondary); gap:4px }
-.agenda .event-sheet .calendar-page svg { width:14px; height:14px }
+:is(.agenda .event-sheet,.linked-event) .calendar-page { margin:0 0 14px -5px; padding:4px 5px; color:var(--color-primary); font-size:var(--secondary); gap:4px }
+:is(.agenda .event-sheet,.linked-event) .calendar-page svg { width:14px; height:14px }
 .event-body { display:grid; gap:10px; max-height:37vh; overflow:auto; line-height:1.65; user-select:text }
-.event-body p { display:flex; gap:9px; align-items:flex-start }
+.event-body p,.event-people { display:flex; gap:9px; align-items:flex-start }
 .event-body svg { color:var(--sub); margin-top:3px }
+.event-people { position:relative; min-width:0 }
+.event-people > div { min-width:0; overflow-wrap:anywhere }
+.event-people span { display:block }
+.people-preview { max-height:1lh; overflow:hidden }
+:is(.event-body,.meeting-participants) .event-people button { padding:2px 4px 2px 0; gap:3px; color:var(--color-primary); font-size:var(--secondary); border:0 }
+.event-people button[aria-expanded=false]::before { content:""; position:absolute; inset:0 }
+.event-people button svg { width:13px; height:13px; margin:0; color:inherit }
 .event-description { white-space:pre-wrap; padding-block:8px; color:var(--sub) }
-.event-sheet > label { display:flex; gap:7px; align-items:center; margin-top:15px; border-top:1px solid var(--line); padding-top:15px }
+.event-reservation { display:flex; margin-inline-start:auto; gap:8px; align-items:center; cursor:pointer; font-size:var(--secondary); white-space:nowrap }
 .event-sheet > [role=alert] { margin-top:10px }
-.event-actions { flex-wrap:wrap; margin-top:21px; justify-content:flex-end }
-.event-sheet .event-actions button { align-self:stretch; padding:8px 12px; border:1px solid var(--line); max-width:100% }
-.event-sheet .event-actions .join { border-color:transparent; color:var(--color-primary-foreground); background:var(--color-primary) }
-.event-sheet .join:enabled:hover { filter:brightness(1.1) }
+.event-actions:empty { display:none }
+.event-actions { flex-wrap:wrap; margin-block:6px; justify-content:flex-start }
+:is(.event-sheet,.linked-event) .event-actions button { align-self:stretch; padding:8px 12px; border:1px solid var(--line); max-width:100% }
+:is(.event-sheet,.linked-event) .event-actions .join { border-color:transparent; color:var(--color-primary-foreground); background:var(--color-primary) }
+.event-actions .join:enabled:hover { filter:brightness(1.1) }
 .event-actions .join span { font-size:var(--secondary); overflow-wrap:anywhere; max-width:165px }
 .linked-event { display:grid; gap:6px; padding-block:4px 12px; border-bottom:1px solid var(--line); overflow-wrap:anywhere }
 .linked-event time { color:var(--sub); font-size:var(--secondary) }
 .linked-event .actions .quiet { border-color:transparent; color:var(--sub) }
-.join-recording { display:flex; flex-wrap:wrap; align-items:center; gap:9px 16px; margin-top:14px; border-top:1px solid var(--line); padding-top:14px }
-.linked-event .join-recording { margin-top:3px; border:0; padding-top:0 }
-.join-recording small { flex:1 1 165px; color:var(--sub); font-size:var(--secondary); line-height:1.5; text-align:left; text-wrap:pretty }
-.join-recording button { border:1px solid var(--line); padding:8px 12px; font-weight:550; margin-left:auto; font-size:var(--control) }
-.join-recording button svg { width:10px; height:10px; color:var(--red) }
-.join-recording button:enabled:hover { background:color-mix(in srgb,var(--red) 7%,transparent); border-color:color-mix(in srgb,var(--red) 30%,var(--line)) }
+.event-actions .join { white-space:nowrap }
+.event-actions .event-reservation input[role=switch] { margin:0; border:0 }
+.event-actions .event-reservation input:disabled { opacity:.6; cursor:default }

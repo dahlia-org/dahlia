@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { dataFolder } from "./directory";
 import type { MeetingEdit, MeetingPage, NoteCopy, PendingMeetingEdit } from "../contract/library";
-import type { Occurrence } from "../contract/calendar";
+import { sameOccurrence, type CalendarEntry, type Occurrence } from "../contract/calendar";
 import { linePageCharacters } from "../contract/media";
 import type { Crop, LineCursor, LineHit, LinePage, ShotRevision, Utterance } from "../contract/media";
 import { migrate } from "./schema";
@@ -107,18 +107,23 @@ export class Store {
     }
   }
 
-  materialize(page: MeetingPage) {
+  materialize(page: MeetingPage, item = this.library.draftEvent(page)) {
     this.db.transaction(() => {
       const inserted = this.db.run(`INSERT INTO meetings(id,workspace,title,created,note) VALUES (?,?,?,?,?)
         ON CONFLICT(id) DO NOTHING`, [page.id, this.workspace, page.title.trim() || "新しいミーティング", page.created, page.note]);
-      if (inserted.changes && typeof page.initialProject === "string") {
+      if (!inserted.changes) return;
+      if (item) {
+        this.library.link(item,page.id);
+        this.library.organize({id:page.id,participants:this.library.eventParticipants(item)});
+      }
+      if (typeof page.initialProject === "string") {
         this.db.run("INSERT INTO meeting_projects(meeting,project) SELECT ?,id FROM projects WHERE workspace=? AND id=?",
           [page.id, this.workspace, page.initialProject]);
       }
     })();
   }
 
-  edit({id,title,note,checkpoint,only}: MeetingEdit, draft?: MeetingPage) {
+  edit({id,title,note,checkpoint,only}: MeetingEdit, draft?: MeetingPage, item?: CalendarEntry) {
     if (typeof title !== "string" || typeof note !== "string" || (only !== undefined && only !== "note" && only !== "title")) {
       throw new Error("タイトルまたはメモを確認してください。");
     }
@@ -128,10 +133,13 @@ export class Store {
     if (only !== "note" && title.length > 120 && !unchanged) {
       throw new Error("タイトルまたはメモを確認してください。");
     }
-    if (draft && !title.trim() && !note.trim()) return;
+    if (draft && !title.trim() && !note.trim()) {
+      if (only !== "note") draft.title = "";
+      return;
+    }
     if (only !== "title" && checkpoint!==undefined) verifyNote(checkpoint,note);
     this.db.transaction(() => {
-      if (draft) this.materialize(draft);
+      if (draft) this.materialize(draft,item);
       this.requireMeeting(id);
       const name = unchanged ? title : title.trim() || "新しいミーティング";
       if (only === "title") {
@@ -149,14 +157,24 @@ export class Store {
     })();
   }
 
-  recover(workspace: string, page: PendingMeetingEdit) {
+  recover(workspace: string, page: PendingMeetingEdit, resolve?:(slot:Occurrence)=>Promise<CalendarEntry>) {
     if (workspace !== this.workspace) throw new Error("保存先が異なります。");
     if (!page || typeof page.id !== "string" || !page.id) throw new Error("未保存の会議を復元できません。");
     if (this.details(page.id).meeting) return this.edit(page);
     if (!meetingId.test(page.id) || !Number.isSafeInteger(page.created)) {
       throw new Error("未保存の会議を復元できません。");
     }
-    this.edit({...page, only:undefined}, page);
+    const slot=page.initialOccurrence;
+    if (slot === undefined) return this.edit({...page, only:undefined}, page);
+    if (!resolve || !slot || typeof slot.event!=="string" || !slot.event || slot.start!==page.created) {
+      throw new Error("未保存の会議を復元できません。");
+    }
+    if (!page.title.trim() && !page.note.trim()) return;
+    return resolve(slot).then(item=>{
+      if (!sameOccurrence(item,slot) || this.details(page.id).meeting) throw new Error("未保存の会議を復元できません。");
+      const only=page.only==="note" && page.title===item.title ? "note" : undefined;
+      this.edit({...page,only},page,item);
+    });
   }
 
   restoreNoteCopy(request: NoteCopy) {
@@ -197,12 +215,16 @@ export class Store {
     if (!draft) this.requireMeeting(id);
     const recording = crypto.randomUUID();
     const directory = join(this.root, recording);
-    this.db.transaction(() => {
+    const consumed = this.db.transaction(() => {
       if (draft) this.materialize(draft);
       this.db.run("INSERT INTO recordings(id,meeting,created,status,source) VALUES (?,?,?,'recording',?)", [recording,id,Date.now(),source]);
-      if (occurrence) this.library.reserve(occurrence, false);
+      const slot = occurrence ?? this.db.query<Occurrence,[string]>(
+        "SELECT event,start FROM calendar_links WHERE meeting=?").get(id);
+      if (slot) this.library.reserve(slot, false);
       mkdirSync(directory, {mode:0o700});
+      return slot;
     })();
+    if (consumed) this.library.cancelPendingReservation(consumed);
     return {recording, directory};
   }
 

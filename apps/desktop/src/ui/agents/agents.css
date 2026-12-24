@@ -1,13 +1,14 @@
 .agents { overflow:auto; padding-bottom:12px }
 .agents h2 { font-size:1.28rem; font-weight:650; letter-spacing:-.025em }
 .agent-heading,.agent-task-toolbar,.agent-task-meta,.agent-filters { display:flex; align-items:center; gap:6px }
-.agent-heading { flex:1; min-width:0; margin-inline-start:-6px; color:var(--color-foreground); font-size:var(--control) }
+.agent-heading { flex:none; min-width:0; margin-bottom:8px; padding-bottom:12px; border-bottom:1px solid var(--line); color:var(--color-foreground); font-size:var(--control) }
+.agents:has(> .details.chat) .agent-heading { width:min(100%,var(--chat-width,736px)); margin-inline:auto }
+.agent-heading .agent-switcher { margin-left:-6px }
 .agent-switcher { min-width:0 }
-.agent-switcher > button { max-width:100%; padding:5px 6px; gap:4px; letter-spacing:-.025em; font-size:1.14rem; font-weight:550 }
-.agent-switcher > .agent-crumb { font-size:1.32rem; font-weight:650 }
+.agent-switcher > button { max-width:100%; padding:0 6px; gap:4px; letter-spacing:-.025em; line-height:1.4; font-size:1.6rem; font-weight:650 }
 .agent-switcher > button span,.agent-list button span:not(.agent-count,.agent-avatar) { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
 .agent-switcher > button svg { color:var(--sub); width:14px }
-.agent-heading .agent-settings { margin-inline-start:auto; flex:none; padding:7px; color:var(--sub) }
+.agent-heading .agent-settings { margin-inline-start:auto; flex:none; padding:4px 7px; color:var(--sub) }
 .agent-heading .agent-settings svg { width:18px; height:18px }
 .agent-crumb .agent-avatar { --avatar-size:28px; margin-inline-end:4px }
 .agent-switcher > button[aria-expanded=true],.agent-list > [aria-current=true] { background:var(--tint); color:var(--color-primary) }
@@ -86,8 +87,8 @@
 .template-schedules label:has(input:checked) { background:var(--tint); border-color:var(--color-ring) }
 .template-schedules input { flex:none; margin-top:3px }
 .template-schedules small { color:var(--sub) }
-@container (max-width:43rem) {
-  .agent-switcher > .agent-crumb { font-size:1.22rem }
+@container (max-width:35rem) {
+  .agent-switcher > .agent-crumb { font-size:1.35rem }
 }
 @container (max-width:26rem) {
   .agents .details.chat { padding-block:9px 0; gap:7px }

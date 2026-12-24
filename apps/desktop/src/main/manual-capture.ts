@@ -5,7 +5,7 @@ import type { MeetingDrafts } from "./meeting-drafts";
 export class ManualCapture {
   private pending?:{controller:AbortController; task:Promise<void>};
 
-  constructor(private store:Pick<Store,"requireMeeting"|"saveCapture">,private media:Pick<Media,"screenshot">,
+  constructor(private store:Pick<Store,"requireMeeting"|"saveCapture"|"library">,private media:Pick<Media,"screenshot">,
     private drafts:Pick<MeetingDrafts,"find"|"saved">,private changed:(id:string,kind:"meeting"|"content")=>void,
     private imageConnection?:()=>string|undefined) {}
 
@@ -26,8 +26,10 @@ export class ManualCapture {
       if (draft) this.drafts.saved(draft);
       this.changed(id, draft ? "meeting" : "content");
     }).finally(() => {
+      this.store.library.holdCapture();
       this.pending = undefined;
     });
+    this.store.library.holdCapture(draft);
     this.pending = {controller,task};
     return task;
   }

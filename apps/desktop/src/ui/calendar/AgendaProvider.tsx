@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import type { AgendaItem, CalendarRequests } from "../../contract/calendar";
+import type { AgendaItem, CalendarGap, CalendarRequests, Occurrence } from "../../contract/calendar";
 import type { CalendarProvider } from "../../contract/calendar-selection";
 import type { RequestClient } from "../../contract/request";
 import type { JoinPlan } from "../../contract/recording-preferences";
@@ -8,9 +8,10 @@ import { requestSetting } from "../setting-route";
 import { observeWorkspace } from "../workspace-changes";
 
 type Recording = {plan?: JoinPlan; blocked: boolean};
-type Props = Recording & {api: RequestClient<CalendarRequests>; changes:EventTarget; active: boolean; children: ReactNode};
+type Props = Recording & Pick<Agenda,"openMeeting"|"openSchedule"> & {api: RequestClient<CalendarRequests>; changes:EventTarget; active: boolean; children: ReactNode};
 type AgendaResult = {
   events?: AgendaItem[];
+  gaps?: CalendarGap[];
   missing?: CalendarProvider[];
   error?: string;
 };
@@ -18,10 +19,12 @@ type Agenda = AgendaResult & Recording & {
   reload: (refresh?: boolean) => void;
   refreshing: boolean;
   settings: () => void;
+  openSchedule: ()=>void;
+  openMeeting: (occurrence:Occurrence)=>void;
 };
 const AgendaContext = createContext<Agenda | null>(null);
 
-export function AgendaProvider({api, changes, active, children, plan, blocked}: Props) {
+export function AgendaProvider({api, changes, active, children, plan, blocked, openSchedule, openMeeting}: Props) {
   const [result, setResult] = useState<AgendaResult>({});
   const [refreshing, setRefreshing] = useState(false);
   const version = useRef(0);
@@ -44,6 +47,7 @@ export function AgendaProvider({api, changes, active, children, plan, blocked}: 
     load();
     const timer = setInterval(load, 30_000);
     const stop = observeWorkspace(changes,change=>{
+      if (change.kind==="recordings") load();
       if (change.kind==="calendar" || change.kind==="preferences") { setResult({}); load(); }
     });
     window.addEventListener("focus", load);
@@ -56,7 +60,7 @@ export function AgendaProvider({api, changes, active, children, plan, blocked}: 
   }, [active, changes, reload]);
 
   const settings = () => { void requestSetting(changes,{page:"calendar"}); };
-  return <AgendaContext.Provider value={{...result, reload, refreshing, settings, plan, blocked}}>{children}</AgendaContext.Provider>;
+  return <AgendaContext.Provider value={{...result, reload, refreshing, settings, plan, blocked, openSchedule, openMeeting}}>{children}</AgendaContext.Provider>;
 }
 
 export function useAgenda() {

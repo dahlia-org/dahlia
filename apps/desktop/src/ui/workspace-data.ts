@@ -1,3 +1,4 @@
+import type { Occurrence } from "../contract/calendar";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { Client, State } from "../contract/api";
 import type { PendingMeetingEdit } from "../contract/library";
@@ -59,12 +60,12 @@ export function useWorkspaceData(api: WorkspaceClient, changes: EventTarget, wor
     };
   }, [api, changes, requests]);
 
-  async function open(id?: string, query?: string, project?: string) {
+  async function open(id?: string, query?: string, project?: string, occurrence?:Occurrence) {
     const pending = {id, changed: false};
     opening.current = pending;
     try {
       const [next, hit] = await Promise.all([
-        id ? api.meeting({id}) : api.draft({project}),
+        id ? api.meeting({id}) : api.draft({project,occurrence}),
         id && query ? api.locateLine({id, query}) : null,
       ]);
       requests.detail.cancel();
@@ -82,6 +83,10 @@ export function useWorkspaceData(api: WorkspaceClient, changes: EventTarget, wor
   }
 
   function saved(page: PendingMeetingEdit) {
+    if (!detail?.metadata && !page.title.trim() && !page.note.trim()) {
+      void refresh(page.id);
+      return;
+    }
     const title = page.title.trim() || translate("新しいミーティング");
     if (!detail?.metadata || page.only !== "note" && detail.meeting?.title !== title) {
       updateLibrary(value => value + 1);

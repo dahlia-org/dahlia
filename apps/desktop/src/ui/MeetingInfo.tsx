@@ -15,7 +15,7 @@ type Props = {api: Client; id: string; state: State; act: (request: Promise<void
 export function MeetingInfo({api,id,state,act,notify,openChat}: Props) {
   const [editing,setEditing] = useState<string>();
   const {metadata,projects} = state;
-  const linked = metadata?.event;
+  const linked = metadata?.event ?? state.draftEvent;
   const initialProject = state.meeting?.initialProject;
   const selected = (metadata?.projects ?? (initialProject ? [initialProject] : [])).filter(key => projects.some(item => item.id === key));
   const project = projects.find(item => item.id === editing);
@@ -26,10 +26,10 @@ export function MeetingInfo({api,id,state,act,notify,openChat}: Props) {
       <button aria-pressed={!!metadata?.favorite} onClick={() => update({favorite:!metadata?.favorite})}>
         <Star fill={metadata?.favorite ? "currentColor" : "none"}/>{metadata?.favorite ? translate("お気に入りから外す") : translate("お気に入りに追加")}</button>
     </div>
-    {linked ? <LinkedEvent api={api} id={id} linked={linked} enabled={state.calendarEnabled} trashed={!!metadata.trashed}/>
+    {linked ? <LinkedEvent api={api} id={id} linked={linked} enabled={state.calendarEnabled} trashed={!!metadata?.trashed}/>
       : state.calendarEnabled && <Upcoming api={api} id={id}/>}
     {metadata && <MeetingLabels key={id} api={api} id={id} labels={metadata.labels} trashed={metadata.trashed} notify={notify}/>}
-    <MeetingParticipants key={"participants:"+id} api={api} id={id} value={metadata?.participants ?? ""} notify={notify}/>
+    <MeetingParticipants linked={!!linked} key={"participants:"+id} api={api} id={id} value={metadata?.participants ?? state.draftEvent?.participants ?? ""} notify={notify}/>
     <section className="info-projects">
       <div className="label-heading">
         <h3><Folder/>{translate("プロジェクト")}</h3>

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { Info } from "lucide-react";
+import { useId, useState } from "react";
 import type { Client } from "../../contract/api";
 import type { Project } from "../../contract/library";
 import { defaultProjectAppearance } from "../../contract/project-appearance";
@@ -16,6 +17,7 @@ type Props = {
 };
 
 export function ProjectEditor({api, project, done, close}: Props) {
+  const picker=useId(), help=useId(), description=useId();
   const [expected] = useState(project);
   const initial = expected?.appearance ?? defaultProjectAppearance;
   const [appearance, change] = useState(initial);
@@ -37,14 +39,25 @@ export function ProjectEditor({api, project, done, close}: Props) {
     submit={expected ? translate("変更を保存") : translate("プロジェクトを作成")} dirty={dirty} close={close}
     disabled={!dirty || !name.trim()} busy={removing} error={error}
     save={async () => done(await api.project({id: expected?.id, expected, name, instructions, appearance}))}>
-    <div className="project-name"><ProjectMark appearance={appearance}/>
-      <label>{translate("プロジェクト名")}<input name="name" autoFocus required maxLength={120} value={name}
-        onChange={event => setName(event.target.value)} placeholder={translate("例：製品開発")}/></label>
+    <div className="project-name">
+      <button type="button" className="project-icon" popoverTarget={picker} aria-label={translate("アイコンと色")}>
+        <ProjectMark appearance={appearance}/>
+      </button>
+      <div id={picker} className="project-popover" popover="auto" role="group" aria-label={translate("アイコンと色")}>
+        <AppearancePicker value={appearance} change={change}/>
+      </div>
+      <input name="name" autoFocus required maxLength={120} value={name} aria-label={translate("プロジェクト名")}
+        onChange={event => setName(event.target.value)} placeholder={translate("プロジェクト名")}/>
     </div>
-    <AppearancePicker value={appearance} change={change}/>
-    <label>{translate("AI への指示")} <small>{translate("任意")}</small>
-      <textarea name="instructions" value={instructions} onChange={event => setInstructions(event.target.value)}
-        placeholder={translate("例：要約では決定事項と担当者を優先する")}/></label>
+    <div className="project-description">
+      <label htmlFor={description}>{translate("プロジェクトの説明")} <small>{translate("任意")}</small></label>
+      <button type="button" className="project-help" popoverTarget={help} aria-label={translate("プロジェクトの説明について")}><Info/></button>
+      <div id={help} className="project-popover" popover="auto">
+        {translate("このプロジェクトに属するミーティングを要約するとき、AI はここに書かれた背景や目的を考慮します。")}
+      </div>
+      <textarea id={description} name="instructions" value={instructions} onChange={event => setInstructions(event.target.value)}
+        placeholder={translate("例：新製品の発売に向けて、開発と営業の進捗を共有するプロジェクト")}/>
+    </div>
     {expected && <div className="project-delete"><ConfirmButton disabled={removing} label={translate("プロジェクトを削除")}
       message={translate("「{0}」を削除しますか？ 会議は残ります。", expected.name)} accept={remove}/></div>}
   </EditorDialog>;

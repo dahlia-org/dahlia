@@ -56,10 +56,14 @@ export async function exerciseCalendar(
     await find('.home');
     await setJoinPreferences(true);
     (await find('.home .agenda-item','製品定例')).click();
-    const join='.event-sheet[open] .join-recording';
-    const preview=await find(join,'会議ウィンドウのみ自動撮影');
-    if (preview.scrollWidth>preview.clientWidth || !preview.innerText.includes('ライブ Canvas への送信なし')) throw new Error('Missing join scope');
-    (await find(`${join} button:enabled`,'参加して録音')).click();
+    await record('会議情報');
+    const join='.linked-event .event-actions';
+    const preview=await find(join,'会議に参加');
+    const button=await find(`${join} button.join:enabled`,'会議に参加');
+    const scope=document.getElementById(button.getAttribute('aria-describedby')!)?.textContent;
+    if (preview.scrollWidth>preview.clientWidth || preview.innerText.includes('参加すると録音')) throw new Error('Unexpected join note or overflow');
+    if (!scope?.includes('会議ウィンドウのみ自動撮影') || !scope.includes('ライブ Canvas への送信なし')) throw new Error('Missing join scope');
+    button.click();
     await waitFor(()=>document.querySelector<HTMLInputElement>('input.meeting-title')?.value==='製品定例');
     const capture=await find('.recording-dock .capture-choice[data-target=window]');
     capture.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true,cancelable:true}));
@@ -125,22 +129,50 @@ export async function exerciseCalendar(
   await find(`${picker} button`,'1 件を選択中');
   (await find(save)).click();
   await waitFor(()=>!document.querySelector('.settings-dialog[open], .home .calendar-incomplete'));
-  const row = await find('.home .agenda-item', '製品定例');
+  await find('.home .agenda-item', '製品定例');
+  (await find('.home .agenda-more button','スケジュールを表示')).click();
+  await find('.schedule .schedule-day');
+  await backHome();
   const day = await find('.home .agenda-item', '終日');
   const application = await find('.home .agenda-sources button:enabled','Mac のカレンダー');
   if (document.querySelectorAll('.home .agenda-sources button').length!==1) throw new Error('Unexpected calendar application');
   application.click();
   await waitFor(()=>application.matches(':enabled'));
   if (document.querySelectorAll('.home .agenda-item').length !== 2) throw new Error('Unexpected calendar filter');
+  async function info(title:string) {
+    await waitFor(()=>document.querySelector<HTMLInputElement>('input.meeting-title')?.value===title);
+    await find('.tabs [role=tab][aria-selected=true]','メモ');
+    if (document.querySelector('.event-sheet[open]')) throw Error('Unexpected event dialog');
+    (await find('.tabs [role=tab]','会議情報')).dispatchEvent(new MouseEvent("mousedown",{bubbles:true}));
+    await find('.linked-event',title);
+  }
+  async function backHome() {
+    (await find('button[aria-label="戻る"]:enabled')).click();
+    await find('.home .agenda-item','製品定例');
+  }
   day.click();
-  const dialog = '.event-sheet[open]';
-  await find(dialog, 'チーム休暇');
-  if (document.querySelector(`${dialog} input, ${dialog} .join`)) throw new Error('All-day actions');
-  (await find(`${dialog} button[aria-label="閉じる"]`)).click();
-  await waitFor(() => !document.querySelector(dialog));
-  row.click();
+  await info('チーム休暇');
+  const dialog = '.linked-event';
+  await find('.meeting-participants .event-people button[aria-expanded=false]');
+  const toggle = await find(`${dialog} .event-people button[aria-expanded=false]`);
+  const names = await find(`${dialog} .event-people span`);
+  const collapsed = names.parentElement!.clientHeight;
+  if (collapsed > parseFloat(getComputedStyle(names).lineHeight)+1 || collapsed >= names.offsetHeight) throw new Error('Long participant list not clipped');
+  toggle.click();
+  await waitFor(()=>toggle.getAttribute('aria-expanded')==='true' && names.parentElement!.clientHeight>=names.offsetHeight);
+  window.dispatchEvent(new Event('focus'));
+  await new Promise(resolve=>setTimeout(resolve,250));
+  if (!toggle.isConnected || toggle.ariaExpanded!=='true') throw Error('Reload collapsed participants');
+  toggle.click();
+  await waitFor(()=>names.parentElement!.clientHeight===collapsed);
+  if (document.querySelector(`${dialog} input, ${dialog} button.join[aria-describedby]`)) throw new Error('All-day actions');
+  await backHome();
+  (await find('.home .agenda-item','製品定例')).click();
+  await info('製品定例');
   await find(`${dialog} .event-body`, '確認する項目');
   const preview = await find(dialog, '会議室 1');
+  if (preview.querySelector('.event-people button') || preview.querySelector('.event-actions')!.getBoundingClientRect().bottom >
+      preview.querySelector('.event-body')!.getBoundingClientRect().top) throw new Error('Incorrect calendar actions or participant disclosure');
   if (preview.scrollWidth > preview.clientWidth || preview.querySelector('img,script,iframe')) throw new Error('Invalid preview');
   async function openLink(selector:string, label:string) {
     const button = await find(`${dialog} ${selector}:enabled`, label);
@@ -151,20 +183,24 @@ export async function exerciseCalendar(
     if (error) throw new Error(`${label}: ${error.textContent}`);
   }
   await openLink('.calendar-page', 'カレンダーで開く');
-  await openLink('.join', 'meet.google.com');
+  await find(`${dialog} .event-actions button.join`, '会議に参加');
+  await find(`${dialog} .event-actions input[role=switch]`);
   (await find(`${dialog} input:enabled`)).click();
-  await find('.home .agenda-item:has(.reserved)');
-  (await find(`${dialog} button[aria-label="閉じる"]`)).click();
-  await waitFor(() => !document.querySelector(dialog));
+  await find('.linked-event input:checked:enabled');
+  await backHome();
   (await find('#sidebar-home')).click();
   const next = await find('aside .agenda-item:has(.reserved)');
   const hint = '.event-hint:popover-open';
   function hover() { next.dispatchEvent(new PointerEvent('pointerover',{bubbles:true,pointerType:'mouse'})); }
+  const quickJoin=next.closest('.agenda-row')!.querySelector<HTMLButtonElement>('.agenda-join')!;
+  quickJoin.click();
+  await waitFor(()=>quickJoin.matches(':enabled'));
   hover();
   if (document.querySelector(hint)) throw new Error('Hover preview opened without a delay');
   const card = await find(hint,'確認する項目');
   const bounds = card.getBoundingClientRect();
-  if (bounds.left < 0 || bounds.right > innerWidth || bounds.bottom > innerHeight || bounds.top < 0 ||
+  if (!card.querySelector("time")?.offsetWidth || bounds.height > 400 || next.offsetHeight > 40 || !next.parentElement?.querySelector(".agenda-join") ||
+      bounds.left < 0 || bounds.right > innerWidth || bounds.bottom > innerHeight || bounds.top < 0 ||
       card.querySelector('img,script,iframe,a') || card.innerText.split('別館 2').length!==2 || card.innerText.split('会議室 1').length!==2 ||
       !card.innerText.includes('Google Meet') || !card.innerText.includes('1時間') || next.getAttribute('aria-describedby')!==card.id) {
     throw new Error(`Invalid event hint: ${card.innerText} ${JSON.stringify(bounds)}`);
@@ -176,12 +212,14 @@ export async function exerciseCalendar(
   next.closest('.agenda-list')!.dispatchEvent(new Event('scroll'));
   await waitFor(()=>!document.querySelector(hint));
   next.click();
+  await info("製品定例");
   await find(`${dialog} .event-body`, '別館 2');
   (await find(`${dialog} input:checked:enabled`)).click();
   await waitFor(() => !document.querySelector('.agenda-item .reserved'));
-  (await find(`${dialog} button[aria-label="閉じる"]`)).click();
-  await waitFor(() => !document.querySelector(dialog));
+  await backHome();
   (await find('#sidebar-meetings')).click();
+  await find('aside .sidebar-home .agenda-item','製品定例');
+  if (document.querySelector('aside .agent-sidebar')) throw new Error('Agent list leaked into meetings');
   const disable = await open();
   (await find(`${picker} button`,'1 件を選択中')).click();
   (await find(`${picker} button`,'すべての予定表に戻す')).click();
@@ -194,5 +232,5 @@ export async function exerciseCalendar(
   (await find(`${links} button`, '標準の値に戻す')).click();
   await waitFor(() => reopened.common.value === 'system' && reopened.meet.value === 'inherit');
   (await find(save)).click();
-  await waitFor(() => !document.querySelector('dialog[open], .agenda'));
+  await waitFor(() => !document.querySelector('dialog[open], .home .agenda, aside .agenda-item'));
 }

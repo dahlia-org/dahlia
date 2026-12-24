@@ -308,3 +308,28 @@ test("auto-record is occurrence-specific, reconfirms availability and never catc
     expect(store.library.reservations()).toEqual([]);
   } finally { setSystemTime(); }
 });
+
+test("agenda gaps merge overlaps, respect hidden busy events and require complete coverage",async()=>{
+  using fixture=new LibraryFixture();
+  const {store}=fixture;
+  store.preferences.save({...store.preferences.read(),calendar:true,includeUnconfirmed:false});
+  const day=new Date();
+  day.setDate(day.getDate()+1);
+  const at=(hour:number)=>day.setHours(hour,0,0,0);
+  const slot=(start:number,end:number):CalendarEntry=>({event:String(start),start:at(start),end:at(end),
+    title:"test",series:"",participants:"",url:"",response:"accepted"});
+  const entries=[slot(9,11),slot(10,11),{...slot(11,12),response:"tentative" as const},
+    {...slot(12,13),free:true},{...slot(13,14),response:"declined" as const},slot(14,15),slot(15,17),slot(18,19)];
+  let incomplete=false;
+  const calendar=new Calendar(store,async()=>({entries,missing:incomplete?["mac"]:[]}),()=>{},()=>false);
+  const api=calendar.requests(()=>{});
+  const result=await api.upcoming({});
+  expect(result.events.some(item=>item.start===at(11))).toBe(false);
+  expect(result.gaps).toEqual([{start:at(12),end:at(14)},{start:at(17),end:at(18)}]);
+  entries.splice(0,entries.length,slot(9,10),{...slot(11,12),response:"tentative"});
+  const filtered=await api.upcoming({refresh:true});
+  expect(filtered.events).toHaveLength(1);
+  expect(filtered.gaps).toEqual([{start:at(10),end:at(11)}]);
+  incomplete=true;
+  expect((await api.upcoming({refresh:true})).gaps).toBeUndefined();
+});

@@ -1,3 +1,4 @@
+import type { Occurrence } from "../contract/calendar";
 import type { InboxFilter } from "../contract/tasks";
 import type { EventFilter } from "../contract/agent-events";
 import type { ChatHit } from "../contract/assistant";
@@ -14,7 +15,8 @@ export type AgentPlace = {page: "ai"; agent?: string} & (
   | {section: "view"; agent: string; path:string}
 );
 export type ProjectPlace = {page:"projects"; id?:string; month?:number; day?:number; offset?:number; query?:string; sort?:"name" | "latest"; ascending?:boolean};
-export type Place = {page:"home"} | AgentPlace | ProjectPlace | {page:"meeting";id?:string;project?:string;tab?:string;query?:string;recording?:string;shot?:string;thread?:string;position?:number};
+export type SchedulePlace = {page:"schedule"; day:number; occurrence?:Occurrence};
+export type Place = {page:"home"} | SchedulePlace | AgentPlace | ProjectPlace | {page:"meeting";id?:string;occurrence?:Occurrence;project?:string;tab?:string;query?:string;recording?:string;shot?:string;thread?:string;position?:number};
 
 export function chatPlace({thread,target,position}:Pick<ChatHit,"thread"|"target"|"position">):Place {
   if (!target.scope) return {page:"meeting",id:target.id,tab:"chat",thread,position};

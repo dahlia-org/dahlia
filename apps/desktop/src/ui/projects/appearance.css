@@ -10,9 +10,24 @@
 }
 .project-mark { display:inline-grid; place-items:center; width:2.15rem; height:2.15rem; flex:none; color:var(--project-color); background:color-mix(in srgb,currentColor 11%,transparent); border-radius:9px }
 .project-mark svg { width:56%; height:56%; stroke-width:2 }
-.project-name { display:flex; align-items:center; gap:14px }
-.project-name .project-mark,.project-heading .project-mark { width:3rem; height:3rem; border-radius:12px }
-.project-name label { flex:1; min-width:0 }
+.project-name { display:flex; align-items:center; gap:10px; --name-height:36px }
+.project-heading .project-mark { width:3rem; height:3rem; border-radius:12px }
+.project-name input { flex:1; min-width:0; height:var(--name-height) }
+.details .project-name .project-icon,.details .project-description .project-help { padding:0; border:none; align-self:center }
+.project-name .project-icon .project-mark { width:var(--name-height); height:var(--name-height) }
+.project-icon .project-mark svg { width:64%; height:64% }
+.project-description { display:flex; align-items:center; flex-wrap:wrap; gap:5px }
+.project-description textarea { flex:1 0 100% }
+.project-help { color:var(--sub); width:21px; height:21px }
+.project-help svg { width:15px; height:15px }
+.project-popover { position:fixed; margin:auto; width:min(460px,100vw - 24px); max-height:calc(100dvh - 24px); overflow:auto; padding:14px; background:var(--surface); color:var(--color-foreground); border:1px solid var(--line); border-radius:13px; box-shadow:0 9px 36px #12112b25; font-size:var(--control) }
+.project-description .project-popover { width:min(300px,100vw - 24px); line-height:1.6; user-select:text }
+@media (min-width:540px) and (min-height:440px) {
+  @supports (position-area:bottom) {
+    .project-popover { inset:auto; margin-block:6px; position-area:bottom span-right; position-try-fallbacks:flip-block,flip-inline,flip-block flip-inline }
+  }
+}
+
 .project-picker { display:grid; gap:10px }
 .project-picker-label { display:flex; justify-content:space-between; align-items:center }
 .project-picker-label .quiet { padding:2px 5px; font-size:var(--secondary) }

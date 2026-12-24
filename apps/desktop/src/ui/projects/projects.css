@@ -1,5 +1,6 @@
-.projects .project-back { margin:18px 0 0 -6px; padding:4px 6px; gap:3px }
-.projects .project-back + header { margin-top:12px }
+.projects > header:first-child { margin-top:0 }
+.projects .project-back { margin-left:-6px; padding:4px 6px; gap:3px }
+.projects .project-back + header { margin-top:4px }
 .projects .project-heading { display:flex; align-items:center; gap:12px; min-width:0; flex:1 1 13rem }
 .project-heading bdi { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .projects .project-actions { gap:3px; flex-wrap:nowrap }

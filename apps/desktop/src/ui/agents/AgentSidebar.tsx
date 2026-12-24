@@ -26,7 +26,7 @@ export function AgentSidebar({place,visit,dialogue,otherSelected,inbox=true}:Pro
     {inbox && inboxButton}
     <div className="agent-sidebar-heading">
       <button type="button" aria-expanded={expanded} aria-controls="sidebar-agents" onClick={()=>setExpanded(!expanded)}>
-        <ChevronDown/>{translate("エージェント")}
+        {translate("エージェント")}<ChevronDown/>
       </button>
       {!!roster?.length && <button type="button" className="icon" aria-label={translate("Agent を作成")}
         onClick={()=>create("blank")}><Plus/></button>}

@@ -1,7 +1,7 @@
 import type { Database } from "bun:sqlite";
-import type { CalendarEntry, EventInfo, Occurrence, RecordingReservation } from "../contract/calendar";
+import { sameOccurrence, type CalendarEntry, type EventInfo, type Occurrence, type RecordingReservation } from "../contract/calendar";
 import { calendarAttendees, readAttendees } from "../contract/calendar-attendees";
-import type { Filter, LibraryRequests, Meeting, Metadata, Project, SidebarOffsets } from "../contract/library";
+import type { Filter, LibraryRequests, Meeting, MeetingPage, Metadata, Project, SidebarOffsets } from "../contract/library";
 
 import type { SearchWeights } from "../contract/search";
 import { searchMeetings, type SearchOptions } from "./meeting-search";
@@ -56,6 +56,24 @@ export class Library {
     return projectMonth(this.db, this.workspace, input);
   }
 
+  private pendingReservations = new Set<Occurrence>();
+
+  async reserveAfterRefresh(slot:Occurrence, refresh:()=>Promise<CalendarEntry>) {
+    this.pendingReservations.add(slot);
+    try {
+      const item=await refresh();
+      if (this.pendingReservations.has(slot)) this.reserve(item,true);
+    } finally {
+      this.pendingReservations.delete(slot);
+    }
+  }
+
+  cancelPendingReservation(slot:Occurrence) {
+    for (const pending of this.pendingReservations) {
+      if (sameOccurrence(slot,pending)) this.pendingReservations.delete(pending);
+    }
+  }
+
   reservations() {
     return this.db.query<RecordingReservation,[]>("SELECT event,start,provider FROM auto_record ORDER BY start").all();
   }
@@ -66,20 +84,51 @@ export class Library {
     return this.db.run("DELETE FROM auto_record WHERE event=? AND start=?",[event,start]).changes>0;
   }
 
+  private eventDraft?:MeetingPage;
+  private captureDraft?:MeetingPage;
+  private readonly draftEvents = new WeakMap<MeetingPage,CalendarEntry>();
+
+  stageEvent(page:MeetingPage, item?:CalendarEntry) {
+    this.eventDraft = item ? page : undefined;
+    if (item) this.draftEvents.set(page,item);
+  }
+
+  // Manual capture can finish after a different page has opened.
+  holdCapture(page?:MeetingPage) { this.captureDraft=page; }
+
+  stagedMeeting(item:Occurrence) {
+    return [this.eventDraft,this.captureDraft].find(page=>{
+      const entry=page && this.draftEvents.get(page);
+      return entry && sameOccurrence(entry,item);
+    });
+  }
+
+  draftEvent(page:MeetingPage) { return this.draftEvents.get(page); }
+
+  eventParticipants(item:CalendarEntry) {
+    return item.participantNames?.join("\n") ?? item.participants.replaceAll("、","\n");
+  }
+
+  linkedMeeting({event,start}:Occurrence) {
+    return this.db.query<{meeting:string},[string,number]>(
+      "SELECT meeting FROM calendar_links WHERE event=? AND start=?").get(event,start)?.meeting;
+  }
+
   link(item:CalendarEntry, id?:string) {
     return this.db.transaction(()=>{
       const {event,series,start,end,url,title,participants} = item;
-      const existing = this.db.query<{meeting:string},[string,number]>(
-        "SELECT meeting FROM calendar_links WHERE event=? AND start=?").get(event,start);
+      const existing = this.linkedMeeting(item);
       if (existing) {
-        if (id && existing.meeting !== id) throw new Error("この予定には別の会議が紐付いています。");
-        return existing.meeting;
+        if (id && existing !== id) throw new Error("この予定には別の会議が紐付いています。");
+        return existing;
       }
-      const meeting = id ?? crypto.randomUUID();
+      // A reservation or menu action may save the open draft before its first edit.
+      const staged = id ? undefined : this.stagedMeeting(item);
+      const meeting = id ?? staged?.id ?? crypto.randomUUID();
       if (!id) {
         this.db.run("INSERT INTO meetings(id,workspace,title,created,note) VALUES (?,?,?,?,'')",
-          [meeting,this.workspace,title || "予定",start]);
-        this.organize({id:meeting,participants:item.participantNames?.join("\n") ?? participants.replaceAll("、","\n")});
+          [meeting,this.workspace,staged?.title === "" ? "新しいミーティング" : title || "予定",start]);
+        this.organize({id:meeting,participants:this.eventParticipants(item)});
       }
       const attendees = item.attendees ? JSON.stringify(calendarAttendees(item.attendees)) : null;
       this.db.run(`INSERT INTO calendar_links(meeting,event,series,start,end,url,title,participants,attendees)
@@ -89,6 +138,8 @@ export class Library {
   }
 
   unlink(id:string) {
+    if (this.eventDraft?.id===id) this.eventDraft=undefined;
+    if (this.captureDraft?.id===id) this.captureDraft=undefined;
     this.db.run("DELETE FROM calendar_links WHERE meeting=?",[id]);
   }
 

@@ -1,3 +1,4 @@
+import type { Occurrence } from "./calendar";
 import type { ChatTarget, Generation, SummaryBatch, SummaryTask } from "./assistant";
 import type { SummaryStyle } from "./ai-preferences";
 import type { CalendarSource } from "./calendar-selection";
@@ -33,7 +34,7 @@ export type WorkspaceRequests = {
   overview: Request<{}, WorkspaceOverview>;
   activity: Request<{}, ActivitySnapshot>;
   meeting: Request<{id: string}, MeetingSnapshot>;
-  draft: Request<{project?: string}, MeetingSnapshot>;
+  draft: Request<{project?: string; occurrence?:Occurrence}, MeetingSnapshot>;
 };
 
 export type WorkspaceChange =
