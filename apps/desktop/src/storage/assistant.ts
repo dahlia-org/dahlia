@@ -105,12 +105,12 @@ export class AssistantStore {
   }
 
   skillFolder(id:string) {
-    return skillDirectory(this.db,this.userHome,this.agent(id),true)!;
+    return skillDirectory(this.db,this.userHome,this.agent(id),true).path!;
   }
 
   agentSkills(id:string) {
-    const {items,skipped}=localSkills(this.db,this.userHome,this.agent(id));
-    return {items:items.map(({name,description})=>({name,description})),skipped};
+    const {items,skipped,folder}=localSkills(this.db,this.userHome,this.agent(id));
+    return {folder,items:items.map(({name,description})=>({name,description})),skipped};
   }
 
   skillInstructions(agent?:Agent) {
@@ -217,6 +217,9 @@ export class AssistantStore {
       id = newID ?? crypto.randomUUID();
       this.db.run(`INSERT INTO agents(id,workspace,name,soul,skills,memory,remember,dreaming,paused,language,revision)
         VALUES (?,?,?,?,?,?,?,?,?,?,1)`,[id,this.workspace,...values]);
+      this.db.run(`INSERT INTO agent_skill_folders(agent,name)
+        SELECT ?1,CASE WHEN EXISTS(SELECT 1 FROM agent_skill_folders WHERE name=?2)
+          THEN 'agent-' || ?1 ELSE ?2 END`,[id,next]);
     } else if (!this.db.run(`UPDATE agents SET name=?,soul=?,skills=?,memory=?,remember=?,dreaming=?,paused=?,language=?,revision=revision+1
       WHERE workspace=? AND id=? AND revision=?`,[...values,this.workspace,id,revision]).changes) {
       throw new Error("Agent の設定が変更されました。開き直してください。");

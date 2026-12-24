@@ -29,8 +29,8 @@ export function appendRevision(db: Database, recording: string, lines: Utterance
 
 export function migrate(db: Database, root: string) {
   const version = db.query<{user_version: number}, []>("PRAGMA user_version").get()!.user_version;
-  if (version > 87) throw new Error("このデータベースには新しいバージョンの Dahlia Bun が必要です。");
-  if (version === 87) return;
+  if (version > 88) throw new Error("このデータベースには新しいバージョンの Dahlia Bun が必要です。");
+  if (version === 88) return;
   if (version < 22) migratePreferencesAndTasks(db, root, version);
   if (version < 27) migrateAutomation(db, version);
   if (version < 28) db.transaction(() => db.exec(`CREATE TABLE IF NOT EXISTS agent_packages(
@@ -340,6 +340,12 @@ export function migrate(db: Database, root: string) {
         CHECK(workerApproval IN ('ask','autoReview','fullAccess'));
       UPDATE agents SET workerApproval='ask'`);
     db.exec("PRAGMA user_version=87");
+  })();
+  if (version < 88) db.transaction(()=>{
+    // Folder reservations outlive deleted agents because their local skills stay on disk.
+    db.exec(`CREATE TABLE IF NOT EXISTS agent_skill_folders(agent TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL COLLATE NOCASE);
+      INSERT OR IGNORE INTO agent_skill_folders(agent,name) SELECT id,name FROM agents;
+      PRAGMA user_version=88`);
   })();
 }
 

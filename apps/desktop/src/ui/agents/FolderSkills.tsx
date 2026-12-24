@@ -31,7 +31,7 @@ export function FolderSkills({api,id,name,open,detail}:Props) {
       </div>
       {catalog && !catalog.items.length && <small>{translate("スキルはありません。")}</small>}
       {catalog?.items.map(item=><div key={item.name}><code>{item.name}</code><small>{item.description}</small></div>)}
-      <small className="skill-path">~/Dahlia/agents/{name}/skills</small>
+      {catalog && <small className="skill-path">~/Dahlia/agents/{catalog.folder}/skills</small>}
       <button type="button" className="quiet" onClick={()=>void api.openAgentSkills({id}).catch(reason=>fail(requestError(reason)))}>
         <FolderOpen aria-hidden/>{translate("Finder で開く")}
       </button>

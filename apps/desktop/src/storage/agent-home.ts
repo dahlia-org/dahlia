@@ -39,29 +39,29 @@ function read(file:string,max=4*1024*1024,version?:string) {
 }
 
 export function skillDirectory(db:Database,home:string,agent:Agent,create:boolean) {
-  const {name}=agent;
+  const name=db.query<{name:string},[string]>("SELECT name FROM agent_skill_folders WHERE agent=?").get(agent.id)?.name;
   if (!name || name==="." || name===".." || /[\/\\\p{Cc}]/u.test(name)) throw unsafe();
   let path=home;
   for (const part of ["Dahlia","agents",name]) {
-    if (!create && !lstatSync(join(path,part),{throwIfNoEntry:false})) return;
+    if (!create && !lstatSync(join(path,part),{throwIfNoEntry:false})) return {folder:name,path:undefined};
     path=directory(path,part,create);
   }
   const own=lstatSync(path,{bigint:true});
-  const others=db.query<{name:string},[string]>("SELECT name FROM agents WHERE id<>?").all(agent.id);
+  const others=db.query<{name:string},[string]>("SELECT name FROM agent_skill_folders WHERE agent<>?").all(agent.id);
   for (const other of others) {
     if (/[\/\\\p{Cc}]/u.test(other.name)) continue;
     const entry=lstatSync(join(home,"Dahlia","agents",other.name),{bigint:true,throwIfNoEntry:false});
     if (entry?.ino===own.ino && entry.dev===own.dev) throw unsafe();
   }
-  if (!create && !lstatSync(join(path,"skills"),{throwIfNoEntry:false})) return;
-  return directory(path,"skills",create);
+  if (!create && !lstatSync(join(path,"skills"),{throwIfNoEntry:false})) return {folder:name,path:undefined};
+  return {folder:name,path:directory(path,"skills",create)};
 }
 
 export function localSkills(db:Database,home:string,agent:Agent) {
   const items:{name:string;description:string;body:string}[]=[];
   const skipped:string[]=[];
-  const path=skillDirectory(db,home,agent,false);
-  if (!path) return {items,skipped};
+  const {path,folder}=skillDirectory(db,home,agent,false);
+  if (!path) return {folder,items,skipped};
   const names=readdirSync(path).filter(name=>!name.startsWith(".")).sort();
   if (names.length>64) throw new Error("スキルフォルダの項目は64件以内にしてください。");
   let remaining=64000;
@@ -78,7 +78,7 @@ export function localSkills(db:Database,home:string,agent:Agent) {
       remaining-=body.length;
     } catch { skipped.push(name); }
   }
-  return {items,skipped};
+  return {folder,items,skipped};
 }
 
 function replace(file:string,body:string,expected?:string) {

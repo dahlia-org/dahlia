@@ -10,6 +10,22 @@ import { initial } from "./fixtures/agent-conversation";
 
 const temporaryDirectory = temporaryDirectories();
 
+test("v87 binds existing agents to their current skills folders",()=>{
+  const root=temporaryDirectory();
+  const store=new Store(root);
+  const id=store.assistant.saveAgent({...initial,name:"Before"});
+  store.close();
+  const db=new Database(join(root,"dahlia-electrobun.sqlite"));
+  db.exec("DROP TABLE agent_skill_folders; PRAGMA user_version=87");
+  db.close();
+  const reopened=new Store(root);
+  try {
+    const {assistant}=reopened;
+    assistant.saveAgent({...assistant.agent(id),name:"After"});
+    expect(assistant.agentSkills(id).folder).toBe("Before");
+  } finally { reopened.close(); }
+});
+
 test("v86 preserves worker conversations and ownership",()=>{
   const root=temporaryDirectory();
   const store=new Store(root);

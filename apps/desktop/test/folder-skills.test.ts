@@ -7,7 +7,7 @@ import { LibraryFixture } from "./fixtures/library";
 
 const skill=(name:string,body:string)=>`---\nname: ${name}\ndescription: "週次の確認"\n---\n${body}`;
 
-test("folder skills use the current Agent name, refresh per turn and only expose metadata to the panel",async()=>{
+test("folder skills use the original Agent folder, refresh per turn and only expose metadata to the panel",async()=>{
   using fixture=new LibraryFixture();
   const {assistant}=fixture.store;
   const id=assistant.saveAgent({...initial,name:"会議 Prep",skills:["meeting-search"]});
@@ -18,7 +18,7 @@ test("folder skills use the current Agent name, refresh per turn and only expose
   mkdirSync(join(path,"weekly"));
   const file=join(path,"weekly","SKILL.md");
   writeFileSync(file,skill("weekly","First local instruction"));
-  expect(assistant.agentSkills(id)).toEqual({items:[{name:"weekly",description:"週次の確認"}],skipped:[]});
+  expect(assistant.agentSkills(id)).toMatchObject({items:[{name:"weekly",description:"週次の確認"}],skipped:[]});
   const systems:string[]=[];
   const api=assistantRequests(fixture.store,async input=>{systems.push(input.system);return "OK";});
   const request={id,scope:"agent",operation:"chat",prompt:"test"} as const;
@@ -47,7 +47,7 @@ test("unsafe and invalid local skills are excluded from the catalog and the mode
     mkdirSync(join(path,name));
     writeFileSync(join(path,name,"SKILL.md"),value);
   }
-  expect(assistant.agentSkills(id)).toEqual({items:[],skipped:["alias","hidden","invalid","linked"]});
+  expect(assistant.agentSkills(id)).toMatchObject({items:[],skipped:["alias","hidden","invalid","linked"]});
   expect(assistant.skillInstructions(assistant.agent(id))).toBe("");
   const unsafe=assistant.saveAgent({...initial,name:"../other"});
   expect(()=>assistant.skillFolder(unsafe)).toThrow();
@@ -66,4 +66,23 @@ test("filesystem aliases cannot share skills between agents",()=>{
     expect(()=>assistant.agentSkills(first)).toThrow();
   }
   expect(assistant.skillInstructions(assistant.agent(alias))).not.toContain("Private instruction");
+});
+
+test("both rename paths preserve folder skills across restart and old-name reuse",()=>{
+  using fixture=new LibraryFixture();
+  const {assistant}=fixture.store;
+  const id=assistant.saveAgent({...initial,name:"Original"});
+  const path=assistant.skillFolder(id);
+  mkdirSync(join(path,"local"));
+  writeFileSync(join(path,"local","SKILL.md"),skill("local","Original only"));
+  assistant.saveIdentity({id,revision:1,name:"Middle",avatar:"mascot:K2",color:"#c9b8e8"});
+  expect(assistant.skillFolder(id)).toBe(path);
+  assistant.saveAgent({...assistant.agent(id),name:"Final"});
+  const reopened=fixture.reopen().assistant;
+  const other=reopened.saveAgent({...initial,name:"Original"});
+  expect(reopened.skillFolder(id)).toBe(path);
+  expect(reopened.agentSkills(id).folder).toBe("Original");
+  expect(reopened.skillInstructions(reopened.agent(id))).toContain("Original only");
+  expect(reopened.skillFolder(other)).not.toBe(path);
+  expect(reopened.skillInstructions(reopened.agent(other))).not.toContain("Original only");
 });
