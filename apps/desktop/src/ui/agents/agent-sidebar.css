@@ -18,6 +18,9 @@
 .agent-row-menu button:is(:hover,:focus-visible) { background:var(--tint) }
 .agent-row-menu button:last-child:is(:hover,:focus-visible) { background:color-mix(in srgb,var(--red) 10%,transparent) }
 .agent-sidebar-row:has([aria-current=true]) { background:var(--tint); color:var(--color-primary) }
+/* the row paints the hover so it reaches the options button */
+.agent-sidebar-row:has(> button:enabled:hover) { background:var(--tint) }
+.agent-sidebar-row > button:enabled:hover { background:none }
 @media (hover:hover) {
   .agent-sidebar-row:not(:hover,:focus-within) .icon { opacity:0 }
 }
