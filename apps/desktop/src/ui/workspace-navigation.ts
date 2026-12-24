@@ -95,7 +95,7 @@ export function useWorkspaceNavigation(api: NavigationClient, changes: EventTarg
     }
   }
 
-  async function visit(destination: Place, start:RecordingStart = false, direction?: Direction, dock=false) {
+  async function visit(destination: Place, start:RecordingStart = false, direction?: Direction, windowAction?:"reclaim"|"preserve") {
     if (navigating.current) return;
     if (pendingDockEdit() || pendingCorrection()) {
       if (start) report(translate("編集内容を保存またはキャンセルしてから録音を開始してください。"), undefined, "start");
@@ -119,14 +119,14 @@ export function useWorkspaceNavigation(api: NavigationClient, changes: EventTarg
         target={...target,thread:await api.currentAgentThread({id:target.agent})};
       }
       const chat=chatLocation(target);
-      if (chat && !inbox && !direction && !dock && placement.detached(chat)) return placement.open(chat);
+      if (chat && !inbox && !direction && !windowAction && placement.detached(chat)) return placement.open(chat);
       const saved = await flush();
       if (saved === "failed") return;
       const previous = place.page === "meeting"
         ? {...place, id: draft && saved === "idle" ? undefined : selection.current, tab,
           thread:tab==="chat" ? place.thread : undefined,position:tab==="chat" ? place.position : undefined} : place;
       const next = target.page === "meeting" ? await selectMeeting(target) : target;
-      if (chat && (inbox || direction || dock)) await api.reclaimChat(chat);
+      if (chat && (inbox || direction || windowAction==="reclaim")) await api.reclaimChat(chat);
       if (next.page !== "meeting") close();
       setHistory(remember(stack, previous, next, direction));
       if (inbox) showTasks();

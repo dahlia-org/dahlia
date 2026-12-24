@@ -173,6 +173,13 @@ export async function exerciseAgents(
     await click('.agent-list:popover-open button:enabled','別ウィンドウで開く');
     await find('.chat-elsewhere','この会話は別ウィンドウで開いています。');
     await waitFor(()=>localStorage.getItem('smoke-agent-window')==='ready');
+    window.dispatchEvent(new KeyboardEvent('keydown',{key:'0',ctrlKey:true,cancelable:true}));
+    await find('.home');
+    await click('.agent-sidebar-row [aria-label="記録係 の操作"]');
+    await click('.agent-row-menu:popover-open button','Agent の設定');
+    await focused('#agent-panel-settings[aria-selected=true]');
+    await find('.chat-elsewhere','この会話は別ウィンドウで開いています。');
+    await click('#agent-panel-tasks');
     await trace({step:'agent notification',recordingSignals:true});
     await click('.workspace-bar .review-shortcut');
     await click('.review-shortcuts:popover-open button','記録係');

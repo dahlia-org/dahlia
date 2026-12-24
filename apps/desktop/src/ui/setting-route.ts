@@ -30,7 +30,7 @@ export function useSettingRoute(changes:EventTarget, navigation:WorkspaceNavigat
     routing.current = true;
     try {
       const {agent,thread} = destination;
-      if (!await navigation.visit({page:"ai",agent,thread},false,undefined,true)) return false;
+      if (!await navigation.visit({page:"ai",agent,thread},false,undefined,"reclaim")) return false;
       edit(destination);
       return true;
     } finally { routing.current = false; }
@@ -46,7 +46,7 @@ export function useSettingRoute(changes:EventTarget, navigation:WorkspaceNavigat
   },[changes]);
   async function showAgentSettings(agent:string) {
     const current=place.page==="ai" && place.agent===agent && dock?.kind==="agent";
-    if (current || await navigation.visit({page:"ai",agent},false,undefined,true)) edit({agent});
+    if (current || await navigation.visit({page:"ai",agent},false,undefined,"preserve")) edit({agent});
   }
   return {settings,showAgentSettings,showSettings:(page?:SettingsPage)=>select(page && {page}),showSetup:()=>select({page:"recording",guide:true}),
     editAgent,handled:()=>edit(undefined)};

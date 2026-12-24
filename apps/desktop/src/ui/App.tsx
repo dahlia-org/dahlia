@@ -68,7 +68,7 @@ export function App({api, changes, workspace}: Props) {
     }
     if (view==="settings") return openAISettings();
     if (view==="inbox") return void visit({page:"ai",section:"inbox",agent:location.id});
-    void visit(chatPlace({...location,target:location}),false,undefined,true);
+    void visit(chatPlace({...location,target:location}),false,undefined,"reclaim");
   });
   useEffect(()=>{
     changes.addEventListener("showMain",showMain);
