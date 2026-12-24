@@ -1,3 +1,4 @@
+import { bindSkillFolders } from "./skill-folders";
 import type { Database } from "bun:sqlite";
 import { segmentFiles } from "./segments";
 import { join } from "node:path";
@@ -29,8 +30,8 @@ export function appendRevision(db: Database, recording: string, lines: Utterance
 
 export function migrate(db: Database, root: string) {
   const version = db.query<{user_version: number}, []>("PRAGMA user_version").get()!.user_version;
-  if (version > 87) throw new Error("このデータベースには新しいバージョンの Dahlia Bun が必要です。");
-  if (version === 87) return;
+  if (version > 89) throw new Error("このデータベースには新しいバージョンの Dahlia Bun が必要です。");
+  if (version === 89) return;
   if (version < 22) migratePreferencesAndTasks(db, root, version);
   if (version < 27) migrateAutomation(db, version);
   if (version < 28) db.transaction(() => db.exec(`CREATE TABLE IF NOT EXISTS agent_packages(
@@ -340,6 +341,16 @@ export function migrate(db: Database, root: string) {
         CHECK(workerApproval IN ('ask','autoReview','fullAccess'));
       UPDATE agents SET workerApproval='ask'`);
     db.exec("PRAGMA user_version=87");
+  })();
+  if (version < 89) db.transaction(()=>{
+    // Keep reservations after deletion because local skills stay on disk.
+    db.exec("CREATE TABLE IF NOT EXISTS agent_skill_folders(agent TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL COLLATE NOCASE)");
+    const entries=db.query<{agent:string;name:string},[]>(`SELECT agent,name FROM agent_skill_folders ORDER BY rowid`).all();
+    entries.push(...db.query<{agent:string;name:string},[]>(`SELECT id AS agent,name FROM agents
+      WHERE id NOT IN (SELECT agent FROM agent_skill_folders) ORDER BY rowid`).all());
+    db.exec("DELETE FROM agent_skill_folders");
+    bindSkillFolders(db,entries);
+    db.exec("PRAGMA user_version=89");
   })();
 }
 

@@ -1,11 +1,12 @@
 import { useImperativeHandle, type Ref, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import { CalendarClock, History, ListChecks, Settings2 } from "lucide-react";
+import { ChevronLeft, History, ListChecks, Settings2 } from "lucide-react";
 import type { Client } from "../../contract/api";
 import type { Agent } from "../../contract/assistant";
 import { SideDock } from "../dock/SideDock";
 import type { WorkspaceDock } from "../dock/useWorkspaceDock";
 import { translate } from "../language";
 import type { AgentPlace } from "../navigation";
+import type { SettingsNavigation } from "./AgentDockSettings";
 import { AgentEditor } from "./AgentEditor";
 import { useAgentDirectory } from "./AgentDirectory";
 import { pendingDockEdit } from "../dock/pending-edit";
@@ -20,7 +21,7 @@ type Props={
   visit:(place:AgentPlace)=>void;
 };
 const tabs=[
-  ["tasks","タスク",ListChecks], ["events","イベント履歴",History], ["schedules","自動実行",CalendarClock], ["settings","設定",Settings2],
+  ["tasks","タスク",ListChecks], ["events","イベント履歴",History], ["settings","設定",Settings2],
 ] as const;
 type Tab=typeof tabs[number][0];
 
@@ -55,14 +56,26 @@ function PanelTabs({active,select,overlay,count}:{count:number;active:Tab;select
 
 export function AgentDock({api,settings,changes,agent,dock,visit}:Props) {
   const {counts,edit}=useAgentDirectory();
-  const [active,select]=useState<Tab>("tasks");
+  const [active,select]=useState<Tab|"schedules"|SettingsNavigation["page"]>("tasks");
   const [tasks,setTasks]=useState<Extract<AgentPlace,{section:"inbox"}>>({page:"ai",agent:agent.id,section:"inbox"});
   const [events,setEvents]=useState<Extract<AgentPlace,{section:"events"}>>({page:"ai",agent:agent.id,section:"events"});
   useImperativeHandle(settings,()=>()=>{
+    if (pendingDockEdit()) return;
     if (!dock.open) dock.toggle();
     select("settings");
     requestAnimationFrame(()=>document.getElementById("agent-panel-settings")?.focus());
   });
+  const tab=active==="tasks" || active==="events" ? active : "settings";
+  const detail=active===tab ? undefined : active;
+  const previous=useRef(detail);
+  useLayoutEffect(()=>{
+    if (detail) document.querySelector<HTMLButtonElement>(".agent-settings-path button")?.focus();
+    else if (active==="settings" && previous.current) document.querySelector<HTMLButtonElement>(`[data-detail="${previous.current}"]`)?.focus();
+    previous.current=detail;
+  },[active,detail]);
+  function open(page:typeof active) {
+    if (!pendingDockEdit()) select(page);
+  }
   if (!dock.open) return null;
   function navigate(place:AgentPlace) {
     if (pendingDockEdit()) return;
@@ -73,20 +86,26 @@ export function AgentDock({api,settings,changes,agent,dock,visit}:Props) {
   }
   const place=active==="events" ? events : tasks;
   return <SideDock dock={dock} label={translate("{0} のパネル",agent.name)}>
-    <PanelTabs count={counts.byAgent[agent.id] ?? 0} active={active} select={tab=>{if (!pendingDockEdit()) select(tab);}} overlay={dock.overlay}/>
+    <PanelTabs count={counts.byAgent[agent.id] ?? 0} active={tab} select={open} overlay={dock.overlay}/>
     <div key={`${active}:${place.filter}:${place.before}`} className="agent-panel-content" role="tabpanel"
-      id="agent-panel-content" aria-labelledby={`agent-panel-${active}`} tabIndex={0}>
+      id="agent-panel-content" aria-labelledby={`agent-panel-${tab}`} tabIndex={0}>
+      {detail && <nav className="agent-settings-path" aria-label={translate("Agent の設定")}>
+        <button type="button" className="quiet" onClick={()=>open("settings")}>
+          <ChevronLeft aria-hidden/>{translate("設定")}
+        </button>
+        <span aria-hidden>/</span><strong aria-current="page">{detail==="schedules" ? translate("自動実行") : detail==="skills" ? translate("スキル") : detail==="tools" ? translate("エージェントのツール") : detail}</strong>
+      </nav>}
       {active==="tasks" ? <Inbox current={agent} agents={[agent]} place={tasks} api={api} changes={changes}
         visit={navigate} settings={()=>select("settings")}/>
         : active==="events" ? <EventTimeline agent={agent} place={events} api={api} changes={changes} visit={navigate}/>
         : active==="schedules" ? <Schedules agent={agent} api={api} changes={changes} visit={navigate}
           settings={kind=>edit({agent,focus:`agent.${kind}Model`})}/>
-        : <PanelEditor agent={agent} api={api} changes={changes}/>}
+        : <PanelEditor page={active} open={open} agent={agent} api={api} changes={changes}/>}
     </div>
   </SideDock>;
 }
 
-function PanelEditor({agent,api,changes}:Pick<Props,"agent"|"api"|"changes">) {
+function PanelEditor({agent,api,changes,page,open}:Pick<Props,"agent"|"api"|"changes"> & SettingsNavigation) {
   const {edit}=useAgentDirectory();
   const [version,reset]=useState(0);
   const [draft,hold]=useState<Agent>();
@@ -97,5 +116,5 @@ function PanelEditor({agent,api,changes}:Pick<Props,"agent"|"api"|"changes">) {
   }
   return <AgentEditor key={version} api={api} changes={changes} initial={initial}
     close={finish} saved={()=>hold(undefined)} remove={()=>edit({agent:initial,action:"remove"})}
-    panel={{hold}}/>;
+    panel={{hold,page,open}}/>;
 }

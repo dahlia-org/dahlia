@@ -42,17 +42,17 @@ test("learning proposes a skill without granting tools or saving until confirmed
   await expect(api.generate(invoke)).rejects.toThrow();
   const original=await api.skillVersion({name:draft.name,revision:1});
   await api.saveSkill({...original,revision:2});
-  await api.saveAgent({id:"",...templates[0]!,skills:["user:agenda"],memory:emptyMemory,remember:false,dreaming:false,paused:true,revision:0,language:"日本語"});
+  await api.saveAgent({id:"",...templates[0]!,skills:["user:agenda"],memory:emptyMemory,dreaming:false,paused:true,revision:0,language:"日本語"});
   expect(()=>api.saveSkill({...draft,revision:3,archived:true})).toThrow("Agent");
   expect((await api.mySkills({}))[0]!.revision).toBe(3);
 });
 
-test("personal chats and Agents do not inherit meetings, threads or disabled memories", async()=>{
+test("only the selected Agent chat receives its latest memory and skills", async()=>{
   using fixture = new LibraryFixture();
   const {store} = fixture;
   const contexts:string[] = [];
   const api = assistantRequests(store, async input=>{contexts.push(input.system+input.prompt); return "回答";});
-  const draft = {id:"",...templates[0]!,memory:emptyMemory+"特記事項",remember:false,dreaming:false,paused:true,revision:0,language:"日本語"};
+  const draft = {id:"",...templates[0]!,memory:emptyMemory+"特記事項",dreaming:false,paused:true,revision:0,language:"日本語"};
   expect(()=>api.saveAgent({...draft,skills:["constructor" as never]})).toThrow();
   const agentId = await api.saveAgent(draft);
   const request = {id:agentId,scope:"agent",operation:"chat",prompt:"質問"} as const;
@@ -64,12 +64,14 @@ test("personal chats and Agents do not inherit meetings, threads or disabled mem
   expect(contexts[0]).toContain(skills["meeting-search"].instructions);
   expect(contexts[1]).not.toContain(skills["meeting-search"].instructions);
   expect(contexts[1]).not.toContain(draft.soul);
-  expect(contexts.join("")).not.toContain("特記事項");
+  expect(contexts[0]).toContain("特記事項");
+  expect(contexts[1]).not.toContain("特記事項");
   const [agent] = await api.agents({});
-  await api.saveAgent({...agent!,remember:true});
+  await api.saveAgent({...agent!,memory:emptyMemory+"更新済み"});
   expect(()=>api.saveAgent(agent!)).toThrow();
   await api.generate({...request,thread});
-  expect(contexts[2]).toContain("特記事項");
+  expect(contexts[2]).toContain("更新済み");
+  expect(contexts[2]).not.toContain("特記事項");
   expect(contexts.join("")).not.toContain("予算");
   expect(()=>store.assistant.append({id:crypto.randomUUID()},undefined,"user","質問")).toThrow();
 });
@@ -94,7 +96,7 @@ test("Dreaming uses only completed private turns before 04:00 and protects later
   });
   const {assistant:chat}=store;
   store.preferences.save({...store.preferences.read(),profile:"sensitive",dreamProvider:"provider",dreamModel:"memory-model"});
-  const agent=chat.saveAgent({id:"",name:"係",soul:"private",skills:[],memory:emptyMemory,remember:true,dreaming:true,paused:false,revision:0,language:"日本語"});
+  const agent=chat.saveAgent({id:"",name:"係",soul:"private",skills:[],memory:emptyMemory,dreaming:true,paused:false,revision:0,language:"日本語"});
   const request={id:agent,scope:"agent",operation:"chat",prompt:"initial"} as const;
   let busy=true;
   const reviews:string[]=[];

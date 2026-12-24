@@ -1411,10 +1411,10 @@ if (agent.language!=='auto') throw new Error('Lost Agent language');
 const expectedLinks=['views/index.html','views/next.md',undefined].map(path=>agentLink({id:agent.id,path}));
 if (await Bun.file(join(home,'agent-links')).text()!==JSON.stringify(expectedLinks)) throw new Error('Unexpected Agent link contents');
 console.log('PASS: Agent views → register → keyboard and click → reuse detached window → copy linked document → return to current chat');
-if (!agent.remember || !agent.dreaming || !saved.agentMemory || !saved.memoryReview || store.preferences.memoryRevision()!==2) {
-  throw new Error('Agent memory scope or sharing changes did not persist');
+if (!agent.dreaming || !saved.memoryReview || store.preferences.activeReviewRevision()!==2) {
+  throw new Error('Dreaming changes did not persist');
 }
-console.log('PASS: Memory in English and Japanese → preview Dreaming scope → stop sharing → check chat and Agent settings → resume → reopen');
+console.log('PASS: Memory in English and Japanese → preview Dreaming scope → stop Dreaming → check chat and Agent settings → resume → reopen');
 console.log('PASS: Agent panel → unread task and event → inline settings and help → cancel edits → independent width → overlay Escape → preserved draft');
 console.log('PASS: Agent sidebar → gallery → blank and template drafts → cancel and restore → settings without navigation → all inbox → back and forward → read counts');
 console.log('PASS: Agent profile → panel discard → cancel deletion → keyboard and context menus → rename and change mascot twice without leaving Home');
@@ -1438,9 +1438,7 @@ if (agent?.workerDenied?.join() !== 'get_meeting_transcript' || inbox?.tasks.len
   throw new Error('Task replies did not persist to the same conversation');
 }
 console.log('PASS: worker tools → bulk suspension → wildcard locks → individual change → scoped task consent → reopened SQLite');
-if (agent.workerApproval!=='ask') throw new Error('Worker approval was not saved');
-console.log('PASS: worker approval → inline Agent setting → skip warning → always ask → reopened SQLite');
-if (audio) console.log('PASS: task chat → worker limit → restricted choices skipped by keyboard → tool restrictions refreshed');
+if (audio) console.log('PASS: task chat → inherited approval → tool restrictions refreshed');
 if (audio) {
   const target={scope:'agent',id:agent.id} as const;
   const turns=store.assistant.threads(target).flatMap(row=>store.assistant.conversations(target,row.id).messages.filter(item=>item.agentTurn));

@@ -4,7 +4,7 @@ import type { Store } from "../../src/storage/store";
 import type { WorkerChannel } from "../../src/main/worker-steering";
 import { assistantService } from "./assistant";
 
-export const initial = {id:"",name:"Tracker",soul:"Track actions",skills:[],memory:emptyMemory,remember:true,dreaming:true,
+export const initial = {id:"",name:"Tracker",soul:"Track actions",skills:[],memory:emptyMemory,dreaming:true,
   paused:true,revision:0,language:"English"};
 
 type Options = {choice?:ModelChoice; models?:ProviderRuntime["models"];workerChannel?:WorkerChannel};

@@ -126,13 +126,12 @@ export async function exerciseAgents(
   await find('.agent-instructions h2', 'Preferences');
   await click('.worker-routing input:checked');
   await find('.worker-routing small','チャットの既定モデル');
-  await click('.worker-tools summary');
   await click('.worker-tools input[type=checkbox]');
-  await find('.worker-tools summary', '会議検索なし');
+  await find('.worker-tools header', '0/4');
   await find('.worker-meetings [data-lock=paused] input[value=get_meetings]:disabled');
   await click('.worker-tools input[type=checkbox]');
   await type('.worker-tools textarea', 'get_*, mcp__dahlia__query_projects');
-  await find('.worker-tools summary', '1/4');
+  await find('.worker-tools header', '1/4');
   await find('.worker-meetings [data-lock=pattern] input[value=get_meeting_transcript]:disabled');
   await click('.worker-meetings input[value=query_projects]:enabled:not(:checked)');
   await waitFor(()=>(document.querySelector('.worker-tools textarea') as HTMLTextAreaElement).value==='get_*');
@@ -140,7 +139,7 @@ export async function exerciseAgents(
   await click('.worker-meetings input[value=get_meeting_transcript]:enabled:checked');
   await click('.worker-tools input[type=checkbox]');
   await click('.worker-tools input[type=checkbox]');
-  await find('.worker-tools summary', '3/4');
+  await find('.worker-tools header', '3/4');
   await find('.worker-meetings input[value=get_meeting_transcript]:enabled:not(:checked)');
   const options=await find('.worker-meetings');
   if (!options.clientWidth || options.scrollWidth>options.clientWidth+1) throw new Error('Worker access layout clipped');
@@ -148,8 +147,8 @@ export async function exerciseAgents(
     await click('.worker-meetings input[value=get_meeting_transcript]:enabled:not(:checked)');
   }
   await click('.editor-fields > label', '自動実行を有効にする');
-  for (const title of ['対話時にメモリーをモデルへ送る','メモリーの自動整理（Dreaming）']) {
-    const label=await find('.editor-fields > label',title);
+  {
+    const label=await find('.editor-fields > label','メモリーの自動整理（Dreaming）');
     await waitFor(()=>!!label.querySelector('input:enabled:not(:checked)'));
     label.click();
     await waitFor(()=>!!label.querySelector('input:checked'));
@@ -285,17 +284,8 @@ export async function exerciseAgents(
   await find('.chat article[data-role=assistant]', '模擬レポート');
   await find('.worker-status[data-settled=true]', '対応済み');
   if (withModel) {
-    await click('.agents .approval-trigger[data-approval=ask]:enabled');
-    const panel='.agents .approval-picker:popover-open';
-    await find(`${panel} p`,'ワーカーの上限：常に確認');
-    await find(`${panel} button[data-approval=autoReview]:disabled`);
-    await find(`${panel} button[data-approval=fullAccess]:disabled`);
-    const ask=await focused(`${panel} button[data-approval=ask]:enabled`);
-    ask.dispatchEvent(new KeyboardEvent('keydown',{key:'End',bubbles:true,cancelable:true}));
-    if (document.activeElement!==ask) throw new Error('Disabled worker approval received focus');
-    ask.click();
+    if (document.querySelector('.agents .approval-trigger')) throw new Error('Unexpected task approval picker');
     await editAgent();
-    await click('.worker-tools summary');
     await click('.worker-meetings input[value=get_meeting_transcript]:enabled:checked');
     await click(`${dialog} .primary:enabled`,'Agent を保存');
     await close();
@@ -354,7 +344,8 @@ export async function exerciseAgents(
   await click('.task-response button.primary:enabled');
   await click('.agent-task[data-notice=suggestion] button', '見送る');
   await find('.panel-task:has(.agent-task[data-unread=false]) .task-badge', '見送り済み');
-  await click('#agent-panel-schedules');
+  await click('#agent-panel-settings');
+  await click('.schedule-link:enabled');
   const status = '.agent-task-toolbar .automation-status';
   await click(status,'チャットと同じ');
   const field = `${dialog} .automation-model[data-kind="unattended"]`;
@@ -513,7 +504,8 @@ export async function exerciseAgents(
       await waitFor(()=>!document.querySelector('.workspace-bar .review-shortcut'));
     }
   } else await type(question, '');
-  await click('#agent-panel-schedules');
+  await click('#agent-panel-settings');
+  await click('.schedule-link:enabled');
   await find('.agent-task', '会議の24時間前');
   await find('.agent-task', '停止中');
   if (withModel) {
@@ -535,7 +527,8 @@ export async function exerciseAgents(
   await click('.agent-sidebar-row > button[aria-description="記録係"]');
   await find('.agent-crumb', '記録係');
   document.querySelector<HTMLButtonElement>('.dock-toggle[aria-expanded=false]')?.click();
-  await click('#agent-panel-schedules');
+  await click('#agent-panel-settings');
+  await click('.schedule-link:enabled');
   await find('.agent-task', '変更済み');
   if (withModel) await packageIntake(find,type,waitFor,'prepare');
   await editAgent();
@@ -572,7 +565,8 @@ export async function exerciseAgents(
   await click(`${dialog} .primary:enabled`, '停止状態で追加');
   await close();
   await find('.agent-crumb', '取り込みの確認');
-  await click('#agent-panel-schedules');
+  await click('#agent-panel-settings');
+  await click('.schedule-link:enabled');
   await find('.agent-task', '変更済み');
   await find('.agent-task', '停止中');
   if (withModel) await packageIntake(find,type,waitFor,'imported');
@@ -622,7 +616,8 @@ export async function exerciseAgents(
   await click('.agent-sidebar-row > button[aria-description="記録係"]');
   await find('.agent-crumb', '記録係');
   document.querySelector<HTMLButtonElement>('.dock-toggle[aria-expanded=false]')?.click();
-  await click('#agent-panel-schedules');
+  await click('#agent-panel-settings');
+  await click('.schedule-link:enabled');
   await click('.agent-task-toolbar button', '予定を追加');
   const listTrigger = await find(`${dialog} select`) as HTMLSelectElement;
   listTrigger.value = 'rollingReview';

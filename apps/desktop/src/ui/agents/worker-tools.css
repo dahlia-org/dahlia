@@ -1,16 +1,8 @@
-.worker-approval { display:grid; gap:5px; min-width:0 }
-.worker-approval label { display:flex; align-items:center; gap:7px; flex-wrap:wrap; font-weight:550 }
-.worker-approval label svg { width:16px; height:16px; color:var(--sub) }
-.editor-fields .worker-approval label select { width:auto; max-width:100%; margin:0 0 0 auto; font-weight:400 }
-.worker-approval[data-approval=fullAccess] :is(svg,select,small[role=status]) { color:var(--red) }
-.worker-tools { border:1px solid var(--line); border-radius:11px; min-width:0 }
-.worker-tools summary { display:flex; align-items:center; gap:7px; padding:10px 12px; border-radius:10px; font-weight:550; cursor:pointer }
-.worker-tools summary::-webkit-details-marker { display:none }
-.worker-tools summary:hover,.worker-meetings label:not([data-lock]):hover { background:var(--hover) }
-.worker-tools summary svg { width:14px; height:14px; flex:none; color:var(--sub) }
-.worker-tools[open] summary svg { transform:rotate(90deg) }
-.worker-tools summary span { margin-left:auto; text-align:end; color:var(--sub); font-size:var(--secondary); font-weight:400; font-variant-numeric:tabular-nums }
-.worker-limits,.worker-tools p[role=alert] { display:grid; gap:8px; padding:0 12px 12px; line-height:1.5; min-width:0 }
+.worker-tools { min-width:0 }
+.worker-tools header { display:flex; align-items:center; justify-content:space-between; font-weight:550 }
+.worker-tools header small { color:var(--sub); font-variant-numeric:tabular-nums }
+.worker-meetings label:not([data-lock]):hover { background:var(--hover) }
+.worker-limits,.worker-tools p[role=alert] { display:grid; gap:8px;  line-height:1.5; min-width:0 }
 .worker-limits small { color:var(--sub); font-size:var(--secondary) }
 .worker-limits small[role=status] { color:var(--red) }
 .worker-meetings { background:var(--color-muted); border-radius:9px; padding:4px }

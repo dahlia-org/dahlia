@@ -6,7 +6,7 @@ import { workerSettled } from "../src/contract/tasks";
 import { databaseName } from "../src/storage/store";
 import { LibraryFixture } from "./fixtures/library";
 
-const initial = {id:"", name:"Worker", soul:"", skills:[], memory:emptyMemory, remember:false, dreaming:false,
+const initial = {id:"", name:"Worker", soul:"", skills:[], memory:emptyMemory, dreaming:false,
   paused:false, revision:0, language:"English"};
 
 function assigned(fixture: LibraryFixture) {

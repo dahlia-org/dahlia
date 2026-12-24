@@ -12,6 +12,8 @@ export type ViewRequests = {
   saveReviewDocument:Request<{id:string;body:string;version:string|null},ReviewDocument>;
   agentViewCatalog:Request<{id:string},ViewCatalog>;
   agentHome:Request<{id:string},ViewCatalog & {conflicts:string[]}>;
+  agentSkills:Request<{id:string},{folder:string;path:string;items:{name:string;description:string}[];skipped:string[]}>;
+  openAgentSkills:Request<{id:string}>;
   revealAgent:Request<{id:string}>;
   registerView:Request<ViewRegistration>;
   agentFile:Request<AgentFile,ViewSource|null>;

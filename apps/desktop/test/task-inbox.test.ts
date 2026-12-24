@@ -5,7 +5,7 @@ import { affectsConversation, affectedMeeting } from "../src/ui/workspace-change
 import { LibraryFixture } from "./fixtures/library";
 import { configureModel } from "./fixtures/assistant";
 
-const blank = {id:"", soul:"", skills:[], memory:emptyMemory, remember:false, dreaming:false, paused:false, revision:0, language:"日本語"};
+const blank = {id:"", soul:"", skills:[], memory:emptyMemory, dreaming:false, paused:false, revision:0, language:"日本語"};
 
 test("all-agent inbox pages retain equal timestamps, read state and ownership across new arrivals", () => {
   using fixture = new LibraryFixture();

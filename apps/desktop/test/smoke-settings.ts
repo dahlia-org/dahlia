@@ -298,11 +298,10 @@ export async function exerciseSettings(
   await category("Runtime Environment");
   await piLaunch(find, type, waitFor);
   await category("Memory");
-  await find(`${page} .memory-switch label`, "Use Agent memory");
+  await find(`${page} small`, "MEMORY.md");
   await find(`${page} .memory-switch label`, "Organize memory automatically");
-  const memory=`${page} [data-setting="agents.memory"] input`;
+  const memory=`${page} [data-setting="agents.memoryReview"] input`;
   (await find(`${memory}:checked`)).click();
-  await find(`${page} #memory-sharing`,"past replies");
   await find(`${page} .memory-model select:disabled`);
   (await find(`${memory}:not(:checked)`)).click();
   await find(`${page} .memory-model select:enabled`);

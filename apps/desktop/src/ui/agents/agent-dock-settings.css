@@ -16,27 +16,58 @@
 .agent-panel-settings .agent-language { display:flex; align-items:center; justify-content:space-between; border-top:1px solid var(--line); padding-top:6px }
 .agent-panel-settings .agent-identity .agent-language select { width:auto; max-width:58%; margin:0; padding-block:4px }
 .agent-panel-settings .editor-fields small { line-height:1.5 }
-.agent-panel-settings :is(.worker-routing,.worker-approval) { gap:6px }
+.agent-panel-settings .worker-routing { gap:6px; border-top:1px solid var(--line); padding-block:10px 4px }
 .agent-panel-settings .worker-routing small { padding:0 }
-.agent-panel-settings :is(.worker-approval,.agent-skill-list,.agent-instructions + details) { border-top:1px solid var(--line); padding-top:10px }
-.agent-panel-settings :is(.automation-models,.worker-tools) { background:var(--surface); border:0; border-radius:8px }
-.agent-panel-settings .automation-summary { display:grid; grid-template-columns:auto auto minmax(0,1fr); align-items:center }
-.agent-panel-settings .automation-summary bdi { max-width:100%; min-width:0 }
-@container (max-width:23rem) {
-  .agent-panel-settings .automation-summary { grid-template-columns:auto minmax(0,1fr); row-gap:3px; justify-items:start }
-  .agent-panel-settings .automation-summary bdi { grid-column:2; margin:0 }
-}
+.agent-panel-settings .editor-fields > .agent-options { gap:0; padding-block:0 }
+.agent-options > label { padding-block:11px }
+.agent-options > small { margin:-4px 0 10px }
+.agent-options > :is(.schedule-link,.automation-models) { border:0; border-top:1px solid var(--line); border-radius:0 }
+.agent-options :is(.schedule-link,.automation-summary) { min-height:40px; padding:9px 0; gap:8px; font-weight:500; color:inherit }
+.agent-options .schedule-link { justify-content:start; text-align:start; white-space:normal }
+.agent-options .schedule-link svg { color:var(--sub) }
+.agent-options .schedule-link svg:last-child { margin-left:auto }
+.agent-options .automation-summary { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:2px 8px; white-space:normal }
+.agent-options .automation-summary span { font-weight:500 }
+.agent-options .automation-summary bdi { margin:0; max-width:100%; justify-self:start }
+.agent-options .automation-summary svg { grid-column:2; grid-row:1/3 }
+.agent-options .automation-options { padding-inline:0 }
+.agent-panel-settings .worker-meetings { background:var(--surface) }
+.agent-settings-path { display:flex; align-items:center; gap:6px; position:sticky; top:0; z-index:1; padding-block:8px; background:var(--surface); border-bottom:1px solid var(--line); font-size:var(--control); color:var(--sub) }
+.agent-settings-path button.quiet { min-width:0; padding:5px 3px; gap:6px; color:inherit; font-size:inherit; white-space:nowrap }
+.agent-settings-path button:hover { color:var(--color-primary) }
+.agent-settings-path svg { flex:none; width:16px; height:16px }
+.agent-settings-path strong { flex:none; color:var(--color-foreground); font-weight:600 }
+.agent-settings-path + .agent-tasks { min-height:0 }
 .agent-panel-settings .editor-fields > .agent-files { padding-block:0; gap:0 }
-.agent-files > details + details { border-top:1px solid var(--line) }
-.agent-files > details > summary { display:flex; align-items:center; gap:10px; min-height:38px; cursor:pointer; font-weight:500 }
-.agent-files > details > summary::-webkit-details-marker { display:none }
-.agent-files > details > summary svg { width:15px; height:15px; color:var(--sub) }
-.agent-files > details > summary svg:last-child { margin-left:auto }
-.agent-files > details[open] > summary svg:last-child { transform:rotate(90deg) }
-.agent-files > details[open] { padding-bottom:12px }
-.agent-files .memory-options { display:grid; grid-template-columns:minmax(0,1fr); gap:10px }
-.agent-panel-settings .agent-instructions { padding:0 }
-.agent-panel-settings .agent-instructions .chat-markdown { max-height:11em; line-height:1.55 }
+.agent-files > button.quiet { justify-content:start; gap:10px; min-height:40px; padding:0; font-weight:500; color:inherit; border-radius:0 }
+.agent-files > :is(button,label):not(:first-child) { border-top:1px solid var(--line) }
+.agent-files .agent-dreaming { min-height:40px; padding-block:8px }
+.agent-files .agent-dreaming svg { flex:none; width:16px; height:16px; color:var(--sub) }
+.agent-files .agent-dreaming span { flex:1 }
+.agent-files > small { padding:0 0 10px 26px }
+.agent-files > button svg { color:var(--sub) }
+.agent-files > button :is(small,svg:last-child) { margin-left:auto }
+.agent-files > button small + svg:last-child { margin-left:0 }
+.agent-files > button small { font-weight:400 }
+.agent-panel-settings .editor-fields > .folder-skills { gap:0; padding-block:0 }
+.folder-skills > div { display:grid; gap:4px; padding:12px 0; border-bottom:1px solid var(--line) }
+.folder-skills > div:first-child { display:flex; align-items:center; gap:8px; padding-block:6px; font-weight:550 }
+.folder-skills > div:first-child svg { flex:none; width:16px; color:var(--sub) }
+.folder-skills > div:first-child button { margin-left:auto }
+.folder-skills > small { padding-top:12px }
+.folder-skills .skill-path { font-family:ui-monospace,monospace; overflow-wrap:anywhere }
+.folder-skills > button.quiet { color:var(--color-primary); justify-content:start; padding:10px 0 }
+.agent-panel-content:has(.agent-panel-settings .agent-instructions) { display:grid; grid-template-rows:auto minmax(0,1fr); grid-template-columns:minmax(0,1fr) }
+.agent-panel-settings .editor-fields:has(.agent-instructions),
+.agent-panel-settings .editor-fields > :is(.agent-instructions,.memory-options),
+.agent-panel-settings .memory-options .agent-instructions { display:flex; flex-direction:column; flex:1; min-height:0 }
+.agent-panel-settings .memory-options .agent-instructions { padding:10px 0 0; border-top:1px solid var(--line); border-radius:0 }
+.agent-panel-settings .agent-instruction-heading { padding-bottom:6px; border-bottom:1px solid var(--line) }
+.agent-panel-settings .agent-instruction-heading b { font:500 var(--control) ui-monospace,monospace }
+.agent-panel-settings .agent-instructions .chat-markdown { line-height:1.65; overflow-wrap:anywhere; margin:0 }
+.agent-panel-settings .agent-instructions .chat-markdown h1 { font-size:1.1rem; margin:0 0 8px }
+.agent-panel-settings .agent-instructions .chat-markdown h2 { font-size:1rem; margin:14px 0 5px }
+.agent-panel-settings .agent-instructions :is(.chat-markdown,textarea) { flex:1; min-height:0; max-height:none; overflow:auto; overscroll-behavior:contain; resize:none }
 .agent-panel-settings .package-actions { border:0; gap:4px; flex-direction:column; align-items:start }
 .agent-panel-settings .package-actions .editor-remove { color:var(--red) }
 .agent-panel-settings .editor-remove:enabled:hover { background:color-mix(in srgb,var(--red) 10%,transparent) }
@@ -44,8 +75,8 @@
 .agent-panel-settings .panel-save:focus { outline:2px solid var(--color-ring); outline-offset:-2px; border-radius:8px }
 .panel-save small { color:var(--sub); margin-right:auto; font-size:var(--secondary) }
 .panel-save [role=alert] { width:100%; overflow-wrap:anywhere; max-height:20vh; overflow:auto; color:var(--red) }
-.agent-panel-settings :is(.editor-fields > section,.memory-options,.worker-routing) > label:has(> input[type=checkbox]) { display:flex; align-items:center; justify-content:space-between; gap:10px; cursor:pointer }
-.agent-panel-settings :is(.editor-fields > section,.memory-options,.worker-routing) > label input[type=checkbox] { appearance:none; flex:none; order:1; width:30px; height:18px; margin:0; padding:2px; border-radius:12px; background:color-mix(in srgb,var(--sub) 40%,transparent); cursor:pointer }
-.agent-panel-settings :is(.editor-fields > section,.memory-options,.worker-routing) > label input:checked { background:var(--color-primary) }
-.agent-panel-settings :is(.editor-fields > section,.memory-options,.worker-routing) > label input[type=checkbox]::before { content:""; display:block; width:14px; height:14px; border-radius:50%; background:white; box-shadow:0 1px 3px #0002 }
-.agent-panel-settings :is(.editor-fields > section,.memory-options,.worker-routing) > label input:checked::before { transform:translateX(12px) }
+.agent-panel-settings :is(.editor-fields > section,.worker-routing) > label:has(> input[type=checkbox]) { display:flex; align-items:center; justify-content:space-between; gap:10px; cursor:pointer }
+.agent-panel-settings :is(.editor-fields > section,.worker-routing) > label input[type=checkbox] { appearance:none; flex:none; order:1; width:30px; height:18px; margin:0; padding:2px; border-radius:12px; background:color-mix(in srgb,var(--sub) 40%,transparent); cursor:pointer }
+.agent-panel-settings :is(.editor-fields > section,.worker-routing) > label input:checked { background:var(--color-primary) }
+.agent-panel-settings :is(.editor-fields > section,.worker-routing) > label input[type=checkbox]::before { content:""; display:block; width:14px; height:14px; border-radius:50%; background:white; box-shadow:0 1px 3px #0002 }
+.agent-panel-settings :is(.editor-fields > section,.worker-routing) > label input:checked::before { transform:translateX(12px) }

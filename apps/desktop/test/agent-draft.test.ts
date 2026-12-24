@@ -9,7 +9,7 @@ afterEach(()=>setLanguage("ja"));
 test("an empty agent draft is local, paused and has no selected sources",()=>{
   const {agent,schedules}=newAgentDraft();
   expect(agent).toMatchObject({name:"",id:"",revision:0,language:"auto",soul:"",memory:emptyMemory,skills:[],
-    remember:false,dreaming:false,paused:true});
+    dreaming:false,paused:true});
   expect(schedules).toEqual([]);
 });
 
@@ -19,7 +19,7 @@ test("each template previews the displayed language and makes an independent opt
     for (const template of templates) {
       const {agent,schedules}=newAgentDraft(template);
       expect(agent).toEqual({id:"",revision:0,name:template.name,avatar:template.avatar,color:template.color,
-        language:"auto",soul:translate(template.soul),skills:template.skills,memory:emptyMemory,remember:false,dreaming:false,paused:true});
+        language:"auto",soul:translate(template.soul),skills:template.skills,memory:emptyMemory,dreaming:false,paused:true});
       expect(schedules).toEqual(template.schedules.map(item=>({...item,prompt:translate(item.prompt)})));
       agent.skills.length=0;
       if (schedules.length) schedules[0].prompt="edited";

@@ -102,7 +102,7 @@ export function Chat({api,id,scope,changes,initialThread,position,workspace,wind
   function destination(learning=false) {
     const model=learning ? data.defaultModel && defaultModel(data.defaultModel) : choice ?? data.defaultModel;
     return model && {...model,agentRevision:agent?.revision,accountRevision:data.accountRevision,
-      memoryRevision:agent?.remember ? data.memoryRevision : undefined};
+      memoryRevision:agent ? data.memoryRevision : undefined};
   }
   async function send(request:ManualQuestion,steer:boolean) {
     const command=chatCommand(request.prompt);
@@ -197,12 +197,12 @@ export function Chat({api,id,scope,changes,initialThread,position,workspace,wind
       : !selected?.archived && <ChatComposer key={`compose:${address}`} api={api} target={target} agent={agent} changes={changes} thread={thread} newChat={newChat}
         field={composer} fresh={fresh} newSession={newSession} prompt={prompt} edit={edit} fail={setError} send={send} configure={configureChat}
         stop={stop}
-        approval={data.agentTurn || (worker ? working || !data.workerLimit : selected?.settled) ? undefined : data.approval}
+        approval={data.agentTurn || worker || selected?.settled ? undefined : data.approval}
         workerLimit={data.workerLimit} changeApproval={changeApproval}
         defaultModel={data.defaultModel} choice={choice ?? undefined} materials={materials} atCapacity={data.atCapacity} calendarEnabled={data.calendarEnabled}
         pending={pending || outbox.loading || materials.loading || !data.approval || !!thread && !selected} running={running} working={working} waiting={waiting}
         canCompact={!!data.canCompact} responding={responding} steering={outbox.steeringAvailable} mode={data.followUp ?? "queue"}/>}
     {!latest ? <small className="chat-disclosure">{translate("モデルには現在のセッションの直近40件までを送ります。")}</small>
-      : data.agentMemory && agent?.remember && !selected?.archived && <small className="chat-disclosure">{translate("この Agent のメモリーをモデルと共有します。")}</small>}
+      : agent && !worker && !selected?.archived && <small className="chat-disclosure">{translate("この Agent のメモリーをモデルと共有します。")}</small>}
   </section>;
 }

@@ -120,7 +120,7 @@ test("the setting catalog is opt-in, localized, and never projects arbitrary use
   expect(entries.find(item=>item.id==="meetings.subtitleTranslationLanguage")).toMatchObject({current:"en-US",changeable:false});
   expect(entries.find(item=>item.id==="meetings.screenshotWindow")).toMatchObject({current:false,changeable:false});
   expect(entries.some(item=>["meetings.analyzeCaptures","summary.imageAnalysis","summary.imageFallbackModel"].includes(item.id))).toBe(false);
-  expect(entries.find(item=>item.id==="agents.memory")).toMatchObject({current:true,changeable:false});
+  expect(entries.find(item=>item.id==="agents.memory")).toBeUndefined();
   expect(entries.find(item=>item.id==="agents.memoryReview")).toMatchObject({current:true,changeable:false});
   expect(entries.some(item=>["agents.chatModel","agents.chatEffort"].includes(item.id))).toBe(false);
   expect(entries.find(item=>item.id==="summary.imageModel")).toMatchObject({options:["","fixture/vision"]});
@@ -284,22 +284,6 @@ test("worker rules are scoped, openable and read-only without exposing patterns,
   await finish();
 });
 
-test("worker approval can be inspected and opened only for the current agent, never edited through chat",async()=>{
-  using fixture=new LibraryFixture();
-  const id=fixture.store.assistant.saveAgent({...initial,workerApprovalEdit:{previous:"autoReview",mode:"ask"}});
-  const other=fixture.store.assistant.saveAgent({...initial,name:"Other"});
-  const {tools,opened,review,thread,edit,finish}=await start(fixture,{scope:"agent",id});
-  const key="agent.workerApproval";
-  expect(JSON.parse(await tools.execute("settings_search",{query:key})).settings).toMatchObject([{id:key,agent:id,current:"ask",changeable:false}]);
-  await tools.execute("settings_open",{id:key});
-  expect(opened).toEqual([{page:"agent",agent:id,thread,focus:key}]);
-  await expect(Promise.resolve(tools.execute("settings_search",{agent:other,query:key}))).rejects.toThrow();
-  await expect(edit({id:key,agent:id,value:"fullAccess"})).rejects.toThrow("Not editable");
-  expect(await review()).toBeUndefined();
-  expect(fixture.store.assistant.agent(id).workerApproval).toBe("ask");
-  await finish();
-});
-
 test("permission search distinguishes a missing allowlist, an empty list, inherited worker rules and unreadable overrides",async()=>{
   using fixture=new LibraryFixture();
   const id=fixture.store.assistant.saveAgent({...initial,workerDenied:["query_projects"]});
@@ -324,9 +308,9 @@ test("permission search distinguishes a missing allowlist, an empty list, inheri
     return JSON.parse(result).settings[0];
   };
   expect(await read("agent.allowedTools",broken)).toMatchObject({current:"unrestricted"});
-  expect(await read("agent.allowedTools")).toMatchObject({current:3,meetingTools:["query_meetings","query_projects","get_meeting_transcript"]});
+  expect(await read("agent.allowedTools")).toMatchObject({current:3,meetingTools:["query_meetings","get_meeting_transcript"]});
   expect(await read("agent.disallowedTools")).toMatchObject({current:1,changeable:false});
-  expect(await read("agent.workerDeniedTools")).toMatchObject({current:1,meetingTools:["query_meetings"]});
+  expect(await read("agent.workerDeniedTools")).toMatchObject({current:1,meetingTools:["query_meetings","get_meeting_transcript"]});
   expect(await read("agent.allowedTools",empty)).toMatchObject({current:0,meetingTools:[]});
   expect(await read("agent.workerDeniedTools",broken)).toMatchObject({current:"unavailable",meetingTools:[]});
   await expect(read("agent.allowedTools",invalid)).rejects.toThrow();
@@ -434,7 +418,7 @@ test("agent model search, targeted reveal and undo work in the same manual turn 
     {id:thinking.id,agent:id,current:"",options:[""]},
     {id:intakeModel.id,agent:id,current:"",options:["","other/reasoning"],levelsByModel:{"other/reasoning":["low","high"]}},
     {id:intakeEffort.id,agent:id,current:"",options:[""]},
-    {id:"agent.smartRouting",current:true},{id:"agent.workerApproval",current:"autoReview"},{id:"agent.allowedTools",current:"unrestricted"},
+    {id:"agent.smartRouting",current:true},{id:"agent.allowedTools",current:"unrestricted"},
     {id:"agent.disallowedTools",current:0},{id:"agent.workerDeniedTools",current:0}]);
   await tools.execute("settings_open",{id:thinking.id});
   expect(opened).toEqual([{page:"agent",agent:id,thread,focus:thinking.id}]);

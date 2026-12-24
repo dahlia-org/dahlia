@@ -104,10 +104,9 @@ export function assistantGeneration(dependencies:Context) {
     const context = generationContext(store,input,choice ? {...settings,...defaultModel(choice)} : settings,{
       share,retry:options.retry?.position,display:services.settings?.language(),
     });
-    const {completion, source, skills, dialogueRevision, memoryRevision, agent} = context;
+    const {completion, source, skills, dialogueRevision, memoryRevision, agent, worker} = context;
     const revision = options.images ? undefined : dialogueRevision;
-    const worker=!!(agent && input.thread && assistant.workerLimit(agent.id,input.thread));
-    const policy=chatToolPolicy(agent?.bundle?.tools,worker,agent?.workerDenied);
+    const policy=chatToolPolicy(agent,worker);
     if (external && !allowsUnboundServices(policy)) throw new Error("この Agent では外部ツールを利用できません。");
     const controller=new AbortController();
     const signal = batchSignal ? AbortSignal.any([controller.signal, batchSignal]) : controller.signal;
@@ -180,7 +179,7 @@ export function assistantGeneration(dependencies:Context) {
         const tools=actions?.tools ?? search;
         const checkDestination=()=>{
           options.beforeSend?.();
-          if (!options.beforeSend && agent?.remember && (store.preferences.memoryRevision()!==memoryRevision || assistant.agent(agent.id).revision!==agent.revision)) {
+          if (!options.beforeSend && agent && (store.preferences.memoryRevision()!==memoryRevision || assistant.agent(agent.id).revision!==agent.revision)) {
             throw new Error("送信先が変わりました。モデルと会話を確認してください。");
           }
         };

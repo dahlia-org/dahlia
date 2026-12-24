@@ -5,10 +5,10 @@ import type { MemoryStatus } from "../contract/assistant";
 const current=`SELECT id FROM threads WHERE agent=a.id AND archived=0 AND private_dialogue=1 ORDER BY updated DESC,rowid DESC LIMIT 1`;
 const localDay=new Intl.DateTimeFormat("sv-SE",{year:"numeric",month:"2-digit",day:"2-digit"});
 
-export function memoryStatus(db:Database,workspace:string,{agentMemory,memoryReview}:MemoryPreferences):MemoryStatus {
+export function memoryStatus(db:Database,workspace:string,{memoryReview}:MemoryPreferences):MemoryStatus {
   const rows=db.query<{id:string;name:string;dreaming:number;paused:number},[string]>(`
-    SELECT id,name,dreaming,paused FROM agents WHERE workspace=? AND remember=1 ORDER BY name COLLATE NOCASE,id`).all(workspace);
-  return {agentMemory,memoryReview,agents:rows.map(({id,name,dreaming,paused})=>({id,name,dreaming:!!dreaming,paused:!!paused}))};
+    SELECT id,name,dreaming,paused FROM agents WHERE workspace=? ORDER BY name COLLATE NOCASE,id`).all(workspace);
+  return {memoryReview,agents:rows.map(({id,name,dreaming,paused})=>({id,name,dreaming:!!dreaming,paused:!!paused}))};
 }
 
 export function memoryRevisions(db:Database,workspace:string) {
@@ -17,11 +17,10 @@ export function memoryRevisions(db:Database,workspace:string) {
 }
 
 export function updateMemoryAccess(db:Database,workspace:string,previous:MemoryPreferences,next:MemoryPreferences) {
-  const sharingChanged=previous.agentMemory!==next.agentMemory;
   const reviewChanged=allowsMemoryReview(previous)!==allowsMemoryReview(next);
-  if (!sharingChanged && !reviewChanged) return;
-  db.run(`INSERT INTO memory_access(workspace,sharing,review) VALUES(?,?,?) ON CONFLICT(workspace) DO UPDATE SET
-    sharing=sharing+excluded.sharing,review=review+excluded.review`,[workspace,Number(sharingChanged),Number(reviewChanged)]);
+  if (!reviewChanged) return;
+  db.run(`INSERT INTO memory_access(workspace,sharing,review) VALUES(?,0,1) ON CONFLICT(workspace) DO UPDATE SET
+    review=review+1`,[workspace]);
   if (!allowsMemoryReview(next)) db.run(`UPDATE messages SET pending_memory=0 WHERE pending_memory=1 AND thread IN
     (SELECT id FROM threads WHERE workspace=? AND agent IS NOT NULL)`,[workspace]);
 }
@@ -31,7 +30,7 @@ export function memoryWindow(db:Database,workspace:string,cutoff:number) {
   previous.setDate(previous.getDate()-1);
   const next=db.query<{id:string;thread:string;start:number},[number,string,number,number]>(`SELECT a.id,m.thread,coalesce(c.cutoff,?) AS start
     FROM messages m JOIN threads t ON t.id=m.thread JOIN agents a ON a.id=t.agent
-    LEFT JOIN memory_checkpoints c ON c.agent=a.id WHERE a.workspace=? AND a.remember=1 AND a.dreaming=1 AND a.paused=0
+    LEFT JOIN memory_checkpoints c ON c.agent=a.id WHERE a.workspace=? AND a.dreaming=1 AND a.paused=0
     AND a.reviewed<? AND m.pending_memory=1 AND m.created>=start AND m.created<? AND t.id=(${current}) ORDER BY m.created LIMIT 1`)
     .get(previous.getTime(),workspace,cutoff,cutoff);
   if (!next) return;

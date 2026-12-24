@@ -70,7 +70,6 @@ export function protectedSettings(settings:Preferences):Setting[] {
     field("agents.continueAfterRestart","runtime","クラッシュのあとにチャットを続ける","Continue chats after a crash",data,"chat",prefs=>prefs.continueAfterRestart),
     field("agents.autoReviewModel","runtime","AI 審査モデル","Auto review model",access,"now",prefs=>prefs.reviewModel),
     field("agents.autoReviewTriage","runtime","OpenJev 事前審査","OpenJev triage",access,"now",prefs=>!!prefs.triageHost),
-    field("agents.memory","memory","Agent のメモリーを使う","Use Agent memory",data,"now",prefs=>prefs.agentMemory),
     field("agents.memoryReview","memory","メモリーの自動整理（Dreaming）","Organize memory automatically (Dreaming)",data,"now",allowsMemoryReview),
     field("agents.memoryEffort","memory","メモリーの自動整理の推論強度","Dreaming reasoning effort",access,"agent",prefs=>prefs.dreamThinking,["low","medium"]),
     field("agents.memoryModel","memory","メモリーの自動整理モデル","Dreaming model",access,"agent",prefs=>prefs.dreamModel),

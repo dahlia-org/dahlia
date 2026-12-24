@@ -63,7 +63,7 @@ type ChatDirectory = {threads:Thread[]; agentThread?:string};
 export type Conversation = ChatDirectory & {
   messages:DisplayMessage[]; before?:number; last?:number; nextBefore?:number;
   visibleReply?:{index:number;attempt:string};
-  defaultModel?:ModelChoice; choice?:ModelChoice; accountRevision?:number; calendarEnabled?:boolean; agentMemory?:boolean; memoryRevision?:number;
+  defaultModel?:ModelChoice; choice?:ModelChoice; accountRevision?:number; calendarEnabled?:boolean; memoryRevision?:number;
   followUp?:FollowUpMode; steerAttempt?:string; compacting?:boolean; canCompact?:boolean;
   running:boolean; activeThread?:string; runId?:string; started?:number; atCapacity?:boolean; waitingForModel?:boolean; agentTurn?:AgentTurn;
   agentTurnModel?:ModelChoice; greetingStatus?:GreetingStatus;
@@ -102,9 +102,9 @@ export type Generation = ChatRequest & {
 };
 export const emptyMemory = "# MEMORY.md\n\n## Facts\n\n## Preferences\n\n## Commitments\n";
 export type Agent = Partial<AgentAvatar> & {
-  id:string; name:string; soul:string; skills:Skill[]; memory:string; remember:boolean; dreaming:boolean;
+  id:string; name:string; soul:string; skills:Skill[]; memory:string; dreaming:boolean;
   paused:boolean; language:string; revision:number; bundle?:{skills:string[]; tools:AgentToolPolicy}; workerDenied?:string[] | null;
-  smartRouting?:boolean; workerApproval?:ApprovalMode;
+  smartRouting?:boolean;
 };
 export type AgentRemoval = {id: string; revision: number; trashHome: boolean};
 export type AgentIdentity = Pick<Agent,"id"|"name"|"avatar"|"color">;
@@ -160,7 +160,6 @@ export type AssistantRequests = {
   agentModels: Request<{id?:string},AgentModelState>;
   saveAgentModels: Request<{id:string} & AgentModelEdits,string>;
   saveAgentIdentity: Request<Required<AgentIdentity> & {revision:number},string>;
-  saveWorkerApproval: Request<{id:string} & ApprovalChange,string>;
-  saveAgent: Request<Omit<Agent,"workerApproval"> & AgentModelEdits & {initialSchedules?: ScheduleDraft[]; greeting?:ChatDestination; workerApprovalEdit?:ApprovalChange},string>;
+  saveAgent: Request<Agent & AgentModelEdits & {initialSchedules?: ScheduleDraft[]; greeting?:ChatDestination},string>;
   removeAgent: Request<AgentRemoval>;
 };

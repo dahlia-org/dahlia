@@ -14,7 +14,7 @@ afterEach(()=>{
 
 function owner(fixture:LibraryFixture) {
   const agent = fixture.store.assistant.saveAgent({id:"",name:"Daily",soul:"",skills:[],memory:emptyMemory,
-    remember:false,dreaming:false,paused:false,revision:0,language:"English"});
+    dreaming:false,paused:false,revision:0,language:"English"});
   return {agent,trigger:"daily" as const,minutes:540,prompt:"Daily briefing"};
 }
 

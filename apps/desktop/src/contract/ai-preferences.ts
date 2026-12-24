@@ -7,10 +7,10 @@ export const summaryStyles = {
 } as const;
 export type SummaryStyle = keyof typeof summaryStyles;
 export type FollowUpMode = "queue" | "steer";
-export type MemoryPreferences = {agentMemory:boolean; memoryReview:boolean};
+export type MemoryPreferences = {memoryReview:boolean};
 
 export function allowsMemoryReview(settings:MemoryPreferences) {
-  return settings.agentMemory && settings.memoryReview;
+  return settings.memoryReview;
 }
 
 export type SummaryAutomation = ImageModels & {autoSummary: boolean; summaryImages: boolean};
@@ -24,7 +24,7 @@ export type AIPreferences = SummaryAutomation & SummaryModels & ChatDefaults & M
 };
 
 export const defaultAI: AIPreferences = {
-  agentMemory:true, memoryReview:true,
+  memoryReview:true,
   provider: "", model: "", chatThinking: "", dreamProvider: "", dreamModel: "", instructions: "", language: "日本語", autoSummary: false,
   dreamThinking: "medium", reviewProvider:"", reviewModel:"", triageHost:"", followUp: "queue", continueAfterRestart:true,
   profile: "", profilePath: "", applyToSummary: false, detail: "standard",

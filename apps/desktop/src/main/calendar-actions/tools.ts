@@ -1,4 +1,4 @@
-import { allowsAgentTool } from "../../contract/agent-tools";
+import { chatToolPolicy, allowsAgentTool } from "../../contract/agent-tools";
 import type { Agent, ChatTarget } from "../../contract/assistant";
 import type { Model, ToolAccess } from "../../contract/provider";
 import type { Store } from "../../storage/store";
@@ -39,7 +39,8 @@ function ensureCurrent(context:Context,source:Source) {
 export function calendarTools(context:Context,source:Source) {
   const {agent,selected,signal,reviews}=context;
   const enabled=source.apple ? [...schemas,...mutationSchemas] : schemas;
-  const definitions=enabled.filter(item=>allowsAgentTool(agent?.bundle?.tools,item.name));
+  const policy=chatToolPolicy(agent);
+  const definitions=enabled.filter(item=>allowsAgentTool(policy,item.name));
   if (!definitions.length) return;
   const destination=`${selected.provider} / ${selected.model}`;
   const validate=()=>ensureCurrent(context,source);

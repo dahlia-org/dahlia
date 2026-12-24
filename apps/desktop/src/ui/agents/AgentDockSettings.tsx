@@ -3,14 +3,20 @@ import { Brain, ChevronRight, Smile } from "lucide-react";
 import { requestError, translate } from "../language";
 import "./agent-dock-settings.css";
 
-type Props={
-  profile:ReactNode; automation:ReactNode; workers:ReactNode; skills:ReactNode;
-  soul:ReactNode; memory:ReactNode; actions:ReactNode;
+type Detail="Soul"|"Memory"|"skills"|"tools";
+export type SettingsNavigation={
+  page:"settings"|Detail;
+  open:(page:Detail|"schedules")=>void;
+};
+
+type Props=SettingsNavigation & {
+  profile:ReactNode; automation:ReactNode; tools:ReactNode;
+  soul:ReactNode; dreaming:ReactNode; memory:ReactNode; skills:ReactNode; actions:ReactNode;
   disabled:boolean; dirty:boolean; loading:boolean; error:string;
   save:()=>Promise<void>; close:()=>void;
 };
 
-export function AgentDockSettings({profile,automation,workers,skills,soul,memory,actions,disabled,dirty,loading,error,save,close}:Props) {
+export function AgentDockSettings({page,open,profile,automation,tools,soul,dreaming,memory,skills,actions,disabled,dirty,loading,error,save,close}:Props) {
   const [saving,setSaving]=useState(false);
   const [failure,fail]=useState("");
   const [typing,setTyping]=useState(false);
@@ -46,23 +52,20 @@ export function AgentDockSettings({profile,automation,workers,skills,soul,memory
     onBlur={()=>setTyping(false)}
     data-unsaved={dirty || busy || undefined} onSubmit={event=>{event.preventDefault();void commit();}}>
     <fieldset ref={fields} className="editor-fields" disabled={busy}>
-      <section>{profile}</section>
-      <h3>{translate("自動実行")}</h3>
-      <section>{automation}</section>
-      <h3>{translate("ワーカー")}</h3>
-      <section>{workers}</section>
-      <h3>{translate("役割とメモリー")}</h3>
-      <section className="agent-files">
-        <details>
-          <summary><Smile aria-hidden/>Soul<ChevronRight aria-hidden/></summary>
-          {soul}{skills}
-        </details>
-        <details>
-          <summary><Brain aria-hidden/>Memory<ChevronRight aria-hidden/></summary>
-          <div className="memory-options">{memory}</div>
-        </details>
-      </section>
-      {actions}
+      {page==="tools" ? tools : page==="skills" ? skills : page==="Soul" ? soul : page==="Memory" ? <section className="memory-options">{memory}</section> : <>
+        <section>{profile}</section>
+        <h3>{translate("自動実行")}</h3>
+        <section className="agent-options">{automation}</section>
+        <h3>{translate("役割とメモリー")}</h3>
+        <section className="agent-files">
+          <button type="button" className="quiet" data-detail="Soul" onClick={()=>open("Soul")}><Smile aria-hidden/>Soul<ChevronRight aria-hidden/></button>
+          <button type="button" className="quiet" data-detail="Memory" onClick={()=>open("Memory")}><Brain aria-hidden/>Memory<ChevronRight aria-hidden/></button>
+          {dreaming}
+        </section>
+        <h3>{translate("スキルとツール")}</h3>
+        <section className="agent-files">{skills}{tools}</section>
+        {actions}
+      </>}
     </fieldset>
     {(dirty || busy || error || failure) && <div className="panel-save" data-edit-actions tabIndex={-1}>
       {(failure || error) && <p role="alert">{failure || error}</p>}

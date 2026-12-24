@@ -8,7 +8,7 @@ import type { AgentTurns } from "./agent-turns";
 import { pinChatDestination, type ChatConnection } from "./chat-destination";
 import { requireModel } from "./chat-model";
 
-type Requests = Pick<AssistantRequests,"agentModels"|"saveAgentModels"|"saveAgentIdentity"|"saveWorkerApproval"|"saveAgent"|"memoryStatus">;
+type Requests = Pick<AssistantRequests,"agentModels"|"saveAgentModels"|"saveAgentIdentity"|"saveAgent"|"memoryStatus">;
 
 export function agentSettings(store:Pick<Store,"assistant"|"preferences"|"library">,runtime:Pick<ProviderRuntime,"models"> & ChatConnection,changed:(id:string)=>void,
   turns:Pick<AgentTurns,"greet"|"greetingConnection">):Handlers<Requests> {
@@ -37,7 +37,6 @@ export function agentSettings(store:Pick<Store,"assistant"|"preferences"|"librar
     },
     saveAgentModels:async input=>saved(assistant.saveModels(input.id,await validate(input))),
     saveAgentIdentity:input=>saved(assistant.saveIdentity(input)),
-    saveWorkerApproval:input=>saved(assistant.saveWorkerApproval(input)),
     saveAgent:({greeting,...input})=>{
       if (greeting!==undefined && (input.id!=="" || !greeting?.provider || !greeting.model)) {
         throw new Error("最初のメッセージの送信先を確認してください。");

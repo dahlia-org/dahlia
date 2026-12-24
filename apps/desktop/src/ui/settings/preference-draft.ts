@@ -11,7 +11,7 @@ const groups:Key[][] = [
   ["reviewProvider","reviewModel"],
   ["provider","model","chatThinking","summaryProvider","summaryModel","summaryThinking","summaryFallbackProvider","summaryFallbackModel","autoSummary"],
   ["imageProvider","imageModel","imageFallbackProvider","imageFallbackModel","summaryImages","liveCanvas","analyzeCaptures"],
-  ["agentMemory","memoryReview","dreamProvider","dreamModel","dreamThinking"],["profilePath","profile"],["calendarSource","calendar","calendarSelection"],
+  ["memoryReview","dreamProvider","dreamModel","dreamThinking"],["profilePath","profile"],["calendarSource","calendar","calendarSelection"],
 ];
 
 export function mergePreferences(draft:PreferenceDraft | undefined, incoming:Preferences):PreferenceDraft {

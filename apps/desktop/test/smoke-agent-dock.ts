@@ -26,7 +26,7 @@ export async function exerciseAgentDock(
     const toggle=(await find('.dock-toggle[aria-expanded=true]')).getBoundingClientRect();
     const center=toggle.top+toggle.height/2;
     const tabs=panel.querySelectorAll<HTMLElement>('.agent-panel-tabs [role=tab]');
-    if (panel.getBoundingClientRect().top!==0 || tabs.length!==4) throw new Error('Missing full-height Agent panel');
+    if (panel.getBoundingClientRect().top!==0 || tabs.length!==3) throw new Error('Missing full-height Agent panel');
     for (const tab of tabs) {
       const rect=tab.getBoundingClientRect();
       const label=tab.querySelector('.truncate');
@@ -62,31 +62,22 @@ export async function exerciseAgentDock(
   await find('.agent-dock .event-detail','模擬レポート');
   await find('#agent-panel-tasks .agent-count','1');
   press(await find('#agent-panel-events'),'ArrowRight');
-  await focused('#agent-panel-schedules[aria-selected=true]');
+  await focused('#agent-panel-settings[aria-selected=true]');
+  await click('.schedule-link:enabled');
+  await focused('.agent-settings-path button');
   await find('.automation-status');
+  await click('.agent-settings-path button');
+  await focused('.schedule-link');
   await click('.agent-heading .agent-settings');
   await focused('#agent-panel-settings[aria-selected=true]');
-  if (document.querySelector('.agent-files > details[open]')) throw new Error('Agent files should start collapsed');
-  await click('.agent-files > details > summary','Soul');
-  await find('.agent-files > details[open] .agent-instructions h2','確認事項');
   const panel='.agent-panel-settings';
   await find(`${panel} .agent-language-hint[hidden]`);
   if (document.querySelector('.panel-help')) throw new Error('Unexpected settings help');
-  const approval=await find(`${panel} .worker-approval select`) as HTMLSelectElement;
+  await find(`${panel} section:has(.agent-language) .worker-routing`);
+  await find(`${panel} section:has([data-detail=skills]) [data-detail=tools]`);
+  if (document.querySelector('.worker-approval')) throw new Error('Unexpected worker approval setting');
   const content=await find('.agent-panel-content');
   if (content.scrollWidth>content.clientWidth+1 || document.querySelector(dialog)) throw new Error('Invalid inline settings layout');
-  if (approval.value!=='autoReview' || approval.options.length!==3) throw new Error('Unexpected default worker approval');
-  for (const mode of ['fullAccess','ask']) {
-    const approval=await find(`${panel} .worker-approval select`) as HTMLSelectElement;
-    approval.value=mode;
-    approval.dispatchEvent(new Event('change',{bubbles:true}));
-    await waitFor(()=>approval.isConnected && !document.querySelector('.panel-save') &&
-      !!document.querySelector(`.worker-approval[data-approval=${mode}]`));
-  }
-  const saved=await find(`${panel} .worker-approval[data-approval=ask]`);
-  const selectedMode=saved.querySelector('select')?.selectedOptions[0];
-  if (selectedMode?.value!=='ask' || selectedMode.label!=='常に確認') throw new Error('Worker approval not refreshed');
-  if (saved.scrollWidth>saved.clientWidth+1) throw new Error('Clipped worker approval mode');
   const name=`${panel} input[aria-label="Agent 名"]`;
   for (const value of ['名前の変更','記録係']) {
     (await find(name)).focus();
@@ -104,15 +95,47 @@ export async function exerciseAgentDock(
   await click(`${panel} .editor-remove`);
   await find(`${dialog}[aria-label*="記録係"] input[type=checkbox]:not(:checked)`);
   await cancel();
+  await find('[data-detail="Memory"] + .agent-dreaming input:enabled');
+  const skills='[data-detail="skills"]';
+  await find(`section:has(.agent-dreaming) + h3 + section ${skills}`);
+  await click('[data-detail=tools]');
+  await find('.agent-settings-path [aria-current=page]','エージェントのツール');
+  await find('.worker-meetings input');
+  if (document.querySelector(skills)) throw new Error('Tools did not replace settings');
+  await click('.agent-settings-path button');
+  await focused('[data-detail=tools]');
+  await click(skills);
+  await find('.agent-settings-path [aria-current=page]','スキル');
+  await find('.folder-skills > button','Finder で開く');
+  await find('.folder-skills > small','スキルはありません');
+  if (document.querySelector('.agent-panel-settings input')) throw new Error('Unexpected shared skill controls');
+  await click('.agent-settings-path button');
+  await focused(skills);
   for (const key of ['soul','memory']) {
-    if (!document.querySelector(`.agent-files > details[open] [data-setting="agent.${key}"]`)) {
-      await click('.agent-files > details > summary',key==='soul'?'Soul':'Memory');
-    }
+    const title=key==='soul'?'Soul':'Memory';
+    await click('.agent-files button',title);
+    await focused('.agent-settings-path button');
+    await find('.agent-settings-path [aria-current=page]',title);
+    if (document.querySelector('.agent-options,.agent-files,.agent-dreaming,.agent-skill-list')) throw new Error('Settings still visible');
+    if (key==='soul') await find('.agent-instructions h2','確認事項');
     const section=`${panel} [data-setting="agent.${key}"]`;
+    const card=await find(section);
+    const panelBottom=card.closest('.agent-panel-content')!.getBoundingClientRect().bottom;
+    if (Math.abs(panelBottom-card.getBoundingClientRect().bottom)>32) throw new Error('Agent file does not fill the panel');
     await click(`${section} button`,'編集');
     const text=await find(`${section} textarea`) as HTMLTextAreaElement;
     if (!text.value.includes(key==='soul' ? '宿題を整理' : '# MEMORY.md')) throw new Error('Incomplete Agent editor');
-    await click(`${section} button`,'プレビュー');
+    if (key==='memory') {
+      text.focus();
+      await type(`${section} textarea`,'x'.repeat(8001));
+      await click('.agent-settings-path button');
+      await focused('.panel-save');
+      if (text.value.length!==8001 || !text.isConnected) throw new Error('Lost unsaved memory');
+      await click('.panel-save button','キャンセル');
+      await waitFor(()=>!document.querySelector('.panel-save'));
+    } else await click(`${section} button`,'プレビュー');
+    await click('.agent-settings-path button');
+    await focused(`[data-detail="${title}"]`);
   }
   press(await find('#agent-panel-settings'),'Home');
   await find(`${filter}[aria-pressed=true]`,'未読');

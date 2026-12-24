@@ -55,7 +55,7 @@ export const intake={
   "取り込みのモデルが変更されました。最新の設定を確認してください。":"The intake model changed. Review the current settings.",
   "自動取り込みの範囲":"What you’re allowing",
   "この Agent に許可された読み取り専用ツールを使います。絞り込みはモデルへの指示で、読み取った結果は選んだモデルに渡ります。":"Only read-only tools allowed for this agent can run. Filters are instructions to the model. The selected model receives the results of each read.",
-  "ワーカーのツール名：{0}":"Worker tool names: {0}",
+  "エージェントのツール名：{0}":"Agent tool names: {0}",
   "外部取り込みの読み取りも制限できます。例：mcp__gmail__list_*":"You can also restrict intake reads, for example: mcp__gmail__list_*",
   "event_record が禁止されています。保存すると、この Agent の取り込み元はすべて停止します。":"event_record is blocked. Saving will pause all sources for this agent.",
   "取り込みが禁止されています。条件だけを編集できます。":"Intake is blocked. You can still edit the filters.",

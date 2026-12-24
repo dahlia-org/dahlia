@@ -1,7 +1,6 @@
 import type { AssistantRequests, ChatTarget } from "../contract/assistant";
 import { isDraftAddress, storedAddress } from "../contract/chat-draft";
 import { chatKey } from "../contract/chat-queue";
-import { workerActive } from "../contract/tasks";
 import { approvalModes, limitedApproval, type ApprovalMode, type ToolProposal } from "../contract/tool-review";
 import type { ReviewSettings, ReviewAction } from "../contract/provider";
 import type { Store } from "../storage/store";
@@ -27,15 +26,15 @@ type ApprovalStore = Pick<Store,"assistant"|"preferences">;
 export class ChatApprovals {
   private choices=new Map<string,ApprovalMode>();
 
-  private mode(target:ChatTarget,thread:string,limit?:ApprovalMode):ApprovalMode {
-    const chosen=this.choices.get(chatKey({...target,thread}));
-    return limit ? limitedApproval(chosen ?? limit,limit) : chosen ?? "autoReview";
+  private mode(target:ChatTarget,thread:string):ApprovalMode {
+    return this.choices.get(chatKey({...target,thread})) ?? "autoReview";
   }
 
   state(store: ApprovalStore,target:ChatTarget,thread="",initial?:ApprovalMode) {
-    const current=target.scope==="agent" && !isDraftAddress(thread) ? store.assistant.workerLimit(target.id,thread) : undefined;
+    const current=target.scope==="agent" && !isDraftAddress(thread) && store.assistant.isWorker(target.id,thread)
+      ? this.mode(target,store.assistant.turns.currentThread(target.id)) : undefined;
     const workerLimit=initial ? limitedApproval(initial,current ?? "ask") : current;
-    return {approval:this.mode(target,thread,workerLimit),workerLimit};
+    return {approval:workerLimit ?? this.mode(target,thread),workerLimit};
   }
 
   checkDraft(target:ChatTarget,expected:ApprovalMode="autoReview",draft="") {
@@ -50,17 +49,16 @@ export class ChatApprovals {
     return true;
   }
 
-  change(store: ApprovalStore,input:AssistantRequests["setChatApproval"]["params"],initial?:ApprovalMode) {
+  change(store: ApprovalStore,input:AssistantRequests["setChatApproval"]["params"]) {
     const {thread,mode,previous}=input;
     const draft=isDraftAddress(thread);
     const selected=!draft && store.assistant.thread(input,thread);
-    const {approval,workerLimit}=this.state(store,input,thread,initial);
-    if (!draft && (!selected || selected.archived || (selected.worker ? !workerLimit || workerActive(selected.worker) : selected.settled)) ||
-        !approvalModes.includes(mode) || approval!==previous || workerLimit && limitedApproval(mode,workerLimit)!==mode) {
+    if (!draft && (!selected || selected.archived || selected.worker || selected.settled) ||
+        !approvalModes.includes(mode) || this.mode(input,thread)!==previous) {
       throw new Error("会話と承認方法を確認してください。");
     }
     if (draft) store.assistant.requireChat(storedAddress(input));
-    if (!workerLimit && mode==="autoReview") this.forget(input,thread);
+    if (mode==="autoReview") this.forget(input,thread);
     else this.choices.set(chatKey(input),mode);
   }
 

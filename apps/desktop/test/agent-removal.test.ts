@@ -6,7 +6,7 @@ import { assistantRequests } from "./fixtures/assistant";
 import { LibraryFixture } from "./fixtures/library";
 
 const initial = {id: "", name: "Notes", soul: "Keep this", skills: [], memory: emptyMemory,
-  remember: false, dreaming: false, paused: false, revision: 0, language: "English"};
+  dreaming: false, paused: false, revision: 0, language: "English"};
 
 test("agent removal retains work files by default and archives conversation and task transcripts in personal history", async () => {
   using fixture = new LibraryFixture();

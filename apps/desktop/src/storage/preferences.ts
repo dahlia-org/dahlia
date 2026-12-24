@@ -9,15 +9,14 @@ import { detectionCandidates, previousRecognition } from "../contract/recognitio
 import { allowsMemoryReview, type SummaryAutomation } from "../contract/ai-preferences";
 import { agentChoice, agentModelFields, agentModelKinds, type AgentModelFields } from "../contract/agent-model";
 import { agentModel, saveAgentModel } from "./agent-model";
-import { readRestrictions, readWorkerApproval } from "./worker-tools";
-import type { ApprovalMode } from "../contract/tool-review";
+import { readRestrictions } from "./worker-tools";
 import { toolPolicy } from "./agent-package/definition";
 import type { AgentToolPolicy } from "../contract/agent-tools";
 
 type AgentIdentity = {id:string; name:string; language:string};
-type AgentRow = AgentIdentity & {smartRouting:number; workerDenied:string; workerApproval:string; packageTools:string|null};
+type AgentRow = AgentIdentity & {smartRouting:number; workerDenied:string; packageTools:string|null};
 export type AgentPreference = AgentModelFields & AgentIdentity & {
-  smartRouting:boolean; workerDenied:string[]|null; workerApproval:ApprovalMode; packageTools?:AgentToolPolicy;
+  smartRouting:boolean; workerDenied:string[]|null; packageTools?:AgentToolPolicy;
 };
 type PreferenceEdit<Result> = {next:Preferences; agents:AgentPreference[]; result:Result};
 
@@ -26,7 +25,7 @@ export class PreferenceStore {
 
   read(): Preferences {
     try { return this.readValidated(); }
-    catch { return {...structuredClone(defaultPreferences),continueAfterRestart:false,agentMemory:false,memoryReview:false}; }
+    catch { return {...structuredClone(defaultPreferences),continueAfterRestart:false,memoryReview:false}; }
   }
 
   private readValidated() {
@@ -42,6 +41,11 @@ export class PreferenceStore {
     }
     if (stored && !Object.hasOwn(stored,"recognition")) {
       stored.recognition = previousRecognition(Object.hasOwn(stored,"languageDetection") ? stored.languageDetection : "off");
+    }
+    if (stored && Object.hasOwn(stored,"agentMemory")) {
+      // A legacy sharing pause also paused Dreaming.
+      if (stored.agentMemory!==true) stored.memoryReview=false;
+      delete stored.agentMemory;
     }
     return validatePreferences({...defaultPreferences,...stored});
   }
@@ -60,14 +64,13 @@ export class PreferenceStore {
 
   agentPreference(target:string) {
     const rows = this.db.query<AgentRow,[string,string,string]>(`
-      SELECT id,name,language,smartRouting,workerDenied,workerApproval,
+      SELECT id,name,language,smartRouting,workerDenied,
         (SELECT coalesce(definition -> '$.tools','null') FROM agent_packages WHERE agent=agents.id) AS packageTools
       FROM agents WHERE workspace=? AND (id=? OR name=?) LIMIT 2`).all(this.workspace,target,target);
     if (rows.length!==1) return;
     const {smartRouting,workerDenied,packageTools,...agent} = rows[0]!;
     const {unattended,intake}=this.agentModels(agent.id);
     return {...agent,...agentModelFields(unattended,intake),smartRouting:smartRouting===1,workerDenied:readRestrictions(workerDenied),
-      workerApproval:readWorkerApproval(agent.workerApproval),
       packageTools:packageTools===null ? undefined : toolPolicy(JSON.parse(packageTools))};
   }
 

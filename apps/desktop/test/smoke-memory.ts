@@ -3,7 +3,6 @@ export async function exerciseMemory(
   waitFor:(check:()=>boolean)=>Promise<void>,
 ) {
   const disclosure='.chat .chat-disclosure';
-  const sharing='[data-setting="agents.memory"] input';
   const review='[data-setting="agents.memoryReview"] input';
   async function open() {
     (await find('button[aria-label="設定"]')).click();
@@ -21,23 +20,18 @@ export async function exerciseMemory(
   (await find(`${review}:checked:enabled`)).click();
   await find('.memory-scope li','対話のみ');
   await find('.memory-model select:disabled');
-  (await find(`${review}:not(:checked):enabled`)).click();
-  await find('.memory-model select:enabled');
-  (await find(`${sharing}:checked`)).click();
-  await find('.memory-scope li','共有なし');
-  await find(`${review}:disabled:not(:checked)`);
   await find('.memory-model button:disabled');
   await save();
-  await waitFor(()=>!document.querySelector(disclosure));
+  await find(disclosure,'メモリー');
   (await find('.agent-sidebar-row [aria-label="記録係 の操作"]')).click();
   (await find('.agent-row-menu:popover-open button','Agent の設定')).click();
-  (await find('.agent-panel-settings summary','Memory')).click();
-  await find('.editor-fields small','全 Agent の共有と自動整理を停止中');
+  await find('.editor-fields small','全 Agent の自動整理を停止中');
+  (await find('.agent-panel-settings [data-detail="Memory"]')).click();
   await find('.memory-options .agent-instructions','MEMORY.md');
   (await find('#agent-panel-tasks')).click();
   await open();
-  await find('.memory-scope li','共有なし');
-  (await find(`${sharing}:not(:checked)`)).click();
+  await find('.memory-scope li','対話のみ');
+  (await find(`${review}:not(:checked)`)).click();
   await find(`${review}:enabled:checked`);
   await find('.memory-scope li','対話と自動整理');
   await save();

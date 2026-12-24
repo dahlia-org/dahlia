@@ -58,7 +58,7 @@ export function IntakeEditor({api,changes,agent,initial,defaultModel,restricted,
       {!offline && (catalog && !connected ? <small role="alert">{translate(unavailableSource)}</small> : <div className="intake-sharing">
         <strong><ShieldCheck aria-hidden="true"/>{translate("自動取り込みの範囲")}</strong>
         <p>{translate("この Agent に許可された読み取り専用ツールを使います。絞り込みはモデルへの指示で、読み取った結果は選んだモデルに渡ります。")}</p>
-        {connected && <small>{translate("ワーカーのツール名：{0}",`mcp__${connected.server}__*`)}</small>}
+        {connected && <small>{translate("エージェントのツール名：{0}",`mcp__${connected.server}__*`)}</small>}
         <p>{translate("初回は過去24時間が対象です。依頼・応答とツール名・成否は履歴に、対応が必要な項目は受信箱に保存します。")}</p>
         <label className="intake-retention"><input type="checkbox" checked={keepToolDetails} onChange={event=>{keep(event.target.checked);changed();}}/>
           <span>{translate("ツールの引数と結果もこの Mac に保存する")}<small>{translate("受信箱に追加しなかったメールや投稿の本文も含まれます。取り込み元を停止するとオフになり、保存済みの詳細は履歴から削除できます。")}</small></span>

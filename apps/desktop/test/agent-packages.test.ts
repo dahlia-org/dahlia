@@ -82,7 +82,7 @@ test("review pins bytes, scopes skills and schedules, and rejects reused or mism
   const {assistant, tasks} = fixture.reopen();
   const agent = assistant.agent(id);
   expect(agent).toMatchObject({avatar:"mascot:M1",color:"#b8d9e8",language:"auto"});
-  expect(agent).toMatchObject({name:"議事録", paused:true, remember:false, dreaming:false, skills:[], soul:"会議を記録", bundle:{tools:policy, skills:["agenda"]}});
+  expect(agent).toMatchObject({name:"議事録", paused:true, dreaming:false, skills:[], soul:"会議を記録", bundle:{tools:policy, skills:["agenda"]}});
   expect(assistant.skills.list()).toEqual([]);
   expect(tasks.inbox(id).schedules).toMatchObject(review.schedules);
   expect(assistant.home(id).inspect().views).toEqual(config.views);

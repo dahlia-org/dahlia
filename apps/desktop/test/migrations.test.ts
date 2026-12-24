@@ -10,7 +10,58 @@ import { initial } from "./fixtures/agent-conversation";
 
 const temporaryDirectory = temporaryDirectories();
 
-test("v86 keeps manual confirmation for existing workers without changing their chats",()=>{
+test("v88 fallback allocation preserves a later agent's populated folder",()=>{
+  const root=temporaryDirectory();
+  const store=new Store(root);
+  const first=store.assistant.saveAgent({...initial,name:"A / B"});
+  const name="agent-"+first;
+  const owner=store.assistant.saveAgent({...initial,name});
+  store.close();
+  const db=new Database(join(root,"dahlia-electrobun.sqlite"));
+  db.exec("UPDATE agent_skill_folders SET name=(SELECT name FROM agents WHERE id=agent); PRAGMA user_version=88");
+  db.close();
+  const path=join(root,"Dahlia","agents",name,"skills","local");
+  mkdirSync(path,{recursive:true});
+  writeFileSync(join(path,"SKILL.md"),"---\nname: local\ndescription: private\n---\nowner only");
+  const reopened=new Store(root);
+  try {
+    const {assistant}=reopened;
+    expect(assistant.skillInstructions(assistant.agent(owner))).toContain("owner only");
+    expect(assistant.skillInstructions(assistant.agent(first))).not.toContain("owner only");
+  } finally { reopened.close(); }
+});
+
+test("v88 repairs invalid and aliased skill reservations in original allocation order",()=>{
+  const root=temporaryDirectory();
+  const store=new Store(root);
+  const ids=["Café","Cafe\u0301","R / D"].map(name=>store.assistant.saveAgent({...initial,name}));
+  store.close();
+  const db=new Database(join(root,"dahlia-electrobun.sqlite"));
+  db.exec("UPDATE agent_skill_folders SET name=(SELECT name FROM agents WHERE id=agent); PRAGMA user_version=88");
+  db.close();
+  const reopened=new Store(root);
+  try {
+    expect(ids.map(id=>reopened.assistant.agentSkills(id).folder)).toEqual(["Café","agent-"+ids[1],"agent-"+ids[2]]);
+  } finally { reopened.close(); }
+});
+
+test("v87 binds existing agents to their current skills folders",()=>{
+  const root=temporaryDirectory();
+  const store=new Store(root);
+  const id=store.assistant.saveAgent({...initial,name:"Before"});
+  store.close();
+  const db=new Database(join(root,"dahlia-electrobun.sqlite"));
+  db.exec("DROP TABLE agent_skill_folders; PRAGMA user_version=87");
+  db.close();
+  const reopened=new Store(root);
+  try {
+    const {assistant}=reopened;
+    assistant.saveAgent({...assistant.agent(id),name:"After"});
+    expect(assistant.agentSkills(id).folder).toBe("Before");
+  } finally { reopened.close(); }
+});
+
+test("v86 preserves worker conversations and ownership",()=>{
   const root=temporaryDirectory();
   const store=new Store(root);
   const id=store.assistant.saveAgent({...initial,paused:false});
@@ -25,12 +76,11 @@ test("v86 keeps manual confirmation for existing workers without changing their 
   const reopened=new Store(root);
   try {
     const {assistant}=reopened;
-    expect(assistant.agent(id).workerApproval).toBe("ask");
-    expect(assistant.workerLimit(id,thread)).toBe("ask");
+    expect(assistant.agent(id)).not.toHaveProperty("workerApproval");
+    expect(assistant.isWorker(id,thread)).toBe(true);
     expect(assistant.conversations(target,thread).messages.at(-1)?.body).toBe("Original");
     const other=assistant.saveAgent({...initial,name:"New"});
-    expect(assistant.agent(other).workerApproval).toBe("autoReview");
-    expect(assistant.workerLimit(other,thread)).toBeUndefined();
+    expect(assistant.isWorker(other,thread)).toBe(false);
   } finally {reopened.close();}
 });
 
@@ -105,7 +155,7 @@ test("v79 keeps existing Agent memory opt-ins and starts without any revocations
   const reopened=new Store(root);
   try {
     expect(reopened.preferences.read()).toEqual(settings);
-    expect(reopened.assistant.agent(id)).toMatchObject({remember:true,dreaming:true,memory:initial.memory,revision:1});
+    expect(reopened.assistant.agent(id)).toMatchObject({dreaming:true,memory:initial.memory,revision:1});
     expect(reopened.preferences.memoryRevision()).toBeUndefined();
     expect(reopened.preferences.activeReviewRevision()).toBe(0);
   } finally { reopened.close(); }
@@ -304,13 +354,24 @@ test("startup and reset exclude each other before the meeting database opens", (
 test("worktrees open independent stores and reset only their own data", () => {
   const home = temporaryDirectory();
   const other = developmentProfile("/worktree/b/apps/desktop");
-  const open = (id?: string) => withDataDirectory(home, root => new Store(root), id);
+  const open = (id?: string) => withDataDirectory(home, root => new Store(root,undefined,home), id);
   const original = open();
   const first = open(profile);
   try {
     const second = open(other);
     try {
       expect(second.workspace).not.toBe(first.workspace);
+      const agents=[original,first,second].map(({assistant})=>{
+        const id=assistant.saveAgent(initial);
+        const path=assistant.skillFolder(id);
+        expect(assistant.agentSkills(id).path).toBe(path);
+        return {assistant,id,path};
+      });
+      expect(agents[0].path).toBe(join(home,"Dahlia","agents",initial.name,"skills"));
+      const local=join(agents[1].path,"local");
+      mkdirSync(local);
+      writeFileSync(join(local,"SKILL.md"),"---\nname: local\ndescription: private\n---\nprofile only");
+      expect(agents.map(({assistant,id})=>assistant.agentSkills(id).items.length)).toEqual([0,1,0]);
       expect(() => resetDevelopmentData(home, other)).toThrow("Close Dahlia Bun");
     } finally {
       second.close();

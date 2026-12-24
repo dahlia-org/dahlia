@@ -1,10 +1,8 @@
-import { useId, useState } from "react";
+import { useState } from "react";
 import type { Agent } from "../../contract/assistant";
-import { approvalModes, type ApprovalMode } from "../../contract/tool-review";
-import { allMeetingTools, canRecordIntake, meetingSearchNames, toggleWorkerTool, workerMeetingTools, workerToolLock } from "../../contract/agent-tools";
-import { ChevronRight, LockKeyhole } from "lucide-react";
+import { allMeetingTools, allowsMeetingTool, canRecordIntake, meetingSearchNames, toggleWorkerTool, availableMeetingTools, chatToolPolicy, workerToolLock } from "../../contract/agent-tools";
+import { ChevronRight, LockKeyhole, Wrench } from "lucide-react";
 import { translate } from "../language";
-import { approvalOptions } from "../approval-options";
 import { meetingAccessLabels } from "../meeting-access";
 import "./worker-tools.css";
 
@@ -14,37 +12,26 @@ function parsePatterns(value: string) {
   return [...new Set(value.split(/[,、\n]/).map(item => item.trim()).filter(Boolean))];
 }
 
-export function WorkerApproval({mode,change,showHelp=true}:{mode:ApprovalMode;change:(mode:ApprovalMode)=>void;showHelp?:boolean}) {
-  const id=useId();
-  const {Icon,description}=approvalOptions[mode];
-  return <div className="worker-approval" data-setting="agent.workerApproval" data-approval={mode}>
-    <label><Icon aria-hidden/>{translate("ワーカーの承認方法")}
-      <select aria-describedby={id} value={mode} onChange={event=>change(event.target.value as ApprovalMode)}>
-        {approvalModes.map(value=><option key={value} value={value}>{translate(approvalOptions[value].title)}</option>)}
-      </select>
-    </label>
-    <small hidden={!showHelp} id={id}>{translate("タスクの会話で手動で選ぶ外部 MCP が対象です。会話ごとに、より厳しく設定できます。自動実行には接続を追加しません。")}</small>
-    <small hidden={!showHelp} role="status">{translate(description)}</small>
-  </div>;
-}
-
-export function WorkerTools({agent, change}: {agent: Agent; change: (denied: string[]) => void}) {
+export function WorkerTools({agent, change, open}: {agent: Agent; open?:()=>void; change: (denied: string[]) => void}) {
   const denied = agent.workerDenied ?? [];
   const [patterns, setPatterns] = useState<string>();
   const restricted = agent.workerDenied === null;
   const blocked = denied.includes(allMeetingTools);
   const policy = agent.bundle?.tools;
-  const available = workerMeetingTools(policy,agent.workerDenied);
+  const available = availableMeetingTools(chatToolPolicy(agent));
   function replace(values: string[]) {
     setPatterns(undefined);
     change(values);
   }
-  return <details className="worker-tools" data-setting="agent.workerDeniedTools">
-    <summary><ChevronRight aria-hidden="true"/>{translate("ワーカーのツール")}<span role="status">{available.length ? translate("会議の読み取り · {0}/{1}", available.length, meetingSearchNames.length)
-      : translate("会議検索なし")}</span></summary>
+  const count=translate("チャット · {0}/{1}",available.length,meetingSearchNames.length);
+  if (open) return <button type="button" className="quiet" data-detail="tools" onClick={open}>
+    <Wrench aria-hidden/>{translate("エージェントのツール")}<small>{count}</small><ChevronRight aria-hidden/>
+  </button>;
+  return <section className="worker-tools" data-setting="agent.workerDeniedTools">
+    <header>{translate("会議の読み取り")}<small role="status">{count}</small></header>
     {restricted ? <p role="alert">{translate("禁止設定を読み込めません。再設定するまでタスクは実行できません。")}
       <button type="button" onClick={() => replace(["*"])}>{translate("すべて禁止して再設定")}</button></p> : <div className="worker-limits">
-      <small>{translate("単発タスクで許可できる範囲です。設定だけで会議を共有することはありません。")}</small>
+      <small>{translate("チェックした項目はチャットで利用できます。タスクではパッケージの制限も適用されます。会議の共有には別途許可が必要です。")}</small>
       <div className="worker-meetings">
         <label><input type="checkbox" checked={blocked} onChange={() => replace(blocked ? denied.filter(item => item !== allMeetingTools)
           : [...denied, allMeetingTools])}/>{translate("会議の読み取りを一括停止")}</label>
@@ -53,6 +40,7 @@ export function WorkerTools({agent, change}: {agent: Agent; change: (denied: str
           return <label key={name} aria-description={name} data-lock={lock}>
             <input type="checkbox" value={name} disabled={!!lock} checked={available.includes(name)} onChange={()=>replace(toggleWorkerTool(policy,denied,name))}/>
             <span>{translate(meetingAccessLabels[name])}</span>
+            {!lock && !allowsMeetingTool(policy,name,true) && <small>{translate("パッケージによりタスクでは利用不可")}</small>}
             {lock && <small><LockKeyhole aria-hidden="true"/>{translate(lockLabels[lock])}</small>}
           </label>;
         })}
@@ -65,7 +53,8 @@ export function WorkerTools({agent, change}: {agent: Agent; change: (denied: str
         onBlur={() => setPatterns(undefined)}/></label>
       <small>{translate("カンマで区切ります。* は任意の文字列に一致します。禁止は許可より優先されます。")}</small>
       <small>{translate("外部取り込みの読み取りも制限できます。例：mcp__gmail__list_*")}</small>
+      {denied.length>0 && <small role="status">{translate("禁止設定がある間は、チャットで外部 MCP を選択できません。")}</small>}
       {!canRecordIntake(agent.bundle?.tools,denied) && <small role="status">{translate("event_record が禁止されています。保存すると、この Agent の取り込み元はすべて停止します。")}</small>}
     </div>}
-  </details>;
+  </section>;
 }

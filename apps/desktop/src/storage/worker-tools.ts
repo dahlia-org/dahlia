@@ -1,26 +1,12 @@
-import type { Database } from "bun:sqlite";
 import type { Agent } from "../contract/assistant";
-import { approvalModes, type ApprovalChange, type ApprovalMode } from "../contract/tool-review";
 import type { Task } from "../contract/tasks";
-import { availableMeetingTools, workerPolicy, type MeetingSearchName } from "../contract/agent-tools";
+import { availableMeetingTools, chatToolPolicy, type MeetingSearchName } from "../contract/agent-tools";
 import { toolPolicy } from "./agent-package/definition";
-
-export function readWorkerApproval(value:unknown):ApprovalMode {
-  return approvalModes.find(mode=>mode===value) ?? "ask";
-}
-
-export function saveWorkerApproval(db:Database,workspace:string,id:string,{previous,mode}:ApprovalChange) {
-  if (!approvalModes.includes(mode) || !approvalModes.includes(previous) ||
-      !db.run("UPDATE agents SET workerApproval=? WHERE workspace=? AND id=? AND workerApproval=?",[mode,workspace,id,previous]).changes) {
-    throw new Error("ワーカーの承認方法を確認し直してください。");
-  }
-  return id;
-}
 
 export function workerRestrictions(patterns: string[]) {
   try {
     return toolPolicy({denied:[], workers:{denied:patterns}}).workers.denied;
-  } catch { throw new Error("ワーカーの禁止設定を確認してください。"); }
+  } catch { throw new Error("エージェントの禁止設定を確認してください。"); }
 }
 
 export function readRestrictions(value: string) {
@@ -29,8 +15,8 @@ export function readRestrictions(value: string) {
 }
 
 export function agentToolPolicy(agent: Agent) {
-  if (agent.workerDenied === null) throw new Error("ワーカーの禁止設定を確認してください。");
-  return workerPolicy(agent.bundle?.tools, agent.workerDenied);
+  if (agent.workerDenied === null) throw new Error("エージェントの禁止設定を確認してください。");
+  return chatToolPolicy(agent) ?? {denied:[],workers:{denied:[]}};
 }
 
 export function newSearchGrant(agent: Agent, requested?: readonly MeetingSearchName[]) {

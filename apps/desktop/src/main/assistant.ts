@@ -153,7 +153,7 @@ export class Assistant {
   }
 
   preferencesChanged(previous: AIPreferences, settings: AIPreferences) {
-    if (previous.agentMemory!==settings.agentMemory || allowsMemoryReview(previous)!==allowsMemoryReview(settings)) {
+    if (allowsMemoryReview(previous)!==allowsMemoryReview(settings)) {
       this.changed({kind:"agents",id:""});
     }
     const changedModel = !samePlan(imagePlan(previous),imagePlan(settings));
@@ -194,12 +194,11 @@ export class Assistant {
     const run = target.thread===undefined ? this.runs.chats(target).at(-1) : this.runs.chat(target);
     const {failure,held,...page} = this.store.assistant.conversationDetail(target,target.thread,target.before);
     const settings = this.store.preferences.read();
-    const {model,followUp,calendar,agentMemory}=settings;
+    const {model,followUp,calendar}=settings;
     return {...page,accountRevision:this.provider.accountRevision,defaultModel:model ? defaultChatModel(settings) : undefined,running:!!run,activeThread:run?.thread,compacting:run?.compacting,
       runId:run?.runId,agentTurn:run?.agentTurn,agentTurnModel:run?.agentTurnModel,
       greetingStatus:!page.last && !run ? this.agentTurns.greetingStatus(target) : undefined,
       started:run?.started,waitingForModel:run?.waitingForModel,atCapacity:!run && this.runs.full(target),
-      agentMemory:target.scope==="agent" && agentMemory,
       memoryRevision:target.scope==="agent" ? this.store.preferences.memoryRevision() : undefined,
       calendarEnabled:calendar && !!this.services.calendar,followUp,steerAttempt:target.thread===run?.thread ? run?.steering?.attempt : undefined,
       workers:target.scope === "agent" && target.thread && !target.before ? this.store.tasks.supervision.links(target.id,target.thread) : undefined,
@@ -268,7 +267,7 @@ export class Assistant {
       setChatApproval:input=>{
         const {scope,id,thread}=input;
         if (scope===undefined) materializeMeeting(id);
-        this.approvals.change(this.store,input,this.runs.chat(input)?.reviews?.policy?.workerLimit);
+        this.approvals.change(this.store,input);
         this.changed({kind:"conversation",target:{scope,id},thread});
       },
       refreshChat:target=>this.refreshChat(target),

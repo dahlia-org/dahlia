@@ -17,54 +17,31 @@ function taskChat(store:Store,workerDenied:string[]=[]) {
   return {...target,thread:store.assistant.threads(target)[0]!.id};
 }
 
-test("worker approval has its own conflict check; saving an old profile never overwrites it",async()=>{
-  using fixture=new LibraryFixture();
-  const {store}=fixture;
-  const api=assistantRequests(store,async()=>"Done");
-  const id=await api.saveAgent({...initial,workerApprovalEdit:{previous:"autoReview",mode:"ask"}});
-  const original=store.assistant.agent(id);
-  expect(original.workerApproval).toBe("ask");
-  await api.saveWorkerApproval({id,previous:"ask",mode:"autoReview"});
-  expect(store.assistant.agent(id).revision).toBe(original.revision);
-  expect(()=>api.saveWorkerApproval({id,previous:"ask",mode:"fullAccess"})).toThrow("承認方法");
-  expect(()=>api.saveWorkerApproval({id,previous:"autoReview",mode:"invalid" as ApprovalMode})).toThrow("承認方法");
-  expect(()=>api.saveAgent({...original,name:"Rejected",workerApprovalEdit:{previous:"ask",mode:"fullAccess"}})).toThrow("承認方法");
-  expect(store.assistant.agent(id)).toMatchObject({...original,workerApproval:"autoReview"});
-  await api.saveAgent({...original,name:"Renamed"});
-  expect(fixture.reopen().assistant.agent(id)).toMatchObject({name:"Renamed",workerApproval:"autoReview"});
-  expect(limitedApproval("other" as ApprovalMode,"fullAccess")).toBe("ask");
-});
-
-test("task replies inherit this worker's ceiling, not the direct chat, and stricter per-chat choices expire on restart",async()=>{
+test("workers follow their Agent's current chat and reject independent choices",async()=>{
   using fixture=new LibraryFixture();
   const {store}=fixture;
   const api=assistantRequests(store,async()=>"Done");
   const address=taskChat(store);
   const {id,scope}=address;
-  const thread=await api.sendChat({id,scope,prompt:"Independent"});
-  await Bun.sleep(0);
-  await api.setChatApproval({id,scope,thread,previous:"autoReview",mode:"fullAccess"});
-  expect(await api.conversations(address)).toMatchObject({approval:"autoReview",workerLimit:"autoReview"});
-  expect(()=>api.setChatApproval({...address,previous:"autoReview",mode:"fullAccess"})).toThrow("承認方法");
-  await api.saveWorkerApproval({id,previous:"autoReview",mode:"fullAccess"});
-  expect((await api.conversations(address)).approval).toBe("fullAccess");
-  await api.setChatApproval({...address,previous:"fullAccess",mode:"autoReview"});
-  expect((await api.refreshChat({...address,includePage:true,changed:[]})).page).toMatchObject({approval:"autoReview",workerLimit:"fullAccess"});
-  await api.saveWorkerApproval({id,previous:"fullAccess",mode:"ask"});
-  expect((await api.conversations(address)).approval).toBe("ask");
-  expect((await api.conversations({scope,id,thread})).approval).toBe("fullAccess");
-  await api.saveWorkerApproval({id,previous:"ask",mode:"fullAccess"});
   expect((await api.conversations(address)).approval).toBe("autoReview");
+  expect(()=>api.setChatApproval({...address,previous:"autoReview",mode:"fullAccess"})).toThrow("承認方法");
+  const thread=store.assistant.turns.open(id).thread;
+  await api.setChatApproval({id,scope,thread,previous:"autoReview",mode:"fullAccess"});
+  expect(await api.conversations(address)).toMatchObject({approval:"fullAccess",workerLimit:"fullAccess"});
+  expect(()=>api.setChatApproval({...address,previous:"fullAccess",mode:"ask"})).toThrow("承認方法");
+  await api.setChatApproval({id,scope,thread,previous:"fullAccess",mode:"ask"});
+  expect((await api.refreshChat({...address,includePage:true,changed:[]})).page).toMatchObject({approval:"ask",workerLimit:"ask"});
   const restarted=assistantRequests(fixture.reopen(),async()=>"Done");
-  expect((await restarted.conversations(address)).approval).toBe("fullAccess");
-  expect((await restarted.conversations({scope,id,thread})).approval).toBe("autoReview");
+  expect((await restarted.conversations(address)).approval).toBe("autoReview");
+  expect(limitedApproval("other" as ApprovalMode,"fullAccess")).toBe("ask");
 });
 
 test("a running follow-up observes tighter worker limits, never exceeds its initial ceiling and preserves pending decisions",async()=>{
   using fixture=new LibraryFixture();
   const {store}=fixture;
   const address=taskChat(store);
-  const {id}=address;
+  const {id,scope}=address;
+  const thread=store.assistant.turns.open(id).thread;
   const start=Promise.withResolvers<Completion>();
   const reply=Promise.withResolvers<string>();
   const api=assistantRequests(store,async input=>{start.resolve(input);return reply.promise;});
@@ -75,11 +52,11 @@ test("a running follow-up observes tighter worker limits, never exceeds its init
   const reviewed:string[]=[];
   input.registerReviewer!(async action=>{reviewed.push(action.tool);return {decision:"allow"};});
   expect(await review("first",{})).toBe(true);
-  await api.saveWorkerApproval({id,previous:"autoReview",mode:"ask"});
+  await api.setChatApproval({id,scope,thread,previous:"autoReview",mode:"ask"});
   const decision=review("second",{});
   const current=await api.conversations(address);
   expect(current).toMatchObject({workerLimit:"ask",approval:"ask",review:{kind:"external",name:"second"}});
-  await api.saveWorkerApproval({id,previous:"ask",mode:"fullAccess"});
+  await api.setChatApproval({id,scope,thread,previous:"ask",mode:"fullAccess"});
   expect((await api.conversations(address)).workerLimit).toBe("autoReview");
   expect(()=>api.setChatApproval({...address,previous:"autoReview",mode:"fullAccess"})).toThrow("承認方法");
   await api.reviewTool({...address,review:current.review!.id,allow:false});
@@ -95,11 +72,12 @@ test("skipping review does not grant a restricted tool or add external access to
   using fixture=new LibraryFixture();
   const {store}=fixture;
   const address=taskChat(store,["mcp__*","get_meeting_transcript"]);
-  const {id}=address;
+  const {id,scope}=address;
+  const thread=store.assistant.turns.open(id).thread;
   const calls:Completion[]=[];
   const complete=async (input:Completion)=>{calls.push(input);return "Done";};
   const api=assistantRequests(store,complete);
-  await api.saveWorkerApproval({id,previous:"autoReview",mode:"fullAccess"});
+  await api.setChatApproval({id,scope,thread,previous:"autoReview",mode:"fullAccess"});
   await expect(api.sendChat({...address,prompt:"blocked",external})).rejects.toThrow("外部ツール");
   expect(calls).toHaveLength(0);
   const service=new Automation(store,{complete},()=>"idle",()=>{},()=>{});
@@ -108,4 +86,17 @@ test("skipping review does not grant a restricted tool or add external access to
   expect(calls).toHaveLength(1);
   expect(calls[0]?.external).toBeUndefined();
   expect(calls[0]?.tools).toBeUndefined();
+});
+
+test("private memory reaches direct chat but never a task follow-up",async()=>{
+  using fixture=new LibraryFixture();
+  const {store}=fixture;
+  const {scope,id,thread}=taskChat(store);
+  store.assistant.saveAgent({...store.assistant.agent(id),memory:initial.memory+"\n- private note"});
+  const systems:string[]=[];
+  const api=assistantRequests(store,async input=>{systems.push(input.system);return "OK";});
+  await api.generate({scope,id,operation:"chat",prompt:"Direct"});
+  await api.generate({scope,id,thread,operation:"chat",prompt:"Follow up"});
+  expect(systems[0]).toContain("private note");
+  expect(systems[1]).not.toContain("private note");
 });

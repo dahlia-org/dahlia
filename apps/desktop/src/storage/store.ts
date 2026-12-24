@@ -1,6 +1,7 @@
 import { Database } from "bun:sqlite";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { dataFolder } from "./directory";
 import type { MeetingEdit, MeetingPage, NoteCopy, PendingMeetingEdit } from "../contract/library";
 import type { Occurrence } from "../contract/calendar";
 import { linePageCharacters } from "../contract/media";
@@ -53,7 +54,7 @@ export class Store {
   readonly imageJobs: ImageJobs;
   readonly imageAnalysis: ImageAnalysis;
 
-  constructor(private root: string,connectionId?:string) {
+  constructor(private root: string,connectionId?:string,userHome=root) {
     mkdirSync(root, { recursive: true, mode: 0o700 });
     this.db = new Database(join(root, databaseName));
     try {
@@ -74,7 +75,8 @@ export class Store {
       this.summaryExports = new SummaryExports(this.db, this.workspace);
       this.preferences = new PreferenceStore(this.db, this.workspace);
       this.plugins = new ChatPlugins(this.db);
-      this.assistant = new AssistantStore(this.db, this.workspace,root,()=>this.preferences.activeReviewRevision());
+      const skillHome=root===join(userHome,dataFolder()) ? userHome : root;
+      this.assistant = new AssistantStore(this.db, this.workspace,root,()=>this.preferences.activeReviewRevision(),skillHome);
       const settings=this.preferences.read();
       if (settings.analyzeCaptures || settings.summaryImages) {
         this.preferences.save({...settings,analyzeCaptures:false,summaryImages:false});

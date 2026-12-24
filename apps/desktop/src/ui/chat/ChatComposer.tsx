@@ -49,7 +49,7 @@ export function ChatComposer({api,changes,target,agent,thread,field,prompt,edit,
   const {choices,refresh} = useSkills(api,fail);
   const plugins = usePluginCommands(api,changes,fail);
   const [plugin, preview] = useState<{command:PluginCommand; viaSlash:boolean}>();
-  const policy = chatToolPolicy(agent?.bundle?.tools,!!workerLimit,agent?.workerDenied);
+  const policy = chatToolPolicy(agent,!!workerLimit);
   const meetingTools = availableMeetingTools(policy);
   const canSearch = meetingTools.length > 0;
   const action=chatCommand(prompt);
@@ -172,11 +172,10 @@ export function ChatComposer({api,changes,target,agent,thread,field,prompt,edit,
       </label>}
       {followTranscript ? <small>{translate("外部 MCP を使うには、新しい発話の読み取りを取り消してください。")}</small>
         : servicesAllowed ? <ServicePicker picker={services} disabled={disabled} interactive={target.scope!=="agent"}/>
-        : <small>{workerLimit ? translate("ワーカーのツール制限により、外部サービスは利用できません。")
-          : translate("パッケージのツール制限があるため、外部サービスは利用できません。")}</small>}
+        : <small>{translate("エージェントのツール制限により、外部サービスは利用できません。")}</small>}
     </ComposerAdd>}
-    {destination && !textOnly && !organizing && approval && (!workerLimit || servicesAllowed) &&
-      <ApprovalPicker mode={approval} workerLimit={workerLimit} disabled={inputDisabled} change={changeApproval}/>}
+    {destination && !textOnly && !organizing && approval && !workerLimit &&
+      <ApprovalPicker mode={approval} disabled={inputDisabled} change={changeApproval}/>}
     {learning && defaultModel ? <small>{translate("/learn の送信先：{0}",`${defaultModel.provider} / ${defaultModel.model}`)}</small>
       : <ChatModel api={api} changes={changes} current={defaultModel} custom={choice} disabled={disabled || running || waiting} change={choice=>materials.change({action:"model",choice})}/>}
     {stop && (inputDisabled || (!prompt.trim() && !attached.length && !hasImages)) ? <button className="primary composer-send" type="button" disabled={stopping}
