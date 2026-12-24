@@ -163,7 +163,7 @@ function LibraryBrowser({api, changes, state, tab, switchTab, openSettings, quic
       }}>
       {meetings && !dialogClose && <div className="new-meeting">
         <button className="new" onClick={create} aria-description={translate("新しいミーティング (⌘N)")}>
-          <SquarePen/>{translate("新しいミーティング")}<kbd>⌘N</kbd>
+          <SquarePen/>{translate("新しいミーティング")}
         </button>
         <button className="icon quick-record" onClick={quickRecord} disabled={!quickRecord} aria-label={translate("クイック録音")}
           aria-description={translate("新しいミーティングで録音を始める")}><Zap/></button>
