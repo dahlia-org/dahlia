@@ -106,6 +106,8 @@ aside .agenda-heading button:first-child span { display:none }
 :is(.event-sheet,.linked-event) .event-actions button { align-self:stretch; padding:8px 12px; border:1px solid var(--line); max-width:100% }
 :is(.event-sheet,.linked-event) .event-actions .join { border-color:transparent; color:var(--color-primary-foreground); background:var(--color-primary) }
 .event-actions .join:enabled:hover { filter:brightness(1.1) }
+.event-actions .join bdi { min-width:0; white-space:normal; overflow-wrap:anywhere }
+.event-actions .join small { display:block; font-size:var(--secondary); font-weight:400 }
 .event-actions .join span { font-size:var(--secondary); overflow-wrap:anywhere; max-width:165px }
 .linked-event { display:grid; gap:6px; padding-block:4px 12px; border-bottom:1px solid var(--line); overflow-wrap:anywhere }
 .linked-event time { color:var(--sub); font-size:var(--secondary) }

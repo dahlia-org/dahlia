@@ -60,9 +60,9 @@ export async function exerciseCalendar(
     const join='.linked-event .event-actions';
     const preview=await find(join,'会議に参加');
     const button=await find(`${join} button.join:enabled`,'会議に参加');
-    const scope=document.getElementById(button.getAttribute('aria-describedby')!)?.textContent;
-    if (preview.scrollWidth>preview.clientWidth || preview.innerText.includes('参加すると録音')) throw new Error('Unexpected join note or overflow');
-    if (!scope?.includes('会議ウィンドウのみ自動撮影') || !scope.includes('ライブ Canvas への送信なし')) throw new Error('Missing join scope');
+    const scope=button.innerText;
+    if (preview.scrollWidth>preview.clientWidth || !scope.includes('会議に参加・録音')) throw new Error('Missing recording label or overflow');
+    if (!scope.includes('会議ウィンドウのみ自動撮影') || !scope.includes('ライブ Canvas への送信なし')) throw new Error('Missing join scope');
     button.click();
     await waitFor(()=>document.querySelector<HTMLInputElement>('input.meeting-title')?.value==='製品定例');
     const capture=await find('.recording-dock .capture-choice[data-target=window]');
@@ -165,7 +165,7 @@ export async function exerciseCalendar(
   if (!toggle.isConnected || toggle.ariaExpanded!=='true') throw Error('Reload collapsed participants');
   toggle.click();
   await waitFor(()=>names.parentElement!.clientHeight===collapsed);
-  if (document.querySelector(`${dialog} input, ${dialog} button.join[aria-describedby]`)) throw new Error('All-day actions');
+  if (document.querySelector(`${dialog} input`) || document.querySelector<HTMLElement>(`${dialog} button.join`)?.innerText.includes("録音")) throw new Error('All-day actions');
   await backHome();
   (await find('.home .agenda-item','製品定例')).click();
   await info('製品定例');
@@ -183,7 +183,8 @@ export async function exerciseCalendar(
     if (error) throw new Error(`${label}: ${error.textContent}`);
   }
   await openLink('.calendar-page', 'カレンダーで開く');
-  await find(`${dialog} .event-actions button.join`, '会議に参加');
+  const joinButton=await find(`${dialog} .event-actions button.join`, '会議に参加');
+  if (!joinButton.innerText.includes('録音')) throw new Error('Missing visible recording effect');
   await find(`${dialog} .event-actions input[role=switch]`);
   (await find(`${dialog} input:enabled`)).click();
   await find('.linked-event input:checked:enabled');
