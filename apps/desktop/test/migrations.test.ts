@@ -10,6 +10,27 @@ import { initial } from "./fixtures/agent-conversation";
 
 const temporaryDirectory = temporaryDirectories();
 
+test("v88 fallback allocation preserves a later agent's populated folder",()=>{
+  const root=temporaryDirectory();
+  const store=new Store(root);
+  const first=store.assistant.saveAgent({...initial,name:"A / B"});
+  const name="agent-"+first;
+  const owner=store.assistant.saveAgent({...initial,name});
+  store.close();
+  const db=new Database(join(root,"dahlia-electrobun.sqlite"));
+  db.exec("UPDATE agent_skill_folders SET name=(SELECT name FROM agents WHERE id=agent); PRAGMA user_version=88");
+  db.close();
+  const path=join(root,"Dahlia","agents",name,"skills","local");
+  mkdirSync(path,{recursive:true});
+  writeFileSync(join(path,"SKILL.md"),"---\nname: local\ndescription: private\n---\nowner only");
+  const reopened=new Store(root);
+  try {
+    const {assistant}=reopened;
+    expect(assistant.skillInstructions(assistant.agent(owner))).toContain("owner only");
+    expect(assistant.skillInstructions(assistant.agent(first))).not.toContain("owner only");
+  } finally { reopened.close(); }
+});
+
 test("v88 repairs invalid and aliased skill reservations in original allocation order",()=>{
   const root=temporaryDirectory();
   const store=new Store(root);
@@ -333,13 +354,24 @@ test("startup and reset exclude each other before the meeting database opens", (
 test("worktrees open independent stores and reset only their own data", () => {
   const home = temporaryDirectory();
   const other = developmentProfile("/worktree/b/apps/desktop");
-  const open = (id?: string) => withDataDirectory(home, root => new Store(root), id);
+  const open = (id?: string) => withDataDirectory(home, root => new Store(root,undefined,home), id);
   const original = open();
   const first = open(profile);
   try {
     const second = open(other);
     try {
       expect(second.workspace).not.toBe(first.workspace);
+      const agents=[original,first,second].map(({assistant})=>{
+        const id=assistant.saveAgent(initial);
+        const path=assistant.skillFolder(id);
+        expect(assistant.agentSkills(id).path).toBe(path);
+        return {assistant,id,path};
+      });
+      expect(agents[0].path).toBe(join(home,"Dahlia","agents",initial.name,"skills"));
+      const local=join(agents[1].path,"local");
+      mkdirSync(local);
+      writeFileSync(join(local,"SKILL.md"),"---\nname: local\ndescription: private\n---\nprofile only");
+      expect(agents.map(({assistant,id})=>assistant.agentSkills(id).items.length)).toEqual([0,1,0]);
       expect(() => resetDevelopmentData(home, other)).toThrow("Close Dahlia Bun");
     } finally {
       second.close();

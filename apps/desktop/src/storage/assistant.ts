@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { bindSkillFolders } from "./skill-folders";
 import type { Database } from "bun:sqlite";
 import type { AgentModelEdits } from "../contract/agent-model";
@@ -111,7 +112,7 @@ export class AssistantStore {
 
   agentSkills(id:string) {
     const {items,skipped,folder}=localSkills(this.db,this.userHome,this.agent(id));
-    return {folder,items:items.map(({name,description})=>({name,description})),skipped};
+    return {folder,path:join(this.userHome,"Dahlia","agents",folder,"skills"),items:items.map(({name,description})=>({name,description})),skipped};
   }
 
   skillInstructions(agent?:Agent) {
