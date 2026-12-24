@@ -76,8 +76,17 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
   const connecting = providerConnecting || googleConnecting;
 
   const [modelRequest]=useState(latestRequest);
+  const [loadingModels,setLoadingModels]=useState(false);
   function reload(refresh=false) {
-    return modelRequest.run(()=>api.models({refresh}),setModels,reason=>{setModels(current=>current ?? []);throw reason;});
+    setLoadingModels(true);
+    return modelRequest.run(()=>api.models({refresh}),result=>{
+      setModels(result);
+      setLoadingModels(false);
+    },reason=>{
+      setLoadingModels(false);
+      setModels(current=>current ?? []);
+      throw reason;
+    });
   }
 
   async function perform(message: string, task: () => Promise<void>) {
@@ -177,7 +186,10 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
   },[draft,selected,destination,initial,harness]);
   const key = `enable${harness}` as const;
   const group=catalog.filter(item=>harnessName(item)===harness);
-  const refreshModels=()=>perform(translate("読み込み中…"),()=>reload(true));
+  function refreshModels() {
+    setError("");
+    void reload(true).catch(reason=>setError(requestError(reason)));
+  }
   const pages = edit && {
     general: <GeneralSettings {...edit}/>,
     workspace: <WorkspaceSettings {...edit}/>,
@@ -216,10 +228,10 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
           </div>
           <HarnessLaunch setBusy={setLaunchBusy} revision={providerRevision} api={api} harness={harness}
             runtime={harness==="Pi" ? {managed,managedInstalled,installed,removed:()=>setManagedInstalled(false)} : undefined}
-            changed={()=>{if (harness==="Pi") syncRuntime(n=>n+1);void reload(true).catch(reason=>setError(requestError(reason)));}}/>
-          {edit.settings[key] && (harness!=="Pi" || installed) && <ModelVisibilitySettings loading={!models} catalog={group} visibility={edit.settings.modelVisibility}
+            changed={()=>{if (harness==="Pi") syncRuntime(n=>n+1);refreshModels();}}/>
+          {edit.settings[key] && (harness!=="Pi" || installed) && <ModelVisibilitySettings loading={!models || loadingModels} catalog={group} visibility={edit.settings.modelVisibility}
             disabled={!!pending} update={modelVisibility=>saveProvider("modelVisibility",modelVisibility)} refresh={refreshModels}/>}
-          {models && !group.length && harness!=="Pi" && edit.settings[key] && !busy &&
+          {models && !loadingModels && !group.length && harness!=="Pi" && edit.settings[key] && !busy &&
             <small>{translate("モデルを取得できません。CLI のインストールとログインを確認してください。")}</small>}
         </fieldset>
         {harness==="Pi" && installed && <>
@@ -240,7 +252,7 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
       <fieldset className="details" disabled={!!busy}>
         <legend>Pi {installed && version}</legend>
         <small data-setting="agents.managedPi" tabIndex={-1}>{translate(managed ? "Dahlia 管理の Pi を使用" : "外部の Pi を使用")}</small>
-        <PiLaunchControls key={runtimeRevision} api={api} disabled={!!pending} changed={()=>{syncProvider(n=>n+1);void refreshModels();}}/>
+        <PiLaunchControls key={runtimeRevision} api={api} disabled={!!pending} changed={()=>{syncProvider(n=>n+1);refreshModels();}}/>
       </fieldset>
       <ChatSettings {...edit} catalog={catalog} triage={{accounts,change:changeTriage,connecting}}/>
     </>,

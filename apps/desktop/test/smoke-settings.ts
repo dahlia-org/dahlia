@@ -88,7 +88,15 @@ export async function exerciseSettings(
     await type(input,"");
     (await find(`${visibility} button`,"非表示のみ")).click();
     await find(`${visibility} .visibility-actions small`,"検索結果：1 件");
-    (await find(`${visibility} button[aria-label="一覧を再取得"]`)).click();
+    const refresh=await find(`${visibility} button[aria-label="一覧を再取得"]:enabled`);
+    const search=await find(input) as HTMLInputElement;
+    refresh.click();
+    await Promise.resolve();
+    if (search.matches(":disabled") || !refresh.matches(":disabled") || toggle.matches(":enabled")) throw new Error("Unexpected refresh controls");
+    await type(input,"reason");
+    await find(`${visibility} button[aria-label="一覧を再取得"]:enabled`);
+    if (!search.isConnected || search.value!=="reason") throw new Error("Refresh lost model search");
+    await type(input,"");
     await find(`${visibility} .visibility-actions button:enabled`,"すべてオン");
     await find(`${visibility} .visibility-option`,"reasoning");
     const provider = await find(`${visibility} select`) as HTMLSelectElement;

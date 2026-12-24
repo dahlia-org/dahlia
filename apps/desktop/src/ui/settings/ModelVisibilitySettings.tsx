@@ -46,9 +46,9 @@ export function ModelVisibilitySettings({catalog,visibility,disabled,loading,upd
           if (event.key==="Escape" && query) { event.preventDefault();event.stopPropagation();search("");start(); }
         }}/></label>
       <small aria-live="polite">{loading ? translate("読み込み中…") : translate("検索結果：{0} 件",matches.length)}</small>
-      <button type="button" className="quiet" disabled={!matches.some(item=>item.hidden)}
+      <button type="button" className="quiet" disabled={loading || !matches.some(item=>item.hidden)}
         onClick={()=>update(setModelsVisible(visibility,group,matches,true))}>{translate("すべてオン")}</button>
-      <button type="button" className="quiet" disabled={!matches.some(item=>!item.hidden && !locked(item))}
+      <button type="button" className="quiet" disabled={loading || !matches.some(item=>!item.hidden && !locked(item))}
         onClick={()=>update(setModelsVisible(visibility,group,matches,false))}>{translate("すべてオフ")}</button>
     </div>
     {(providers.length>1 || hiddenOnly) && <div className="visibility-filters">
@@ -66,9 +66,9 @@ export function ModelVisibilitySettings({catalog,visibility,disabled,loading,upd
         const required=locked(item);
         const name=modelDisplayName(item);
         const detail=modelDetail(item,name);
-        return <div key={modelID(item)} className="model-row">{star(item)}<label className="visibility-option">
+        return <div key={modelID(item)} className="model-row">{star(item,loading)}<label className="visibility-option">
           <span><bdi>{name}</bdi>{detail && <small><bdi>{detail}</bdi></small>}</span>
-          <input type="checkbox" role="switch" aria-description={required ? translate("この接続では1件以上のモデルを表示します。") : undefined} checked={!item.hidden} disabled={required} onChange={()=>update(toggleVisibility(visibility,group,item))}/>
+          <input type="checkbox" role="switch" aria-description={required ? translate("この接続では1件以上のモデルを表示します。") : undefined} checked={!item.hidden} disabled={loading || required} onChange={()=>update(toggleVisibility(visibility,group,item))}/>
         </label></div>;
       })}
       {!!catalog.length && !matches.length && <p>{translate("一致するモデルがありません。")}</p>}
