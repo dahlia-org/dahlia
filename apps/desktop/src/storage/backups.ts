@@ -1,7 +1,7 @@
 import { Database } from "bun:sqlite";
 import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { backupGeneration as generation, type BackupContents } from "../contract/backups";
+import { backupGeneration as generation, backupProjectConflict, type BackupContents } from "../contract/backups";
 import { readAttendees } from "../contract/calendar-attendees";
 import { checkedAppearance } from "../contract/project-appearance";
 import { backupDigest, copySnapshot } from "./backup-copy";
@@ -77,7 +77,9 @@ async function openSnapshot(directory:string,id:string|undefined,check:()=>void,
       if (fields.map(field=>field.name).join(",")!==columns) throw invalid();
     }
     if (source.query<{quick_check:string},[]>("PRAGMA quick_check(1)").get()?.quick_check!=="ok") throw invalid();
-    return {source,included,id:manifest.id as string,identity};
+    const projectConflict = manifest.format < 12 && !!source.query(
+      "SELECT meeting FROM meeting_projects GROUP BY meeting HAVING count(DISTINCT project)>1 LIMIT 1").get();
+    return {source,included,projectConflict,id:manifest.id as string,identity};
   } catch (error) { source.close(); throw error; }
 }
 
@@ -148,7 +150,7 @@ export class LocalBackups {
         (SELECT count(*) FROM screenshots) AS images,
         (SELECT count(*) FROM documents WHERE kind='summary' AND current IS NOT NULL) AS summaries,
         (SELECT count(*) FROM transcripts WHERE current_revision IS NOT NULL) AS transcripts`).get()!;
-      return {id:snapshot.id,identity:snapshot.identity,...result};
+      return {id:snapshot.id,identity:snapshot.identity,projectConflict:snapshot.projectConflict,...result};
     } finally { snapshot.source.close(); }
   }
 
@@ -168,7 +170,7 @@ export class LocalBackups {
   }
 
   async restoreFrom(directory:string,id:string,check:()=>void,identity?:string) {
-    const {source,included}=await openSnapshot(directory,id,check,identity);
+    const {source,included,projectConflict}=await openSnapshot(directory,id,check,identity);
     const replacements = new Map<string,string>();
     function remap(value:unknown) {
       if (value===null) return null;
@@ -178,6 +180,7 @@ export class LocalBackups {
     }
     try {
       check();
+      if (projectConflict) throw new Error(backupProjectConflict);
       return this.db.transaction(()=>{
         this.db.exec("PRAGMA defer_foreign_keys=ON");
         let restored = 0;
