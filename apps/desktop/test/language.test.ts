@@ -1,10 +1,23 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { ProjectResults } from "../src/ui/search/SidebarResults";
 import { afterEach, expect, test } from "bun:test";
 import { displayLanguage } from "../src/contract/appearance";
-import { english, requestError, setLanguage, translate } from "../src/ui/language";
+import { projectLabel, english, requestError, setLanguage, translate } from "../src/ui/language";
 import { group } from "../src/ui/time";
 import { shellLanguage } from "../src/main/shell-language";
 
 afterEach(() => setLanguage("ja"));
+
+test("assignment labels distinguish clearing from a real project in either language", () => {
+  for (const locale of ["ja","en"] as const) {
+    setLanguage(locale);
+    const name = translate("未分類");
+    expect(projectLabel(null)).toBe(name);
+    expect(projectLabel(name)).not.toBe(name);
+    expect(projectLabel(projectLabel(name))).not.toBe(projectLabel(name));
+    expect(projectLabel("Lab")).toBe("Lab");
+  }
+});
 
 test("request failures translate known messages without rewriting details from a provider", () => {
   const failure=new Error("カレンダーで予定を開けませんでした。");
@@ -52,4 +65,10 @@ test("localized messages keep placeholders and do not reinterpret user text", ()
   setLanguage("ja");
   expect(translate("「{0}」に保存しました", title)).toBe(`「${title}」に保存しました`);
   expect(group(now.getTime(), now)).toBe("今日");
+});
+
+test("project search results distinguish a real Unassigned project from the virtual list", () => {
+  setLanguage("en");
+  const view = ProjectResults({items:[{id:"one",name:"Unassigned",matchText:"assigned"}],open:()=>{}});
+  expect(renderToStaticMarkup(view)).toContain('aria-description="&quot;Unassigned&quot;"');
 });

@@ -1,7 +1,7 @@
 import { CalendarDays, ChevronLeft, ChevronRight, List, X } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import type { Client } from "../../contract/api";
-import type { Project } from "../../contract/library";
+import { unassigned, type Project } from "../../contract/library";
 import { clickedBackdrop } from "../dialog-backdrop";
 import { language, translate } from "../language";
 import type { ProjectPlace } from "../navigation";
@@ -59,7 +59,7 @@ export function ProjectBrowser({api, project, workspace, revision, place, change
     select={select} page={offset => change({...place, offset})}/>;
   return <div className="project-browser" data-color={project.appearance?.color}>
     <div className="project-toolbar">
-      {calendar ? <MonthPicker month={month} setMonth={setMonth}/> : <h3>{translate("プロジェクトの会議")}</h3>}
+      {calendar ? <MonthPicker month={month} setMonth={setMonth}/> : <h3>{translate(project.id === unassigned ? "ミーティング一覧" : "プロジェクトの会議")}</h3>}
       <div className="project-mode" role="group" aria-label={translate("会議の表示方法")}>
         <button aria-pressed={!calendar} onClick={() => mode(false)}><List/>{translate("一覧")}</button>
         <button aria-pressed={calendar} onClick={() => mode(true)}><CalendarDays/>{translate("月表示")}</button>

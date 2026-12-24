@@ -79,7 +79,7 @@ test("local snapshot restores documents and references as copies, without audio,
   const shot=store.addShot(id,new Uint8Array([1,2]),2000);
   store.editImage(id,shot,0,{left:0,right:0.5,top:0,bottom:1},new Uint8Array([3]),"切抜");
   const project = store.library.project({name:"経理",instructions:""});
-  store.library.organize({id,projects:[project],favorite:true});
+  store.library.organize({id,projectId: project,favorite:true});
   const key = {id,kind:"summary" as const};
   const {current} = store.documents.save({...key,base:null,body:"初版"});
   store.documents.save({...key,base:current,body:"次版"});
@@ -91,7 +91,7 @@ test("local snapshot restores documents and references as copies, without audio,
   db.close();
   expect(await store.backups.restore(generation)).toBe(2);
   const restored = store.library.search({favorite:true}).items.find(item=>item.id!==id)!.id;
-  expect(store.details(restored).metadata?.projects[0]).not.toBe(project);
+  expect(store.details(restored).metadata?.projectId).not.toBe(project);
   expect(store.details(restored).shots.length).toBe(1);
   const copy=store.details(restored).shots[0]!;
   expect([...store.imageBytes(restored,copy.id)]).toEqual([3]);
@@ -115,8 +115,8 @@ test("flat project membership, filters and trash survive reopening without delet
   let {store, id, other} = fixture;
   const library = store.library;
   const projects = ["開発", "営業"].map(name => library.project({name,instructions:""}));
-  library.organize({id, projects, favorite:true, participants:"佐藤"});
-  expect(() => library.organize({id, projects:["missing"],favorite:false})).toThrow();
+  library.organize({id, projectId:projects[1], favorite:true, participants:"佐藤"});
+  expect(() => library.organize({id, projectId: "missing",favorite:false})).toThrow();
   expect(library.search({query:"佐藤", project:projects[1],favorite:true}).items[0]).toMatchObject({id,matched:"participants"});
   expect(library.search({query:"佐藤"},"published").items).toEqual([]);
   expect(library.search({query:"予算", from:1001}).items).toEqual([]);
@@ -126,7 +126,7 @@ test("flat project membership, filters and trash survive reopening without delet
   expect(store.library.search({}).items.map(item => item.id)).toEqual([other]);
   expect(store.library.search({trash:true}).items[0]?.id).toBe(id);
   store.library.organize({id,trashed:false});
-  expect(store.details(id).metadata?.projects).toEqual(projects.slice(1));
+  expect(store.details(id).metadata?.projectId).toBe(projects[1]);
 });
 
 test("versioned Markdown rejects stale edits and other documents; restore is non-destructive", () => {

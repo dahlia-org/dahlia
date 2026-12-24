@@ -57,7 +57,7 @@ export class PublishedMedia {
         LEFT JOIN recordings r ON r.id=s.recording LEFT JOIN shot_info a ON a.shot=s.id LEFT JOIN shot_edits e ON e.shot=s.id
       WHERE m.workspace=?1 AND coalesce(i.trashed,0)=0 AND coalesce(a.hidden,0)=0
         AND (?2='' OR s.id=?2) AND (?3='' OR s.meeting=?3)
-        AND (?4='' OR EXISTS(SELECT 1 FROM meeting_projects WHERE meeting=s.meeting AND project=?4))
+        AND (?4='' OR m.project_id=?4)
         AND (?5 IS NULL OR s.created>=?5) AND (?6 IS NULL OR s.created<?6)
         AND (?7 IS NULL OR elapsed>=?7) AND (?8 IS NULL OR elapsed<?8)
         AND (s.created,s.rowid)<(?10,?11)

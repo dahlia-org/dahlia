@@ -25,7 +25,7 @@ function readMeeting(store: MeetingReadStore, id: string, structured = false) {
   if (!snapshot) return;
   const recordings = snapshot.sessions.map(row => ({id:row.id, revision:row.revision}));
   const attendees = metadata.event && store.library.attendees(id,metadata.event).map(({email,displayName}) => ({email,display_name:displayName}));
-  const details = {meeting, participants:metadata.participants, projects:metadata.projects, attendees, recordings};
+  const details = {meeting, participants:metadata.participants, project_id:metadata.projectId, attendees, recordings};
   if (structured) return {...details, ...store.summaryDocuments.read(id)};
   const summary = store.documents.read({id, kind:"summary"});
   return {...details, summary:summary.body, revision:summary.current};

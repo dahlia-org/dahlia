@@ -25,7 +25,7 @@ export const projects = {
   "このページに会議はありません。": "No meetings on this page.",
   "{0}〜{1} 件目": "{0}–{1}",
   "プロジェクトの会議": "Project meetings",
-  "新しい会議を作成するか、サイドバーの会議を選んで「整理…」から追加できます。": "Create a meeting, or select meetings in the sidebar and choose Organize… to add them here.",
+  "サイドバーで会議を選び、「整理…」からここに移動できます。": "Select meetings in the sidebar and choose Organize… to move them here.",
   "アイコンと色": "Icon and color",
   "プロジェクトの色": "Project color",
   "プロジェクトのアイコン": "Project icon",

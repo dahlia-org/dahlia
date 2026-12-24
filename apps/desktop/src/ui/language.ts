@@ -33,6 +33,12 @@ export function translate(message: Message, ...values: (string | number)[]): str
   return values.length ? text.replace(/\{(\d+)\}/g, (_, index) => String(values[index])) : text;
 }
 
+export function projectLabel(name: string | null) {
+  const unassigned = translate("未分類");
+  if (name === null) return unassigned;
+  return name === unassigned || name.startsWith('"') ? `"${name}"` : name;
+}
+
 export function requestError(reason: unknown) {
   const message = String(reason).replace(/^(?:Error: )+/, "");
   return Object.hasOwn(english, message) ? translate(message as Message) : message;

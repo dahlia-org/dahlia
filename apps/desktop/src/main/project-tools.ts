@@ -2,7 +2,6 @@ import type { Project } from "../contract/library";
 import type { Store } from "../storage/store";
 import { content, string, term, text, tool, type Args } from "./tool-input";
 
-const expected={expected_project_id:{type:["string","null"]},expected_project_ids:{type:"array",items:text,uniqueItems:true}};
 export const projectReads=[
   tool("list_workspaces","List the personal workspace on this Mac.",{}),
   tool("query_projects","Find flat projects by name or ID. Counts exclude trash.",{query:text,project_id:text},[]),
@@ -13,10 +12,10 @@ export const projectWrites=[
     {workspace_id:text,name:text,description:text},["workspace_id","name"]),
   tool("update_project","Edit the name or AI instructions (description) against the revision returned by get_project.",
     {project_id:text,revision:text,name:text,description:text},["project_id","revision"]),
-  tool("set_meeting_project_assignment","Add a project, preserving others, after checking expected_project_ids from get_meetings. A singular expected_project_id replaces a sole membership (null if none).",
-    {meeting_id:text,project_id:text,...expected},["meeting_id","project_id"]),
-  tool("remove_meeting_project_assignment","Remove project_id only after checking expected_project_ids, or remove the sole expected_project_id.",
-    {meeting_id:text,project_id:text,...expected},["meeting_id"]),
+  tool("set_meeting_project_assignment","Move a meeting to project_id. Use its current project_id from get_meetings as expected_project_id (null if unassigned).",
+    {meeting_id:text,project_id:text,expected_project_id:{type:["string","null"]}}),
+  tool("remove_meeting_project_assignment","Unassign a meeting after checking its current project_id.",
+    {meeting_id:text,expected_project_id:text}),
 ];
 
 export function projectRevision(project:Project) {
@@ -29,16 +28,10 @@ export function planAssignment(store:Pick<ProjectStore,"library"|"requireMeeting
   const id=string(args.meeting_id);
   store.requireMeeting(id);
   const metadata=store.library.metadata(id);
-  const multiple=args.expected_project_ids!==undefined;
-  if (metadata.trashed || multiple===(args.expected_project_id!==undefined)) throw new Error("Check membership");
-  const expectedProjects=multiple ? args.expected_project_ids : args.expected_project_id===null ? [] : [string(args.expected_project_id)];
-  if (!Array.isArray(expectedProjects) || expectedProjects.some(value=>typeof value!=="string") ||
-      expectedProjects.length!==metadata.projects.length || metadata.projects.some(project=>!expectedProjects.includes(project))) throw new Error("Invalid membership");
-  const target=remove && !multiple ? string(args.expected_project_id) : string(args.project_id);
-  if (remove && (args.project_id!==undefined && args.project_id!==target || !expectedProjects.includes(target))) throw new Error("Invalid target");
-  const projects=remove ? expectedProjects.filter(project=>project!==target) : multiple ? [...new Set([...expectedProjects,target])] : [target];
-  const modified=projects.length!==metadata.projects.length || projects.some(project=>!metadata.projects.includes(project));
-  return {id,projects,expectedProjects:metadata.projects,modified};
+  const expectedProjectId=args.expected_project_id===null && !remove ? null : string(args.expected_project_id);
+  if (metadata.trashed || metadata.projectId!==expectedProjectId) throw new Error("Invalid membership");
+  const projectId=remove ? null : string(args.project_id);
+  return {id,projectId,expectedProjectId,modified:projectId!==expectedProjectId};
 }
 
 export function planProject(store:Pick<ProjectStore,"library">,name:string,args:Args) {
@@ -67,10 +60,10 @@ export function projectTool(store:ProjectStore,changed:(id:string,kind:"projects
   }
   if (!canEdit) throw new Error("Project editing disabled");
   if (name.endsWith("_meeting_project_assignment")) {
-    const {id,projects,expectedProjects,modified}=planAssignment(store,name.startsWith("remove_"),args);
-    library.organize({id,projects,expectedProjects});
+    const {id,projectId,expectedProjectId,modified}=planAssignment(store,name.startsWith("remove_"),args);
+    library.organize({id,projectId,expectedProjectId});
     if (modified) changed(id,"meeting");
-    return content({changed:modified,changed_meeting_ids:modified ? [id] : [],project_ids:projects});
+    return content({changed:modified,changed_meeting_ids:modified ? [id] : [],project_id:projectId});
   }
   const {expected,title,instructions}=planProject(store,name,args);
   const modified=expected?.name!==title || expected.instructions!==instructions;

@@ -9,11 +9,10 @@ import { restoreLabels, restoreStructure } from "./summary-backup";
 
 const previousCalendar = "meeting,event,series,start,end,url,title,participants";
 const tables = [
-  ["meetings","id,title,created,note", "workspace=?"],
+  ["meetings","id,title,created,note,project_id", "workspace=?"],
   ["meeting_notes","meeting,checkpoint"],
   ["projects","id,name,instructions", "workspace=?"],
   ["project_appearances","project,icon,color", "project IN (SELECT id FROM snapshot.projects)"],
-  ["meeting_projects","meeting,project"],
   ["meeting_info","meeting,favorite,trashed,participants"],
   ["calendar_links",`${previousCalendar},attendees`],
   ["recordings","id,meeting,created,started,ended,status,source"],
@@ -35,7 +34,7 @@ const tables = [
   ["shot_analysis","shot,provider,model,local_text,generated_caption,model_text", "shot IN (SELECT id FROM snapshot.screenshots)"],
 ] as const;
 
-const identifiers = new Set(["id","meeting","project","recording","transcript","revision","current_revision","current","shot","document"]);
+const identifiers = new Set(["id","meeting","project","project_id","recording","transcript","revision","current_revision","current","shot","document"]);
 const invalid=()=>new Error("バックアップを検証できませんでした。");
 
 async function openSnapshot(directory:string,id:string|undefined,check:()=>void,expectedIdentity?:string) {
@@ -44,14 +43,19 @@ async function openSnapshot(directory:string,id:string|undefined,check:()=>void,
   if (!lstatSync(index).isFile() || lstatSync(index).size>65536 || !lstatSync(path).isFile()) throw invalid();
   const manifest=JSON.parse(readFileSync(index,"utf8"));
   const identity=JSON.stringify([manifest?.format,manifest?.sha256]);
-  if (!manifest || ![1,2,3,4,5,6,7,8,9,10,11].includes(manifest.format) || typeof manifest.id!=="string" || !generation.test(manifest.id)
+  if (!manifest || ![1,2,3,4,5,6,7,8,9,10,11,12].includes(manifest.format) || typeof manifest.id!=="string" || !generation.test(manifest.id)
     || (id!==undefined && manifest.id!==id) || (expectedIdentity!==undefined && identity!==expectedIdentity)
     || manifest.sha256!==await backupDigest(path,check)) throw invalid();
   check();
   const source=new Database(path,{readonly:true});
   try {
     source.exec("PRAGMA trusted_schema=OFF");
-    const layout=tables.map(([name,columns])=>[name,name==="calendar_links" && manifest.format<10 ? previousCalendar : columns] as const);
+    const layout = tables.map(([name,columns]): [string,string] => {
+      if (name==="meetings" && manifest.format<12) return [name,"id,title,created,note"];
+      if (name==="calendar_links" && manifest.format<10) return [name,previousCalendar];
+      return [name,columns];
+    });
+    if (manifest.format<12) layout.push(["meeting_projects","meeting,project"]);
     const included=layout.filter(([name])=>{
       if (name==="project_appearances") return manifest.format>=11;
       if (name==="meeting_labels" || name==="summary_documents") return manifest.format>=9;
@@ -131,7 +135,7 @@ export class LocalBackups {
     check();
     const sha256=await backupDigest(path,check);
     check();
-    writeFileSync(join(staging,"manifest.json"),JSON.stringify({id,format:11,workspace:this.workspace,sha256}));
+    writeFileSync(join(staging,"manifest.json"),JSON.stringify({id,format:12,workspace:this.workspace,sha256}));
     return id;
   }
 
@@ -178,6 +182,13 @@ export class LocalBackups {
         this.db.exec("PRAGMA defer_foreign_keys=ON");
         let restored = 0;
         for (const [table,columns] of included) {
+          if (table==="meeting_projects") {
+            for (const row of source.query<{meeting:string;project:string},[]>("SELECT meeting,project FROM meeting_projects").iterate()) {
+              if (!row.project || !this.db.run("UPDATE meetings SET project_id=? WHERE id=? AND project_id IS NULL",
+                [remap(row.project),remap(row.meeting)]).changes) throw invalid();
+            }
+            continue;
+          }
           const fields = columns.split(",");
           if (table==="meetings" || table==="projects") fields.push("workspace");
           const conflict = table==="calendar_links" ? " ON CONFLICT(event,start) DO NOTHING" : "";

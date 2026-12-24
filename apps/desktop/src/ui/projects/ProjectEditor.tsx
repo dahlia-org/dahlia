@@ -46,6 +46,6 @@ export function ProjectEditor({api, project, done, close}: Props) {
       <textarea name="instructions" value={instructions} onChange={event => setInstructions(event.target.value)}
         placeholder={translate("例：要約では決定事項と担当者を優先する")}/></label>
     {expected && <div className="project-delete"><ConfirmButton disabled={removing} label={translate("プロジェクトを削除")}
-      message={translate("「{0}」を削除しますか？ 会議は残ります。", expected.name)} accept={remove}/></div>}
+      message={translate("「{0}」を削除しますか？ 会議は残り、プロジェクトの所属が外れます。", expected.name)} accept={remove}/></div>}
   </EditorDialog>;
 }

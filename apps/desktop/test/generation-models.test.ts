@@ -51,7 +51,7 @@ test("one fallback gets identical input, resolves effort and keeps provenance th
   const copied = store.library.search({query:"合意した内容"}).items.find(item=>item.id!==id)!;
   expect(store.documents.read({...key,id:copied.id}).source).toEqual(source);
   const snapshot = backupFixture(root,backup);
-  expect((await snapshot.manifest.json()).format).toBe(11);
+  expect((await snapshot.manifest.json()).format).toBe(12);
   await snapshot.downgrade(6);
   await store.backups.restore(backup);
   const previous = store.library.search({query:"合意した内容"}).items.find(item=>item.id!==id && item.id!==copied.id)!;

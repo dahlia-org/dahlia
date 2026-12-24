@@ -1,7 +1,7 @@
 import { CalendarDays, Folder, ListX, Repeat2, Star, Tag, Trash2, X } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Filter, Project } from "../../contract/library";
-import { language, translate } from "../language";
+import { language, projectLabel, translate } from "../language";
 import { ProjectMark } from "../projects/ProjectMark";
 import { currentPreset, presetNames } from "./search-dates";
 import { selectedProjects } from "./search-qualifiers";
@@ -30,7 +30,7 @@ function chips(filter: Filter, projects: Project[]) {
   for (const id of ids) {
     const project = projects.find(entry => entry.id === id);
     items.push({key: `project:${id}`, icon: project ? <ProjectMark appearance={project.appearance}/> : <Folder/>,
-      label: project?.name ?? translate("削除されたプロジェクト"), remove: {project: undefined, projects: ids.filter(item => item !== id)}});
+      label: project ? projectLabel(project.name) : translate("削除されたプロジェクト"), remove: {project: undefined, projects: ids.filter(item => item !== id)}});
   }
   for (const tag of filter.tags ?? []) {
     items.push({key: `tag:${tag}`, icon: <Tag/>, label: tag, remove: {tags: filter.tags!.filter(item => item !== tag)}});

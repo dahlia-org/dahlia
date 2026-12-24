@@ -389,3 +389,37 @@ test("worktrees open independent stores and reset only their own data", () => {
     reopened.close();
   }
 });
+
+test("v89 moves assignments into meetings and keeps unassigned meetings without a join table", () => {
+  const root = temporaryDirectory();
+  const store = new Store(root);
+  const id = createMeeting(store,"Assigned");
+  const other = createMeeting(store,"Unassigned");
+  const project = store.library.project({name:"Lab",instructions:""});
+  store.close();
+  const db = new Database(join(root,"dahlia-electrobun.sqlite"));
+  db.exec(`DROP TRIGGER recent_project_INSERT;
+    DROP TRIGGER recent_project_UPDATE;
+    DROP TRIGGER revision_meeting_project;
+    DROP INDEX meetings_project;
+    ALTER TABLE meetings DROP COLUMN project_id;
+    CREATE TABLE meeting_projects(meeting TEXT,project TEXT,PRIMARY KEY(meeting,project));
+    PRAGMA user_version=89;`);
+  db.run("INSERT INTO meeting_projects VALUES (?,?)",[id,project]);
+  db.close();
+  const reopened = new Store(root);
+  try {
+    expect(reopened.library.recents().meetings.map(row => row.id)).toEqual([other,id]);
+    expect(reopened.library.metadata(id).projectId).toBe(project);
+    reopened.edit({id,title:"Edited",note:""});
+    expect(reopened.library.recents().meetings[0]?.id).toBe(id);
+    expect(reopened.library.metadata(other).projectId).toBeNull();
+    reopened.library.removeProject(project);
+    expect(reopened.library.metadata(id).projectId).toBeNull();
+  } finally { reopened.close(); }
+  const migrated = new Database(join(root,"dahlia-electrobun.sqlite"),{readonly:true});
+  try {
+    expect(migrated.query("SELECT 1 FROM sqlite_schema WHERE name='meeting_projects'").get()).toBeNull();
+    expect(migrated.query("PRAGMA foreign_key_check").all()).toEqual([]);
+  } finally { migrated.close(); }
+});

@@ -1,4 +1,4 @@
-import { translate } from "./language";
+import { projectLabel, translate } from "./language";
 import { useState } from "react";
 import { AudioLines, CalendarDays, Camera, FileText, Info, LayoutDashboard, NotebookPen } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../../../packages/ui/src/components/ui/tabs";
@@ -32,8 +32,7 @@ type Props = {
 function MeetingHeader({api, state, page, detail, act, capture, open}: Pick<Props, "api" | "state" | "page" | "detail" | "act" | "capture" | "open">) {
   const {id, title, created} = page;
   const {job, metadata} = state;
-  const membership = metadata?.projects ?? (page.initialProject ? [page.initialProject] : []);
-  const projects = state.projects.filter(item => membership.includes(item.id));
+  const project = state.projects.find(item => item.id === (metadata ? metadata.projectId : page.initialProject));
   const {switching, edit} = detail;
   const [input, setInput] = useState<{id:string; title:string}>();
   function rename(title: string, composing: boolean) {
@@ -48,9 +47,9 @@ function MeetingHeader({api, state, page, detail, act, capture, open}: Pick<Prop
         onCompositionEnd={event => rename(event.currentTarget.value, false)} onBlur={() => setInput(undefined)}
         onKeyDown={event => { if (event.key === "Enter" && !event.nativeEvent.isComposing) event.currentTarget.blur(); }}/>
       <div className="meta"><span><CalendarDays/>{date(created)}</span>
-        {projects[0] && <button className="meeting-project" aria-description={projects.map(item => item.name).join(" · ")}
-          onClick={() => detail.selectTab("info")}><ProjectMark appearance={projects[0].appearance}/>
-          <bdi className="truncate">{projects[0].name}</bdi>{projects.length > 1 && `+${projects.length - 1}`}</button>}
+        {project && <button className="meeting-project" aria-description={projectLabel(project.name)}
+          onClick={() => detail.selectTab("info")}><ProjectMark appearance={project.appearance}/>
+          <bdi className="truncate">{projectLabel(project.name)}</bdi></button>}
       </div>
     </div>
     <div className="actions">

@@ -30,7 +30,7 @@ test("home orders saved meetings and projects by edits, excluding trash and remo
   expect(store.library.recents().meetings[0]?.id).toBe(id);
   const project = store.library.project({name:"First",instructions:""});
   store.library.project({name:"Second",instructions:""});
-  store.library.organize({id,projects:[project]});
+  store.library.organize({id,projectId: project});
   expect(store.library.recents().projects[0]?.id).toBe(project);
   store.library.removeProject(project);
   store.library.organize({id,trashed:true});
@@ -160,4 +160,25 @@ test("transcript pages are bounded, ordered and scoped to the meeting and revisi
   expect(c.next).toBeUndefined();
   expect([...a.lines,...b.lines,...c.lines].map(line=>line.text).join("")).toBe(text);
   store.close();
+});
+
+test("moving a meeting updates both recent projects and clearing updates the former one", () => {
+  const store = new Store(temporaryDirectory());
+  try {
+    const {library} = store;
+    const first = library.project({name:"First",instructions:""});
+    const second = library.project({name:"Second",instructions:""});
+    store.materialize({id:"meeting",title:"Review",created:1,note:"",initialProject:first});
+    const recent = () => library.recents().projects.map(item => item.name);
+    expect(recent()).toEqual(["First","Second"]);
+    library.project({name:"Third",instructions:""});
+    library.organize({id:"meeting",projectId:second});
+    expect(recent()).toEqual(["Second","First","Third"]);
+    library.project({name:"Fourth",instructions:""});
+    library.organize({id:"meeting",projectId:null});
+    expect(recent()[0]).toBe("Second");
+    library.organize({id:"meeting",projectId:first});
+    library.removeProject(first);
+    expect(recent()).toEqual(["Second","Fourth","Third"]);
+  } finally { store.close(); }
 });

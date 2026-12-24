@@ -25,7 +25,7 @@ export function ProjectMeetingList({api, id, day, revision, offset, page, select
     </div>}
     {!offset && !items.length && (day !== undefined ? <p className="notice" role="status">{translate("この日の会議はありません。")}</p> :
       <div className="empty"><NotebookPen/><b>{translate("まだ会議はありません。")}</b>
-        {translate("新しい会議を作成するか、サイドバーの会議を選んで「整理…」から追加できます。")}</div>)}
+        {translate("サイドバーで会議を選び、「整理…」からここに移動できます。")}</div>)}
     <div className="project-meetings">
       {items.map(item => <button key={item.id} className="row" aria-description={item.title} onClick={() => select(item.id)}>
         <bdi className="truncate">{item.title}</bdi>

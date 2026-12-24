@@ -34,27 +34,22 @@ test("meeting selection follows the visible order, with an independent anchor fo
   expect(selectMeeting(page,undefined,"last","first",shift)?.ids).toEqual(page);
 });
 
-test("project selection preserves unrelated memberships unless explicitly moved or cleared", () => {
+test("project selection moves or clears the sole assignment", () => {
   using fixture = new LibraryFixture();
   const {store, id, other} = fixture;
   const {library} = store;
   const first = library.project({name:"既存", instructions:""});
   const project = {id: library.project({name:"新規", instructions:""}), name:"新規"};
-  library.organize({id, projects:[first], participants:"Ada", favorite:true});
+  library.organize({id, projectId:first, participants:"Ada", favorite:true});
   const review = () => library.reviewMeetings([other,id]);
   expect(review()).toEqual([
-    {id: other, title:"夕会", created:2000, projects:[], favorite:false, trashed:false},
-    {id, title:"朝会", created:1000, projects:[first], favorite:true, trashed:false},
+    {id: other, title:"夕会", created:2000, projectId:null, favorite:false, trashed:false},
+    {id, title:"朝会", created:1000, projectId:first, favorite:true, trashed:false},
   ]);
-  library.organizeMeetings({expected:review(), action:{kind:"add",project}});
-  expect(library.metadata(id).projects.sort()).toEqual([first,project.id].sort());
-  expect(library.metadata(other).projects).toEqual([project.id]);
-  library.organizeMeetings({expected:review(), action:{kind:"remove",project}});
-  expect(review().map(row => row.projects)).toEqual([[],[first]]);
   library.organizeMeetings({expected:review(), action:{kind:"move",project}});
-  expect(review().map(row => row.projects)).toEqual([[project.id],[project.id]]);
+  expect(review().map(row => row.projectId)).toEqual([project.id,project.id]);
   library.organizeMeetings({expected:review(), action:{kind:"clear"}});
-  expect(review().map(row => row.projects)).toEqual([[],[]]);
+  expect(review().map(row => row.projectId)).toEqual([null,null]);
   expect(library.metadata(id)).toMatchObject({participants:"Ada", favorite:true});
 });
 
@@ -74,9 +69,9 @@ test("a stale selection, changed destination, invalid scope or active recording 
   expect(() => requests.organizeMeetings({expected, action:{kind:"trash"}})).toThrow("録音");
   const project = {id:library.project({name:"新規",instructions:""}), name:"古い名前"};
   expect(() => requests.organizeMeetings({expected, action:{kind:"move",project}})).toThrow("プロジェクト");
-  library.organize({id:other, projects:[project.id]});
+  library.organize({id:other, projectId:project.id});
   expect(() => requests.organizeMeetings({expected, action:{kind:"clear"}})).toThrow("変更");
-  expect(library.metadata(other)).toMatchObject({projects:[project.id], trashed:false});
+  expect(library.metadata(other)).toMatchObject({projectId:project.id, trashed:false});
   expect(library.metadata(id).trashed).toBeFalse();
   expect(changes).toEqual([]);
 });

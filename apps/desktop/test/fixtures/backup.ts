@@ -15,6 +15,7 @@ export function backupFixture(root:string, generation:string) {
   async function downgrade(format:number) {
     const previous = (await manifest.json()).format;
     const changes = [
+      [12,"CREATE TABLE meeting_projects AS SELECT id meeting,project_id project FROM meetings WHERE project_id IS NOT NULL; ALTER TABLE meetings DROP COLUMN project_id"],
       [11,"DROP TABLE project_appearances"],
       [10,"ALTER TABLE calendar_links DROP COLUMN attendees"],
       [9,"DROP TABLE summary_documents; DROP TABLE meeting_labels"],

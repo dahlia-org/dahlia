@@ -18,7 +18,7 @@ function setup({store}:LibraryFixture) {
   const reviews=new ToolReviews(controller.signal,()=>{});
   const {tools}=projectOrganization({store,reviews,signal:controller.signal,beforeSend:()=>{},changed:change=>changes.push(change)});
   const call=async (name:string,params:unknown={})=>JSON.parse(await tools.execute(name,params));
-  const assignment={meeting_id:id,project_id:project,expected_project_ids:[]};
+  const assignment={meeting_id:id,project_id:project,expected_project_id:null};
   return {id,project,reviews,changes,call,assignment,controller};
 }
 
@@ -53,7 +53,7 @@ test("project reviews pin the proposal, recheck membership and names, and never 
   const {call,assignment,project,reviews,id,changes,controller}=setup(fixture);
   const add="set_meeting_project_assignment";
   const stale=call(add,assignment);
-  expect(reviews.current).toMatchObject({kind:"project",action:"assign",meeting:"計画",before:[],after:["開発"]});
+  expect(reviews.current).toMatchObject({kind:"project",action:"assign",meeting:"計画",before:null,after:"開発"});
   store.library.project({id:project,name:"別の名前",instructions:"原文"});
   reviews.decide(reviews.current!.id,true);
   await expect(stale).rejects.toThrow("changed");
@@ -61,9 +61,9 @@ test("project reviews pin the proposal, recheck membership and names, and never 
   const other=store.library.project({name:"企画",instructions:""});
   assignment.project_id=other;
   reviews.decide(reviews.current!.id,true);
-  expect((await selected).project_ids).toEqual([project]);
-  const next=call(add,{...assignment,expected_project_ids:[project]});
-  store.library.organize({id,projects:[]});
+  expect((await selected).project_id).toBe(project);
+  const next=call(add,{...assignment,expected_project_id:project});
+  store.library.organize({id,projectId:null});
   reviews.decide(reviews.current!.id,true);
   await expect(next).rejects.toThrow();
   const refused=call(add,assignment);
@@ -75,7 +75,7 @@ test("project reviews pin the proposal, recheck membership and names, and never 
   controller.abort();
   expect((await pending).approval).toBe("declined");
   expect(changes).toEqual([{kind:"meeting",id}]);
-  expect(fixture.reopen().library.metadata(id).projects).toEqual([]);
+  expect(fixture.reopen().library.metadata(id).projectId).toBeNull();
   expect(fixture.store.library.projects()).toHaveLength(2);
 });
 
@@ -95,10 +95,10 @@ test("project editing checks the approved revision again and supports reversing 
   const {project_id}= (await create).project;
   const add=call("set_meeting_project_assignment",{...assignment,project_id});
   reviews.decide(reviews.current!.id,true);
-  expect((await add).project_ids).toEqual([project_id]);
-  const remove=call("remove_meeting_project_assignment",{meeting_id:id,project_id,expected_project_ids:[project_id]});
+  expect((await add).project_id).toBe(project_id);
+  const remove=call("remove_meeting_project_assignment",{meeting_id:id,expected_project_id:project_id});
   reviews.decide(reviews.current!.id,true);
-  expect((await remove).project_ids).toEqual([]);
+  expect((await remove).project_id).toBeNull();
   expect(changes).toEqual([{kind:"projects"},{kind:"meeting",id},{kind:"meeting",id}]);
 });
 

@@ -298,7 +298,7 @@ test("chat context and history are confined to this meeting and thread", async()
   using fixture = new LibraryFixture();
   const {store, id, other} = fixture;
   const project = store.library.project({name:"開発",instructions:"客観的に"});
-  store.library.organize({id,projects:[project]});
+  store.library.organize({id,projectId: project});
   const api = assistantRequests(store, async input=>{
     expect(input.system).toContain("客観的に");
     expect(input.prompt).toContain("予算");

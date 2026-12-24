@@ -65,9 +65,8 @@ function candidatePage(db: Database, workspace: string, filter: Filter, options:
       AND (?8='' OR (c.attendees IS NULL AND instr(lower(c.participants),lower(?8))) OR EXISTS (
         SELECT 1 FROM json_each(c.attendees) person WHERE instr(lower(json_extract(person.value,'$.email')),lower(?8))
           OR instr(lower(json_extract(person.value,'$.displayName')),lower(?8))))
-      AND ((?7='' AND ?9='') OR EXISTS(SELECT 1 FROM meeting_projects mp JOIN projects p ON mp.project=p.id
-        WHERE mp.meeting=m.id AND p.workspace=?1 AND (?7='' OR mp.project IN (SELECT value FROM json_each(?7)))
-          AND (?9='' OR p.name=?9 COLLATE NOCASE)))
+      AND (?7='' OR m.project_id IN (SELECT value FROM json_each(?7)))
+      AND (?9='' OR EXISTS(SELECT 1 FROM projects p WHERE p.id=m.project_id AND p.workspace=?1 AND p.name=?9 COLLATE NOCASE))
       AND (?10='' OR instr(lower(m.title),lower(?10)) OR instr(lower(c.title),lower(?10))
         OR instr(lower(labels.description),lower(?10)) OR EXISTS(SELECT 1 FROM json_each(labels.tags) WHERE instr(lower(value),lower(?10))))
       AND (m.created,m.rowid) < (?11,?12) ORDER BY m.created DESC,m.rowid DESC LIMIT ?13 OFFSET ?14`);

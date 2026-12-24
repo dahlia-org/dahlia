@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { projectPageSize } from "../src/contract/library";
+import { projectPageSize, unassigned } from "../src/contract/library";
 import { defaultProjectAppearance } from "../src/contract/project-appearance";
 import { projectRevision, projectTool } from "../src/main/project-tools";
 import { catalogItems } from "../src/ui/projects/catalog";
@@ -71,9 +71,9 @@ test("project appearance persists, rejects stale edits and deletes, and stays lo
   expect(library.projects()).toEqual([{id, name: "Lab", instructions: "要点"}]);
   expect(() => library.project({...input, name: "invalid", appearance: {...appearance, color: "url" as never}})).toThrow();
   expect(library.projects()).toHaveLength(1);
-  library.organize({id: fixture.id, projects: [id]});
+  library.organize({id: fixture.id, projectId: id});
   library.removeProject(id, library.projects()[0]);
-  expect(library.metadata(fixture.id).projects).toEqual([]);
+  expect(library.metadata(fixture.id).projectId).toBeNull();
   expect(library.projects()).toEqual([]);
 });
 
@@ -82,7 +82,7 @@ test("restore remaps appearances, rolls back invalid palettes and accepts format
   const {store, root} = fixture;
   const id = store.library.project(input);
   store.library.pinProject({id, pinned: true});
-  store.library.organize({id: fixture.id, projects: [id]});
+  store.library.organize({id: fixture.id, projectId: id});
   const generation = await store.backups.create();
   const snapshot = backupFixture(root, generation);
   await store.backups.restore(generation);
@@ -111,7 +111,7 @@ test("project month and daily pages share first recording dates, exclude trash a
   const create = (created: number) => {
     const key = crypto.randomUUID();
     store.materialize({id: key, title: "打合せ", note: "", created});
-    library.organize({id: key, projects: [id]});
+    library.organize({id: key, projectId: id});
     return key;
   };
   create(month - 1);
@@ -120,7 +120,7 @@ test("project month and daily pages share first recording dates, exclude trash a
   const trash = create(day);
   library.organize({id: trash, trashed: true});
   for (let index = 0; index < projectPageSize; index++) create(day + index);
-  library.organize({id: fixture.id, projects: [id, second]});
+  library.organize({id: fixture.id, projectId: id});
   for (const time of [next - 1, next + 10]) {
     const {recording} = store.beginRecording(fixture.id);
     store.recordings.started(recording, time);
@@ -137,9 +137,27 @@ test("project month and daily pages share first recording dates, exclude trash a
   expect(last.items.map(item => item.date)).toEqual([day]);
   expect(library.projectMeetings({id, offset: 0}).items[0]?.date).toBe(next);
   expect(library.projectActivity()).toContainEqual({id, count: projectPageSize + 4, latest: next});
-  expect(library.projectMonth({id: second, month})[0]?.count).toBe(1);
+  expect(library.projectMonth({id: second, month})).toEqual([]);
   expect(library.projectMonth({id: "other", month})).toEqual([]);
   expect(() => library.projectMonth({id, month: day})).toThrow();
   expect(() => library.projectMeetings({id, day: day + 1, offset: 0})).toThrow();
   expect(() => library.projectMeetings({id, offset: -1})).toThrow();
+});
+
+test("unassigned list and calendar reflect moves, trash and project deletion", () => {
+  using fixture = new LibraryFixture();
+  const {store,id,other} = fixture;
+  const {library} = store;
+  const projectId = library.project(input);
+  const list = () => library.projectMeetings({id:unassigned,offset:0}).items.map(item => item.id);
+  const month = monthStart(1000);
+  expect(list()).toEqual([other,id]);
+  library.organize({id,projectId,expectedProjectId:null});
+  expect(() => library.organize({id,projectId:null,expectedProjectId:null})).toThrow("所属");
+  expect(list()).toEqual([other]);
+  library.organize({id:other,trashed:true});
+  expect(list()).toEqual([]);
+  library.removeProject(projectId);
+  expect(list()).toEqual([id]);
+  expect(library.projectMonth({id:unassigned,month})[0]?.meetings.map(item => item.id)).toEqual([id]);
 });

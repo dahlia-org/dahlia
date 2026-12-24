@@ -100,13 +100,12 @@ export class Library {
   }
 
   metadata(id: string): Metadata {
-    const row = this.db.query<{favorite:number; trashed:number; participants:string}, [string]>(
-      "SELECT favorite,trashed,participants FROM meeting_info WHERE meeting=?").get(id);
-    const projects = this.db.query<{project:string}, [string]>(
-      "SELECT project FROM meeting_projects WHERE meeting=?").all(id).map(item => item.project);
+    const row = this.db.query<{favorite:number; trashed:number; participants:string; projectId:string|null}, [string,string]>(
+      `SELECT i.favorite,i.trashed,i.participants,m.project_id AS projectId FROM meetings m LEFT JOIN meeting_info i ON i.meeting=m.id
+        WHERE m.id=? AND m.workspace=?`).get(id,this.workspace);
     const event = this.db.query<EventInfo & {invited:number|null}, [string]>(
       "SELECT event,series,start,end,url,title,participants,json_array_length(attendees) invited FROM calendar_links WHERE meeting=?").get(id);
-    return { favorite: !!row?.favorite, trashed: !!row?.trashed, participants: row?.participants ?? "", projects,
+    return { favorite: !!row?.favorite, trashed: !!row?.trashed, participants: row?.participants ?? "", projectId: row?.projectId ?? null,
       event: event ? {...event,invited:event.invited ?? undefined} : undefined,
       labels:readLabels(this.db, id) };
   }
@@ -119,10 +118,10 @@ export class Library {
     return organizeMeetings(this.db, this.workspace, request, fields => this.organize(fields));
   }
 
-  organize({id, favorite, trashed, participants, expectedParticipants, projects, expectedProjects, labels}: LibraryRequests["organize"]["params"]) {
+  organize({id, favorite, trashed, participants, expectedParticipants, projectId, expectedProjectId, labels}: LibraryRequests["organize"]["params"]) {
     if ([favorite, trashed].some(value => value !== undefined && typeof value !== "boolean") ||
       (participants !== undefined && typeof participants !== "string") ||
-      (projects !== undefined && (!Array.isArray(projects) || projects.some(key => typeof key !== "string")))) {
+      (projectId != null && typeof projectId !== "string")) {
       throw new Error("会議情報を確認してください。");
     }
     this.db.transaction(() => {
@@ -136,8 +135,7 @@ export class Library {
         }
         saveLabels(this.db, id, labels);
       }
-      if (expectedProjects !== undefined && (!Array.isArray(expectedProjects) || expectedProjects.length !== existing.projects.length ||
-          existing.projects.some(project => !expectedProjects.includes(project)))) throw new Error("所属が変更されました。再読み込みしてください。");
+      if (expectedProjectId !== undefined && expectedProjectId !== existing.projectId) throw new Error("所属が変更されました。再読み込みしてください。");
       this.db.run(`INSERT INTO meeting_info VALUES (?,?,?,?) ON CONFLICT(meeting) DO UPDATE SET
         favorite=excluded.favorite,trashed=excluded.trashed,participants=excluded.participants`,
       [id, Number(favorite ?? existing.favorite), Number(trashed ?? existing.trashed), participants ?? existing.participants]);
@@ -146,12 +144,9 @@ export class Library {
         this.db.run("UPDATE tasks SET status='cancelled',error='' WHERE meeting=? AND status='pending'",[id]);
         this.db.run("DELETE FROM recording_deliveries WHERE recording IN (SELECT id FROM recordings WHERE meeting=?)",[id]);
       }
-      if (projects) {
-        this.db.run("DELETE FROM meeting_projects WHERE meeting=?", [id]);
-        for (const project of new Set(projects)) {
-          if (!this.db.run("INSERT INTO meeting_projects SELECT ?,id FROM projects WHERE id=? AND workspace=?",
-            [id, project, this.workspace]).changes) throw new Error("プロジェクトが見つかりません。");
-        }
+      if (projectId !== undefined && !this.db.run(`UPDATE meetings SET project_id=?1 WHERE id=?2 AND workspace=?3
+        AND (?1 IS NULL OR EXISTS(SELECT 1 FROM projects WHERE id=?1 AND workspace=?3))`, [projectId,id,this.workspace]).changes) {
+        throw new Error("プロジェクトが見つかりません。");
       }
     })();
   }
