@@ -27,20 +27,44 @@ export async function exerciseNavigation(
   const sideTabs=await find('aside [role=tablist]');
   const meetings=await find('#sidebar-meetings[aria-selected=true]','ミーティング');
   const settings=await find('aside .sidebar-footer [aria-label="設定"]');
-  await find('.workspace-bar #action:enabled','クイック録音');
+  await find('aside .new-meeting .quick-record:enabled[aria-label="クイック録音"][aria-description="新しいミーティングで録音を始める"]');
+  if (document.querySelector('.workspace-bar #action')) throw Error('Quick recording left in the workspace bar');
   if (document.querySelector('.recording-dock')) throw Error('Unexpected idle recording dock');
   if (sideTabs.querySelectorAll('[role=tab]').length!==4 || sideTabs.querySelectorAll('span').length!==1 ||
     settings.getBoundingClientRect().bottom<innerHeight-20 || document.querySelector('.workspace-bar :is(.panel-button,[aria-label="録音パネル"],[aria-label="設定"])')) {
     throw new Error('Incorrect sidebar controls');
   }
   const arrow=(item:HTMLElement,key:string)=>item.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
-  arrow(meetings,'Home');
+  const divider=await find('aside [role=separator][aria-label="サイドバーの幅"]');
+  const initialWidth=divider.parentElement!.getBoundingClientRect().width;
+  const sidebarWidth=()=>Math.round(divider.parentElement!.getBoundingClientRect().width);
+  arrow(divider,'End');
+  if (sidebarWidth()!==420 || localStorage.getItem('sidebar-width')!=='420') throw Error('Sidebar maximum width not saved');
+  arrow(divider,'Home');
+  if (sidebarWidth()!==240 || divider.getAttribute('aria-valuenow')!=='240') throw Error('Sidebar minimum width not exposed');
+  navigationPositions();
+  arrow(divider,'ArrowRight');
+  if (sidebarWidth()!==250) throw Error('Sidebar keyboard resize failed');
+  toggle.click();
+  await waitFor(()=>!document.querySelector('aside'));
+  toggle.click();
+  const restoredDivider=await find('aside .sidebar-divider');
+  if (Math.round(restoredDivider.parentElement!.getBoundingClientRect().width)!==250 || restoredDivider.getAttribute('aria-valuenow')!=='250') {
+    throw Error('Sidebar width not restored after reopening');
+  }
+  restoredDivider.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));
+  if (localStorage.getItem('sidebar-width')!==null || restoredDivider.parentElement!.getBoundingClientRect().width!==initialWidth) {
+    throw Error('Sidebar default width not restored');
+  }
+  const currentMeetings=await find('#sidebar-meetings');
+  arrow(currentMeetings,'Home');
   const homeTab=await find('#sidebar-home[aria-selected=true]','ホーム');
   await find('.sidebar-home .agenda + .agent-sidebar');
+  if (document.querySelector('.sidebar-home :is(.sidebar-inbox,[aria-keyshortcuts="Control+0"])')) throw Error('Home sidebar kept inbox or home row');
   if (document.querySelector('.workspace-bar .destinations,aside .meeting-row')) throw new Error('Mixed home and meeting navigation');
   arrow(homeTab,'ArrowRight');
   await find('#sidebar-meetings[aria-selected=true]');
-  arrow(meetings,'ArrowRight');
+  arrow(currentMeetings,'ArrowRight');
   const projects=await find('#sidebar-projects[aria-selected=true]','プロジェクト');
   await find('aside .new-project');
   if (document.activeElement!==projects || document.querySelector('aside .new,aside .sidebar-inbox')) throw new Error('Project tab mixed directories');
@@ -110,6 +134,7 @@ export async function exerciseNavigation(
   await find('.welcome h2', 'ミーティングを始める');
   (await find('#sidebar-meetings')).click();
   (await find("button.new")).click();
+  await find('aside .quick-record[aria-description="新しいミーティングで録音を始める"]');
   const failSave=(saveFailure:number)=>trace({step:`save failure ${saveFailure}`,saveFailure});
   await failSave(1);
   await type("input.meeting-title", "保存の再試行");

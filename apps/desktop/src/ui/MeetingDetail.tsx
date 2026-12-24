@@ -53,7 +53,7 @@ function MeetingHeader({api, state, page, detail, act, capture}: Pick<Props, "ap
       </div>
     </div>
     <div className="actions">
-      {!job && <StartRecording viewing compact={false} disabled={!!state.playback || switching || !!metadata?.trashed}
+      {!job && <StartRecording disabled={!!state.playback || switching || !!metadata?.trashed}
         start={()=>detail.startRecording(id)}/>}
       <button id="capture" className="icon" aria-label={translate("スクリーンショットを撮る")}
         aria-description={state.joinPlan.analyzeCaptures ? translate("撮影画像を AI に送信") : undefined}

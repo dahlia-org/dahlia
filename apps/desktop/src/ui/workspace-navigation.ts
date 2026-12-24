@@ -5,7 +5,7 @@ import { useWorkspaceData } from "./workspace-data";
 import type { LineHit, PendingRecording } from "../contract/media";
 import type { RecordingStart, RecordingSetup } from "../contract/recording-preferences";
 import { useMeetingEdits } from "./meeting-edits";
-import { requestError } from "./language";
+import { requestError, translate } from "./language";
 import { chatLocation, remember, resolveDraft, restorableHistory, withoutAgent, type Direction, type History, type Place, type ProjectPlace, type SidebarTab } from "./navigation";
 import { retainedDraft } from "./chat/draft-directory";
 import { projectPlace } from "./projects/display-mode";
@@ -86,6 +86,7 @@ export function useWorkspaceNavigation(api: NavigationClient, changes: EventTarg
   }
 
   async function startRecording(id: string, expected?:RecordingSetup) {
+    report("", undefined, "start");
     try {
       await api.record({id,expected});
       report("", id, "start");
@@ -95,7 +96,11 @@ export function useWorkspaceNavigation(api: NavigationClient, changes: EventTarg
   }
 
   async function visit(destination: Place, start:RecordingStart = false, direction?: Direction, dock=false) {
-    if (navigating.current || (!start && (pendingDockEdit() || pendingCorrection()))) return;
+    if (navigating.current) return;
+    if (pendingDockEdit() || pendingCorrection()) {
+      if (start) report(translate("編集内容を保存またはキャンセルしてから録音を開始してください。"), undefined, "start");
+      return;
+    }
     navigating.current = true;
     setSwitching(true);
     try {
