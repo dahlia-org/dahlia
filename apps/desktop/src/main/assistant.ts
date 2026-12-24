@@ -137,7 +137,7 @@ export class Assistant {
     const {assistant,library}=this.store;
     const {provider,model,language}=this.store.preferences.read();
     const beforeSend=pinChatDestination(this.store,this.provider,target,null,expected,defaultModel);
-    if (!provider || !model) throw new Error("設定でモデルを選択してください。");
+    if (!provider || !model) throw new Error("チャット入力欄で既定モデルを選択してください。");
     if (!/^\/learn(?:\s|$)/.test(prompt)) throw new Error("/learn の後に学習内容を指定してください。");
     if (scope===undefined && library.metadata(id).trashed) throw new Error("会議を復元してください。");
     const messages=thread ? assistant.modelHistory(target,thread) : [];

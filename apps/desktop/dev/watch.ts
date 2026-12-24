@@ -50,7 +50,9 @@ export async function develop(profile: string) {
     if (stopping || child || !viewsReady) return;
     console.log("[dev] Dahlia を起動します。UI・Bun の変更を監視中です。");
     const starting = revision.restart;
-    child = Bun.spawn(["electrobun", "dev"], {
+    // LaunchServices makes Dahlia responsible for TCC requests from its native helper.
+    child = Bun.spawn(["bun", "dev/launch.ts"], {
+      detached: true, // Keep open -W alive until the app consumes the stop file on Ctrl+C.
       stdio: ["inherit", "inherit", "inherit"],
       env: { ...process.env, DAHLIA_DEV_PROFILE: profile, DAHLIA_DEV_SESSION: session, DAHLIA_DEV_REVISION: JSON.stringify(revision) },
     });

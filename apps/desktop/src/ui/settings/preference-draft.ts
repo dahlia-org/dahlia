@@ -1,5 +1,5 @@
 import type { Preferences } from "../../contract/preferences";
-import { imagePlan, sameModel, summaryPlan } from "../../contract/generation-models";
+export { updateModelPreferences as updateDraft } from "../../contract/model-preferences";
 
 type Key = keyof Preferences;
 export type PreferenceDraft = {base:Preferences; value:Preferences; conflicts:Key[]};
@@ -13,23 +13,6 @@ const groups:Key[][] = [
   ["imageProvider","imageModel","imageFallbackProvider","imageFallbackModel","summaryImages","liveCanvas","analyzeCaptures"],
   ["memoryReview","dreamProvider","dreamModel","dreamThinking"],["profilePath","profile"],["calendarSource","calendar","calendarSelection"],
 ];
-
-export function updateDraft(previous:Preferences, patch:Partial<Preferences>):Preferences {
-  const next = {...previous,...patch};
-  if (!sameModel(previous,next)) next.chatThinking = "";
-  if (!sameModel(summaryPlan(previous).primary,summaryPlan(next).primary)) {
-    next.summaryThinking = "";
-    next.summaryFallbackProvider = next.summaryFallbackModel = "";
-    if (!summaryPlan(next).primary.model) next.autoSummary = false;
-  }
-  const before = imagePlan(previous), after = imagePlan(next);
-  if (!sameModel(before.primary,after.primary) || !sameModel(before.fallback,after.fallback)) next.analyzeCaptures = false;
-  if (!sameModel(before.primary,after.primary)) {
-    next.imageFallbackProvider = next.imageFallbackModel = "";
-    next.summaryImages = next.liveCanvas = false;
-  } else if (after.fallback && !sameModel(before.fallback,after.fallback)) next.summaryImages = false;
-  return next;
-}
 
 export function mergePreferences(draft:PreferenceDraft | undefined, incoming:Preferences):PreferenceDraft {
   if (!draft) return {base:incoming,value:incoming,conflicts:[]};

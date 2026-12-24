@@ -43,7 +43,7 @@ function proposeSend({store,thread:parent,attempt,waiting,dispatch}:RequestConte
     const title=validTitle(args.title===undefined ? Array.from(prompt.split("\n")[0]!).slice(0,60).join("") : args.title);
     const model=dispatch.defaults();
     const connection=dispatch.connection(model,recipient);
-    if (!model.provider || !model.model) throw new Error("設定でモデルを選択してください。");
+    if (!model.provider || !model.model) throw new Error("チャット入力欄で既定モデルを選択してください。");
     const review:ThreadReview={kind:"threads",action:"launch",title,prompt,model};
     return {review,apply(){
       if (dispatch.connection(model,recipient)!==connection || !Bun.deepEquals(model,dispatch.defaults(),true)) throw new Error("Thread destination changed");

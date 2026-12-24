@@ -56,7 +56,6 @@ dialog.settings-dialog[open] {
 .settings-pages section > fieldset.details { padding-block:14px; gap:15px; min-inline-size:0 }
 .settings-pages legend { font-size:1.18rem; color:var(--color-foreground) }
 .settings-pages fieldset + fieldset { margin-top:20px }
-.gateway-install { display:grid; gap:8px; justify-items:start }
 .generation-models { display:grid; grid-template-columns:minmax(0,1fr); gap:8px }
 .settings-pages .generation-models label { display:flex; align-items:center; justify-content:space-between; padding-left:10px; gap:10px }
 .settings-pages .generation-models label select { margin-top:0; width:auto; max-width:62% }

@@ -4,8 +4,11 @@ import {categories, detailPages, matchesSetupGuide, matchingCategories, parentPa
 
 test("settings navigation covers each page once and opens the parent before its details", () => {
   expect(settingsGroups).toHaveLength(6);
+  expect(settingsGroups.find(group=>group.title==="エージェント")?.pages[0]).toBe("providers");
   const roots = settingsGroups.flatMap(group => group.pages);
-  expect(roots).toHaveLength(20);
+  expect(roots).toHaveLength(19);
+  expect(roots).not.toContain("models");
+  expect(matchingCategories("モデルの表示設定").map(item=>item.id)).toEqual(["providers"]);
   expect(Object.keys(settingPages).sort()).toEqual(roots.flatMap(root => detailPages[root] ?? [root]).sort());
   for (const root of roots) expect(categories.find(item => parentPage(item.id) === root)?.id).toBe(root);
   expect(parentPage(matchingCategories("OCR")[0]!.id)).toBe("recording");
@@ -27,7 +30,8 @@ test("settings search matches all words, localized aliases and width variants", 
   expect(ids("詳細設定")).toEqual(["providers"]);
   expect(ids("作業フォルダ")).toEqual(["files"]);
   expect(ids("処理場所")).toEqual(["recording"]);
-  expect(ids("managed Pi")).toEqual(["runtime"]);
+  expect(ids("managed Pi")).toEqual(["providers","runtime"]);
+  expect(ids("Pi アンインストール")).toEqual(["providers"]);
   expect(ids("Databricks アカウントを追加")).toEqual(["providers"]);
   expect(ids("Provider accounts")).toEqual(["providers"]);
   for (const query of ["プラグイン", "npm Git", "Pi prompts", "plugin packages"]) expect(ids(query)).toEqual(["plugins"]);

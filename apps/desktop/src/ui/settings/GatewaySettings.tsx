@@ -10,11 +10,12 @@ import { workspaceAddressHost, serviceName, type Gateway, type GatewayService, t
 type Props = {
   api: RequestClient<GatewayRequests & Pick<SubscriptionRequests, "cancelSignIn">>;
   disabled:boolean; lock:(locked:boolean)=>void;
+  dreamHost?:string;
   accounts:Gateway[]; setAccounts:(accounts:Gateway[])=>void;
   reload:()=>Promise<void>; disconnected:(host:string)=>void;
 };
 
-export function useGatewaySettings({api,disabled,lock,reload,disconnected,accounts,setAccounts,installed}:Props & {installed:boolean}) {
+export function useGatewaySettings({api,disabled,lock,reload,disconnected,dreamHost,accounts,setAccounts,installed}:Props & {installed:boolean}) {
   const [listed,setListed]=useState<Record<string,GatewayService[]>>({});
   const [address,setAddress]=useState("");
   const [loaded,setLoaded]=useState(false);
@@ -86,10 +87,12 @@ export function useGatewaySettings({api,disabled,lock,reload,disconnected,accoun
     </div>
     {status}
     {accounts.map(({host,services})=><div className="gateway-account" key={host} data-host={host} role="group" aria-label={host}>
-        <div><bdi>{host}</bdi><small>MCP · {services.length} {translate("件有効")}</small></div>
+        <div><bdi>{host}</bdi><small>MCP · {services.length} {translate("件有効")}</small>
+          {dreamHost===host && <small id="dream-disconnect">{translate("接続を解除すると Dreaming が停止し、整理待ちの対話は再開後も自動整理されません。会話履歴は残ります。")}</small>}
+        </div>
         <div className="actions">
           <button type="button" disabled={disabled} onClick={()=>connect(host)}>{translate("再ログイン")}</button>
-          <button type="button" disabled={disabled} onClick={()=>run(translate("接続を解除中…"),async()=>{
+          <button type="button" disabled={disabled} aria-describedby={dreamHost===host ? "dream-disconnect" : undefined} onClick={()=>run(translate("接続を解除中…"),async()=>{
             await api.gatewayLogout({host}); disconnected(host); setListed(current=>({...current,[host]:[]}));
           })}>{translate("接続を解除")}</button></div>
       </div>)}

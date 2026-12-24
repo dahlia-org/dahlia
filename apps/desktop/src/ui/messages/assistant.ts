@@ -1,5 +1,5 @@
 export const assistant = {
-  "認証に失敗しました。「プロバイダー」で再ログインするか、「モデル」で API キーを確認してください。":"Authentication failed. Sign in again under Providers or check the API key under Models.",
+  "認証に失敗しました。「プロバイダー」で再ログインするか、Pi の API キーを確認してください。":"Authentication failed. Sign in again under Providers or check the API key under Pi.",
   "このモデルを使う権限がありません。接続先の管理者に利用権限を確認してください（403）。":"You don’t have permission to use this model. Ask the provider administrator for access (403).",
   "このモデルは利用できません。別のモデルを選択してください。":"This model is unavailable. Choose another model.",
   "モデルの利用上限に達しました。時間をおいて再試行してください（429）。":"The model’s usage limit was reached. Try again later (429).",
@@ -375,6 +375,7 @@ export const assistant = {
   "高": "High",
   "非常に高い": "Extra high",
   "最大": "Max",
+  "モデルを選び、同じメニューで「チャットの既定にする」を選択してください。": "Choose a model, then reopen the menu and select “Set as chat default”.",
   "/learn の送信先：{0}": "/learn uses {0}",
   "さらに表示": "Show more",
   "会話名・発言を検索": "Search chat titles and messages",
@@ -603,7 +604,7 @@ export const assistant = {
   "自動実行 · {0}": "Automation · {0}",
   "手動依頼 · {0}": "Manual request · {0}",
   "録音の通知 {0} 件をタスクに登録できていません。自動で再試行します。": "Recording events waiting to be queued: {0}. Dahlia will retry automatically.",
-  "設定でモデルを選択してください。": "Choose a model in Settings.",
+  "チャット入力欄で既定モデルを選択してください。": "Choose a default model in the chat composer.",
   "現在の接続で {0} にこの依頼とタスクの履歴を送りますか？": "Send this request and its task history to {0} using the current connection?",
   "送信先を確認できないため送信していません。接続とモデルを確認して再試行してください。": "Not sent. Check the connection and model before retrying.",
   "再試行には、現在の自動実行のモデルを使います。": "Retrying uses the current automation model.",

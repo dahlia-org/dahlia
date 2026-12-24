@@ -13,7 +13,7 @@ import { claude } from "../src/platform/claude";
 
 const input={provider:"Codex",model:"fixture",prompt:"hello",system:"system"};
 test("local harnesses are opt-in and never substitute for Pi accounts",async()=>{
-  const runtime=new Harnesses(()=>({enableCodex:false,enableClaude:false}));
+  const runtime=new Harnesses(()=>({enablePi:false,enableCodex:false,enableClaude:false}));
   expect(await runtime.models(false)).toEqual([]);
   for (const provider of ["Codex","Claude"]) {
     expect(()=>runtime.complete({...input,provider},new AbortController().signal)).toThrow();
@@ -73,7 +73,7 @@ test("canceled background turns release slots while shared model discovery conti
   const gate=Promise.withResolvers<Record<string,string>>();
   let requests=0;
   const launch={read:()=>({binary:process.execPath}),environment:()=>{requests++;return gate.promise;}};
-  const runtime=new Harnesses(()=>({enableCodex:true,enableClaude:false}),{Codex:launch,Claude:launch});
+  const runtime=new Harnesses(()=>({enablePi:false,enableCodex:true,enableClaude:false}),{Codex:launch,Claude:launch});
   const controller=new AbortController();
   const {signal}=controller;
   const turns=Promise.allSettled(Array.from({length:generationLimit},()=>slots.run(signal,{background:true},
@@ -114,7 +114,7 @@ for await(const line of console) {
   }
 }`);
     await chmod(binary,0o700);
-    const runtime=new Harnesses(()=>({enableClaude:false,enableCodex:true}),{
+    const runtime=new Harnesses(()=>({enablePi:false,enableClaude:false,enableCodex:true}),{
       Codex:{read:()=>({binary}),environment:async()=>({DAHLIA_TEST_MARKER:"codex"})},
       Claude:{read:()=>({}),environment:async()=>{throw Error();}},
     });
@@ -172,7 +172,7 @@ test("queued greetings and either end of a mixed thread require the same session
 
 test("a broken launch can be skipped for browsing but blocks generation for that harness",async()=>{
   const launch={read:()=>({binary:process.execPath}),environment:async()=>{throw Error("unavailable");}};
-  const runtime=new Harnesses(()=>({enableCodex:true,enableClaude:true}),{Codex:launch,Claude:launch});
+  const runtime=new Harnesses(()=>({enablePi:false,enableCodex:true,enableClaude:true}),{Codex:launch,Claude:launch});
   expect(await runtime.models(false)).toEqual([]);
   for (const key of ["Codex","Claude"] as const) await expect(runtime.catalog(key)).rejects.toThrow(key);
 });

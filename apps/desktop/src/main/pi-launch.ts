@@ -1,4 +1,5 @@
 import { binaryPath, type Harness, npmRegistry, piVariableLimit, piVariableName, piVariableValue, type PiLaunchChange, type PiLaunchRequests, type PiLaunchSettings, type PiVariable } from "../contract/pi-launch";
+import { externalPi } from "../platform/external-pi";
 import { RuntimeUnavailable } from "../contract/provider";
 import type { Handlers } from "../contract/request";
 import type { piSecrets } from "../platform/pi-secrets";
@@ -9,7 +10,7 @@ type Store = ReturnType<typeof piLaunchStore>;
 const conflict = "実行設定が変更されました。開き直して再試行してください。";
 const readFailure = "キーチェーンから環境変数を読み込めません。アクセス権を確認するか、値を再設定してください。";
 
-function editVariables(harness:Harness,rows: PiVariable[], change: Exclude<PiLaunchChange, {action: "registry"|"binary"}>) {
+function editVariables(harness:Harness,rows: PiVariable[], change: Exclude<PiLaunchChange, {action: "registry"|"binary"|"managed"}>) {
   const previous = rows.find(row => row.id === change.id);
   if (change.id !== undefined && !previous) throw new Error(conflict);
   if (change.action === "remove" && previous) {
@@ -26,7 +27,7 @@ function editVariables(harness:Harness,rows: PiVariable[], change: Exclude<PiLau
   return {variables, previous, next: change.secret ? {id, value} : undefined};
 }
 
-async function saveVariable(store: Store, secrets: Secrets, current: PiLaunchSettings, change: Exclude<PiLaunchChange, {action: "registry"|"binary"}>) {
+async function saveVariable(store: Store, secrets: Secrets, current: PiLaunchSettings, change: Exclude<PiLaunchChange, {action: "registry"|"binary"|"managed"}>) {
   const {variables, previous, next} = editVariables(store.harness,current.variables, change);
   const updated = {...current, revision: crypto.randomUUID(), variables};
   const key = next?.id ?? (previous?.secret ? previous.id : undefined);
@@ -58,9 +59,16 @@ export function piLaunch(store: Store, secrets: Secrets) {
     async changePiLaunch({revision, change}) {
       const current = store.read();
       if (changing || current.revision !== revision || !change) throw new Error(conflict);
+      if (change.action==="managed") {
+        if (store.harness!=="Pi" || typeof change.managed!=="boolean") throw new Error(conflict);
+        const updated={...current,managed:change.managed,revision:crypto.randomUUID()};
+        store.save(updated,revision);
+        return updated;
+      }
       if (change.action === "registry" || change.action === "binary") {
         if (change.action==="registry" && store.harness!=="Pi") throw new Error(conflict);
         const patch=change.action==="binary" ? {binary:binaryPath(change.binary)} : {registry:npmRegistry(change.registry)};
+        if (patch.binary && store.harness==="Pi") await externalPi(patch.binary);
         if (patch.binary && !Bun.which(patch.binary)) throw new Error("実行ファイルを確認してください。");
         const updated = {...current,...patch,revision: crypto.randomUUID()};
         store.save(updated, revision);

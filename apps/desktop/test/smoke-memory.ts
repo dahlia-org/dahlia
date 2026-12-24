@@ -26,9 +26,9 @@ export async function exerciseMemory(
   (await find('.agent-sidebar-row [aria-label="記録係 の操作"]')).click();
   (await find('.agent-row-menu:popover-open button','Agent の設定')).click();
   await find('.editor-fields small','全 Agent の自動整理を停止中');
-  await find('.agent-instructions h2','Preferences');
-  (await find('.editor-dialog[open] button','キャンセル')).click();
-  await waitFor(()=>!document.querySelector('.editor-dialog[open]'));
+  (await find('.agent-panel-settings [data-detail="Memory"]')).click();
+  await find('.memory-options .agent-instructions','MEMORY.md');
+  (await find('#agent-panel-tasks')).click();
   await open();
   await find('.memory-scope li','対話のみ');
   (await find(`${review}:not(:checked)`)).click();

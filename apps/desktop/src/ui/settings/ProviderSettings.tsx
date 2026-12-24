@@ -2,17 +2,12 @@ import { translate } from "../language";
 import { useEffect, useRef, useState } from "react";
 import type { RequestClient } from "../../contract/request";
 import { subscriptions, type Subscription, type SubscriptionRequests } from "../../contract/assistant";
-import type { ModelOption } from "../../contract/model-visibility";
 import type { AIPreferences } from "../../contract/ai-preferences";
-import { defaultChatModel, sameModel } from "../../contract/generation-models";
-import { ModelField } from "../ModelField";
-import { ReasoningField } from "../ReasoningField";
-import { ModelKeys } from "./ModelKeys";
 
 type Props = {
   api: RequestClient<SubscriptionRequests>;
-  catalog:ModelOption[]; settings:AIPreferences; disabled:boolean; reload:(refresh?:boolean)=>Promise<void>;
-  update:(patch:Partial<AIPreferences>)=>void; lock:(locked:boolean)=>void;
+  settings:AIPreferences; disabled:boolean; reload:(refresh?:boolean)=>Promise<void>;
+  lock:(locked:boolean)=>void;
 };
 
 export function ProviderSettings({api,settings,disabled,lock,reload}:Props) {
@@ -56,20 +51,5 @@ export function ProviderSettings({api,settings,disabled,lock,reload}:Props) {
     })}
     {pending && <div role="status">{translate("ブラウザで認証してください。")}<button type="button" onClick={()=>void api.cancelSignIn({}).catch(reason=>setError(String(reason)))}>{translate("ログインを中止")}</button></div>}
     {error && <p role="alert">{error}</p>}
-  </>;
-}
-
-export function ChatModelSettings({api,catalog,settings,disabled,update,lock,reload,installed}:Props & {installed:boolean}) {
-  return <>
-    {installed && <ModelKeys api={api} catalog={catalog} disabled={disabled} lock={lock} reload={reload}/>}
-    {!catalog.length && <small>{translate("ログインするか API キーを登録すると、接続先のモデルを選べます。")}</small>}
-    <div className="generation-models" data-setting="agents.chatEffort">
-      <div data-setting="agents.chatModel"><ModelField label={translate("チャットの既定モデル")} empty={translate("未設定")}
-        value={settings.model ? defaultChatModel(settings) : undefined} choices={catalog} disabled={disabled}
-        onChange={item=>update({provider:item?.provider ?? "",model:item?.model ?? ""})}/></div>
-      <ReasoningField levels={catalog.find(item=>sameModel(item,settings))?.levels} value={settings.chatThinking} disabled={disabled}
-        change={level=>update({chatThinking:level ?? ""})}
-        hint={translate("会話ごとの指定が優先されます。推論強度は要約や自動実行には適用されません。")}/>
-    </div>
   </>;
 }
