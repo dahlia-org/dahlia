@@ -85,6 +85,35 @@ export async function exerciseChatDock(
   if (document.querySelector('.chat-dock,.dock-toggle')) throw new Error('Panel over meeting chat');
   await tab('要約');
   await waitFor(restored);
+  const shell=await find('.shell');
+  const shellWidth=shell.style.width;
+  await click('.window-navigation [aria-label="サイドバーを閉じる"]');
+  await waitFor(()=>!document.querySelector('aside'));
+  shell.style.width='700px';
+  await find('.chat-dock[data-overlay]');
+  await waitFor(()=>shell.clientWidth===700);
+  const settings=await find('.workspace-bar [aria-label="設定"]');
+  const settingsBounds=settings.getBoundingClientRect();
+  const overlayBounds=(await find('.chat-dock')).getBoundingClientRect();
+  if (document.querySelector('.workspace-page')!.clientWidth!==700 || settingsBounds.right>overlayBounds.left || !settings.contains(document.elementFromPoint(
+    settingsBounds.left+settingsBounds.width/2,settingsBounds.top+settingsBounds.height/2))) {
+    throw new Error('Chat overlay covers workspace Settings');
+  }
+  settings.focus();
+  if (document.activeElement!==settings) throw new Error('Workspace Settings cannot receive focus');
+  settings.click();
+  await find('.settings-dialog[open]');
+  await click('.settings-dialog button','閉じる');
+  await waitFor(()=>!document.querySelector('.settings-dialog[open]'));
+  const close=await find('.dock-toggle[aria-expanded=true]');
+  const closeBounds=close.getBoundingClientRect();
+  if (!close.contains(document.elementFromPoint(closeBounds.left+closeBounds.width/2,closeBounds.top+closeBounds.height/2))) {
+    throw new Error('Chat overlay close toggle is covered');
+  }
   await click('.dock-toggle[aria-expanded=true]');
   await waitFor(()=>!document.querySelector('.chat-dock'));
+  await waitFor(()=>!document.querySelector('main')!.style.getPropertyValue('--side-dock-width'));
+  shell.style.width=shellWidth;
+  await click('.window-navigation [aria-label="サイドバーを開く"]');
+  await find('aside');
 }

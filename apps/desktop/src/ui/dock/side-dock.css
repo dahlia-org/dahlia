@@ -10,8 +10,9 @@
 .dock-divider:is(:hover,:active,:focus-visible)::before { background:var(--color-ring) }
 /* Every side panel spans the window height; its header shares the top bar row. */
 main:has(.side-dock,> .dock-toggle) { position:relative }
-main:has(.side-dock) > :is(.workspace-bar,.active-job,.window-errors,.error-banner) { margin-right:var(--side-dock-width,0px) }
+main:has(.side-dock) > .workspace-bar,
+main:has(.side-dock:not([data-overlay])) > :is(.active-job,.window-errors,.error-banner) { margin-right:var(--side-dock-width,0px) }
 main > .dock-toggle { position:absolute; right:12px; top:calc((var(--workspace-bar-height) - 28px)/2); z-index:3 }
-main:has(> .dock-toggle):not(:has(.side-dock:not([data-overlay]))) > .workspace-bar { padding-right:52px }
+main:has(> .dock-toggle):not(:has(.side-dock)) > .workspace-bar { padding-right:52px }
 .workspace-split:has(.side-dock) { position:static }
-:is(.workspace-page:has(> .side-dock),.workspace-split:has(> .side-dock) > .workspace-page) { margin-right:var(--side-dock-width,0px) }
+:is(.workspace-page:has(> .side-dock:not([data-overlay])),.workspace-split:has(> .side-dock:not([data-overlay])) > .workspace-page) { margin-right:var(--side-dock-width,0px) }
