@@ -14,7 +14,7 @@
 .sidebar-tabs button[aria-selected=true] { flex:0 1 auto; color:var(--color-foreground); font-weight:600; background:var(--tint) }
 .sidebar-tabs button span { min-width:0 }
 aside > nav { flex:1; overscroll-behavior:contain }
-aside button:enabled:hover,aside .thread-directory .thread-create:enabled:hover { background-color:var(--tint) }
+aside button:enabled:hover { background-color:var(--tint) }
 aside :is(.meeting-row,.thread-option):has(> button:enabled:hover) .row { background:var(--tint) }
 aside :is(.meeting-row .meeting-more,.thread-directory .thread-place):enabled:hover { background:none }
 aside .meeting-row:has(.meeting-more:focus-visible) .row { background:var(--tint) }
@@ -24,8 +24,8 @@ aside nav > button.new-project,.new-meeting > .new { width:100%; justify-content
 .sidebar-home .agenda-heading:not(:has(button)) { justify-content:start; padding:5px 7px; font-weight:600 }
 .sidebar-home .agenda > .quiet { padding:6px 8px; color:var(--color-primary); font-size:var(--secondary) }
 .new-meeting { display:flex; align-items:center; gap:2px; border-radius:8px }
-.new-meeting:has(> button:enabled:hover) { background:var(--tint) }
-.new-meeting > button:enabled:hover { background:none }
+aside :is(.new-meeting,.thread-section h3,.agent-sidebar-heading):has(> button:enabled:hover) { background:var(--tint); border-radius:8px }
+aside :is(.new-meeting,.thread-section h3,.agent-sidebar-heading) > button:enabled:hover { background:none }
 .new-meeting > .new { flex:1; min-width:0 }
 .new-meeting > .quick-record { color:var(--sub) }
 .new-meeting > .quick-record:enabled:hover { color:var(--color-foreground) }
