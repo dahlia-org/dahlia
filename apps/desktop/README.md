@@ -10,7 +10,7 @@ bun run dev
 
 ### ソースの変更を反映する
 
-ルートの `bun run dev` は共通 UI と試作版の依存を各 `bun.lock` に従って準備します。準備後は `apps/desktop` からも `bun run dev` で起動できます。終了はアプリを終了するか、ターミナルで Ctrl+C を押します。
+ルートの `bun run dev` は共通 UI と試作版の依存を各 `bun.lock` に従って準備します。準備後は `apps/desktop` からも `bun run dev` で起動できます。開発版は macOS の Launch Services 経由で起動します。カレンダーやマイクなどのアクセス権は「Dahlia Bun-dev」に付与してください。起動元のターミナルなどに付与した権限は引き継がれません。終了はアプリを終了するか、ターミナルで Ctrl+C を押します。
 
 - CSS は開いている画面にそのまま反映します。画面のコードや埋め込みビューのスタイルを変えると画面を再読み込みし、メイン画面では開いていた会議とタブに戻ります。
 - `src/main`、`src/platform`、`src/storage`、`src/contract`、`pi`、`packages/pi-shared` の変更はアプリを終了して再起動します。画面のビルドに失敗している間は変更の反映を待ちます。
