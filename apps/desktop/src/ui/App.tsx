@@ -119,7 +119,7 @@ export function App({api, changes, workspace}: Props) {
         configureChat={state.generation.chatConfigured ? undefined : openAISettings}/>;
       case "meeting": return page ? <MeetingDetail key={page.id} api={api} state={state} page={page} changes={changes}
         detail={navigation.detail} act={request => act(request, page.id)} notify={setNotice}
-        openAISettings={openAISettings} capture={shooting ? undefined : capture}/> :
+        openAISettings={openAISettings} capture={shooting ? undefined : capture} open={id=>navigate(id)}/> :
         <div className="empty"><CalendarDays/><b>{translate("ミーティングを作成")}</b>
           <button onClick={() => navigate()}>{translate("新しいミーティングを開く")}</button>
         </div>;
