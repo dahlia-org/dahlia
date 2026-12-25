@@ -67,11 +67,12 @@ async function shared(fetcher: Fetch, id: string, signal: AbortSignal) {
 }
 
 /** The bytes a bot URL serves: an Orca share link's verified archive, or a direct `.tar.gz` or JSON over HTTPS. */
-export async function downloadBot(input: string, fetcher: Fetch = fetch): Promise<Uint8Array> {
+export async function downloadBot(input: string, fetcher: Fetch = fetch, cancel?:AbortSignal): Promise<Uint8Array> {
   let url: URL;
   try { url = new URL(input.trim()); } catch { throw badUrl(); }
   if (url.protocol !== "https:" || url.username || url.password) throw badUrl();
-  const signal = AbortSignal.timeout(60_000);
+  const timeout = AbortSignal.timeout(60_000);
+  const signal = cancel ? AbortSignal.any([cancel, timeout]) : timeout;
   const id = url.hostname === "share.orca.dev" || url.hostname === "share.onorca.dev" ? sharePage.exec(url.pathname)?.[1] : undefined;
   try {
     return id ? await shared(fetcher, id, signal) : await bytes(await request(fetcher, url.href, {signal}), archiveLimit, signal);

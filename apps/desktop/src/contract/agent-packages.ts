@@ -20,11 +20,11 @@ export type AgentPackageReview = AgentAvatar & {
   unsupported: UnsupportedPart[]; note?: string;
 };
 export type AgentPackageRequests = {
-  reviewAgentPackage: Request<{language: DisplayLanguage; agent?: string; url?: string}, AgentPackageReview | null>;
+  reviewAgentPackage: Request<{language: DisplayLanguage; agent?: string; url?: string; requestId?: string}, AgentPackageReview | null>;
   previewAgentFile: Request<{token: string; path: string; offset: number}, {text: string; next?: number} | null>;
   importAgentPackage: Request<{token: string; name: string; selected: number[]}, string>;
   exportAgentPackage: Request<{token: string}, boolean>;
-  discardAgentPackage: Request<{token: string}>;
+  discardAgentPackage: Request<{token: string} | {requestId: string}>;
 };
 
 export function packagePath(path: string) {

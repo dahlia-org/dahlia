@@ -305,7 +305,7 @@ function requireIdle() {
 
 const packages = agentPackages({root, helper:nativeHelper, assistant:store.assistant, idle:requireIdle,
   changed:id => changed({kind:"agents", id}), show:Utils.showItemInFolder,
-  readUrl:async url => decodePackage(nativeHelper, await downloadBot(url)),
+  readUrl:async (url,signal) => decodePackage(nativeHelper, await downloadBot(url,fetch,signal)),
   chooseSource:async () => (await Utils.openFileDialog({canChooseFiles:true, canChooseDirectory:true, allowsMultipleSelection:false}))[0],
   chooseDirectory:async () => (await Utils.openFileDialog({canChooseFiles:false, canChooseDirectory:true, allowsMultipleSelection:false}))[0]});
 const backups=backupRequests({root,helper:nativeHelper,local:store.backups,idle:requireIdle,

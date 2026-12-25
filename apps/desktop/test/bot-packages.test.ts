@@ -159,6 +159,48 @@ test("review validates the displayed names of native timers and expanded meeting
   expect(() => packageSchedules(definition, "en")).toThrow("80");
 });
 
+test("dismissing a URL review releases only its own lock before the download settles", async () => {
+  using fixture = new LibraryFixture();
+  const downloads = [Promise.withResolvers<ReturnType<typeof orcaFiles>>(), Promise.withResolvers<ReturnType<typeof orcaFiles>>()];
+  const signals: AbortSignal[] = [];
+  const packages = agentPackages({root:fixture.root, assistant:fixture.store.assistant, helper:"unused", idle:()=>{},
+    chooseSource:async () => undefined, chooseDirectory:async () => undefined, changed:()=>{}, show:()=>{},
+    readUrl:async (_,signal) => {
+      const download = downloads[signals.length]!;
+      signals.push(signal);
+      return download.promise;
+    }});
+  const api = packages.requests;
+  const start = (requestId:string) => api.reviewAgentPackage({language:"ja",url:"https://example.com/bot.json",requestId});
+  const first = start("first");
+  await api.discardAgentPackage({requestId:"first"});
+  expect(signals[0]!.aborted).toBe(true);
+  expect(await api.reviewAgentPackage({language:"ja"})).toBeNull();
+  const second = start("second");
+  await api.discardAgentPackage({requestId:"first"});
+  downloads[0]!.resolve(orcaFiles());
+  expect(await first).toBeNull();
+  expect(packages.busy).toBe(true);
+  expect(signals[1]!.aborted).toBe(false);
+  downloads[1]!.resolve(orcaFiles());
+  expect(await second).toMatchObject({name:"stank"});
+  expect(packages.busy).toBe(false);
+});
+
+test("cancel reaches both direct and shared bot fetches", async () => {
+  for (const url of ["https://example.com/bot.json", "https://share.orca.dev/bots/share/abc"]) {
+    const controller = new AbortController();
+    let signal: AbortSignal | null | undefined;
+    const result = downloadBot(url, async (_,init) => {
+      signal = init.signal;
+      return new Promise<Response>((_,reject) => signal!.addEventListener("abort", () => reject(signal!.reason)));
+    }, controller.signal);
+    controller.abort();
+    expect(signal?.aborted).toBe(true);
+    await expect(result).rejects.toThrow();
+  }
+});
+
 test("an Orca package reviews, installs paused without tools, and exports as bot.json", async () => {
   using fixture = new LibraryFixture();
   const urls: string[] = [];

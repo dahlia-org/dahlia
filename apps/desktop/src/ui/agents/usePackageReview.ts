@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { AgentPackageReview } from "../../contract/agent-packages";
 import type { Client } from "../../contract/api";
 import { language, requestError } from "../language";
@@ -6,16 +6,21 @@ import { language, requestError } from "../language";
 export function usePackageReview(api:Client,fail:(error:string)=>void,agent?:string) {
   const [review,setReview]=useState<AgentPackageReview>();
   const [loading,setLoading]=useState<"url"|"local">();
-  const pending=useRef<symbol | undefined>(undefined);
-  useEffect(()=>()=>{pending.current=undefined;},[]);
+  const pending=useRef<string | symbol | undefined>(undefined);
+  const cancel=useCallback(()=>{
+    const requestId=pending.current;
+    pending.current=undefined;
+    if (typeof requestId==="string") void api.discardAgentPackage({requestId}).catch(()=>{});
+  },[api]);
+  useEffect(()=>cancel,[cancel]);
   async function prepare(url?:string) {
     if (pending.current) return;
-    const request=Symbol();
+    const request=url===undefined ? Symbol() : crypto.randomUUID();
     pending.current=request;
     fail("");
     setLoading(url===undefined ? "local" : "url");
     try {
-      const result=await api.reviewAgentPackage({language:language(),agent,url});
+      const result=await api.reviewAgentPackage({language:language(),agent,url,requestId:typeof request==="string" ? request : undefined});
       if (pending.current===request) setReview(result ?? undefined);
       else if (result) await api.discardAgentPackage({token:result.token});
     } catch (reason) {
@@ -28,7 +33,7 @@ export function usePackageReview(api:Client,fail:(error:string)=>void,agent?:str
     }
   }
   function discard() {
-    pending.current=undefined;
+    cancel();
     setLoading(undefined);
     if (!review) return;
     setReview(undefined);
