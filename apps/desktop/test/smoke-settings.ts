@@ -489,11 +489,14 @@ export async function exerciseSettings(
     const searchModel = `${picker} input`;
     const effort = `${page} [data-setting="summary.reasoningEffort"] select`;
     const reviewer = `${page} [data-setting="agents.autoReviewModel"] .model-field > button:enabled`;
-    (await find(reviewer,"チャットと同じ")).click();
+    (await find(reviewer)).click();
     (await find(`${picker} .model-results button`,"reasoning")).click();
     (await find(reviewer,"Claude Opus 5.5")).click();
-    (await find(`${picker} .model-results button`,"チャットと同じ")).click();
-    await find(reviewer,"チャットと同じ");
+    (await find(`${picker} .model-results button`,"使わない（毎回手動で確認）")).click();
+    await find(`${page} [data-setting="agents.autoReviewModel"] small`,"毎回手動で確認");
+    (await find(reviewer,"使わない（毎回手動で確認）")).click();
+    (await find(`${picker} .model-results button`,"reasoning")).click();
+    await find(reviewer,"Claude Opus 5.5");
     const triage = `${page} [data-setting="agents.autoReviewTriage"]`;
     const host = "fixture.cloud.databricks.com";
     const select = await find(`${triage} select:enabled`) as HTMLSelectElement;
@@ -539,7 +542,8 @@ export async function exerciseSettings(
     (await find(fallback)).click();
     (await find(`${picker} .model-results button`,"test")).click();
     (await find(primary)).click();
-    (await find(`${picker} button`,"チャットと同じ")).click();
+    (await find(`${picker} button`,"未選択")).click();
+    await find(`${page} [data-setting="summary.afterTranscription"] input:disabled`);
     await find(fallback,"使わない");
     if (document.querySelector(effort)) throw new Error("Stale reasoning effort");
     await chooseModels();

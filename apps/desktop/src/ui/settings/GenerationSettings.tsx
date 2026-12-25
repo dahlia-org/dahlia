@@ -24,11 +24,10 @@ function ModelGroup({settings,update,catalog,kind}:ModelProps & {kind:Generation
   const choices = image ? catalog.filter(item=>item.vision) : catalog;
   const alternatives = choices.filter(item=>!sameModel(primary,item));
   const levels = choices.find(item=>sameModel(primary,item))?.levels ?? [];
-  const defaultName = settings.model ? `${translate("チャットと同じ")} · ${settings.provider} / ${settings.model}` : translate("チャットと同じ");
   return <div className="generation-models">
     <div data-setting={image ? "summary.imageModel" : "summary.model"}>
       <ModelField label={image ? translate("ライブ Canvas のモデル") : translate("要約モデル")} choices={choices}
-        empty={image ? translate("オフ") : defaultName} value={settings[`${kind}Model`] ? primary : undefined}
+        empty={image ? translate("オフ") : translate("未選択")} value={settings[`${kind}Model`] ? primary : undefined}
         onChange={item=>update({[`${kind}Provider`]:item?.provider ?? "",[`${kind}Model`]:item?.model ?? ""})}/>
     </div>
     {!image && <ReasoningField setting="summary.reasoningEffort" levels={levels} value={settings.summaryThinking}
@@ -68,10 +67,11 @@ export function ChatSettings(props: ModelProps & {triage:TriageOptions}) {
   return <fieldset disabled={disabled} className="details">
     <legend>{translate("チャット")}</legend>
     <div data-setting="agents.autoReviewModel">
-      <ModelField label={translate("AI 審査モデル")} empty={translate("チャットと同じ")} choices={props.catalog.filter(item=>harnessName(item)==="Pi")}
+      <ModelField label={translate("AI 審査モデル")} empty={translate("使わない（毎回手動で確認）")} choices={props.catalog.filter(item=>harnessName(item)==="Pi")}
         value={settings.reviewModel ? {provider:settings.reviewProvider,model:settings.reviewModel} : undefined}
         onChange={item=>update({reviewProvider:item?.provider ?? "",reviewModel:item?.model ?? ""})}/>
-      <small>{translate("通常の AI 審査では、履歴と操作内容をこのモデルに追加送信します。利用できない場合は手動で確認します。")}</small>
+      <small>{translate(settings.reviewModel ? "通常の AI 審査では、履歴と操作内容をこのモデルに追加送信します。利用できない場合は手動で確認します。"
+        : "モデルを選ぶまで、AI 審査の会話でも操作を毎回手動で確認します。")}</small>
     </div>
     <ReviewTriage host={settings.triageHost} {...props.triage}/>
     <div>
@@ -102,7 +102,7 @@ export function SummarySettings(props:ModelProps) {
       <small>{translate("講演・イベントでは会議向けの初期指示を使いません。編集した指示は全スタイルに反映します。")}</small>
     </div>
     <p>{translate("生成時にはプロフィール、会議名・参加者・文字起こし・メモ・要約・対象画像の説明・指示を選択したモデルに送信します。チャットや Canvas では Canvas や会話履歴も使用します。")}</p>
-    <label data-setting="summary.afterTranscription"><input type="checkbox" checked={settings.autoSummary} onChange={event => update({autoSummary: event.target.checked})}/>{translate("文字起こし後に自動で要約する")}</label>
+    <label data-setting="summary.afterTranscription"><input type="checkbox" disabled={!settings.summaryModel} checked={settings.autoSummary} onChange={event => update({autoSummary: event.target.checked})}/>{translate("文字起こし後に自動で要約する")}</label>
   </fieldset>;
 }
 

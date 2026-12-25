@@ -29,7 +29,6 @@ function MemoryScope({agents,settings}:Pick<MemoryStatus,"agents"> & {settings:M
 export function MemorySettings({api,changes,settings,update,disabled,catalog}:Props) {
   const {status,error,retry}=useMemoryStatus({api,changes});
   const review=allowsMemoryReview(settings);
-  const fallback=settings.model ? `${translate("チャットと同じ")} · ${settings.provider} / ${settings.model}` : translate("チャットと同じ");
   return <fieldset disabled={disabled} className="details memory-settings">
     <legend>{translate("メモリー")}</legend>
     <small>{translate("Agent とのチャットでは、毎回その Agent の MEMORY.md の先頭200行を参照情報としてモデルに送ります。")}</small>
@@ -41,9 +40,10 @@ export function MemorySettings({api,changes,settings,update,disabled,catalog}:Pr
         : translate("整理待ちの対話と、停止中の対話は、再開しても自動整理に使いません。")}</small>
     </div>
     <fieldset disabled={!review} className="generation-models memory-model">
-      <div data-setting="agents.memoryModel"><ModelField choices={catalog} label={translate("メモリーの自動整理")} empty={fallback}
+      <div data-setting="agents.memoryModel"><ModelField choices={catalog} label={translate("メモリーの自動整理")} empty={translate("未選択")}
         value={{provider:settings.dreamProvider,model:settings.dreamModel}}
-        onChange={item=>update({dreamProvider:item?.provider ?? "",dreamModel:item?.model ?? ""})}/></div>
+        onChange={item=>update({dreamProvider:item?.provider ?? "",dreamModel:item?.model ?? ""})}/>
+        {!settings.dreamModel && <small>{translate("モデルを選ぶと自動整理を始めます。")}</small>}</div>
       <label data-setting="agents.memoryEffort">{translate("メモリーの自動整理の推論強度")}<select value={settings.dreamThinking}
         onChange={event=>update({dreamThinking:event.target.value==="low" ? "low" : "medium"})}>
         <option value="low">{translate("低")}</option><option value="medium">{translate("中")}</option>

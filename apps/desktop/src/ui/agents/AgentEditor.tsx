@@ -77,7 +77,7 @@ export function AgentEditor({api, changes, initial, focus, close, saved, remove,
       <label data-setting="agent.automation"><input type="checkbox" checked={!agent.paused} onChange={event => edit({paused: !event.target.checked})}/>
         {panel ? translate("自動実行を有効にする") : translate("自動実行を有効にする（待機中のタスクも再開）")}</label>
       {panel && agent.paused && <small>{translate("有効にすると、待機中のタスクも再開します。")}</small>}
-      {(showHelp || initial.paused) && !agent.paused && allowsAgentTool(chatToolPolicy(agent),"inbox_read") && <small>{translate("未対応のイベントは件数だけを自動実行のモデルに通知します。未設定なら会話のモデルを使います。内容の共有と操作は毎回確認します。")}</small>}
+      {(showHelp || initial.paused) && !agent.paused && allowsAgentTool(chatToolPolicy(agent),"inbox_read") && <small>{translate("未対応のイベントは件数だけを自動実行のモデルに通知します。内容の共有と操作は毎回確認します。")}</small>}
       {panel && <button type="button" className="quiet schedule-link" data-detail="schedules" onClick={()=>panel.open("schedules")}>
         <CalendarClock aria-hidden/>{translate("予定・リマインダー・取り込み元")}<ChevronRight aria-hidden/>
       </button>}

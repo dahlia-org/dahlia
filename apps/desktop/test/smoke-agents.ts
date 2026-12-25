@@ -350,7 +350,7 @@ export async function exerciseAgents(
   await click('#agent-panel-settings');
   await click('.schedule-link:enabled');
   const status = '.agent-task-toolbar .automation-status';
-  await click(status,'チャットと同じ');
+  await click(status,withModel ? 'test / test' : '未選択');
   const field = `${dialog} .automation-model[data-kind="unattended"]`;
   const model = `${field} .model-field > button`;
   const picker = `${field} .model-search[open]`;
@@ -401,8 +401,8 @@ export async function exerciseAgents(
     await find('.worker-routing input:checked');
     if ((await find(effort) as HTMLSelectElement).value!=='high') throw new Error('Lost automation effort');
     await click(`${field} .automation-reset`);
-    const reset = await find(`${model} bdi[aria-description="チャットの既定モデル"]`);
-    if (reset.textContent !== 'チャットの既定モデル' || !reset.clientWidth || !reset.clientHeight) {
+    const reset = await find(`${model} bdi[aria-description="未選択"]`);
+    if (reset.textContent !== '未選択' || !reset.clientWidth || !reset.clientHeight) {
       throw new Error(`Hidden model choice: ${reset.textContent} ${reset.clientWidth} × ${reset.clientHeight}`);
     }
     if (document.querySelector(effort)) throw new Error('Reset kept the automation effort');
