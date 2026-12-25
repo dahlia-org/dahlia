@@ -144,7 +144,7 @@ package struct SetupTourView: View {
             _ = await prepareInitialWorkspace()
         }
         .id(settings.appLanguage)
-        .background(.dahliaWindowBackground)
+        .background(Color(nsColor: .windowBackgroundColor))
         .accessibilityElement(children: .contain)
         .windowDismissBehavior(
             !model.canDismiss || isInstallingPi ? .disabled : .automatic

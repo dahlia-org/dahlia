@@ -54,13 +54,6 @@ public extension L10n {
     static var lightMode: String { String(localized: "appearance.light", bundle: bundle) }
     static var darkMode: String { String(localized: "appearance.dark", bundle: bundle) }
     static var appearance: String { String(localized: "Appearance", bundle: bundle) }
-    static var colorTheme: String { String(localized: "appearance.colorTheme", bundle: bundle) }
-    static var colorThemeDahlia: String { String(localized: "appearance.colorTheme.dahlia", bundle: bundle) }
-    static var colorThemeChat: String { String(localized: "appearance.colorTheme.chat", bundle: bundle) }
-    static var colorThemeGrove: String { String(localized: "appearance.colorTheme.grove", bundle: bundle) }
-    static var colorThemeOcean: String { String(localized: "appearance.colorTheme.ocean", bundle: bundle) }
-    static var colorThemeEmber: String { String(localized: "appearance.colorTheme.ember", bundle: bundle) }
-    static var colorThemeIris: String { String(localized: "appearance.colorTheme.iris", bundle: bundle) }
     static var appearanceMenuBar: String { String(localized: "settings.appearance.menuBar", bundle: bundle) }
     static var appearanceEventDisplay: String { String(localized: "settings.appearance.eventDisplay", bundle: bundle) }
     static var display: String { String(localized: "Display", bundle: bundle) }

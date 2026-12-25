@@ -40,7 +40,7 @@ package struct ChatView: View {
                 conversation
             }
         }
-        .background(.dahliaWindowBackground)
+        .background(Color(nsColor: .windowBackgroundColor))
         .scrollEdgeEffectHidden()
         .task(id: session.id) { await prepare() }
         .onModelCatalogChange(session.service.modelChanges) {

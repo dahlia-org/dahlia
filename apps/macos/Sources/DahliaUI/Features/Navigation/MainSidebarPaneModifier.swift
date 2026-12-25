@@ -5,7 +5,7 @@ package extension View {
         background {
             SidebarMaterialBackground()
                 .overlay {
-                    Rectangle().fill(.dahliaWindowBackground)
+                    Color(nsColor: .windowBackgroundColor)
                         .opacity(MainSidebarLayout.tintOpacity)
                 }
                 .ignoresSafeArea()

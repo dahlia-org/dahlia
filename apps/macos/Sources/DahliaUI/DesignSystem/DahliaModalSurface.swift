@@ -6,7 +6,7 @@ package extension View {
         if isEmbedded {
             self
         } else {
-            background(.dahliaWindowBackground)
+            background(Color(nsColor: .windowBackgroundColor))
                 .clipShape(.rect(cornerRadius: DahliaDesign.Card.regularCornerRadius))
                 .overlay {
                     RoundedRectangle(cornerRadius: DahliaDesign.Card.regularCornerRadius)

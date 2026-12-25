@@ -3,7 +3,6 @@ import DahliaFoundation
 
 package enum UIPreferenceKeys {
     package static let interfaceTextSize = PreferenceKey<Int>(DahliaTypography.baseSizeUserDefaultsKey)
-    package static let colorTheme = PreferenceKey<AppColorTheme>(AppColorTheme.userDefaultsKey)
     package static let mainContentWidth = PreferenceKey<ContentWidth>(ContentWidth.mainUserDefaultsKey)
     package static let chatContentWidth = PreferenceKey<ContentWidth>(ContentWidth.chatUserDefaultsKey)
     package static let meetingSidebarRowStyle = PreferenceKey<String>(AppPreferences.meetingSidebarRowStyleUserDefaultsKey)

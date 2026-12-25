@@ -32,6 +32,7 @@
 "settings.preferences.macTranscriptionPreferences" = "Transcription settings on this Mac";
 "settings.preferences.localModelPreferencesDescription" = "Set the Local account provider and credentials on this Mac. Generation models are configured per account.";
 "settings.preferences.summaryProcessingLocation" = "Summary processing";
+"settings.preferences.serverSummaryProcessingDescription" = "The original transcript is synchronized and summarized on the server, including transcripts created in Dahlia for Mac.";
 "settings.preferences.processingWorkflow" = "Summary method";
 "settings.preferences.transcribeThenSummarize" = "Generate from transcript";
 "settings.preferences.combinedTranscriptionSummary" = "Generate directly from audio";
@@ -1468,7 +1469,10 @@
 
 "search.server.kind" = "Result type";
 "search.server.allKinds" = "All types";
+"serverSummaryMethod" = "Summary method";
 
+"serverSummaryAudio" = "Audio and images";
+"serverSummaryTranscript" = "Transcript and images";
 
 "settings.processing.title" = "Transcription and Summary";
 "settings.processing.location" = "Processing location";
@@ -1486,7 +1490,11 @@
 
 "recordingProcessingFailed" = "Recording processing failed. Your saved recording and transcript have been preserved.";
 
+"serverSummaryChooseModel" = "Select an available model";
+"serverSummaryNoModels" = "No models available";
+"serverSummaryReloadModels" = "Reload models";
 
+"serverSummaryAccountDefault" = "Workspace default";
 
 "transcript.fullTranscriptionUnavailable" = "The transcript uses a different model. Full retranscription requires all original audio and a model that can process saved audio.";
 
@@ -1809,13 +1817,6 @@
 
 "appearance.light" = "Light Mode";
 "appearance.dark" = "Dark Mode";
-"appearance.colorTheme" = "Themes";
-"appearance.colorTheme.dahlia" = "Dahlia";
-"appearance.colorTheme.chat" = "Rose";
-"appearance.colorTheme.grove" = "Grove";
-"appearance.colorTheme.ocean" = "Ocean";
-"appearance.colorTheme.ember" = "Ember";
-"appearance.colorTheme.iris" = "Iris";
 
 
 "Local Recovery Copies" = "Local Recovery Copies";

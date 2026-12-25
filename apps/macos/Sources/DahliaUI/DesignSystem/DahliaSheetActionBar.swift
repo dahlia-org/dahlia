@@ -21,6 +21,6 @@ package struct DahliaSheetActionBar<Actions: View>: View {
         }
         .padding(.horizontal)
         .padding(.vertical, 12)
-        .background(.dahliaWindowBackground)
+        .background(Color(nsColor: .windowBackgroundColor))
     }
 }

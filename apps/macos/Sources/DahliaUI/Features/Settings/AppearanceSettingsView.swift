@@ -51,11 +51,6 @@ package struct AppearanceSettingsView: View {
             Text(L10n.appearance).font(.dahliaSectionHeader)
         }
         Section {
-            ColorThemeSelectionView(selection: Bindable(settings).appColorTheme)
-        } header: {
-            Text(L10n.colorTheme).font(.dahliaSectionHeader)
-        }
-        Section {
             DahliaMenuPicker(
                 title: L10n.appLanguage,
                 selection: Bindable(settings).appLanguage,

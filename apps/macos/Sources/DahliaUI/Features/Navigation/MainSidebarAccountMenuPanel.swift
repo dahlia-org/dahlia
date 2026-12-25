@@ -9,7 +9,7 @@ package struct MainSidebarAccountMenuPanel<Content: View>: View {
             .padding(6)
             .frame(width: width)
             .background(
-                .dahliaWindowBackground,
+                Color(nsColor: .windowBackgroundColor),
                 in: .rect(cornerRadius: DahliaDesign.Card.regularCornerRadius)
             )
             .overlay {

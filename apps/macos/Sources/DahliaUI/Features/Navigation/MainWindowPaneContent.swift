@@ -32,14 +32,14 @@ package struct MainWindowPaneContent<MainContent: View, SettingsContent: View>: 
     private var settingsBackgroundView: some View {
         switch settingsBackground {
         case .detail:
-            Rectangle().fill(.dahliaWindowBackground)
+            Color(nsColor: .windowBackgroundColor)
                 .ignoresSafeArea()
         case .sidebar:
-            Rectangle().fill(.dahliaWindowBackground)
+            Color(nsColor: .windowBackgroundColor)
                 .overlay {
                     SidebarMaterialBackground()
                         .overlay {
-                            Rectangle().fill(.dahliaWindowBackground)
+                            Color(nsColor: .windowBackgroundColor)
                                 .opacity(MainSidebarLayout.tintOpacity)
                         }
                 }

@@ -23,7 +23,7 @@ package struct ProjectAppearancePicker: View {
             }
         }
         .padding(12)
-        .presentationBackground(.dahliaWindowBackground.opacity(0.96))
+        .presentationBackground(Color(nsColor: .windowBackgroundColor).opacity(0.96))
     }
 
     private func colorButton(_ color: ProjectThemeColor) -> some View {
@@ -42,7 +42,7 @@ package struct ProjectAppearancePicker: View {
                         Image(systemName: "checkmark.circle.fill")
                             .font(.dahliaSecondary)
                             .symbolRenderingMode(.palette)
-                            .foregroundStyle(Color.accentColor, .dahliaWindowBackground)
+                            .foregroundStyle(Color.accentColor, Color(nsColor: .windowBackgroundColor))
                     }
                 }
         })

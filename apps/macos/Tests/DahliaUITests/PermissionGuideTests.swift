@@ -1,4 +1,3 @@
-import DahliaFoundation
 @testable import DahliaUI
 import Foundation
 
@@ -140,11 +139,10 @@ import Foundation
         }
 
         @Test
-        func guideDoesNotActivateDahliaAndSizesToItsContent() throws {
+        func guideDoesNotActivateDahliaAndSizesToItsContent() {
             _ = NSApplication.shared
-            let preferences = try PreferencesStore(defaults: #require(UserDefaults(suiteName: UUID().uuidString)))
-            let audio = PermissionGuidePanel.makePanel(.systemAudio, preferences: preferences) {}
-            let microphone = PermissionGuidePanel.makePanel(.microphone, preferences: preferences) {}
+            let audio = PermissionGuidePanel.makePanel(.systemAudio) {}
+            let microphone = PermissionGuidePanel.makePanel(.microphone) {}
             #expect(audio.styleMask.contains(.nonactivatingPanel))
             #expect(!audio.hidesOnDeactivate)
             #expect(audio.frame.height > microphone.frame.height)
@@ -181,8 +179,7 @@ import Foundation
             let window = CGRect(x: 360, y: 115, width: 720, height: 690)
             let size = CGSize(width: 410, height: 130)
             #expect(PermissionGuidePanel.origin(window: window, visible: screen, size: size) == nil)
-            let preferences = try PreferencesStore(defaults: #require(UserDefaults(suiteName: UUID().uuidString)))
-            let compact = PermissionGuidePanel.makePanel(.systemAudio, width: 260, preferences: preferences) {}
+            let compact = PermissionGuidePanel.makePanel(.systemAudio, width: 260) {}
             let origin = try #require(PermissionGuidePanel.origin(window: window, visible: screen, size: compact.frame.size))
             let frame = CGRect(origin: origin, size: compact.frame.size)
             #expect(screen.contains(frame))

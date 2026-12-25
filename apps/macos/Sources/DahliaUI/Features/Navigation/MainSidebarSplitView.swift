@@ -81,7 +81,10 @@ package struct MainSidebarSplitView<Sidebar: View, Detail: View>: View {
                 height: geometry.size.height,
                 alignment: .leading
             )
-            .background(.dahliaWindowBackground)
+            .background {
+                Color(nsColor: .windowBackgroundColor)
+                    .ignoresSafeArea()
+            }
         }
         .frame(minWidth: isVisible ? MainSidebarLayout.minimumSplitWidth : MainSidebarLayout.minimumDetailWidth)
     }
