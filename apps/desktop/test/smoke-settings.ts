@@ -25,7 +25,7 @@ export async function exerciseSettings(
   }
   async function category(title: string) {
     const parent = new Map([["要約","録音と文字起こし"],["Screenshots","Recording & transcription"],
-      ["Live captions & translation","Recording & transcription"],["Chat files","Runtime Environment"]]).get(title);
+      ["Live captions & translation","Recording & transcription"],["ワークスペース","録音と文字起こし"]]).get(title);
     (await find(".settings-pages nav button", parent ?? title)).click();
     if (parent) (await find(".settings-details button",title)).click();
     const section = await find(`${page}[aria-label="${title}"]`);
@@ -305,7 +305,7 @@ export async function exerciseSettings(
   await find(`${page} .memory-model select:disabled`);
   (await find(`${memory}:not(:checked)`)).click();
   await find(`${page} .memory-model select:enabled`);
-  await category("Chat files");
+  await category("Chat");
   await find(`${page} .location-help`, "File access is off");
   (await find(`${page} button:enabled`, "Add a file or folder")).click();
   const granted = await find(`${page} .chat-location`, "readonly.md");
@@ -477,7 +477,7 @@ export async function exerciseSettings(
   (await find(`${page} button`, "標準の値に戻す")).click();
   await waitFor(() => document.querySelector<HTMLInputElement>(weight)?.value === "2");
   await type(weight, "5");
-  await category("実行環境");
+  await category("チャット");
   const recovery=await find(`${page} [data-setting="agents.continueAfterRestart"] input:enabled`) as HTMLInputElement;
   if (!recovery.checked) throw new Error("Chat recovery should be on by default");
   recovery.click();
@@ -548,7 +548,7 @@ export async function exerciseSettings(
     if (document.querySelector(effort)) throw new Error("Stale reasoning effort");
     await chooseModels();
     await hideReasoning(false);
-    await category("実行環境");
+    await category("チャット");
   }
   const delivery=(await find(`${page} label`,"実行中の追加送信")).querySelector("select")!;
   if (delivery.value!=="queue") throw new Error("Unexpected send mode");

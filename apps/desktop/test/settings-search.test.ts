@@ -1,9 +1,11 @@
 import {expect, test} from "bun:test";
 import {settingPages} from "../src/contract/setting-navigation";
-import {categories, detailPages, matchesSetupGuide, matchingCategories, parentPage, settingsGroups} from "../src/ui/settings/categories";
+import {categories, detailPages, matchesSetupGuide, matchingCategories, parentPage, restoredCategory, settingsGroups} from "../src/ui/settings/categories";
 
 test("settings navigation covers each page once and opens the parent before its details", () => {
-  expect(settingsGroups).toHaveLength(6);
+  expect(settingsGroups.map(group=>[group.title,"hidden" in group])).toEqual([
+    ["アプリ",true],["ミーティング",false],["エージェント",false],["データと接続",false],["サポート",true],
+  ]);
   expect(settingsGroups.find(group=>group.title==="エージェント")?.pages[0]).toBe("providers");
   const roots = settingsGroups.flatMap(group => group.pages);
   expect(roots).toHaveLength(19);
@@ -12,7 +14,21 @@ test("settings navigation covers each page once and opens the parent before its 
   expect(Object.keys(settingPages).sort()).toEqual(roots.flatMap(root => detailPages[root] ?? [root]).sort());
   for (const root of roots) expect(categories.find(item => parentPage(item.id) === root)?.id).toBe(root);
   expect(parentPage(matchingCategories("OCR")[0]!.id)).toBe("recording");
-  expect(parentPage(matchingCategories("chat file access")[0]!.id)).toBe("runtime");
+  expect(parentPage(matchingCategories("chat file access")[0]!.id)).toBe("chat");
+  expect(parentPage("workspace")).toBe("recording");
+  expect(parentPage("plugins")).toBe("plugins");
+});
+
+test("a remembered category reopens its current home after pages move or disappear", () => {
+  expect(restoredCategory(null)).toBe("general");
+  expect(restoredCategory("unknown")).toBe("general");
+  expect(restoredCategory("tracing")).toBe("diagnostics");
+  expect(restoredCategory("files")).toBe("chat");
+  expect(restoredCategory("models")).toBe("providers");
+  expect(restoredCategory("workspace")).toBe("recording");
+  expect(restoredCategory("subtitles")).toBe("recording");
+  expect(restoredCategory("runtime")).toBe("runtime");
+  expect(restoredCategory("plugins")).toBe("plugins");
 });
 
 test("guide search accepts the displayed labels and reordered localized keywords", () => {
@@ -28,7 +44,7 @@ test("settings search matches all words, localized aliases and width variants", 
   expect(matchingCategories("  ")).toEqual([...categories]);
   expect(new Set(ids("")).size).toBe(categories.length);
   expect(ids("詳細設定")).toEqual(["providers"]);
-  expect(ids("作業フォルダ")).toEqual(["files"]);
+  expect(ids("作業フォルダ")).toEqual(["chat"]);
   expect(ids("処理場所")).toEqual(["recording"]);
   expect(ids("managed Pi")).toEqual(["providers","runtime"]);
   expect(ids("Pi アンインストール")).toEqual(["providers"]);
@@ -40,7 +56,9 @@ test("settings search matches all words, localized aliases and width variants", 
   for (const query of ["Claude 環境変数","Codex binary path"]) expect(ids(query)).toEqual(["providers"]);
   expect(ids("会議検知")).toEqual(["general","calendar"]);
   expect(ids("microphone notifications")).toEqual(["general","calendar"]);
-  expect(ids("chat file access")).toEqual(["files"]);
+  expect(ids("chat file access")).toEqual(["chat"]);
+  for (const query of ["OpenJev", "AI 審査モデル", "カスタム指示", "Queue Steer"]) expect(ids(query)).toEqual(["chat"]);
+  expect(ids("トレーシング")).toEqual([]);
   expect(ids("音声の使用状況")).toEqual(["diagnostics"]);
   expect(ids("app log")).toContain("diagnostics");
   expect(ids("settings ＡＤＶＡＮＣＥＤ")).toEqual(["providers"]);
@@ -76,7 +94,7 @@ test("settings search matches all words, localized aliases and width variants", 
   expect(ids("講演 要約スタイル")).toEqual(["generation"]);
   expect(ids("時系列")).toEqual(["generation"]);
   expect(ids("詳細度")).toEqual(["generation"]);
-  expect(ids("Google Drive")).toEqual(["storage", "calendar", "backup"]);
+  expect(ids("Google Drive")).toEqual(["calendar", "backup", "storage"]);
   expect(ids("カタログ スキーマ")).toEqual(["storage"]);
   expect(ids("Unity Catalog volume")).toEqual(["storage"]);
   expect(ids("Databricks restore")).toEqual(["backup"]);

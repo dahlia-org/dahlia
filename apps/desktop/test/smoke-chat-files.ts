@@ -12,12 +12,11 @@ export async function exerciseChatFiles(
   waitFor: (check: () => boolean) => Promise<void>,
 ) {
   const click = async (selector: string, label?: string) => (await find(selector, label)).click();
-  const page = '.settings-pages section[data-category="files"]:not([hidden])';
+  const page = '.settings-pages section[data-category="chat"]:not([hidden])';
   async function open() {
     await click('button[aria-label="設定"]');
     await find('.settings-dialog[open] .settings-actions button[type=submit]:enabled');
-    await click('.settings-dialog[open] .settings-pages nav button:enabled', '実行環境');
-    await click('.settings-details [data-page=files]');
+    await click('.settings-dialog[open] .settings-pages nav button:enabled', 'チャット');
     await find(page);
   }
   async function close() {

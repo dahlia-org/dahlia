@@ -30,6 +30,7 @@ dialog.settings-dialog[open] {
 .settings-pages nav button[aria-current] { color:var(--color-foreground); font-weight:550; background:var(--color-background); box-shadow:0 1px 4px #0000000c }
 .settings-group h3 { margin:14px 10px 4px; font-weight:600; font-size:var(--secondary); color:var(--sub) }
 .settings-group:first-child h3 { margin-top:2px }
+.settings-group + .settings-group:has(> h3.sr-only) { margin-top:14px }
 .settings-pages nav button svg { color:var(--sub) }
 .settings-pages nav button[aria-current] svg { color:var(--color-primary) }
 .settings-pages nav .guide-link { margin-top:14px; color:var(--sub) }

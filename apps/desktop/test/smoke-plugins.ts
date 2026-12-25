@@ -29,8 +29,7 @@ export async function exercisePlugins(
     return;
   }
   await click('button[aria-label="設定"]');
-  await click(`${settings} nav button`,"実行環境");
-  await click(`${settings} .settings-details [data-page=plugins]`);
+  await click(`${settings} nav button`,"プラグイン");
   const web = `${page} .web-settings`;
   const confirmWeb = async (action:string,accept = action) => {
     await click(`${web} :is(.web-heading,.web-key-saved) > button:enabled`,action);

@@ -5,7 +5,6 @@ export type SettingLabel = Record<DisplayLanguage,string>;
 export const settingPages = {
   general: {ja:"一般", en:"General"},
   workspace: {ja:"ワークスペース", en:"Workspace"},
-  tracing: {ja:"トレーシング", en:"Tracing"},
   connectors: {ja:"コネクタ", en:"Connectors"},
   runtime: {ja:"実行環境", en:"Runtime Environment"},
   vision: {ja:"画像認識", en:"Vision"},
@@ -19,8 +18,8 @@ export const settingPages = {
   permissions: {ja:"権限", en:"Permissions"},
   providers: {ja:"プロバイダー", en:"Providers"},
   generation: {ja:"要約", en:"Summary"},
+  chat: {ja:"チャット", en:"Chat"},
   profile: {ja:"プロフィール", en:"Profile"},
-  files: {ja:"チャットのファイル", en:"Chat files"},
   memory: {ja:"メモリー", en:"Memory"},
   skills: {ja:"スキル", en:"Skills"},
   plugins: {ja:"プラグイン", en:"Plugins"},

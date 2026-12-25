@@ -46,7 +46,7 @@ test("runtime settings report current choices, open concrete locations and never
   const lookup = async (id:string)=>JSON.parse(await tools.execute("settings_search",{query:id})).settings[0];
   const open = async (id:string)=>JSON.parse(await tools.execute("settings_open",{id}));
   for (const [id,page,current] of [
-    ["agents.workingDirectory","files",true],["agents.fileAccess","files",2],
+    ["agents.workingDirectory","chat",true],["agents.fileAccess","chat",2],
     ["agents.managedPi","runtime",true],["workspace.processingLocation","recording","local"],
   ] as const) {
     expect(await lookup(id)).toMatchObject({id,current,changeable:false,scope:page==="recording" ? "workspace" : "app"});
@@ -133,9 +133,11 @@ test("the setting catalog is opt-in, localized, and never projects arbitrary use
   await tools.execute("settings_open",{id:"appearance.enabledLanguages"});
   await tools.execute("settings_open",{id:"agents.memoryReview"});
   await tools.execute("settings_open",{id:"agents.modelVisibility"});
+  await tools.execute("settings_open",{id:"agents.deliveryMode"});
   expect(opened).toEqual([{page:"general",focus:"general.audioRetention"},{page:"permissions",focus:"general.permissions"},
     {page:"recording",focus:"appearance.enabledLanguages"},{page:"memory",focus:"agents.memoryReview"},
-    {page:"providers",focus:"agents.modelVisibility"}]);
+    {page:"providers",focus:"agents.modelVisibility"},{page:"chat",focus:"agents.deliveryMode"}]);
+  expect(JSON.parse(await tools.execute("settings_search",{query:"agents.deliveryMode"})).settings[0].location).toBe("設定 → チャット");
   expect(entries.find(item=>item.id==="general.permissions")).not.toHaveProperty("current");
   await expect(Promise.resolve(tools.execute("settings_open",{id:"mcp"}))).rejects.toThrow();
   await finish();

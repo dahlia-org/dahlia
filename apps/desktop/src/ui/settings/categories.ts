@@ -5,9 +5,9 @@ const meetingNotifications = "会議検知 会議の開始を通知 通話 マ�
 const keywords = {
   general: `表示言語 日本語 英語 display language english japanese 音声 保存期間 retention ${meetingNotifications}`,
   workspace: "回答言語 出力言語 output language",
-  tracing: "OpenTelemetry OTLP traces",
   connectors: "外部 MCP サービス 接続を管理 一覧を更新 直接追加 external services connectors manage connections",
-  runtime: "Pi 内蔵 Bun インストール npm レジストリ 取得先 環境変数 キーチェーン registry environment variables managed runtime チャット 実行中の追加送信 待機列 追加指示 Queue Steer chat follow-up クラッシュのあとにチャットを続ける 再起動 復帰 再開 crash restart resume AI 審査モデル 承認 auto review approval OpenJev 事前審査 トリアージ triage カスタム指示 instructions",
+  runtime: "Pi 内蔵 Bun インストール npm レジストリ 取得先 環境変数 キーチェーン registry environment variables managed runtime",
+  chat: "AI チャット 実行中の追加送信 待機列 追加指示 Queue Steer chat follow-up クラッシュのあとにチャットを続ける 再起動 復帰 再開 crash restart resume AI 審査モデル 承認 auto review approval OpenJev 事前審査 トリアージ triage カスタム指示 instructions ファイルアクセス 作業フォルダ 追加の許可 アクセス権 読み取りのみ 読み書き セキュリティ 文書 file access working folder directory read write security",
   vision: "画像解析 スクリーンショット 文字認識 Apple Vision OCR screenshots ライブ Canvas vision fallback model",
   recording: `録音元 内蔵マイク 入力音量 サウンド設定 入力機器 Mac の音声 エコー 音声解析 待機時間 初版 確定 発話 自動停止 認識言語の候補 範囲 地域 自動判定 処理場所 端末内 ローカル Apple Speech WhisperKit recording transcription input volume sound settings recognition languages region scope processing location local`,
   subtitles: "録音 認識言語 対象 マイク Mac の音声 発話数 翻訳先 インストール captions subtitles source microphone language translation translate installed",
@@ -20,7 +20,6 @@ const keywords = {
   providers: "モデルの表示設定 候補 非表示 モデルの API キー model visibility hidden models model API keys AI と接続 AI connections プロバイダーアカウントを追加 再ログイン Codex App Server Claude Agent SDK Pi SDK 内蔵 Bun 管理版 インストール アンインストール uninstall パス 実行ファイル 環境変数 binary path environment variables provider accounts add ログイン サブスクリプション ChatGPT OpenAI Anthropic Claude Databricks Unity Gateway ワークスペース URL 詳細設定 Advanced Settings workspace",
   generation: "生成と要約 AI 代替モデル フォールバック 推論強度 要約生成 自動要約 要約スタイル 詳細度 簡潔 標準 講演 セッション イベント時系列 指示 summary fallback model reasoning effort",
   profile: "AI チャット 自己紹介 外部テキストファイル 要約 profile",
-  files: "AI チャット ファイルアクセス 作業フォルダ 追加の許可 アクセス権 読み取りのみ 読み書き セキュリティ 文書 file access working folder directory read write security permissions",
   memory: "AI Agent モデル 自動整理 推論強度 記憶 共有 対話 Dreaming memory sharing chats",
   skills: "マイスキル 組み込み 作成 保存 履歴 復元 固定 ロック 保管 skills learn",
   plugins: "Pi npm Git チャット スキル プロンプト パッケージ インストール 追加 削除 実行環境 Web アクセス Web 検索 出典 API キー Node.js pi-web-access skills prompts packages install plugins chat web search API keys",
@@ -32,17 +31,15 @@ const keywords = {
 
 export type Category = SettingsPage;
 export const settingsGroups = [
-  {title:"アカウント", pages:["profile","storage"]},
-  {title:"このMac", pages:["general","appearance","permissions"]},
+  {title:"アプリ", hidden:true, pages:["general","appearance","permissions"]},
   {title:"ミーティング", pages:["recording","calendar","meetingLinks"]},
-  {title:"データ", pages:["workspace","backup","search","tracing"]},
-  {title:"エージェント", pages:["providers","connectors","skills","memory","runtime"]},
-  {title:"開発者向け", pages:["mcp","diagnostics"]},
-] as const satisfies readonly {title:string;pages:readonly Category[]}[];
+  {title:"エージェント", pages:["providers","chat","profile","memory","skills","plugins","connectors","runtime"]},
+  {title:"データと接続", pages:["backup","storage","search","mcp"]},
+  {title:"サポート", hidden:true, pages:["diagnostics"]},
+] as const satisfies readonly {title:string;hidden?:boolean;pages:readonly Category[]}[];
 
 export const detailPages:Partial<Record<Category,Category[]>> = {
-  recording:["recording","subtitles","screenshots","generation","vision"],
-  runtime:["runtime","plugins","files"],
+  recording:["recording","subtitles","screenshots","generation","vision","workspace"],
 };
 
 const parents = new Map<Category,Category>();
@@ -56,14 +53,17 @@ export function parentPage(page:Category) {
   return parents.get(page) ?? page;
 }
 
+const movedPages:Record<string,Category> = {models:"providers", files:"chat", tracing:"diagnostics"};
+
+export function restoredCategory(saved:string|null):Category {
+  const page = saved===null ? undefined : movedPages[saved] ?? [...parents.keys()].find(id=>id===saved);
+  return page ? parentPage(page) : "general";
+}
+
 const selectionKey = (workspace:string) => `settings-category:${workspace}`;
 
 export function savedCategory(workspace:string):Category {
-  try {
-    const saved = localStorage.getItem(selectionKey(workspace));
-    if (saved==="models") return "providers";
-    return settingsGroups.flatMap(group=>group.pages).find(page=>page===saved) ?? "general";
-  } catch { return "general"; }
+  try { return restoredCategory(localStorage.getItem(selectionKey(workspace))); } catch { return "general"; }
 }
 
 export function rememberCategory(workspace:string,page:Category) {

@@ -194,9 +194,6 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
   const pages = edit && {
     general: <GeneralSettings {...edit}/>,
     workspace: <WorkspaceSettings {...edit}/>,
-    tracing: <fieldset className="details"><legend>{translate("トレーシング")}</legend>
-      <p>{translate("このバージョンではトレーシングの設定と送信に対応していません。")}</p>
-    </fieldset>,
     recording: <RecordingSettings api={api} speech={speech} microphoneTest={microphoneTest} {...edit}/>,
     subtitles: <SubtitleSettings api={api} locales={speech.catalog?.locales ?? []} {...edit}/>,
     screenshots: <ScreenshotSettings {...edit}/>,
@@ -249,13 +246,14 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
       {gateway.connectors}
       <button type="button" onClick={()=>{select("Pi");setDestination({page:"providers",focus:"providers.gateway"});}}>{translate("プロバイダーを開く")}</button>
     </>,
-    runtime: <>
-      <fieldset className="details" disabled={!!busy}>
-        <legend>Pi {installed && version}</legend>
-        <small data-setting="agents.managedPi" tabIndex={-1}>{translate(managed ? "Dahlia 管理の Pi を使用" : "外部の Pi を使用")}</small>
-        <PiLaunchControls key={runtimeRevision} api={api} disabled={!!pending} changed={()=>{syncProvider(n=>n+1);refreshModels();}}/>
-      </fieldset>
+    runtime: <fieldset className="details" disabled={!!busy}>
+      <legend>Pi {installed && version}</legend>
+      <small data-setting="agents.managedPi" tabIndex={-1}>{translate(managed ? "Dahlia 管理の Pi を使用" : "外部の Pi を使用")}</small>
+      <PiLaunchControls key={runtimeRevision} api={api} disabled={!!pending} changed={()=>{syncProvider(n=>n+1);refreshModels();}}/>
+    </fieldset>,
+    chat: <>
       <ChatSettings {...edit} catalog={catalog} triage={{accounts,change:changeTriage,connecting}}/>
+      <ChatFileSettings api={api} disabled={!!busy}/>
     </>,
     generation: <SummarySettings {...edit} catalog={catalog}/>,
     vision: <VisionSettings {...edit} catalog={catalog}/>,
@@ -271,7 +269,6 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
     backup: <BackupSettings api={api} location={edit.settings.backupLocation} drive={drive} connecting={connecting}
       disabled={!!busy} select={backupLocation => update({backupLocation})} manage={()=>setDestination({page:"storage"})}/>,
     diagnostics: <DiagnosticSettings api={api}/>,
-    files: <ChatFileSettings api={api} disabled={!!busy}/>,
   } satisfies Record<Category, ReactNode>;
   if (guiding) {
     const step = setup.resume ?? "recording";

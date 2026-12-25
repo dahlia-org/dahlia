@@ -12,10 +12,10 @@ export function runtimeSettings(runtime:RuntimeSettings|undefined,approval:Appro
   const files = runtime?.fileAccess();
   const launch = runtime?.launch();
   return [
-    {id:"agents.workingDirectory",page:"files",applies:"now",value:files?.workingDirectory,
+    {id:"agents.workingDirectory",page:"chat",applies:"now",value:files?.workingDirectory,
       label:{ja:"作業フォルダを指定",en:"Chat working directory selected"},terms:"作業ディレクトリ working folder",
       reason:"Personal and meeting chats only. A selected folder does not grant access to an Agent or a worker."},
-    {id:"agents.fileAccess",page:"files",applies:"now",value:files?.additional,
+    {id:"agents.fileAccess",page:"chat",applies:"now",value:files?.additional,
       label:{ja:"ファイルへの追加の許可",en:"Additional file access permissions"},terms:"ファイルアクセス 許可数 folders directory locations",
       reason:"Count of additional locations, excluding the working folder. Inspect paths and permissions in the app."},
     {id:"agents.managedPi",page:"runtime",applies:"now",value:runtime?.managedPi,
@@ -33,7 +33,7 @@ export function runtimeSettings(runtime:RuntimeSettings|undefined,approval:Appro
     {id:"workspace.processingLocation",scope:"workspace",page:"recording",applies:"recording",value:"local",
       label:{ja:"録音と文字起こしの処理場所",en:"Recording and transcription processing location"},terms:"この Mac 端末内 ローカル Apple Speech",
       reason:"Recording and transcription run on this Mac. AI actions such as summaries may send content to a selected provider."},
-    {id:"agents.approvalMethod",page:"chat",applies:"now",value:approval,options:approvalModes,
+    {id:"agents.approvalMethod",page:"conversation",applies:"now",value:approval,options:approvalModes,
       label:{ja:"この会話の承認方法",en:"Current chat approval method"},terms:"常に確認 AI 審査 確認をスキップ full access ask review",
       reason:"Use the approval selector in this chat. Some actions always require confirmation."},
   ];

@@ -552,7 +552,7 @@ export async function exerciseChat(
   }
   await type(`${question}:enabled`,'作業フォルダの設定を開いて');
   await click('.composer button.primary:enabled','質問を送信');
-  const folder = await find('.settings-pages [data-category="files"]:not([hidden]) [data-setting="agents.workingDirectory"]');
+  const folder = await find('.settings-pages [data-category="chat"]:not([hidden]) [data-setting="agents.workingDirectory"]');
   await find('.chat-files .location-section button:enabled');
   await waitFor(()=>document.activeElement===folder);
   await click('.settings-dialog button','閉じる');

@@ -163,7 +163,7 @@ export function SettingsDialog({workspace, initial, pages, close, save, pending,
         <SettingsDetails active={active?.id} select={id=>{setQuery("");choose(id);}}/>
         {categories.map(({id}) => <section key={id} data-category={id} aria-label={settingPages[id][language()]} tabIndex={-1}
           ref={id === active?.id ? activePage : null} hidden={id !== active?.id}>
-          {(id === active?.id || !["recording","permissions","meetingLinks","subtitles","memory","search","storage","backup","diagnostics","files","plugins"].includes(id)) && pages[id]}
+          {(id === active?.id || !["recording","permissions","meetingLinks","subtitles","memory","search","storage","backup","diagnostics","chat","plugins"].includes(id)) && pages[id]}
         </section>)}
       </form>
     </div>}
