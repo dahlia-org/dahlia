@@ -35,7 +35,7 @@ export type AgentDestination = {page:"agent"; agent:string; thread?:string; focu
 export type SettingsDestination = {page:SettingsPage; focus?:string} | AgentDestination;
 export const gatewayDestination = {page:"connectors", focus:"connectors.services"} as const satisfies SettingsDestination;
 export type SettingValue = string | boolean | number;
-export type SettingTiming = "now" | "generation" | "agent" | "automation" | "intake" | "recording" | "chat";
+export type SettingTiming = "now" | "generation" | "agent" | "automation" | "intake" | "recording" | "chat" | "manual-now-automatic-next-recording";
 export type SettingsReview = {
   kind:"settings";
   reason?:string;

@@ -1,5 +1,6 @@
 import type { Database } from "bun:sqlite";
 import type { Crop } from "../contract/media";
+import { imageFormat, screenshotFormats } from "../contract/screenshot-format";
 import { searchTerms } from "../contract/search";
 import type { SearchIndex } from "./search-index";
 import { matchImage } from "./sidebar-search";
@@ -83,16 +84,20 @@ export class PublishedMedia {
       after = rows.at(-1);
       await Bun.sleep(0);
     }
-    return page.page().items.flatMap(shot => this.rows({...filter, shot, limit: 1, offset: 0}, false).map(publicImage));
+    return page.page().items.flatMap(shot => this.rows({...filter, shot, limit: 1, offset: 0}, false).map(row => this.publicImage(row)));
   }
 
   images(filter: ImageFilter) {
-    return this.rows(filter, !!filter.shot).map(publicImage);
+    return this.rows(filter, !!filter.shot).map(row => this.publicImage(row));
   }
-}
 
-function publicImage(row: ImageRow) {
-  return {id:row.id,screenshot_id:row.id,meeting_id:row.meeting,meeting_name:row.title,
+  private publicImage(row: ImageRow) {
+    const {header} = this.db.query<{header:Uint8Array},[string]>(`
+      SELECT substr(coalesce(e.jpeg,s.jpeg),1,12) header FROM screenshots s
+      LEFT JOIN shot_edits e ON e.shot=s.id WHERE s.id=?`).get(row.id)!;
+    return {id:row.id,screenshot_id:row.id,meeting_id:row.meeting,meeting_name:row.title,
       created:row.created,captured_at:new Date(row.created).toISOString(),elapsed_seconds:row.elapsed,caption:row.caption,
-      detected_text:row.recognized,crop_rect:row.crop ? JSON.parse(row.crop) as Crop : undefined,mime_type:"image/jpeg"};
+      detected_text:row.recognized,crop_rect:row.crop ? JSON.parse(row.crop) as Crop : undefined,
+      mime_type:screenshotFormats[imageFormat(header)].mime};
+  }
 }

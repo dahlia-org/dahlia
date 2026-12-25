@@ -5,12 +5,14 @@ import { exampleCanvas } from "../src/contract/canvas";
 import { canvasImages } from "../src/main/canvas-image";
 import { exportRequests } from "../src/main/export-requests";
 import { writeExport, type ExportFile } from "../src/platform/export";
-import { LibraryFixture } from "./fixtures/library";
+import { LibraryFixture, testImage } from "./fixtures/library";
 
-function exportsFor({store, id}: LibraryFixture, chooseDirectory: () => Promise<string[]>) {
+const jpeg = testImage("jpeg");
+
+function exportsFor({store, id}: LibraryFixture, chooseDirectory: () => Promise<string[]>, image = jpeg) {
   const revealed: string[] = [];
   const clipboard: (string | number[])[] = [];
-  const shot = store.addShot(id, Uint8Array.of(1), 1000);
+  const shot = store.addShot(id, image, 1000);
   const revision = store.documents.save({id, kind: "canvas", body: JSON.stringify(exampleCanvas), base: null}).current!;
   const api = exportRequests({
     store, chooseDirectory,
@@ -57,7 +59,7 @@ test("copy skips the directory picker and uses PNG for both image sources", asyn
   await api.copySummary({html: "<p>要約</p>", markdown: "要約"});
   await api.exportImage({id, shot, version:0, copy: true});
   await api.exportCanvas({id, revision, copy: true});
-  expect(clipboard).toEqual([expect.stringContaining("朝会"), "# 要約", "<p>要約</p>", "要約", [1, 2], [3]]);
+  expect(clipboard).toEqual([expect.stringContaining("朝会"), "# 要約", "<p>要約</p>", "要約", [...jpeg, 2], [3]]);
   expect(revealed).toEqual([]);
 });
 
@@ -72,9 +74,21 @@ test("only successfully saved files are revealed, and obsolete Canvas revisions 
   await expect(api.saveExport({id, format: "markdown"})).rejects.toThrow("同名");
   expect(revealed).toEqual([join(root, "Canvas-朝会.png"), join(root, `Dahlia-${shot}.jpg`), join(root, "朝会.md")]);
   expect([...readFileSync(revealed[0])]).toEqual([3]);
-  expect([...readFileSync(revealed[1])]).toEqual([1]);
+  expect([...readFileSync(revealed[1])]).toEqual([...jpeg]);
   expect(readFileSync(revealed[2], "utf8")).toContain("予算");
   expect(clipboard).toEqual([]);
+});
+
+test("a saved screenshot keeps the format of its stored bytes", async () => {
+  for (const [format, extension] of [["webp", "webp"], ["png", "png"]] as const) {
+    using fixture = new LibraryFixture();
+    const {id, root} = fixture;
+    const image = testImage(format, 7);
+    const {api, shot, revealed} = exportsFor(fixture, async () => [root], image);
+    expect(await api.exportImage({id, shot, version:0, copy: false})).toBeTrue();
+    expect(revealed).toEqual([join(root, `Dahlia-${shot}.${extension}`)]);
+    expect([...readFileSync(revealed[0]!)]).toEqual([...image]);
+  }
 });
 
 test("exports reject a crop change during folder selection or PNG conversion",async()=>{

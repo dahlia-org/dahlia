@@ -810,7 +810,7 @@ function seedCaptureAnalysis() {
   if (!${audio} || !summaryMeeting || settings.analyzeCaptures || settings.imageProvider!=='test' || settings.imageModel!=='test' ||
       !smokeProvider.connectionId || store.shots(summaryMeeting).length!==2) throw new Error('Missing synthetic capture fixture');
   const jpeg=store.imageBytes(summaryMeeting,store.shots(summaryMeeting)[0].id);
-  store.saveCapture(summaryMeeting,{jpeg,created:Date.now()},smokeProvider.connectionId);
+  store.saveCapture(summaryMeeting,{image:jpeg,created:Date.now()},smokeProvider.connectionId);
   smokeChanged({kind:'content',id:summaryMeeting});
 }
 store.edit = (edit, draft) => {

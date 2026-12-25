@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { dataFolder } from "../src/storage/directory";
@@ -10,6 +10,7 @@ import { listenLocal } from "../src/platform/local-socket";
 import { registration } from "../src/contract/mcp-registration";
 import { mcpSkillNames } from "../src/contract/mcp-skills";
 import { guideTool } from "../src/main/guide-tool";
+import { testImage } from "./fixtures/library";
 
 let home:string, root:string, store:Store;
 const meeting_id = crypto.randomUUID();
@@ -360,24 +361,138 @@ test("meeting and screenshot pages bind filters, exclude hidden content and retu
   expect(details[0].attendees).toEqual(contacts);
   expect(details[1]).not.toHaveProperty("attendees");
   expect((await read("get_meetings",{meeting_ids:[meeting_id],summary_format:"structured"})).meetings[0].attendees).toEqual(contacts);
-  const shot=store.addShot(meeting_id,Uint8Array.of(1),200);
-  store.editImage(meeting_id,shot,0,{left:0,top:0,right:.5,bottom:1},Uint8Array.of(3),"OCR".repeat(200));
-  const hidden=store.addShot(meeting_id,Uint8Array.of(2),201);
+  const shot=store.addShot(meeting_id,testImage("jpeg",1),200);
+  const cropped=testImage("webp",3);
+  store.editImage(meeting_id,shot,0,{left:0,top:0,right:.5,bottom:1},cropped,"OCR".repeat(200));
+  const hidden=store.addShot(meeting_id,testImage("jpeg",2),201);
   store.documents.annotate({id:meeting_id,shot:hidden,caption:"Secret OCR",hidden:true});
   const found=await read("query_screenshots",{query:"ocr"});
   expect(found).toMatchObject({search_scope:"device_retained_text",workspace:{id:store.workspace,name:"Personal"}});
   expect((await read("query_screenshots",{meeting_id})).search_scope).toBeUndefined();
   expect(found.screenshots).toHaveLength(1);
   expect(found.screenshots[0].detected_text).toHaveLength(320);
+  expect(found.screenshots[0].mime_type).toBe("image/webp");
   const args={screenshot_ids:[hidden,shot]};
   const {result}=await call("get_screenshots",args);
-  expect(result.content[1].data).toBe("Aw==");
+  expect(result.content[1]).toEqual({type:"image",mimeType:"image/webp",data:Buffer.from(cropped).toString("base64")});
   expect(result.content[0].text).not.toContain("Secret");
   expect(JSON.parse(result.content[0].text).screenshots[0].detected_text).toHaveLength(600);
   expect((await call("get_screenshots",{...args,include_images:false})).result.content).toHaveLength(1);
   expect((await call("get_screenshots",{screenshot_ids:[""]})).result.isError).toBeTrue();
   store.library.organize({id:meeting_id,trashed:true});
   expect((await read("get_screenshots",args)).screenshots).toHaveLength(0);
+});
+
+test("large screenshot reads return explicit JPEG previews without replacing stored PNG bytes",async()=>{
+  store.preferences.save({...store.preferences.read(),mcp:"read"});
+  const png=new Uint8Array(5_750_001);
+  png.set(testImage("png"));
+  const shot=store.addShot(meeting_id,png,200);
+  const preview=testImage("jpeg",1,2,3);
+  const inputs:Uint8Array[]=[];
+  const call=caller(localMCP(store,()=>{},undefined,async(image,signal)=>{
+    signal.throwIfAborted();
+    inputs.push(image);
+    return Buffer.from(preview).toString("base64");
+  }));
+  const args={screenshot_ids:[shot]};
+  expect((await call("get_screenshots",{...args,include_images:false})).result.content).toHaveLength(1);
+  expect(inputs).toHaveLength(0);
+  const {result}=await call("get_screenshots",args);
+  expect(JSON.parse(result.content[0].text).screenshots[0]).toMatchObject({screenshot_id:shot,mime_type:"image/jpeg",original_mime_type:"image/png",is_preview:true});
+  expect(result.content[1]).toEqual({type:"image",mimeType:"image/jpeg",data:Buffer.from(preview).toString("base64")});
+  expect((await call("get_screenshot",{meeting_id,screenshot_id:shot})).result.content[0]).toEqual(result.content[1]);
+  expect(store.imageBytes(meeting_id,shot)).toEqual(png);
+  store.materialize({id:"other",created:2,title:"Other",note:""});
+  expect((await call("get_screenshot",{meeting_id:"other",screenshot_id:shot})).result.isError).toBeTrue();
+  expect(inputs).toHaveLength(2);
+});
+
+test.each(["hidden","edited","disabled","cancelled"])("large screenshot preview rejects %s while encoding",async(change)=>{
+  store.preferences.save({...store.preferences.read(),mcp:"read"});
+  const png=new Uint8Array(5_750_001);
+  png.set(testImage("png"));
+  const shot=store.addShot(meeting_id,png,200);
+  const controller=new AbortController();
+  const respond=localMCP(store,()=>{},undefined,async()=>{
+    if (change==="hidden") store.documents.annotate({id:meeting_id,shot,caption:"",hidden:true});
+    if (change==="edited") store.editImage(meeting_id,shot,0,{left:0,top:0,right:.5,bottom:1},testImage("webp"),"");
+    if (change==="disabled") store.preferences.save({...store.preferences.read(),mcp:"off"});
+    if (change==="cancelled") controller.abort();
+    return Buffer.from(testImage("jpeg")).toString("base64");
+  });
+  const response=await respond(JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",
+    params:{name:"get_screenshots",arguments:{screenshot_ids:[shot]}}}),true,{signal:controller.signal,send(){}});
+  if (change==="cancelled") expect(response).toBeUndefined();
+  else {
+    expect(response).not.toContain('"type":"image"');
+    const parsed=JSON.parse(response!);
+    expect(parsed.error!==undefined || parsed.result?.isError===true).toBeTrue();
+  }
+});
+
+test("screenshot response budgets still bound batches and recheck earlier images after a preview",async()=>{
+  store.preferences.save({...store.preferences.read(),mcp:"read"});
+  const medium=new Uint8Array(3_000_000);
+  medium.set(testImage("png"));
+  const first=store.addShot(meeting_id,medium,200);
+  const second=store.addShot(meeting_id,medium,201);
+  const plain=caller(localMCP(store,()=>{}));
+  expect((await plain("get_screenshots",{screenshot_ids:[first,second]})).result.isError).toBeTrue();
+  const large=new Uint8Array(5_750_001);
+  large.set(testImage("png"));
+  const last=store.addShot(meeting_id,large,202);
+  const call=caller(localMCP(store,()=>{},undefined,async()=>{
+    store.documents.annotate({id:meeting_id,shot:first,caption:"",hidden:true});
+    return Buffer.from(testImage("jpeg")).toString("base64");
+  }));
+  const {result}=await call("get_screenshots",{screenshot_ids:[first,last]});
+  expect(result.isError).toBeTrue();
+  expect(result.content.every((item:{type:string})=>item.type!=="image")).toBeTrue();
+});
+
+test.each(["success","failure","cancelled"])("screenshot image reads are single-flight across connections and release after %s",async(outcome)=>{
+  store.preferences.save({...store.preferences.read(),mcp:"read"});
+  const png=new Uint8Array(5_750_001);
+  png.set(testImage("png"));
+  const shot=store.addShot(meeting_id,png,200);
+  const encoded=Buffer.from(testImage("jpeg")).toString("base64");
+  const pending=Promise.withResolvers<string>(), started=Promise.withResolvers<void>();
+  let encodes=0;
+  using reads=spyOn(store,"imageBytes");
+  const respond=localMCP(store,()=>{},undefined,async()=>{
+    if (++encodes===1) { started.resolve(); return pending.promise; }
+    return encoded;
+  });
+  const controller=new AbortController();
+  const firstConnection={signal:controller.signal,send(){}};
+  const otherConnection={signal:new AbortController().signal,send(){}};
+  const invoke=async(id:number,name:string,args:object,connection=otherConnection)=>{
+    const response=await respond(JSON.stringify({jsonrpc:"2.0",id,method:"tools/call",params:{name,arguments:args}}),true,connection);
+    return response ? JSON.parse(response) : undefined;
+  };
+  const first=invoke(1,"get_screenshots",{screenshot_ids:[shot]},firstConnection);
+  try {
+    await started.promise;
+    expect((await invoke(1,"get_screenshots",{screenshot_ids:[shot]},firstConnection)).error.code).toBe(-32602);
+    expect((await invoke(2,"get_screenshot",{meeting_id,screenshot_id:shot})).result).toMatchObject({isError:true});
+    expect(reads).toHaveBeenCalledTimes(1);
+    expect(encodes).toBe(1);
+    expect((await invoke(3,"get_screenshots",{screenshot_ids:[shot],include_images:false})).result.content).toHaveLength(1);
+    if (outcome==="cancelled") {
+      controller.abort();
+      expect((await invoke(5,"get_screenshot",{meeting_id,screenshot_id:shot})).result.isError).toBeTrue();
+      expect(reads).toHaveBeenCalledTimes(1);
+    }
+    if (outcome==="failure") pending.reject(new Error("Encoder failed"));
+    else pending.resolve(encoded);
+    const completed=await first;
+    if (outcome==="cancelled") expect(completed).toBeUndefined();
+    else if (outcome==="failure") expect(completed.result.isError).toBeTrue();
+    else expect(completed.result.content[1].type).toBe("image");
+    expect((await invoke(4,"get_screenshot",{meeting_id,screenshot_id:shot})).result.content[0].type).toBe("image");
+    expect(encodes).toBe(2);
+  } finally { pending.resolve(encoded); await first; }
 });
 
 test("registration retains spaces and quotes in app paths, and only adds write on request",()=>{

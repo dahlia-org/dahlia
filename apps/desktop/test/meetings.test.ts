@@ -79,7 +79,7 @@ test("a pending capture cannot replace edits or the next draft", async () => {
   const store = new Store(temporaryDirectory());
   const media = new Media("unused");
   const pending = Promise.withResolvers<Uint8Array<ArrayBuffer>>();
-  media.screenshot = async () => ({jpeg:await pending.promise, created:Date.now()});
+  media.screenshot = async () => ({image:await pending.promise, created:Date.now()});
   const app = new Meetings(store, media, () => {});
   const page = app.newDraft().meeting!;
   const capture = app.capture(page.id);
@@ -189,7 +189,7 @@ test.each([false,true])("reopening an occurrence during a capture preserves its 
   try {
     const media=new Media("unused");
     const pending=Promise.withResolvers<Uint8Array<ArrayBuffer>>();
-    media.screenshot=async()=>({jpeg:await pending.promise,created:Date.now()});
+    media.screenshot=async()=>({image:await pending.promise,created:Date.now()});
     const app=new Meetings(store,media,()=>{});
     const item={event:"weekly",start:1000,end:2000,title:"定例",series:"",participants:"",url:""};
     const page=app.newDraft(undefined,item).meeting!;
