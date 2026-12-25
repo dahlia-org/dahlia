@@ -14,6 +14,7 @@ import { copySummary } from "../platform/export";
 import { openInObsidian } from "../platform/summary-file";
 import { withDataDirectory } from "../storage/directory";
 import { storageBytes } from "../platform/storage-usage";
+import { storageUsage } from "./storage-usage";
 import { databaseName, Store } from "../storage/store";
 import { ProviderConnection } from "../storage/provider-connection";
 import { Meetings } from "./meetings";
@@ -362,7 +363,6 @@ const preferences = preferenceRequests({
       changed({kind:"ranking"});
     }
     await (mcpReady = mcpReady.then(syncMCP));
-    if (mcpError) throw new Error(mcpError);
   },
 });
 
@@ -400,6 +400,7 @@ const updates: ReturnType<typeof appUpdates> = appUpdates({
 const recordingSetupControls = recordingSetupRequests(meetings,store.preferences,microphoneControls,()=>{
   changed({kind:"preferences"});
 },speech);
+const measureStorage = storageUsage(()=>storageBytes(root,databaseName));
 const rpc = BrowserView.defineRPC<API>({
   maxRequestTime:20_000,
   handlers: {
@@ -412,7 +413,7 @@ const rpc = BrowserView.defineRPC<API>({
         return appearance();
       },
       ...updates.requests,
-      storageBytes: () => storageBytes(root,databaseName).catch(()=>null),
+      storageBytes: () => measureStorage().catch(()=>null),
       ...libraryRequests(store,meetings,changed,drawingCanvas),
       ...rankingRequests(store.searchBenchmark),
       ...dictionaries.handlers,

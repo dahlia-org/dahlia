@@ -6,7 +6,7 @@ export async function exerciseCalendar(
   const settings = await find('button[aria-label="設定"]');
   const category = '.settings-pages [data-category="calendar"]:not([hidden])';
   const links = '.settings-pages [data-category="meetingLinks"]:not([hidden])';
-  const save = '.settings-actions button:enabled';
+  const close = '.settings-dialog .session button:enabled';
   async function linkSettings() {
     (await find('.settings-pages nav button', '会議リンク')).click();
     await find(`${links} .link-actions button:enabled`, 'アプリを再確認');
@@ -44,11 +44,11 @@ export async function exerciseCalendar(
       await waitFor(()=>apps.meet.value==='inherit' && apps.common.value==='system');
     }
     (await find('.settings-pages nav button','録音と文字起こし')).click();
-    (await find('.settings-details button[data-page=screenshots]')).click();
+    (await find('.processing-grid button[data-page=screenshots]')).click();
     const follow=await find('[data-category=screenshots]:not([hidden]) input[name=screenshotWindow]:enabled') as HTMLInputElement;
     if (follow.checked===enable) throw new Error('Unexpected meeting capture setting');
     follow.click();
-    (await find(save)).click();
+    (await find(close)).click();
     await waitFor(()=>!document.querySelector('.settings-dialog[open]'));
   }
   if (record) {
@@ -116,7 +116,7 @@ export async function exerciseCalendar(
   await waitFor(() => initial.zoom.selectedOptions[0]?.text.includes('Fixture Browser'));
   choose(initial.meet,'test.meet');
   await waitFor(() => initial.meet.value === 'application:test.meet');
-  (await find(save)).click();
+  (await find(close)).click();
   await find('.home .agenda-list .calendar-incomplete','空き時間は確定できません');
   await find('.home .agenda-warning button','カレンダー設定を開く');
   await find('.home .agenda-item','製品定例');
@@ -127,7 +127,7 @@ export async function exerciseCalendar(
   await find(`${picker} .calendar-unavailable`,'1 件が見つかりません');
   (await find(`${picker} button`,'見つからない予定表を外す')).click();
   await find(`${picker} button`,'1 件を選択中');
-  (await find(save)).click();
+  (await find(close)).click();
   await waitFor(()=>!document.querySelector('.settings-dialog[open], .home .calendar-incomplete'));
   await find('.home .agenda-item', '製品定例');
   (await find('.home .agenda-more button','スケジュールを表示')).click();
@@ -140,6 +140,7 @@ export async function exerciseCalendar(
   await waitFor(()=>application.matches(':enabled'));
   await find('.home .agenda-heading span','2');
   if (document.querySelectorAll('.home .agenda-item').length !== 2) throw new Error('Unexpected calendar filter');
+  if (document.querySelector('.home .agenda-list')?.textContent?.includes('翌日の予定')) throw new Error('Tomorrow leaked into today');
   async function info(title:string) {
     await waitFor(()=>document.querySelector<HTMLInputElement>('input.meeting-title')?.value===title);
     await find('.tabs [role=tab][aria-selected=true]','メモ');
@@ -221,6 +222,7 @@ export async function exerciseCalendar(
   await backHome();
   (await find('#sidebar-meetings')).click();
   await find('aside .sidebar-schedule .agenda-item','製品定例');
+  await find('aside .sidebar-schedule .agenda-item','翌日の予定');
   if (document.querySelector('aside .agent-sidebar')) throw new Error('Agent list leaked into meetings');
   const disable = await open();
   (await find(`${picker} button`,'1 件を選択中')).click();
@@ -233,6 +235,6 @@ export async function exerciseCalendar(
       reopened.zoom.value !== 'inherit') throw new Error('Lost meeting link preferences');
   (await find(`${links} button`, '標準の値に戻す')).click();
   await waitFor(() => reopened.common.value === 'system' && reopened.meet.value === 'inherit');
-  (await find(save)).click();
+  (await find(close)).click();
   await waitFor(() => !document.querySelector('dialog[open], .home .agenda, aside .agenda-item'));
 }

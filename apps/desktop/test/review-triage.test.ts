@@ -13,6 +13,7 @@ test("each review reads the verified workspace, but a block disables triage for 
   using fixture=new LibraryFixture();
   const {store,id}=fixture;
   const approvals=new ChatApprovals();
+  store.preferences.save({...store.preferences.read(),reviewProvider:"test",reviewModel:"special"});
   const {setReviewTriage}=reviewTriageRequests(store.preferences,{supportsTriage:async()=>true,gatewayLogout:async()=>{}},()=>{});
   const hosts:(string|undefined)[]=[];
   function run() {

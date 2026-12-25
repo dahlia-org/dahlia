@@ -1,6 +1,6 @@
 import { gatewayHost, serviceName, type ServiceSelection } from "../contract/gateway";
 import type { ReviewFallback, ToolProposal, ToolReview } from "../contract/tool-review";
-import type { ActionReviewer, ExternalAccess, RegisterReviewer, ReviewAction, ReviewVerdict } from "../contract/provider";
+import type { ActionReviewer, ExternalAccess, RegisterReviewer, ReviewVerdict } from "../contract/provider";
 import { reviewAction, type ApprovalPolicy } from "./chat-approval";
 
 const maxReviewBytes=4*1024*1024;
@@ -81,7 +81,12 @@ export class ToolReviews {
     }};
   }
 
-  private async evaluate(action:ReviewAction,policy:ApprovalPolicy):Promise<ReviewVerdict> {
+  private async evaluate(action:NonNullable<ReturnType<typeof reviewAction>>,policy:ApprovalPolicy):Promise<ReviewVerdict> {
+    let settings;
+    try { settings=policy.settings(); }
+    catch { return {decision:"ask",cause:"unavailable"}; }
+    if (!settings) return {decision:"ask",cause:"unconfigured"};
+    const {model,triageHost}=settings;
     const interrupted=Promise.withResolvers<ReviewVerdict>();
     const abort=()=>interrupted.resolve({decision:"ask",cause:"unavailable"});
     this.signal.addEventListener("abort",abort,{once:true});
@@ -89,7 +94,6 @@ export class ToolReviews {
     this.changed();
     try {
       this.signal.throwIfAborted();
-      const {model,triageHost}=policy.settings();
       const request={...action,model,...(!this.blocked && triageHost ? {triageHost} : {})};
       return await Promise.race([this.reviewer!(request),interrupted.promise]);
     } catch { return {decision:"ask",cause:"unavailable"}; }

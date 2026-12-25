@@ -8,7 +8,7 @@ import type { ThreadJob } from "../../storage/thread-run-queries";
 import type { ThreadAssignment } from "../../storage/thread-runs";
 import type { AssistantRuns } from "../assistant-runs";
 import { restartInstruction } from "../chat-recovery";
-import { trackChatTools } from "../chat-operations";
+import { chatDelta, trackChatTools } from "../chat-operations";
 import type { DelegationAvailability } from "../delegations";
 import { generationLimit } from "../generation-slots";
 import { ToolReviews } from "../tool-reviews";
@@ -247,7 +247,7 @@ export class ThreadDispatch {
           if (question) queue.confirmedContext(job);
         },
         onWaiting:this.runs.waitingStatus(run,notify)},signal,
-        partial ? text=>{ if (!signal.aborted) partial.text+=text; } : undefined,
+        partial ? chatDelta(this.store.assistant.work,destination,partial,signal) : undefined,
         question ? send=>{ if (!signal.aborted) execution.send=send; } : undefined);
       signal.throwIfAborted();
       if (!body.trim()) throw new Error("Empty response");

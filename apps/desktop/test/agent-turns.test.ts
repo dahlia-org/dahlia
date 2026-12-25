@@ -10,7 +10,7 @@ import { LibraryFixture } from "./fixtures/library";
 import { choice, pendingTurn } from "./fixtures/agent-turns";
 import { microphoneAudio } from "./fixtures/meetings";
 
-const active={...initial,paused:false};
+const active={...initial,paused:false,unattended:{expected:null,choice}};
 
 function answer(store:Store,agent:string,now=Date.now()) {
   const question={kind:"question",title:"Private question",body:"Details",options:[],recommended:null} as const;
@@ -80,6 +80,26 @@ test("a notification sends only the due count and requires manual review even in
   expect(reopened.assistant.memoryReview(Date.now()+1000)?.dialogue.map(entry=>entry.text)).toEqual(["Private dialogue","Private response"]);
   expect(reopened.tasks.signals.due(now)).toBeEmpty();
   expect(reopened.tasks.signals.due(now+5_000)).toMatchObject([{agent:id,count:1}]);
+});
+
+test("without an automatic-run model, notices wait instead of using the chat default or the conversation's model",async()=>{
+  using fixture=new LibraryFixture();
+  const {store}=fixture;
+  const id=store.assistant.saveAgent({...initial,paused:false});
+  const target={id,scope:"agent"} as const;
+  const question=store.assistant.acceptQuestion({...target,prompt:"Hello"},{revision:1,choice,manual:true});
+  store.assistant.finishQuestion(target,question,"Hi",1);
+  answer(store,id);
+  const {service,requests,reply}=pendingTurn(store);
+  await service.agentTurns.tick();
+  expect(requests).toBeEmpty();
+  expect(store.tasks.signals.due(Date.now())).toMatchObject([{agent:id,count:1}]);
+  const automatic={...choice,thinking:"low"} as const;
+  store.assistant.saveModels(id,{unattended:{expected:null,choice:automatic}});
+  const running=service.agentTurns.tick();
+  expect(requests).toMatchObject([automatic]);
+  reply.resolve("Handled");
+  await running;
 });
 
 for (const outcome of ["failed","cancelled","empty"] as const) test(`notice actions survive a ${outcome} reply without adding messages`,async()=>{
@@ -174,6 +194,7 @@ test("repeated notices preserve dialogue for sending, learning and compaction wi
   const target={id,scope:"agent"} as const;
   const start=assistant.turns.open(id);
   const {thread}=start;
+  assistant.turns.beginWork(start,"intro",Date.now());
   assistant.turns.finish(start,"greeting","intro","Welcome");
   const now=Date.now();
   answer(store,id,now);
@@ -241,7 +262,7 @@ test("paused personal and other agent outboxes do not block a free agent's notic
 test("a pending user retry, recording, paused agent or queued input blocks dispatch; interruption closes the review only",async()=>{
   using fixture=new LibraryFixture();
   const {store}=fixture;
-  const id=store.assistant.saveAgent(initial);
+  const id=store.assistant.saveAgent({...initial,unattended:{expected:null,choice}});
   const target={id,scope:"agent"} as const;
   answer(store,id);
   const {service,api,requests,available,queue}=pendingTurn(store);
@@ -296,7 +317,7 @@ test.each(["pause","model","account","stop"])("%s before approval prevents dispa
   const proposal=await api.conversations(address);
   expect(proposal.review).toMatchObject({kind:"workers",action:"launch"});
   if (reason==="pause") await api.saveAgent({...store.assistant.agent(id),paused:true});
-  if (reason==="model") store.assistant.saveModels(id,{unattended:{expected:null,choice}});
+  if (reason==="model") store.assistant.saveModels(id,{unattended:{expected:choice,choice:{...choice,thinking:"low"}}});
   if (reason==="account") provider.accountRevision++;
   if (reason==="stop") await api.interrupt({...address,runId:proposal.runId!});
   service.agentTurns.recheck();

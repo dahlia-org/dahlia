@@ -1,5 +1,5 @@
 import { RotateCcw } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { RequestClient } from "../../contract/request";
 import type { RankingRequests } from "../../contract/search-benchmark";
 import type { DictionaryRequests } from "../../contract/search-dictionary";
@@ -12,6 +12,7 @@ import { RankingBenchmark } from "./RankingBenchmark";
 type Props = {
   api: RequestClient<RankingRequests & DictionaryRequests>;
   settings: SearchPreferences;
+  saved: SearchPreferences;
   update: (patch: Partial<SearchPreferences>) => void;
   disabled: boolean;
 };
@@ -23,8 +24,11 @@ export function SearchSettings(props: Props) {
   </>;
 }
 
-function RankingSettings({api, settings, update, disabled}: Props) {
-  const [undo, setUndo] = useState<SearchPreferences>();
+function RankingSettings({api, saved, settings, update, disabled}: Props) {
+  const [undo, setUndo] = useState<{previous:SearchPreferences; recommended:SearchPreferences["searchWeights"]}>();
+  const matches = (value:SearchPreferences)=>value.customRanking && searchFields.every(field=>value.searchWeights[field]===undo?.recommended[field]);
+  const selected = !!undo && matches(settings);
+  useEffect(()=>{ if (!selected) setUndo(undefined); },[selected]);
   const {customRanking, searchWeights} = settings;
   const weights = customRanking ? searchWeights : defaultWeights;
   function edit(patch: Partial<SearchPreferences>) {
@@ -52,12 +56,12 @@ function RankingSettings({api, settings, update, disabled}: Props) {
       </label>)}
     </div>
     {!Object.values(weights).some(Boolean) && <small role="status">{translate("すべて 0 の場合は標準の値で保存します。")}</small>}
-    {undo && <div className="ranking-undo" aria-live="polite">
-      <span>{translate("推奨値を選択しました。保存すると検索に反映されます。")}</span>
-      <button type="button" onClick={() => edit(undo)}>{translate("元に戻す")}</button>
+    {undo && selected && <div className="ranking-undo" aria-live="polite">
+      <span>{translate(matches(saved) ? "推奨値を適用しました。" : "未保存の変更")}</span>
+      <button type="button" onClick={() => edit(undo.previous)}>{translate("元に戻す")}</button>
     </div>}
     <RankingBenchmark api={api} weights={weights} apply={recommended => {
-      setUndo({customRanking, searchWeights});
+      setUndo({previous:{customRanking, searchWeights},recommended});
       update({customRanking: true, searchWeights: recommended});
     }}/>
     <small>{translate("この設定はアプリ内の検索にのみ適用されます。Local MCP の検索は標準のままです。")}</small>

@@ -15,7 +15,10 @@ export async function exerciseSettings(
 ) {
   const search = '.settings-dialog > .session input[type="search"]';
   const page = '.settings-pages section:not([hidden])';
-  const save = '.settings-actions button:enabled';
+  const close = async () => {
+    (await find('.settings-dialog .session button:enabled')).click();
+    await waitFor(() => !document.querySelector('.settings-dialog[open]'));
+  };
   function visibleCategory() {
     const navigation = document.querySelector('.settings-pages nav')!;
     const viewport = navigation.getBoundingClientRect();
@@ -24,11 +27,16 @@ export async function exerciseSettings(
       selected.left < viewport.left - 1 || selected.right > viewport.right + 1) throw new Error("Active settings category is outside the navigation");
   }
   async function category(title: string) {
-    const parent = new Map([["要約","録音と文字起こし"],["Screenshots","Recording & transcription"],
-      ["Live captions & translation","Recording & transcription"],["Chat files","Runtime Environment"]]).get(title);
-    (await find(".settings-pages nav button", parent ?? title)).click();
-    if (parent) (await find(".settings-details button",title)).click();
+    const node = new Map([["要約","generation"],["Screenshots","screenshots"],
+      ["Live captions & translation","subtitles"],["ワークスペース","workspace"]]).get(title);
+    (await find(node ? ".settings-pages nav button[data-page=recording]" : ".settings-pages nav button", node ? undefined : title)).click();
+    if (node) (await find(`${page} .processing-grid button[data-page=${node}]`)).click();
     const section = await find(`${page}[aria-label="${title}"]`);
+    if (node) {
+      const flow = section.querySelector(".processing-flow")!.getBoundingClientRect();
+      const selected = section.querySelector('.processing-grid [aria-pressed="true"]')!.getBoundingClientRect();
+      if (selected.left < flow.left-1 || selected.right > flow.right+1) throw new Error("Selected processing step is clipped");
+    }
     if (!section.clientHeight || section.scrollWidth > section.clientWidth || document.querySelectorAll(page).length !== 1) {
       throw new Error(`Invalid settings page: ${title}`);
     }
@@ -128,7 +136,7 @@ export async function exerciseSettings(
     control.dispatchEvent(new Event('change',{bubbles:true}));
     await waitFor(()=>control.value===value);
   }
-  async function changeCaptions(cancel:boolean) {
+  async function changeCaptions() {
     const display = await find(`${subtitle("liveSubtitles")} input`) as HTMLInputElement;
     const translate = await find(`${subtitle("subtitleTranslation")} input`) as HTMLInputElement;
     const count = (value:number) => find(`${subtitle("subtitleSegments")} button`,String(value));
@@ -140,14 +148,13 @@ export async function exerciseSettings(
     const destinations=await find(`${subtitle("subtitleTranslationLanguage")} select`) as HTMLSelectElement;
     const sources=await find(`${subtitle("liveSubtitleLanguage")} select`) as HTMLSelectElement;
     if (!destinations.querySelector('[value="it-IT"]') || destinations.querySelector('[value="en-GB"]') ||
-        (!cancel && sources.querySelector('[value="it-IT"]'))) throw new Error("Caption recognition and translation lists diverged");
+        sources.querySelector('[value="it-IT"]')) throw new Error("Caption recognition and translation lists diverged");
     await chooseCaption("subtitleTranslationLanguage","it-IT");
     await chooseCaption("subtitleTranslationLanguage","ja-JP");
     (await count(4)).click();
     translate.click();
     const ready = `${page} .caption-readiness[aria-busy=false]`;
-    await find(`${ready} strong`,cancel ? "English → Japanese" : "英語 → 日本語");
-    if (cancel) return;
+    await find(`${ready} strong`,"英語 → 日本語");
     await chooseCaption("liveSubtitleLanguage","");
     await find(`${ready} small`,"原文だけ");
     (await find(`${ready} button`,"再確認")).click();
@@ -161,24 +168,32 @@ export async function exerciseSettings(
     (await count(2)).click();
     await waitFor(()=>display.checked && translate.checked===translation);
   }
-  async function previewEnglish() {
+  async function chooseLanguage(from:string, to:string) {
     const control = await find(`${page} select[name=appLanguage]`) as HTMLSelectElement;
-    if (control.value !== 'ja') throw new Error('Expected a Japanese interface');
-    control.value = 'en';
+    if (control.value !== from) throw new Error(`Expected the ${from} interface`);
+    control.value = to;
     control.dispatchEvent(new Event('change',{bubbles:true}));
-    await find(`${page} legend`, 'General');
-    await find('.settings-actions button', 'Save settings');
-    if (document.documentElement.lang !== 'en') throw new Error('English preview did not set the document language');
+    await find(`${page} legend`, to === 'en' ? 'General' : '一般');
+    await find('.settings-pages nav button', to === 'en' ? 'Appearance' : '外観');
+    if (document.documentElement.lang !== to) throw new Error('Language preview did not set the document language');
+  }
+  const previewEnglish = () => chooseLanguage('ja','en');
+  async function chooseAudio(value:string) {
+    const audio = (await find(`${page} label`, 'Record from')).querySelector('select')!;
+    const previous = audio.value;
+    audio.value = value;
+    audio.dispatchEvent(new Event('change', {bubbles:true}));
+    return previous;
   }
   open.click();
-  await find(save);
+  await find(page);
   clickOutside();
   await waitFor(()=>!document.querySelector('.settings-dialog[open]'));
   open.click();
   await category("プロバイダー");
   const piSwitch=`${page} [role=switch][aria-label="Pi を使用"]:enabled`;
   const toggle=await find(piSwitch) as HTMLInputElement;
-  if (document.querySelector('.settings-pages nav [data-page=models],.settings-actions button[type=submit]')) throw new Error("Providers requires manual save");
+  if (document.querySelector('.settings-pages nav [data-page=models],.settings-actions button')) throw new Error("Settings still offer a manual save");
   const enabled=toggle.checked;
   toggle.click();
   await waitFor(()=>!toggle.disabled && toggle.checked!==enabled);
@@ -291,21 +306,19 @@ export async function exerciseSettings(
   await category("外観");
   (await find(`${page} button`, "ライト")).click();
   await waitFor(() => document.documentElement.dataset.theme === "light");
-  clickOutside();
-  (await find('.settings-actions button','編集を続ける')).click();
   await category("一般");
   await previewEnglish();
   await category("Runtime Environment");
   await piLaunch(find, type, waitFor);
   await category("Memory");
   await find(`${page} small`, "MEMORY.md");
-  await find(`${page} .memory-switch label`, "Organize memory automatically");
+  await find(`${page} [data-setting="agents.memoryReview"]`, "Organize memory automatically");
   const memory=`${page} [data-setting="agents.memoryReview"] input`;
   (await find(`${memory}:checked`)).click();
   await find(`${page} .memory-model select:disabled`);
   (await find(`${memory}:not(:checked)`)).click();
   await find(`${page} .memory-model select:enabled`);
-  await category("Chat files");
+  await category("Chat");
   await find(`${page} .location-help`, "File access is off");
   (await find(`${page} button:enabled`, "Add a file or folder")).click();
   const granted = await find(`${page} .chat-location`, "readonly.md");
@@ -408,20 +421,23 @@ export async function exerciseSettings(
   await find(`${page} .microphone-volume:popover-open p`, 'all apps on this Mac');
   (await find(`${page} .volume-title button`)).click();
   await waitFor(()=>!document.querySelector('.microphone-volume:popover-open'));
-  const audio = (await find(`${page} label`, 'Record from')).querySelector('select')!;
-  audio.value = 'system';
-  audio.dispatchEvent(new Event('change', {bubbles:true}));
+  const source = await chooseAudio('system');
   await category('Live captions & translation');
-  await changeCaptions(true);
+  await find(`${page} .processing-grid button[data-page=subtitles][aria-pressed=true]`, 'Live captions');
   await category('Permissions');
   await find(`${page} .permission-group[data-required] [data-permission="systemAudio"]`, 'Mac audio');
   if (document.querySelector(`${page} [data-required] [data-permission="microphone"]`)) throw new Error('Unselected source required');
   await find(`${page} [data-permission="microphone"]`);
-  (await find('.settings-dialog button', 'Close')).click();
-  await waitFor(() => document.documentElement.dataset.theme === "system" && document.documentElement.lang === 'ja');
+  await category('Recording & transcription');
+  await chooseAudio(source);
+  await close();
+  if (document.documentElement.dataset.theme !== "light" || document.documentElement.lang !== 'en') throw new Error('Closing settings lost saved changes');
   open.click();
+  await category("General");
+  await chooseLanguage('en','ja');
   await category("カレンダー");
-  await find(selectedNotice,"macOS の通知");
+  await find(selectedNotice,"操作できるポップアップ");
+  (await find(`${callAlert}:enabled:checked`)).click();
   await find(`${callAlert}:enabled:not(:checked)`);
   (await find(`${alertSwitch}:checked`)).click();
   await find(`${page} .notice-sources [role=status]`,"録音の予約");
@@ -465,6 +481,7 @@ export async function exerciseSettings(
     throw new Error("Expected selected, standard and suggested ranking scores to fit");
   }
   apply.click();
+  await find(`${page} .ranking-undo span`, "推奨値を適用しました。");
   (await find(`${page} .ranking-undo button`, "元に戻す")).click();
   await waitFor(() => document.querySelector<HTMLInputElement>(weight)?.value === "0");
   (await find(`${benchmark} button:enabled`, "検索例を消去")).click();
@@ -477,23 +494,26 @@ export async function exerciseSettings(
   (await find(`${page} button`, "標準の値に戻す")).click();
   await waitFor(() => document.querySelector<HTMLInputElement>(weight)?.value === "2");
   await type(weight, "5");
-  await category("実行環境");
+  await category("チャット");
   const recovery=await find(`${page} [data-setting="agents.continueAfterRestart"] input:enabled`) as HTMLInputElement;
   if (!recovery.checked) throw new Error("Chat recovery should be on by default");
   recovery.click();
   await waitFor(()=>!recovery.checked);
   if (withModels) {
     const primary = `${page} [data-setting="summary.model"] .model-field > button:enabled`;
-    const fallback = `${page} [data-setting="summary.fallbackModel"] .model-field > button:enabled`;
+    const fallback = `${page} [data-setting="summary.fallbackModel"] .model-field > button`;
     const picker = '.model-search[open]';
     const searchModel = `${picker} input`;
     const effort = `${page} [data-setting="summary.reasoningEffort"] select`;
     const reviewer = `${page} [data-setting="agents.autoReviewModel"] .model-field > button:enabled`;
-    (await find(reviewer,"チャットと同じ")).click();
+    (await find(reviewer)).click();
     (await find(`${picker} .model-results button`,"reasoning")).click();
     (await find(reviewer,"Claude Opus 5.5")).click();
-    (await find(`${picker} .model-results button`,"チャットと同じ")).click();
-    await find(reviewer,"チャットと同じ");
+    (await find(`${picker} .model-results button`,"使わない（毎回手動で確認）")).click();
+    await find(`${page} [data-setting="agents.autoReviewModel"] small`,"毎回手動で確認");
+    (await find(reviewer,"使わない（毎回手動で確認）")).click();
+    (await find(`${picker} .model-results button`,"reasoning")).click();
+    await find(reviewer,"Claude Opus 5.5");
     const triage = `${page} [data-setting="agents.autoReviewTriage"]`;
     const host = "fixture.cloud.databricks.com";
     const select = await find(`${triage} select:enabled`) as HTMLSelectElement;
@@ -522,29 +542,30 @@ export async function exerciseSettings(
       if (Array.from(level.options).map(item=>item.value).join()!==",low,high") throw new Error("Unexpected supported levels");
       level.value="high";
       level.dispatchEvent(new Event("change",{bubbles:true}));
-      (await find(fallback)).click();
+      (await find(`${fallback}:enabled`)).click();
       const alternative = await find(`${picker} .model-results button`,"test");
       if (document.querySelector(`${picker} .model-results`)?.textContent?.includes("reasoning")) throw new Error("Duplicate fallback");
       alternative.click();
       await find(`${page} small`,"同じ会議内容");
     }
     await chooseModels();
-    (await find(fallback)).click();
+    (await find(`${fallback}:enabled`)).click();
     await type(searchModel,"no match");
     const filter = await find(searchModel) as HTMLInputElement;
     filter.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true}));
     await waitFor(()=>!filter.value && document.activeElement===filter);
     (await find(`${picker} button`,"使わない")).click();
     await find(fallback,"使わない");
-    (await find(fallback)).click();
+    (await find(`${fallback}:enabled`)).click();
     (await find(`${picker} .model-results button`,"test")).click();
     (await find(primary)).click();
-    (await find(`${picker} button`,"チャットと同じ")).click();
-    await find(fallback,"使わない");
+    (await find(`${picker} button`,"未選択")).click();
+    await find(`${page} [data-setting="summary.afterTranscription"] input:disabled`);
+    await find(`${fallback}:disabled`,"使わない");
     if (document.querySelector(effort)) throw new Error("Stale reasoning effort");
     await chooseModels();
     await hideReasoning(false);
-    await category("実行環境");
+    await category("チャット");
   }
   const delivery=(await find(`${page} label`,"実行中の追加送信")).querySelector("select")!;
   if (delivery.value!=="queue") throw new Error("Unexpected send mode");
@@ -566,7 +587,6 @@ export async function exerciseSettings(
   await waitFor(()=>config().startsWith("codex mcp add") && config().includes("--workspace-id") && !config().includes("--write"));
   access.value="read";
   access.dispatchEvent(new Event("change",{bubbles:true}));
-  await find(`${page} .mcp-access-note`,"現在は「オフ」");
   (await find(`${page} .mcp-scope summary`,"5 件")).click();
   const published=()=>Array.from(document.querySelectorAll(`${page} .mcp-scope details[open] dt`),row=>row.textContent);
   await waitFor(()=>published().length===5 && !!config());
@@ -630,7 +650,7 @@ export async function exerciseSettings(
   move("ArrowDown");
   if (document.activeElement !== current) throw new Error("Settings search did not focus the current category");
   move("End");
-  if (document.activeElement?.textContent?.trim() !== "診断" || current.getAttribute("aria-current") !== "page") throw new Error("Browsing categories changed the active page");
+  if (!document.activeElement?.matches(".guide-link") || current.getAttribute("aria-current") !== "page") throw new Error("Browsing categories changed the active page");
   move("Home");
   move("ArrowUp");
   if (document.activeElement !== input) throw new Error("Cannot return to settings search");
@@ -657,12 +677,15 @@ export async function exerciseSettings(
   input.focus();
   await type(search, "字幕 翻訳");
   await find(`${page} legend`, "翻訳");
-  await changeCaptions(false);
-  (await find(save)).click();
+  await changeCaptions();
+  await find('.settings-actions [role=alert]', field.validationMessage);
+  clickOutside();
+  (await find('.settings-actions button', '編集を続ける')).click();
   await waitFor(() => !!document.querySelector(language));
-  if (input.value) throw new Error("Search not cleared for invalid settings");
+  if (input.value || !document.querySelector('.settings-dialog[open]')) throw new Error("Invalid settings closed the dialog or kept the search");
   await waitFor(() => document.activeElement === field);
   await type(language, original);
+  await waitFor(() => !document.querySelector('.settings-actions [role=alert]'));
   await category("スキル");
   (await find(`${page} button`, "スキルを作成")).click();
   const name = `${page} input[placeholder="meeting-prep"]`;
@@ -713,6 +736,5 @@ export async function exerciseSettings(
   await category("一般");
   await previewEnglish();
   await category('Screenshots');
-  (await find(save)).click();
-  await waitFor(() => !document.querySelector("dialog[open]"));
+  await close();
 }

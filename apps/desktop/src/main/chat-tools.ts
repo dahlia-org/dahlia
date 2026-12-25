@@ -91,7 +91,7 @@ export async function chatTools(context:Context) {
   const guide = direct && allowsAgentTool(policy,"dahlia_guide") ? guideTool : undefined;
   const routing = agent && direct ? await workerRouting(agent,context.selected.provider,context.runtime,store.preferences.read().modelVisibility) : undefined;
   signal.throwIfAborted();
-  const actions = agent && direct ? agentActions({...context,agent,routing}) : undefined;
+  const actions = agent && direct ? agentActions({...context,agent,routing,defaults:store.tasks.models.manual()}) : undefined;
   const helpers=direct && context.beforeSend ? delegationTools({...context,beforeSend:context.beforeSend}) : undefined;
   const threads=!agent && context.beforeSend ? threadTools({...context,beforeSend:context.beforeSend}) : undefined;
   const web = direct && context.beforeSend ? await context.web?.(signal) : undefined;

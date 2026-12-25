@@ -1,7 +1,6 @@
 import type { Database } from "bun:sqlite";
 import type { Thinking } from "../contract/provider";
 import type { Schedule } from "../contract/tasks";
-import type { PreferenceStore } from "./preferences";
 import { captureSignals } from "./recording-signals";
 import { enqueueScheduledTask } from "./schedules";
 import type { TaskModels } from "./task-models";
@@ -15,19 +14,18 @@ type Delivery=Schedule & {
 export class RecordingDeliveries {
   private cursor=0;
 
-  constructor(private db:Database,private workspace:string,private preferences:PreferenceStore,private models:TaskModels) {}
+  constructor(private db:Database,private workspace:string,private models:TaskModels) {}
 
   capture(recording:string,trigger:RecordingTrigger,received:number,autoTranscribe=false) {
     let signalsSaved=true;
     try { this.db.transaction(()=>captureSignals(this.db,this.workspace,recording,trigger,received,autoTranscribe))(); }
     catch { signalsSaved=false; }
     try {
-      const {provider,model}=this.preferences.read();
       this.db.transaction(()=>this.db.run(`INSERT INTO recording_deliveries(schedule,recording,trigger,received,provider,model,thinking)
-        SELECT s.id,?,s.trigger,?,coalesce(m.provider,?),coalesce(m.model,?),m.thinking
+        SELECT s.id,?,s.trigger,?,coalesce(m.provider,''),coalesce(m.model,''),m.thinking
         FROM schedules s JOIN agents a ON a.id=s.agent LEFT JOIN agent_models m ON m.agent=a.id AND m.kind='unattended'
         WHERE a.workspace=? AND a.paused=0 AND s.enabled=1 AND s.trigger=?`,
-        [recording,received,provider,model,this.workspace,trigger]))();
+        [recording,received,this.workspace,trigger]))();
       return signalsSaved;
     } catch { return false; }
   }

@@ -12,7 +12,7 @@ import { PiSteering } from "./pi-steering";
 import type { Harnesses } from "./harnesses";
 import { PiVolumes } from "./pi-volumes";
 import { PiReviews } from "./pi-reviews";
-import { harnessName, RuntimeUnavailable, ModelFailure, ModelUnavailable, type GenerationScheduler, type IntakeProvider, type Completion, type Delta, type ExternalAccess, type Model, type ProviderRuntime, type ReadObservation, type RegisterSteering, type ToolAccess } from "../contract/provider";
+import { harnessName, RuntimeUnavailable, ModelFailure, ModelUnavailable, thinkingPreviewLimit, type GenerationScheduler, type IntakeProvider, type Completion, type Delta, type ExternalAccess, type Model, type ProviderRuntime, type ReadObservation, type RegisterSteering, type ToolAccess } from "../contract/provider";
 
 function usesKeychain(provider:string) {
   return provider!=="openai-codex" && !isGateway(provider);
@@ -46,6 +46,7 @@ export async function readReply(stdout:ReadableStream<Uint8Array>, delta?:Delta,
       pending = pending.slice(end+1);
       if (result!==undefined) throw new Error("応答の順序が不正です。");
       if (typeof event.delta==="string") delta?.(event.delta);
+      else if (typeof event.thinking==="boolean") delta?.thinking?.(event.thinking,typeof event.summary==="string" ? event.summary : undefined);
       else if (typeof event.result==="string" || isModelFailure(event.result)) result=event.result;
       else if (!steering?.receive(event)) throw new Error("応答を読み取れません。");
     }
@@ -251,6 +252,7 @@ export class ManagedPi implements IntakeProvider, ProviderRuntime {
           PI_OFFLINE:"1",PI_SKIP_VERSION_CHECK:"1",PI_TELEMETRY:"0",
           DAHLIA_PI_AUTO_REVIEW:reviews && join(this.resources,"pi-auto-review","index.ts")},
         stdin:new Blob([JSON.stringify({...input,stream:!!delta || !!register,steering:!!register,tools:tools?.definitions,
+          thinkingLimit:delta?.thinking && thinkingPreviewLimit+1,
           external:external && {host:external.host,service:external.service,registration:external.intake?.registration,server:external.intake?.server,
             interactiveMcp:!external.intake && external.interactiveMcp===true, pages:!!external.page && !external.intake}})]), stdout:"pipe", stderr:"ignore", signal,
         ipc:tools || external || register || reviews ? toolBridge(tools,signal,external,reviews,beforeSend) : undefined, serialization:"json",

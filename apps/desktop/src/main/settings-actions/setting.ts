@@ -8,7 +8,7 @@ type Patch = Partial<Preferences & AgentModelFields>;
 export type Change = {setting:Setting; before:SettingValue; after:SettingValue; patch:Patch};
 
 export type Setting = {
-  id:string; page:SettingsPage | "agent" | "chat"; label:SettingLabel; applies:SettingTiming;
+  id:string; page:SettingsPage | "agent" | "conversation"; label:SettingLabel; applies:SettingTiming;
   value?:SettingValue; defaultValue?:SettingValue; options?:readonly SettingValue[]; terms?:string;
   agent?:AgentPreference; scope?:"workspace" | "providerAccount"; reason?:string;
   meetingTools?:MeetingSearchName[];

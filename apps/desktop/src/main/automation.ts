@@ -20,6 +20,7 @@ import { agentToolPolicy, workerSearchPolicy } from "../storage/worker-tools";
 import { meetingSearch, type MeetingSearchStore } from "./meeting-tools";
 import { runRollingReview } from "./rolling-review";
 import { allowsMeetingTool } from "../contract/agent-tools";
+import { manualModelMissing, requireManualModel, unattendedModelMissing } from "../contract/agent-model";
 
 type AutomationStore = MeetingSearchStore & Pick<Store,"assistant"|"preferences"|"tasks">;
 
@@ -29,6 +30,10 @@ export function taskAvailability(phase:RecordingJob["phase"]|undefined,occupied:
   if (occupied) return "busy";
   if (phase==="recording") return "recording";
   return phase ? "busy" : "idle";
+}
+
+function missingModel(task:Task) {
+  return task.runMode==="manual" ? manualModelMissing : unattendedModelMissing;
 }
 
 export class Automation {
@@ -157,11 +162,11 @@ export class Automation {
     const settings = preferences.read();
     let connectionChanged=()=>false;
     const prepare = async () => {
-      const {provider,model,thinking} = tasks.models.resolve(task,settings);
+      const {provider,model,thinking} = tasks.models.resolve(task);
       const harness=harnessName({provider});
       const revision=harnessRevision(this.provider,harness);
       connectionChanged=()=>harnessRevision(this.provider,harness)!==revision;
-      if (!provider || !model) throw new Error("チャット入力欄で既定モデルを選択してください。");
+      if (!provider || !model) throw new Error(missingModel(task));
       const policy = agentToolPolicy(agent);
       if (!["query_meetings","get_meetings"].every(name => allowsMeetingTool(policy,name,true))) {
         throw new Error("この Agent は会議検索を利用できません。");
@@ -188,7 +193,7 @@ export class Automation {
     if (now<cutoff) return;
     const {assistant}=this.store;
     const settings=this.store.preferences.read();
-    const {provider,model}=settings.dreamModel ? {provider:settings.dreamProvider,model:settings.dreamModel} : settings;
+    const {dreamProvider:provider,dreamModel:model}=settings;
     if (!model) return;
     const review=assistant.memoryReview(cutoff);
     if (!review) return;
@@ -200,8 +205,8 @@ export class Automation {
         beforeSend:()=>{
           controller.signal.throwIfAborted();
           const current=this.store.preferences.read();
-          if (this.availability()!=="idle" || (current.dreamModel ? current.dreamProvider : current.provider)!==provider ||
-              (current.dreamModel || current.model)!==model || current.dreamThinking!==settings.dreamThinking) {
+          if (this.availability()!=="idle" || current.dreamProvider!==provider || current.dreamModel!==model ||
+              current.dreamThinking!==settings.dreamThinking) {
             throw new Error("実行条件が変わりました。再試行してください。");
           }
           review.validate();
@@ -220,13 +225,13 @@ export class Automation {
     const {assistant,tasks} = this.store;
     const agent = assistant.agent(task.agent);
     const settings=this.store.preferences.read();
-    const {provider,model,thinking}=this.store.tasks.models.resolve(task,settings);
+    const {provider,model,thinking}=this.store.tasks.models.resolve(task);
     const revision=harnessRevision(this.provider,harnessName({provider}));
-    if (!provider || !model) throw new Error("チャット入力欄で既定モデルを選択してください。");
+    if (!provider || !model) throw new Error(missingModel(task));
     const profile=settings.profilePath ? await readProfile(settings.profilePath,signal) : settings.profile;
     const verify=()=>{
       signal.throwIfAborted();
-      const current=tasks.models.resolve(task,this.store.preferences.read());
+      const current=tasks.models.resolve(task);
       if (!tasks.running(task) || assistant.agent(task.agent).revision!==agent.revision || harnessRevision(this.provider,harnessName({provider}))!==revision ||
           current.provider!==provider || current.model!==model || current.thinking!==thinking) {
         throw new Error("実行条件が変わりました。再試行してください。");
@@ -295,11 +300,16 @@ export class Automation {
       inboxCounts:() => queue.counts(),
       inboxItems:input=>queue.items.list(input),
       decideItem:input=>{ queue.items.decide(input); this.tasksChanged(input.agent); },
-      replyTask: input => { queue.reply(input,Date.now(),this.language()); this.tasksChanged(input.agent, true); },
+      replyTask: input => {
+        if (input.action!=="dismiss") requireManualModel(queue.models.manual());
+        queue.reply(input,Date.now(),this.language());
+        this.tasksChanged(input.agent,true);
+      },
       cancelQueuedRequest:({agent,id,runId})=>{ queue.followUps.cancel(agent,id,runId); this.tasksChanged(agent,true); },
       moveWorker: input => { queue.moveWorker(input); this.tasksChanged(input.agent, true); },
       resolveTask: input => { queue.resolveTask(input); this.tasksChanged(input.agent, true); },
       assignTask:input => {
+        requireManualModel(queue.models.manual());
         const id = queue.assign(input);
         this.tasksChanged(input.agent);
         return id;

@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
 import { join } from "node:path";
 import type { Completion, Model, ModelChoice } from "../src/contract/provider";
+import { unattendedModelMissing } from "../src/contract/agent-model";
 import { Automation } from "../src/main/automation";
 import { databaseName, Store } from "../src/storage/store";
 import { initial } from "./fixtures/agent-conversation";
@@ -47,7 +48,7 @@ for (const change of ["model","connection","beforeSend","restart"] as const) {
     await service.tick();
     expect(store.tasks.inbox(agent).tasks[0]).toMatchObject({id,executionModel:defaults,status:"pending"});
     if (change==="connection") revision++;
-    if (change==="model") store.preferences.save({...store.preferences.read(),model:"next"});
+    if (change==="model") store.preferences.save({...store.preferences.read(),taskModel:"next"});
     if (change==="restart") {
       store=fixture.reopen();
       service=launch();
@@ -162,7 +163,7 @@ test("the editor validates the current catalog and saves agent, schedules and mo
   expect(fixture.reopen().preferences.agentModels(id)).toEqual({unattended:null,intake:null,defaultModel:defaults});
 });
 
-test("a scheduled task keeps its destination across restart, while manual replies and assignments use chat defaults",async()=>{
+test("a scheduled task keeps its destination across restart, while manual replies and assignments use their own model",async()=>{
   using fixture = new LibraryFixture();
   const {store} = fixture;
   const {api} = settings(store);
@@ -186,6 +187,7 @@ test("a scheduled task keeps its destination across restart, while manual replie
   const {id,revision} = reopened.tasks.inbox(agent).tasks[0]!;
   expect(reopened.tasks.inbox(agent,"unread").tasks[0]?.executionModel).toEqual(choice);
   reopened.assistant.saveModels(agent,{unattended:{expected:null,choice}});
+  reopened.preferences.save({...reopened.preferences.read(),model:"another-chat"});
   reopened.tasks.reply({id,revision,agent,action:"answer",prompt:"Tomorrow"});
   expect(reopened.tasks.inbox(agent).tasks[0]).toMatchObject({executionModel:defaults,origin:"automatic",runMode:"manual"});
   await service.tick(due);
@@ -198,20 +200,46 @@ test("a scheduled task keeps its destination across restart, while manual replie
   }
 });
 
-test("reminders pin an absent default too, and explicit retry picks up the newly selected model",async()=>{
+test("Inbox preserves automatic questions and suggestions until a manual model is selected",()=>{
   using fixture = new LibraryFixture();
   const {store} = fixture;
+  store.preferences.save({...store.preferences.read(),...defaults});
+  const agent=store.assistant.saveAgent({...active,unattended:{expected:null,choice}});
+  const api=runner(store,()=>"Done").requests();
+  expect(()=>api.assignTask({agent,prompt:"Manual"})).toThrow("手動タスクのモデル");
+  expect(store.tasks.inbox(agent).tasks).toHaveLength(0);
+  for (const kind of ["question","suggestion","report"] as const) {
+    store.tasks.reminders.save({agent,at:due,note:kind},0);
+    store.tasks.dispatch(due);
+    const task=store.tasks.claim()!;
+    store.tasks.finish(task,{kind,body:kind});
+    const before=store.tasks.inbox(agent).tasks.find(item=>item.id===task.id)!;
+    const target={agent,id:task.id,revision:before.revision};
+    const input=kind==="suggestion" ? {...target,action:"accept" as const} :
+      {...target,action:kind==="question" ? "answer" as const : "followUp" as const,prompt:"Tomorrow"};
+    expect(()=>api.replyTask(input)).toThrow("手動タスクのモデル");
+    expect(store.tasks.inbox(agent).tasks.find(item=>item.id===task.id)).toEqual(before);
+    if (kind==="suggestion") api.replyTask({...target,action:"dismiss"});
+  }
+  const id=store.tasks.delegate(agent,"Explicit",choice);
+  expect(store.tasks.inbox(agent).tasks.find(item=>item.id===id)?.executionModel).toMatchObject(choice);
+});
+
+test("automatic tasks never use the chat default, and explicit retry picks up the newly selected model",async()=>{
+  using fixture = new LibraryFixture();
+  const {store} = fixture;
+  configureModel(store);
   const agent = store.assistant.saveAgent(active);
   const at = Date.now()+60_000;
   store.tasks.reminders.save({agent,at,note:"Follow up"});
   expect(store.tasks.dispatch(at)).toBe(1);
-  configureModel(store);
   const sent:ModelChoice[] = [];
   const service = runner(store,input=>{sent.push(input);return "Done";});
   await service.tick(at);
   expect(sent).toBeEmpty();
   const task = store.tasks.inbox(agent).tasks[0]!;
   expect(task.status).toBe("failed");
+  expect(task.error).toContain(unattendedModelMissing);
   expect(task.executionModel).toBeNull();
   store.assistant.saveModels(agent,{unattended:{expected:null,choice}});
   store.tasks.changeTask({id:task.id,agent,action:"retry",revision:task.revision});
@@ -221,7 +249,7 @@ test("reminders pin an absent default too, and explicit retry picks up the newly
   expect(sent).toMatchObject([choice]);
 });
 
-test("v42 pending tasks retain their previous default behavior, and new preparations snapshot the effective model",async()=>{
+test("v42 pending tasks follow the Agent's automatic-run model, and new preparations snapshot it",async()=>{
   using fixture = new LibraryFixture();
   const {store,root} = fixture;
   configureModel(store);
@@ -234,9 +262,10 @@ test("v42 pending tasks retain their previous default behavior, and new preparat
   db.close();
   const reopened = fixture.store = new Store(root);
   expect(reopened.preferences.agentModels(agent).unattended).toBeNull();
+  reopened.assistant.saveModels(agent,{unattended:{expected:null,choice:defaults}});
   reopened.tasks.schedule({...timer,trigger:"preparation",agent},due);
   expect(reopened.tasks.preparations.dispatch([{event:"next",start:due+1000,series:"series"}],due)).toBe(1);
-  reopened.assistant.saveModels(agent,{unattended:{expected:null,choice}});
+  reopened.assistant.saveModels(agent,{unattended:{expected:defaults,choice}});
   reopened.preferences.save({...reopened.preferences.read(),model:"changed"});
   const pending = reopened.tasks.inbox(agent).tasks;
   expect(pending).toHaveLength(2);
@@ -244,6 +273,6 @@ test("v42 pending tasks retain their previous default behavior, and new preparat
   const preparation = pending.find(task=>task.id!==old.id)!;
   expect(pending.find(task=>task.id===old.id)).not.toHaveProperty("executionModel");
   expect(preparation.executionModel).toEqual(defaults);
-  expect(reopened.tasks.models.resolve(old,reopened.preferences.read())).toEqual({...defaults,model:"changed"});
-  expect(reopened.tasks.models.resolve(preparation,reopened.preferences.read())).toEqual(defaults);
+  expect(reopened.tasks.models.resolve(old)).toEqual(choice);
+  expect(reopened.tasks.models.resolve(preparation)).toEqual(defaults);
 });

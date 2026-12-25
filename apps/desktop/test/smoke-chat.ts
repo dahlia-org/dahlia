@@ -161,7 +161,7 @@ export async function exerciseChat(
   localStorage.removeItem(draftKey);
   window.dispatchEvent(new StorageEvent('storage',{key:draftKey}));
   await waitFor(()=>!Array.from(document.querySelectorAll(`${activeChats} [data-draft]`)).some(row=>row.textContent?.includes('復元中も保持する下書き')));
-  await click(history);
+  await openHistory();
   await click('.thread-results button','中断の復旧確認');
   await find('.chat-failure[data-status=interrupted]','自動で再送はしていません');
   if (document.querySelector('.chat-failure button')) throw new Error('Archived thread can be retried');
@@ -402,7 +402,7 @@ export async function exerciseChat(
   await find(approval('ask'));
   await find('.chat-model[data-custom=true]','高');
   await clearSibling();
-  await click(history);
+  await openHistory();
   await click('.thread-picker [data-choice]','再送を確認');
   await checkDenied();
   await find(approval('ask'));
@@ -503,7 +503,7 @@ export async function exerciseChat(
   await type(`${question}:enabled`,'並行の質問');
   await enter();
   await find('.chat article[data-role=assistant]','別の会話を確認');
-  await click(history);
+  await openHistory();
   await click('.thread-picker [data-choice]','待機列を検証');
   await find('.chat-running .run-time');
   await waitFor(()=>document.querySelector<HTMLTextAreaElement>('.chat-queue textarea')?.value==='編集後');
@@ -563,7 +563,7 @@ export async function exerciseChat(
   }
   await type(`${question}:enabled`,'作業フォルダの設定を開いて');
   await click('.composer button.primary:enabled','質問を送信');
-  const folder = await find('.settings-pages [data-category="files"]:not([hidden]) [data-setting="agents.workingDirectory"]');
+  const folder = await find('.settings-pages [data-category="chat"]:not([hidden]) [data-setting="agents.workingDirectory"]');
   await find('.chat-files .location-section button:enabled');
   await waitFor(()=>document.activeElement===folder);
   await click('.settings-dialog button','閉じる');

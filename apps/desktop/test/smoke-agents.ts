@@ -79,7 +79,15 @@ export async function exerciseAgents(
   await find('.template-schedules input:not(:checked)');
   await type(`${dialog} input[aria-label="Agent 名"]`, '記録係');
   await type(`${dialog} [data-setting="agent.soul"] textarea`, '## 確認事項\n\n- 宿題を整理');
-  if (withModel) await holdIntroduction();
+  const automaticField = `${dialog} [data-setting="agent.unattendedModel"]`;
+  await find(`${automaticField} button`, '未選択');
+  if (withModel) {
+    await click(`${automaticField} button:enabled`);
+    await type(`${automaticField} dialog input`, 'test test');
+    (await find(`${automaticField} dialog input`)).dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
+    await find(`${automaticField} button`, 'test');
+    await holdIntroduction();
+  }
   (await find(`${dialog} textarea`)).dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',metaKey:true,bubbles:true,cancelable:true}));
   await close();
   await find('.agent-crumb','記録係');
@@ -126,7 +134,7 @@ export async function exerciseAgents(
   await find('.agent-instructions h2', '確認事項');
   await find('.agent-instructions h2', 'Preferences');
   await click('.worker-routing input:checked');
-  await find('.worker-routing small','チャットの既定モデル');
+  await find('.worker-routing small','手動タスクのモデル');
   await click('.worker-tools input[type=checkbox]');
   await find('.worker-tools header', '0/4');
   await find('.worker-meetings [data-lock=paused] input[value=get_meetings]:disabled');
@@ -208,7 +216,7 @@ export async function exerciseAgents(
     localStorage.removeItem('smoke-review-open');
     await waitFor(()=>!document.querySelector('.workspace-bar .review-shortcut'));
     await find('.chat article[data-role=assistant]','録音終了の合図を確認しました');
-    const history='.chat .related-chats[aria-label="回答のないイベント通知の操作履歴"]';
+    const history='.chat .related-chats[aria-label="回答のない Agent の操作履歴"]';
     await click(`${history} .related-toggle[aria-expanded=false]`);
     await click(`${history} .work-toggle[aria-expanded=false]`,'回答に失敗');
     const activity=await find(`${history} .chat-operation[data-state=declined] summary`,'受信箱を確認');
@@ -326,7 +334,7 @@ export async function exerciseAgents(
   await click('.task-response button.primary:enabled');
   await find('.agent-task[data-notice=question]', '締切はいつですか？');
   await find('.agent-task .task-model','手動依頼 · ');
-  await find('.task-response small','チャットの既定モデル');
+  await find('.task-response small','手動タスクのモデル');
   await find('.task-response button.primary:disabled');
   await type('.task-response textarea', '明日');
   await click('.agent-filters button', '未読');
@@ -350,7 +358,7 @@ export async function exerciseAgents(
   await click('#agent-panel-settings');
   await click('.schedule-link:enabled');
   const status = '.agent-task-toolbar .automation-status';
-  await click(status,'チャットと同じ');
+  await click(status,withModel ? 'test / test' : '未選択');
   const field = `${dialog} .automation-model[data-kind="unattended"]`;
   const model = `${field} .model-field > button`;
   const picker = `${field} .model-search[open]`;
@@ -401,8 +409,8 @@ export async function exerciseAgents(
     await find('.worker-routing input:checked');
     if ((await find(effort) as HTMLSelectElement).value!=='high') throw new Error('Lost automation effort');
     await click(`${field} .automation-reset`);
-    const reset = await find(`${model} bdi[aria-description="チャットの既定モデル"]`);
-    if (reset.textContent !== 'チャットの既定モデル' || !reset.clientWidth || !reset.clientHeight) {
+    const reset = await find(`${model} bdi[aria-description="未選択"]`);
+    if (reset.textContent !== '未選択' || !reset.clientWidth || !reset.clientHeight) {
       throw new Error(`Hidden model choice: ${reset.textContent} ${reset.clientWidth} × ${reset.clientHeight}`);
     }
     if (document.querySelector(effort)) throw new Error('Reset kept the automation effort');

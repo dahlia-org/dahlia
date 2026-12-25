@@ -1,6 +1,6 @@
-.recognition-language { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; padding:14px; background:var(--color-muted); border-radius:12px; font-size:var(--control) }
+.recognition-language { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; font-size:var(--control) }
 .recognition-language select { width:100%; min-width:0 }
-.recognition-language .recognition-auto,.setup-body section[data-category=recording] .recognition-auto,.settings-pages .details .recognition-auto { display:flex; align-items:center; gap:8px; cursor:pointer }
+.settings-pages .details .recognition-auto { display:flex; align-items:center; justify-content:space-between; gap:14px; cursor:pointer }
 .recognition-auto input { flex:none; margin:0 }
 .recognition-language svg { flex:none; width:15px; height:15px }
 .recognition-scope { border-top:1px solid var(--line); padding-top:6px; min-width:0 }

@@ -132,6 +132,8 @@ aside nav:has(> .thread-tail h3 [aria-expanded=false]) { scroll-padding-bottom:c
 .chat-recap summary:hover,.chat-recap[open] summary { color:var(--color-primary) }
 .chat-recap summary::-webkit-details-marker { display:none }
 .chat-recap > div { background:var(--color-muted); padding:12px 16px; border-radius:12px; font-size:var(--control); line-height:1.65; white-space:pre-wrap; overflow-wrap:anywhere; user-select:text }
+.composer .model-switch { order:-3; width:100%; padding:5px 10px; text-align:center; overflow-wrap:anywhere; background:var(--tint); border-radius:10px }
+.composer .model-switch strong { color:var(--color-primary) }
 .composer .fresh-session { order:-2; width:100%; display:flex; gap:8px; align-items:center; padding:3px 5px 3px 10px; color:var(--color-primary); background:var(--tint); border-radius:9px }
 .fresh-session svg,.chat-commands svg { width:14px; height:14px; flex:none }
 .fresh-session button { margin-left:auto }
@@ -159,7 +161,7 @@ aside nav:has(> .thread-tail h3 [aria-expanded=false]) { scroll-padding-bottom:c
 .chat .sent-meta .steer-label { order:0; margin-inline:0 auto }
 .chat .sent-meta .chat-copy { margin-inline-end:-6px }
 .chat article p { white-space:pre-wrap; line-height:1.7; overflow-wrap:anywhere }
-.chat .chat-copy { min-width:26px; min-height:26px; padding:4px 6px; gap:5px; color:var(--sub); font-size:var(--secondary); line-height:1.35 }
+.chat button.chat-copy { border:none; min-width:26px; min-height:26px; padding:4px 6px; gap:5px; color:var(--sub); font-size:var(--secondary); line-height:1.35 }
 .chat-copy svg { width:14px; height:14px }
 .chat-copy span:empty { position:absolute }
 .chat .chat-copy:is(:hover,:focus-visible,[data-status=copied]) { color:var(--color-primary) }

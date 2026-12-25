@@ -23,7 +23,7 @@ import type { WorkerWaits } from "./worker-waits";
 import type { WorkerChannel } from "./worker-steering";
 import type { Delegations } from "./delegations";
 import { chatTools } from "./chat-tools";
-import { trackChatTools } from "./chat-operations";
+import { chatDelta, trackChatTools } from "./chat-operations";
 import type { ThreadDispatch } from "./thread-actions/dispatch";
 import type { CalendarSourceFactory } from "./calendar-actions/tools";
 import type { SettingServices } from "./settings-actions/tools";
@@ -205,7 +205,7 @@ export function assistantGeneration(dependencies:Context) {
           tools:tools && partial && thread ? trackChatTools(assistant.work,thread,partial,tools,signal) : tools,
           external:externalAccess,
           registerReviewer:reviews.policy ? reviews.registerReviewer : undefined,
-        }, signal, partial ? text => { if (!signal.aborted) partial.text += text; } : undefined, steering?.register);
+        }, signal, partial ? chatDelta(assistant.work,thread,partial,signal) : undefined, steering?.register);
         signal.throwIfAborted();
         if (scope === undefined && library.metadata(id).trashed) throw new Error("会議はゴミ箱にあります。");
         if (operation === "chat") {

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { CalendarClock, FilePenLine, ListChecks, Maximize2, Minimize2, Settings2, ShieldCheck } from "lucide-react";
-import { sharesWorkerData, type ToolReview } from "../contract/tool-review";
+import { sharesWorkerData, type ReviewFallback, type ToolReview } from "../contract/tool-review";
 import type { ScheduleDraft } from "../contract/tasks";
 import type { ModelChoice } from "../contract/provider";
 import { modelLabel } from "./reasoning";
@@ -22,6 +22,11 @@ import { operationName } from "./chat/operation-labels";
 import "./chat/tool-review.css";
 
 const scheduleActions = {create:"予定を追加",update:"予定を編集",pause:"予定を一時停止",resume:"予定を再開",delete:"予定を削除"} as const;
+const fallbackNotice = {
+  tooLarge:"AI の審査上限を超えています。操作の全文を確認してください。",
+  unavailable:"AI 審査を利用できません。今回の操作を確認してください。",
+  unconfigured:"AI 審査モデルが未選択のため、操作ごとに確認します。",
+} as const satisfies Record<ReviewFallback,string>;
 
 type Confirmation=Exclude<ToolReview,{kind:"workerWait"}>;
 
@@ -183,7 +188,7 @@ export function ToolConfirmation({request,noticeModel,decide,stop}:{request:Tool
     {request.kind==="calendar" && <CalendarRoute {...request}/>}
     {noticeModel && <small className="review-notice">{translate("イベント通知 · {0} · 操作ごとに確認",modelLabel(noticeModel))}</small>}
     <div className="review-content" ref={content} tabIndex={0}>
-      {request.fallback && <p className="review-fallback">{request.fallback==="tooLarge" ? translate("AI の審査上限を超えています。操作の全文を確認してください。") : translate("AI 審査を利用できません。今回の操作を確認してください。")}</p>}
+      {request.fallback && <p className="review-fallback">{translate(fallbackNotice[request.fallback])}</p>}
       <Details request={request}/>
     </div>
     <div className="actions">

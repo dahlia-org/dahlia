@@ -24,7 +24,7 @@ type Services = {
 };
 
 async function validateModels(runtime: Services["runtime"], previous: Preferences, settings: Preferences, hasKey: boolean) {
-  if (settings.autoSummary && !settings.model && !settings.summaryModel) throw new Error("要約モデルを選択してください。");
+  if (settings.autoSummary && !settings.summaryModel) throw new Error("要約モデルを選択してください。");
   let catalog: Model[] | undefined;
   async function requireModel(provider: string, model: string) {
     catalog ??= await runtime.models();
@@ -41,15 +41,17 @@ async function validateModels(runtime: Services["runtime"], previous: Preference
   if (settings.dreamModel && (settings.dreamModel!==previous.dreamModel || settings.dreamProvider!==previous.dreamProvider)) {
     await requireModel(settings.dreamProvider,settings.dreamModel);
   }
+  if (settings.taskModel && (settings.taskModel!==previous.taskModel || settings.taskProvider!==previous.taskProvider)) {
+    await requireModel(settings.taskProvider,settings.taskModel);
+  }
   if (settings.reviewModel && (settings.reviewModel!==previous.reviewModel || settings.reviewProvider!==previous.reviewProvider)) {
     await requireModel(settings.reviewProvider,settings.reviewModel);
   }
-  const enablingSummary = settings.autoSummary && !previous.autoSummary && !settings.summaryModel;
   const changed = settings.model !== previous.model || settings.provider !== previous.provider;
   if (settings.chatThinking && (changed || previous.chatThinking!==settings.chatThinking)) {
     catalog ??= await runtime.models();
     requireChatModel(catalog,defaultChatModel(settings));
-  } else if (hasKey || enablingSummary || (settings.model && changed)) await requireModel(settings.provider, settings.model);
+  } else if (hasKey || (settings.model && changed)) await requireModel(settings.provider, settings.model);
 }
 
 export function preferenceRequests({
@@ -90,12 +92,7 @@ export function preferenceRequests({
       if (!sameModel(before,previous) || before?.thinking!==previous?.thinking) throw new Error("設定が変更されました。設定を開き直してください。");
       const selected=choice===null ? null : requireChatModel(visibleModels(await runtime.models(),current.modelVisibility),choice);
       const next:Preferences={...current,provider:selected?.provider ?? "",model:selected?.model ?? "",chatThinking:selected?.thinking ?? ""};
-      if (!next.summaryModel && !sameModel(current,next)) {
-        next.summaryThinking="";
-        next.summaryFallbackProvider=next.summaryFallbackModel="";
-      }
       validatePreferences(next);
-      if (next.autoSummary && !next.model && !next.summaryModel) throw new Error("要約モデルを選択してください。");
       requireUnchanged(current);
       preferences.save(next,runtime.connectionId);
       providerChanged(current,next);

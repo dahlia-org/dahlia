@@ -2,6 +2,11 @@ import { sameModel } from "./generation-models";
 import type { ModelChoice, Thinking } from "./provider";
 
 export const agentModelKinds=["unattended","intake"] as const;
+export const manualModelMissing="「設定」→「チャット」で手動タスクのモデルを選択してください。";
+export function requireManualModel(choice:ModelChoice) {
+  if (!choice.provider || !choice.model) throw new Error(manualModelMissing);
+}
+export const unattendedModelMissing="Agent の設定で自動実行のモデルを選択してください。";
 export type AgentModelKind=typeof agentModelKinds[number];
 export type AgentModelState = Record<AgentModelKind,ModelChoice | null> & {defaultModel:ModelChoice | null; accountRevision?:number};
 export type AgentModelEdit = {expected:ModelChoice | null; choice:ModelChoice | null};

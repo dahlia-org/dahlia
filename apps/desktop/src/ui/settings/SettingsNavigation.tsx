@@ -1,27 +1,15 @@
-import { Activity, Archive, AudioLines, Brain, CalendarDays, Cable, Compass, HardDrive, KeyRound, Link2, Palette, Plug, Search, UserRound, WandSparkles, Settings2, Boxes, SlidersHorizontal, ChartNoAxesCombined, Workflow } from "lucide-react";
+import { Activity, Archive, AudioLines, Brain, CalendarDays, Cable, Compass, HardDrive, KeyRound, Link2, MessageSquare, Palette, Plug, Puzzle, Search, UserRound, WandSparkles, Settings2, SlidersHorizontal, Workflow } from "lucide-react";
 import type { KeyboardEvent, RefObject } from "react";
 import { language, translate } from "../language";
 import { settingPages } from "../../contract/setting-navigation";
-import { detailPages, parentPage, settingsGroups, type Category, type categories } from "./categories";
+import { parentPage, settingsGroups, type Category, type categories } from "./categories";
 
 const icons = {
   recording: AudioLines, appearance: Palette, calendar: CalendarDays, general: Settings2,
-  permissions: KeyRound, providers: Cable, profile: UserRound, memory: Brain,
-  skills: WandSparkles, mcp: Plug, storage: HardDrive, backup: Archive, search: Search, meetingLinks: Link2, diagnostics: Activity,
-  workspace:Boxes, runtime:SlidersHorizontal, tracing:ChartNoAxesCombined, connectors:Workflow,
+  permissions: KeyRound, providers: Cable, chat: MessageSquare, profile: UserRound, memory: Brain,
+  skills: WandSparkles, plugins: Puzzle, mcp: Plug, storage: HardDrive, backup: Archive, search: Search, meetingLinks: Link2, diagnostics: Activity,
+  runtime:SlidersHorizontal, connectors:Workflow,
 };
-
-export function SettingsDetails({active,select}:Pick<Props,"active"|"select">) {
-  if (!active) return null;
-  const root=parentPage(active);
-  const details=detailPages[root];
-  if (!details) return null;
-  return <div className="settings-details" role="group" aria-label={settingPages[root][language()]}>
-    {details.map(id=><button type="button" key={id} data-page={id} aria-pressed={active===id} onClick={()=>select(id)}>
-      {id==="recording" ? translate("文字起こし") : id==="runtime" ? translate("一般") : settingPages[id][language()]}
-    </button>)}
-  </div>;
-}
 
 type Props = {
   navigation: RefObject<HTMLElement | null>;
@@ -31,10 +19,9 @@ type Props = {
   select: (category: Category) => void;
   guideTitle?: string;
   guide?: () => void;
-  guideHint?: string;
 };
 
-export function SettingsNavigation({navigation, search, matches, active, select, guideTitle, guide, guideHint}: Props) {
+export function SettingsNavigation({navigation, search, matches, active, select, guideTitle, guide}: Props) {
   function move(event: KeyboardEvent<HTMLElement>) {
     if (event.nativeEvent.isComposing || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
     const rows = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("button:enabled")];
@@ -61,10 +48,12 @@ export function SettingsNavigation({navigation, search, matches, active, select,
           onClick={()=>select(match.id)}><Icon aria-hidden/>{settingPages[id][language()]}</button>;
       });
       if (!rows.some(Boolean)) return null;
-      return <div className="settings-group" key={group.title}><h3>{translate(group.title)}</h3>{rows}</div>;
+      return <div className="settings-group" key={group.title}>
+        <h3 className={"hidden" in group ? "sr-only" : undefined}>{translate(group.title)}</h3>{rows}
+      </div>;
     })}
     {guideTitle && <button type="button" className="guide-link" disabled={!guide} onClick={guide}
-      aria-description={guideHint} aria-current={!active ? "page" : undefined}>
+      aria-current={!active ? "page" : undefined}>
       <Compass/>{guideTitle}
     </button>}
   </nav>;

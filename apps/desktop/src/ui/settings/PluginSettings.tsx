@@ -13,12 +13,12 @@ import "./plugins.css";
 type Props = {
   api: RequestClient<PluginSettingsRequests & WebRequests & Pick<ViewRequests,"openViewLink">>;
   disabled: boolean;
-  open: (target:{page:"runtime"|"skills"; focus?:string}) => void;
+  open: (target:{page:"chat"|"skills"; focus?:string}) => void;
 };
 
 function Included({open}:Pick<Props,"open">) {
   return <div className="plugin-list included-plugins">
-    <button type="button" onClick={() => open({page:"runtime",focus:"agents.autoReviewModel"})}>
+    <button type="button" onClick={() => open({page:"chat",focus:"agents.autoReviewModel"})}>
       <ShieldCheck aria-hidden="true"/><span><b>{translate("AI による操作の審査")}</b><small>pi-auto-review</small></span>
       {translate("審査の設定")}<ArrowUpRight aria-hidden="true"/>
     </button>

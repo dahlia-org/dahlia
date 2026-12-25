@@ -18,10 +18,6 @@
 .visibility-option span > small { font-family:ui-monospace,monospace; font-size:var(--secondary); color:var(--sub) }
 .visibility-option:has(input:disabled) { cursor:default }
 .visibility-option:has(input:not(:checked)) span { color:var(--sub) }
-.settings-pages .visibility-option input[role=switch] { appearance:none; display:flex; flex:none; align-items:center; width:31px; height:18px; padding:2px; margin:0; border-radius:18px; border:none; background:color-mix(in srgb,var(--sub) 45%,var(--surface)); cursor:inherit }
-.visibility-option input[role=switch]::before { content:""; width:14px; height:14px; border-radius:50%; background:white; box-shadow:0 1px 3px #0003 }
-.settings-pages .visibility-option input[role=switch]:checked { background:var(--color-primary); justify-content:flex-end }
-.visibility-option input[role=switch]:focus-visible { outline:2px solid var(--color-primary); outline-offset:2px }
 .visibility-actions small { margin-inline-start:auto; font-variant-numeric:tabular-nums }
 .visibility-models p { padding:14px 6px; text-align:center; font-size:var(--control) }
 @container (width < 24rem) {

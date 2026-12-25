@@ -24,7 +24,7 @@ function AccessScope({access}: {access: McpAccess}) {
   const skills = mcpSkillNames(access);
   if (access === "off") return <div className="mcp-off">
     <LockKeyhole aria-hidden="true"/>
-    <small>{translate("オフでは会議もスキルも公開しません。登録内容をコピーしても、アクセスを許可して保存するまで接続できません。")}</small>
+    <small>{translate("オフでは会議もスキルも公開しません。登録内容をコピーしても、アクセスを許可するまで接続できません。")}</small>
   </div>;
   return <div className="mcp-scope">
     <div><Eye aria-hidden="true"/><div><strong>{translate("読み取れる情報")}</strong>
@@ -49,13 +49,13 @@ function AccessScope({access}: {access: McpAccess}) {
 
 type Props = {
   api: RegistrationClient;
+  savedAccess: McpAccess;
   access: McpAccess;
-  saved: McpAccess;
   update: (access: McpAccess) => void;
   disabled: boolean;
 };
 
-export function LocalMcpSettings({api, access, saved, update, disabled}: Props) {
+export function LocalMcpSettings({api, savedAccess, access, update, disabled}: Props) {
   const [client, setClient] = useState<McpClient>("mcp.json");
   return <fieldset disabled={disabled} className="details local-mcp">
     <legend>{translate("外部 AI · Local MCP")}</legend>
@@ -65,19 +65,18 @@ export function LocalMcpSettings({api, access, saved, update, disabled}: Props) 
           {Object.entries(accessNames).map(([value,label]) => <option key={value} value={value}>{translate(label)}</option>)}
         </select>
       </label>
-      <small className="mcp-access-note" aria-live="polite">{access !== saved &&
-        translate("現在は「{0}」です。変更は設定の保存後に反映されます。",translate(accessNames[saved]))}</small>
       <small>{translate("許可すると、起動中はこの Mac の同じユーザーで動くアプリからアクセスできます。登録先だけに限定されません。")}</small>
     </div>
-    <AccessScope access={access}/>
+    {access!==savedAccess && <small role="status">{translate("保存済みのアクセスは「{0}」です。変更は保存後に反映されます。",translate(accessNames[savedAccess]))}</small>}
+    <AccessScope access={savedAccess}/>
     <div className="mcp-registration">
       <label>{translate("登録先")}<select value={client} onChange={event=>setClient(event.target.value as McpClient)}>
         {mcpClients.map(name=><option key={name}>{name}</option>)}
       </select></label>
-      <McpRegistration key={`${client}:${access}`} api={api} client={client} write={allowsMcpWrites(access)}/>
+      <McpRegistration key={`${client}:${savedAccess}`} api={api} client={client} write={allowsMcpWrites(savedAccess)}/>
     </div>
     <details className="mcp-revoke"><summary>{translate("接続の変更・解除")}</summary>
-      <small>{translate("「オフ」を保存すると接続を切断します。個別に解除するには登録先で dahliaBun を削除してください。書き込みを追加する場合は設定を保存し、登録し直してください。")}</small>
+      <small>{translate("「オフ」を選ぶと接続を切断します。個別に解除するには登録先で dahliaBun を削除してください。書き込みを追加した場合は登録し直してください。")}</small>
     </details>
   </fieldset>;
 }

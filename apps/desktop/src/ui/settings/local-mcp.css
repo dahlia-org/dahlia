@@ -1,5 +1,4 @@
 .local-mcp small { display:block; margin-top:5px }
-.local-mcp .mcp-access-note:not(:empty) { color:var(--color-primary); font-weight:550 }
 .mcp-off,.mcp-scope > div,.mcp-scope summary { display:flex; gap:10px; padding:10px 12px; align-items:flex-start }
 .mcp-off,.mcp-scope { font-size:var(--control); border-radius:10px; background:var(--color-muted) }
 .mcp-off > svg,.mcp-scope svg { color:var(--sub); width:16px; height:16px; flex:none; margin-top:2px }

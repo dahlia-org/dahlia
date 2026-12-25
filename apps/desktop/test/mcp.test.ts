@@ -308,6 +308,17 @@ test("direct chats can look up exactly the static guide references without enabl
   }
 });
 
+test("bundled navigation and recording help use the Dashboard entry and current footer",async()=>{
+  const navigation=await guideTool.execute("dahlia_guide",{topic:"conversations"});
+  expect(navigation).toContain("sidebar tabs (Meetings, Projects, Chat)");
+  expect(navigation).toContain("Dashboard (⌃0)");
+  expect(navigation).toContain("right edge of the footer");
+  const recording=await guideTool.execute("dahlia_guide",{topic:"recording"});
+  expect(recording).toContain("Dashboard → Pending recordings");
+  expect(recording).not.toContain("Home → Pending recordings");
+  expect(await guideTool.execute("dahlia_guide",{topic:"summaries"})).toContain("even on Dashboard");
+});
+
 test("project tools require separate opt-in and protect concurrent project edits and stale assignments",async()=>{
   const changes:string[]=[];
   const call=caller(localMCP(store,id=>changes.push(id)));

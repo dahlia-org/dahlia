@@ -22,6 +22,11 @@ export async function exerciseRecognition(
     await find(`${editor} [data-language=ja]:disabled`);
     (await find(`${editor} .recognition-range button`,"All supported languages")).click();
     await find(`${fixed} option[value="fr-FR"]`);
+    (await find(`${editor} .recognition-range button`,"Selected languages")).click();
+    (await toggle("en",false)).click();
+    await toggle("en",true);
+    auto.click();
+    await waitFor(()=>!auto.checked && !field.querySelector('[value="fr-FR"]'));
     return;
   }
   await find(`${fixed} option[value="en-GB"]`);

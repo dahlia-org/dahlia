@@ -43,6 +43,7 @@ import { checkRecoveredAudio, exerciseCapture, exerciseInputRecovery, exerciseLi
 import { instrumentSmoke, launchSmoke } from "./smoke-runtime";
 import { exerciseSpeech, speechFixture } from "./smoke-speech";
 import { checkTranscriptReading } from "./smoke-transcript";
+import { installSmokeClock, smokeClockOffset } from "./smoke-clock";
 
 const steps={
   checkTranscriptReading,
@@ -314,7 +315,7 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
         style.value = 'eventSummary';
         style.dispatchEvent(new Event('change', {bubbles:true}));
         (await find('.generate button', 'AI を設定')).click();
-        await find('.settings-pages [data-category="providers"]:not([hidden]) .harness-nav button[aria-label="Pi"]');
+        await find('.settings-pages [data-category="generation"]:not([hidden]) [data-setting="summary.model"]');
         (await find('.settings-dialog button', '閉じる')).click();
         await waitFor(() => !document.querySelector('dialog[open]'));
         const draft = await find(instructions) as HTMLInputElement;
@@ -471,7 +472,7 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
   if (language.value !== 'en') throw new Error('Display language was not saved');
   language.value = 'ja';
   language.dispatchEvent(new Event('change', {bubbles:true}));
-  (await find('.settings-actions button:enabled', '設定を保存')).click();
+  (await find('.settings-dialog .session button:enabled', '閉じる')).click();
   await waitFor(() => !document.querySelector('dialog[open]'));
   if (!kept.isConnected || kept.getAttribute('aria-label') !== 'メモ') throw new Error('Switching language replaced the editor or left stale labels');
   if (!audio) await actions.exerciseMeetingSelection(find,type,waitFor);
@@ -651,6 +652,7 @@ await cp(resolve(source),app,{recursive:true});
 const bilingual = process.argv.includes('--caption-languages');
 const translation = process.argv.includes('--caption-translation');
 const audio = translation || bilingual || process.argv.includes('--audio');
+const clockOffset = smokeClockOffset(Date.now());
 const timeoutMs = audio ? 600_000 : 420_000;
 const fixture = join(home,'mic.caf');
 if (audio) {
@@ -667,13 +669,13 @@ const resources = join(app,"Contents/Resources/app");
 const actions=Object.entries(steps).map(([name,step])=>`${name}:${step.toString()}`).join(',');
 for (const page of ["index.html","canvas.html","agent.html","chat.html"]) {
   const html = Bun.file(join(resources,"views/main",page));
-  await Bun.write(html,(await html.text()).replace("</body>",`<script>(${exercise.toString()})(${audio},${timeoutMs},${bilingual},${translation},{${actions}}).catch(async reason=>{
+  await Bun.write(html,(await html.text()).replace("<head>",`<head><script>(${installSmokeClock.toString()})(${clockOffset});</script>`).replace("</body>",`<script>(${exercise.toString()})(${audio},${timeoutMs},${bilingual},${translation},{${actions}}).catch(async reason=>{
     localStorage.setItem('smoke-window-error',String(reason));
     await window.smokeTrace?.({failure: String(reason)});
   })</script></body>`));
 }
 const main = Bun.file(join(resources,"bun/index.js"));
-const smokeMain = await instrumentSmoke(resources,home)+`
+const smokeMain = `(${installSmokeClock.toString()})(${clockOffset});\n`+await instrumentSmoke(resources,home)+`
 import { writeFileSync as writeSmokeFile, copyFileSync as copySmokeFile } from 'node:fs';
 const smokeWrite = (name,data)=>writeSmokeFile(${JSON.stringify(home)}+'/'+name,data);
 ${speechFixture(home)}
@@ -697,9 +699,9 @@ function seedRecordingSignals() {
   const agent=store.assistant.agents().find(row=>row.name==='記録係').id;
   const destination=store.assistant.turns.open(agent);
   const attempt=crypto.randomUUID();
-  store.assistant.turns.beginNotice(destination,attempt,Date.now());
+  store.assistant.turns.beginWork(destination,attempt,Date.now());
   store.assistant.work.startOperation({thread:destination.thread,attempt},'inbox_read')('declined');
-  store.assistant.turns.endNotice(destination,attempt,'failed');
+  store.assistant.turns.endWork(destination,attempt,'failed');
   const subscribe=trigger=>store.tasks.schedule({agent,trigger,minutes:0,prompt:'録音の範囲を確認'});
   const schedules=[subscribe('meetingStarted')];
   const id=crypto.randomUUID(),now=Date.now();
@@ -767,6 +769,7 @@ let smokeCalendarQuery=0;
 calendar.read = async range => {
   const ids=store.preferences.read().calendarSelection.mac;
   const entries=[smokeEvent, {...smokeEvent, event:'day', title:'チーム休暇', allDay:true, participants:smokeEvent.attendees.map(person=>person.email).join('、'), url:''},
+    {...smokeEvent,event:'tomorrow',title:'翌日の予定',start:smokeStart+86400000,end:smokeStart+90000000},
     {...smokeEvent, event:'no', title:'辞退した予定', response:'declined'}];
   if (ids) entries.push({...smokeEvent,event:'personal',calendarID:'personal',title:'非表示の予定'});
   return {entries:entries.filter(item=>!ids || ids.includes(item.calendarID)),macCalendars:smokeCalendars().filter(item=>!ids || ids.includes(item.id)),
@@ -895,7 +898,7 @@ if (${audio}) {
   const beginCanvas = liveCanvas.begin.bind(liveCanvas);
   liveCanvas.enable = () => { throw new Error('simulated Canvas startup failure'); };
   liveCanvas.begin = job => beginCanvas(job, true);
-  store.preferences.save({...store.preferences.read(),source:'mic',live:true,liveDraft:true,autoTranscribe:true,screenshotInterval:0,provider:'test',model:'test'});
+  store.preferences.save({...store.preferences.read(),source:'mic',live:true,liveDraft:true,autoTranscribe:true,screenshotInterval:0,taskProvider:'test',taskModel:'test',provider:'test',model:'test'});
   const retryTranscription = media.transcribe.bind(media);
   media.transcribe = async () => {
     media.transcribe = retryTranscription;
@@ -1249,6 +1252,7 @@ store.assistant.saveAgent=(input,...options)=>{
   if (!input.id && input.name === '記録係') pendingSmokeAgent=id;
   if (id===pendingSmokeAgent && !input.paused) {
     pendingSmokeAgent=undefined;
+    store.preferences.save({...store.preferences.read(),taskProvider:'test',taskModel:'test'});
     const at=Date.now();
     store.tasks.reminders.save({agent:id,at,note:'今回のタスク'},at-1);
     store.tasks.dispatch(at);
@@ -1304,7 +1308,7 @@ initial.assistant.update({...personal,thread:interrupted.thread,archived:true});
 for (let index=1;index<=26;index++) {
   const prompt=`整理の練習 ${String(index).padStart(2,"0")}`;
   if (audio && index===1) {
-    const settings={...initial.preferences.read(),provider:"test",model:"test"};
+    const settings={...initial.preferences.read(),provider:"test",model:"test",summaryProvider:"test",summaryModel:"test"};
     initial.preferences.save(settings);
     const connection=new ProviderConnection(join(initialRoot,"providers","pi"));
     const input={...personal,prompt,operation:"chat" as const};

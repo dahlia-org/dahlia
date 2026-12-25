@@ -62,7 +62,7 @@ function ModelPanel({current,draft,focus,api}:PanelProps) {
         <button type="button" onClick={reset}>{translate("現在の設定を使う")}</button>
       </div> : !catalog ? <small role="status">{translate("読み込み中…")}</small> : <>
         <div data-setting={`agent.${kind}Model`}>
-          <ModelField label={translate("モデル")} choices={catalog} value={choice ?? undefined} empty={translate(intake ? "取り込み元ごとに選択" : "チャットの既定モデル")}
+          <ModelField label={translate("モデル")} choices={catalog} value={choice ?? undefined} empty={translate(intake ? "取り込み元ごとに選択" : "未選択")}
             onChange={model=>{
               if (!sameModel(model,choice ?? undefined)) select(model ? {provider:model.provider,model:model.model} : null);
             }}/>
@@ -78,7 +78,7 @@ function ModelPanel({current,draft,focus,api}:PanelProps) {
         </label>}
         <small>{translate(intake ? "新しい取り込み元と初めて割り当てる接続で選択されます。既存の送信先や共有の許可は変わりません。" : "予定・録音イベント・リマインダーで、新規タスクと再試行に使います。待機中のタスクや手動の会話は変わりません。")}</small>
         {choice && <button type="button" className="quiet automation-reset" onClick={()=>select(null)}>
-          <RotateCcw/>{translate(intake ? "取り込みの既定モデルを解除" : "チャットの既定モデルに戻す")}</button>}
+          <RotateCcw/>{translate(intake ? "取り込みの既定モデルを解除" : "自動実行のモデルを解除")}</button>}
       </>}
     </div>}
   </div>;

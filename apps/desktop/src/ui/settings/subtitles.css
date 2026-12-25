@@ -1,20 +1,14 @@
-.subtitle-settings { container-type:inline-size }
-.subtitle-group { padding:0 14px; border:1px solid var(--line); border-radius:12px; min-width:0 }
-.subtitle-group > * + * { border-top:1px solid var(--line) }
-.settings-pages .details .subtitle-group label,.subtitle-count { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,54%); align-items:center; gap:6px 14px; padding:10px 0; font-size:var(--control) }
-.settings-pages .subtitle-group .subtitle-toggle { grid-template-columns:auto 1fr auto; gap:9px; font-weight:600; cursor:pointer; padding:13px 0 }
-.subtitle-toggle svg,.caption-readiness svg { color:var(--color-primary); width:17px; height:17px; flex:none }
-.subtitle-group .subtitle-toggle input[type=checkbox] { margin:0; cursor:pointer; width:16px; height:16px }
-.settings-pages .subtitle-group label select { min-width:0; width:100%; margin:0; text-overflow:ellipsis }
-.subtitle-group small,.caption-readiness small { display:block }
+.subtitle-count { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,15rem); align-items:center; gap:6px 18px; font-size:var(--control) }
 .subtitle-count > div { display:flex; gap:2px; padding:3px; border-radius:9px; background:var(--color-muted) }
 .details .subtitle-count button { flex:1; min-width:0; padding:4px 0; font-variant-numeric:tabular-nums; color:var(--sub); border:none }
 .subtitle-count button[aria-pressed=true] { font-weight:600; background:var(--surface); color:var(--color-primary); box-shadow:0 1px 3px #0002 }
+.subtitle-settings .setting-title svg,.caption-readiness svg { color:var(--color-primary); width:17px; height:17px; flex:none }
+.caption-readiness small { display:block }
 .caption-readiness { background:var(--color-muted); border-radius:11px; padding:11px 14px; display:flex; align-items:center; gap:7px; flex-wrap:wrap }
 .caption-readiness > div { flex:1 1 13em }
 .caption-readiness strong { display:flex; align-items:center; gap:6px; font-size:var(--control); font-weight:600; margin-bottom:2px }
 .caption-readiness button.quiet { font-size:var(--secondary); color:var(--color-primary); gap:5px }
 .caption-readiness button svg { width:14px; height:14px }
-@container (max-width: 380px) {
-  .settings-pages .details .subtitle-group label:not(.subtitle-toggle),.subtitle-count { grid-template-columns:minmax(0,1fr) }
+@container (width < 420px) {
+  .subtitle-count { grid-template-columns:minmax(0,1fr) }
 }

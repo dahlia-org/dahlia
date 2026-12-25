@@ -21,10 +21,10 @@ import "./output.css";
 
 type Props = Pick<State,"generating" | "recordings" | "generation" | "shots"> & {
   api:Client; changes:EventTarget; id:string; current?:string | null; draft:boolean; trashed?:boolean;
-  openChat:(thread:string)=>void; visitShot:(shot:string)=>void; openAISettings:()=>void;
+  openChat:(thread:string)=>void; visitShot:(shot:string)=>void; openSummarySettings:()=>void; openAISettings:()=>void;
 };
 
-export function Summary({api,changes,id,current,draft,trashed,generating,recordings,shots,generation,openChat,visitShot,openAISettings}:Props) {
+export function Summary({api,changes,id,current,draft,trashed,generating,recordings,shots,generation,openChat,visitShot,openSummarySettings,openAISettings}:Props) {
   const content=useRef<HTMLDivElement>(null);
   const [page,setPage]=useState<DocumentPage>();
   const [revision,setRevision]=useState("");
@@ -116,7 +116,7 @@ export function Summary({api,changes,id,current,draft,trashed,generating,recordi
     <SummaryStyleSelect value={style} change={style=>setInputs({...inputs,style})} defaultStyle={generation.summaryStyle}/>
     {generation.summaryConfigured ? <button onClick={()=>generate(request)}>
       <Sparkles/>{generating==="summary" ? translate("生成中…") : translate("AI で生成")}</button>
-      : <button onClick={openAISettings}><Sparkles/>{translate("AI を設定")}</button>}
+      : <button onClick={openSummarySettings}><Sparkles/>{translate("AI を設定")}</button>}
   </fieldset>;
   const alert=error && <p role="alert">{error}</p>;
   return <section className="editor" data-kind="summary" aria-busy={busy} data-unsaved={busy || !!error || !!prompt || undefined}>
@@ -147,7 +147,7 @@ export function Summary({api,changes,id,current,draft,trashed,generating,recordi
       {composing && !revision && request && <SummaryRegenerate api={api} changes={changes} generation={generation} draft={inputs} change={setInputs} disabled={busy || !!generating}
         close={()=>setComposing(false)} submit={async()=>{
           if (generation.summaryConfigured || request.model) await generate(request);
-          else { setComposing(false); openAISettings(); }
+          else { setComposing(false); openSummarySettings(); }
         }}/>}
       {alert}
       {original && !revision && <ShareSummary api={api} id={id} summary={page.current} original={original} disabled={busy || !!generating}

@@ -60,6 +60,7 @@ export function App({api, changes, workspace}: Props) {
   const title = page?.title.trim() || translate("新しいミーティング");
   const openSettings = () => showSettings("general");
   const workspaceButtons = <WorkspaceButtons open={openSettings} dashboard={()=>visit({page:"home"})} current={place.page==="home"}/>;
+  const openSummarySettings = () => showSettings("generation","summary.model");
   const openAISettings = () => showSettings("providers");
   const checkAccess = () => showSettings("permissions");
   const showMain=useEffectEvent((event:Event)=>{
@@ -122,7 +123,7 @@ export function App({api, changes, workspace}: Props) {
         configureChat={state.generation.chatConfigured ? undefined : openAISettings}/>;
       case "meeting": return page ? <MeetingDetail key={page.id} api={api} state={state} page={page} changes={changes}
         detail={navigation.detail} act={request => act(request, page.id)} notify={setNotice}
-        openAISettings={openAISettings} capture={shooting ? undefined : capture} open={id=>navigate(id)}/> :
+        openSummarySettings={openSummarySettings} openAISettings={openAISettings} capture={shooting ? undefined : capture} open={id=>navigate(id)}/> :
         <div className="empty"><CalendarDays/><b>{translate("ミーティングを作成")}</b>
           <button onClick={() => navigate()}>{translate("新しいミーティングを開く")}</button>
         </div>;
@@ -138,7 +139,7 @@ export function App({api, changes, workspace}: Props) {
     <div className="shell">
     <WindowNavigation quickRecord={quickRecord} navigation={navigation} changes={changes} openSettings={openSettings} report={errors.report} capture={shooting ? undefined : capture}/>
     <Sidebar visible={sidebar} recordingControls={recordingControls} searchOpen={navigation.searchOpen} closeSearch={navigation.closeSearch}
-      api={api} changes={changes} shelf={shelf} state={state} openAISettings={openAISettings} selected={viewing ? page?.id : undefined}
+      api={api} changes={changes} shelf={shelf} state={state} openAISettings={openSummarySettings} selected={viewing ? page?.id : undefined}
       tab={navigation.sidebarTab} switchTab={navigation.setSidebarTab} workspaceButtons={workspaceButtons}
       agentPlace={place.page==="ai" ? place : undefined} visitAgent={visit} quickRecord={startQuickRecording}
       session={searchSession} notify={setNotice} openProject={projects} selectedProject={place.page === "projects" ? place.id : undefined}

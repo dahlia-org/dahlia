@@ -11,7 +11,7 @@ function fixture() {
   const reviews=new ToolReviews(turn.signal,()=>{});
   let checked=0,current=true;
   const opened:string[]=[];
-  reviews.policy={mode:()=>"autoReview",validate:()=>{},settings:()=>({})};
+  reviews.policy={mode:()=>"autoReview",validate:()=>{},settings:()=>({model:{provider:"test",model:"review"}})};
   reviews.registerReviewer(async()=>{ checked++; return {decision:"allow"}; });
   const page=mcpPages(selection,reviews,turn.signal,()=>{ if (!current) throw new Error("Changed"); },url=>{opened.push(url);return true;});
   return {page,turn,reviews,opened,checks:()=>checked,change:()=>{current=false;}};

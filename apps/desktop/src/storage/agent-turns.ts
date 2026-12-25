@@ -64,24 +64,25 @@ export class AgentTurnStore {
     return current?.thread===thread && current.last===last && !current.blocked;
   }
 
-  beginNotice({thread}:Destination,attempt:string,started:number) {
+  beginWork({thread}:Destination,attempt:string,started:number) {
     startWork(this.db,{thread,attempt},null,started);
   }
 
-  endNotice({thread}:Destination,attempt:string,status:"failed"|"cancelled") {
+  endWork({thread}:Destination,attempt:string,status:"failed"|"cancelled") {
     endNotice(this.db,{thread,attempt},status);
   }
 
   finish(destination:Destination,kind:AgentTurn,attempt:string,body:string) {
     this.db.transaction(()=>{
-      if (!this.matches(destination) || !body.trim()) throw new Error("会話を確認してください。");
+      if (!this.matches(destination) || !body.trim() || !this.db.query("SELECT 1 FROM chat_work WHERE thread=? AND attempt=? AND status='running'")
+        .get(destination.thread,attempt)) throw new Error("会話を確認してください。");
       const {thread}=destination;
       const now=Date.now();
       this.db.run("UPDATE threads SET updated=?,restored=0 WHERE id=?",[now,thread]);
       this.db.run("UPDATE messages SET unread_reply=NULL WHERE thread=? AND unread_reply IS NOT NULL",[thread]);
       this.db.run(`INSERT INTO messages(thread,role,body,created,unread_reply,agent_turn)
         VALUES (?,'assistant',?,?,?,?)`,[thread,body,now,attempt,kind]);
-      if (kind==="notice") finishWork(this.db,{thread,attempt},"answered");
+      finishWork(this.db,{thread,attempt},"answered");
     })();
   }
 }
