@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { Automation } from "../src/main/automation";
 import { conversation, initial } from "./fixtures/agent-conversation";
-import { configureModel } from "./fixtures/assistant";
+import { automaticModel, configureModel } from "./fixtures/assistant";
 import { LibraryFixture } from "./fixtures/library";
 
 const draft = {at:Date.UTC(2099,1,3,12),note:"Follow up"};
@@ -40,7 +40,7 @@ test("the reminder and task queue commit together, then wait for recording to st
   using fixture = new LibraryFixture();
   const {store} = fixture;
   configureModel(store);
-  const agent = store.assistant.saveAgent({...initial,paused:false,dreaming:false});
+  const agent = store.assistant.saveAgent({...initial,...automaticModel,paused:false,dreaming:false});
   let recording = true;
   const sent:unknown[] = [];
   const service = new Automation(store,{complete:async({prompt,tools})=>{

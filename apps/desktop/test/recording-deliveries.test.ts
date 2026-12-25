@@ -8,11 +8,11 @@ import { Meetings } from "../src/main/meetings";
 import { Media } from "../src/platform/media";
 import { databaseName, Store } from "../src/storage/store";
 import { initial } from "./fixtures/agent-conversation";
-import { configureModel } from "./fixtures/assistant";
+import { automaticModel, configureModel } from "./fixtures/assistant";
 import { LibraryFixture } from "./fixtures/library";
 import { microphoneAudio, waitFor } from "./fixtures/meetings";
 
-const active={...initial,paused:false,dreaming:false};
+const active={...initial,...automaticModel,paused:false,dreaming:false};
 const started={trigger:"started",minutes:0,prompt:"Start"} as const;
 const finished={trigger:"finished",minutes:0,prompt:"Finish"} as const;
 const line={source:"mic",startMs:0,endMs:100,text:"Recovered"} as const;

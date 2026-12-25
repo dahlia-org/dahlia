@@ -2,11 +2,26 @@ import { expect, test } from "bun:test";
 import { ToolReviews } from "../src/main/tool-reviews";
 
 const selection={host:"fixture.cloud.databricks.com",service:"system.ai.google_drive"};
+const reviewer={provider:"test",model:"review"};
+
+test("without a review model, auto review asks the user and never calls the reviewer",async()=>{
+  const reviews=new ToolReviews(new AbortController().signal,()=>{});
+  reviews.policy={mode:()=>"autoReview",settings:()=>undefined,validate:()=>{}};
+  let called=false;
+  reviews.registerReviewer(async()=>{called=true;return {decision:"allow"};});
+  const pending=reviews.external(selection).review("send",{text:"hello"});
+  await Bun.sleep(0);
+  expect(called).toBe(false);
+  const card=reviews.current!;
+  expect(card).toMatchObject({kind:"external",fallback:"unconfigured"});
+  reviews.decide(card.id,true);
+  expect(await pending).toBe(true);
+});
 
 test("reviewer failures and size limits fall back to a single manual decision, not permission",async()=>{
   for (const cause of ["tooLarge","unavailable"] as const) {
     const reviews=new ToolReviews(new AbortController().signal,()=>{});
-    reviews.policy={mode:()=>"autoReview",settings:()=>({}),validate:()=>{}};
+    reviews.policy={mode:()=>"autoReview",settings:()=>({model:reviewer}),validate:()=>{}};
     reviews.registerReviewer(async()=>{
       if (cause==="unavailable") throw new Error("offline");
       return {decision:"ask",cause};
@@ -26,7 +41,7 @@ test("reviewer failures and size limits fall back to a single manual decision, n
 test("full access still enforces the display limit and separate consent for sharing agent data",async()=>{
   const controller=new AbortController();
   const reviews=new ToolReviews(controller.signal,()=>{});
-  reviews.policy={mode:()=>"fullAccess",settings:()=>({}),validate:()=>{}};
+  reviews.policy={mode:()=>"fullAccess",settings:()=>undefined,validate:()=>{}};
   const access=reviews.external(selection);
   expect(await access.review("write",{body:"語".repeat(1_400_000)})).toBe(false);
   const read=reviews.ask({kind:"checklist",action:"read",body:"Private",agent:"Tracker",paused:true});
@@ -40,7 +55,7 @@ test("full access still enforces the display limit and separate consent for shar
 test("pending cards, reviewer calls and worker waits share capacity and all stop even with an unresponsive reviewer",async()=>{
   const controller=new AbortController();
   const reviews=new ToolReviews(controller.signal,()=>{});
-  reviews.policy={mode:()=>"autoReview",settings:()=>({}),validate:()=>{}};
+  reviews.policy={mode:()=>"autoReview",settings:()=>({model:reviewer}),validate:()=>{}};
   reviews.registerReviewer(()=>new Promise(()=>{}));
   let stopped=false;
   reviews.waiting({title:"Wait"},Date.now()+1000,()=>{stopped=true;});

@@ -21,7 +21,7 @@ export class PiReviews {
     register(async action=>{
       if (this.ended) return unavailable;
       validate();
-      const apiKey=action.model && await key(action.model.provider);
+      const apiKey=await key(action.model.provider);
       if (this.ended) return unavailable;
       validate();
       return new Promise<ReviewVerdict>(resolve=>{

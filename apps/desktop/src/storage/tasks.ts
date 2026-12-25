@@ -45,7 +45,7 @@ export class TaskStore {
 
   constructor(private db:Database, private workspace:string, private assistant:AssistantStore, preferences:PreferenceStore) {
     this.models = new TaskModels(db,workspace,preferences);
-    this.recordings = new RecordingDeliveries(db,workspace,preferences,this.models);
+    this.recordings = new RecordingDeliveries(db,workspace,this.models);
     this.preparations = new MeetingPreparations(db, workspace, this.models);
     this.calendarSignals = new CalendarSignals(db,workspace,this.models);
     this.intake = new IntakeStore(db,workspace,assistant,this.models);

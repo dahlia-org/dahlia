@@ -234,7 +234,7 @@ test("a denial, cancellation, completed turn or cancellation during model rechec
     }
     expect((await pending).applied).toEqual([]);
     if (mode==="deny") await expect(edit(dark)).rejects.toThrow();
-    expect(fixture.store.preferences.read()).toMatchObject({theme:"system",summaryModel:""});
+    expect(fixture.store.preferences.read()).toMatchObject({theme:"system",summaryModel:"mock"});
     await finish();
   }
 });
@@ -555,19 +555,16 @@ test("a concurrent effort edit or lost capability skips the whole model group bu
   }
 });
 
-test("implicit, qualified and short model names compare by identity and retained choices are validated on change",()=>{
+test("qualified and short model names compare by identity and retained choices are validated on change",()=>{
   using fixture = new LibraryFixture();
   const {store} = fixture;
-  store.preferences.save({...store.preferences.read(),provider:"other",model:"reasoning",summaryThinking:"high",
-    summaryFallbackProvider:"fixture",summaryFallbackModel:"text"});
-  expect(()=>prepareSettings(store,choices,[dark,{...fallback,value:"other/reasoning"}])).toThrow();
+  store.preferences.save({...store.preferences.read(),provider:"fixture",model:"text",summaryProvider:"other",summaryModel:"reasoning",
+    summaryThinking:"high",summaryFallbackProvider:"fixture",summaryFallbackModel:"text"});
+  expect(()=>prepareSettings(store,choices,[dark,{...fallback,value:"reasoning"}])).toThrow();
   expect(()=>prepareSettings(store,choices,[dark,{...primary,value:"photo"}])).toThrow();
   expect(()=>prepareSettings(store,choices,[dark,{...effort,value:"medium"}])).toThrow();
   expect(()=>prepareSettings(store,[...choices,{provider:"another",model:"reasoning"}],[primary])).toThrow();
-  expect(store.preferences.read().theme).toBe("system");
-  const proposal = prepareSettings(store,choices,[primary]);
-  expect(proposal.review?.changes).toHaveLength(1);
-  expect(proposal.commit!(choices).result.applied).toMatchObject([{after:"other/reasoning"},{after:"high"},{after:"fixture/text"}]);
+  expect(store.preferences.read()).toMatchObject({theme:"system",summaryModel:"reasoning",summaryThinking:"high"});
   const keep = prepareSettings(store,choices,[{...primary,value:"photo"},{...effort,value:"low"},fallback]);
   expect(keep.commit!(choices).result.applied).toMatchObject([{after:"other/photo"},{after:"low"},{after:"fixture/text"}]);
   const unchanged = {...fallback,expected:fallback.value};

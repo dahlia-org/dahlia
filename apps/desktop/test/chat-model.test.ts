@@ -78,7 +78,8 @@ test("the default effort follows the chat, not an explicit automatic selection o
   const {api}=chat(fixture,attempts);
   const {preferences,assistant}=fixture.store;
   const automatic={provider:custom.provider,model:custom.model};
-  const settings={...preferences.read(),...automatic,chatThinking:"high",summaryThinking:"low",profile:"private"} as const;
+  const settings={...preferences.read(),...automatic,chatThinking:"high",summaryProvider:automatic.provider,summaryModel:automatic.model,
+    summaryThinking:"low",profile:"private"} as const;
   preferences.save(settings);
   const thread=await api.sendChat({...target,prompt:"default",expected:custom});
   await Bun.sleep(0);

@@ -2,11 +2,11 @@ import { expect, test } from "bun:test";
 import { Automation } from "../src/main/automation";
 import type { Store } from "../src/storage/store";
 import { initial } from "./fixtures/agent-conversation";
-import { configureModel } from "./fixtures/assistant";
+import { automaticModel, configureModel } from "./fixtures/assistant";
 import { LibraryFixture } from "./fixtures/library";
 
 function createAgent(store:Store,name:string) {
-  return store.assistant.saveAgent({...initial,name,paused:false,dreaming:false});
+  return store.assistant.saveAgent({...initial,...automaticModel,name,paused:false,dreaming:false});
 }
 
 function schedule(store:Store,agent:string,prompt:string) {

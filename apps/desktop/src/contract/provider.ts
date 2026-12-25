@@ -22,9 +22,9 @@ export class ModelUnavailable extends ModelFailure {}
 export type Delta = (text:string)=>void;
 export type Steer = (input:{prompt:string; images?:string[]}, consumed:()=>void)=>Promise<boolean>;
 export type RegisterSteering = (send:Steer)=>void;
-export type ReviewSettings = {model?:ModelChoice; triageHost?:string};
+export type ReviewSettings = {model:ModelChoice; triageHost?:string};
 export type ReviewAction = {tool:string; input:unknown} & ReviewSettings;
-export type ReviewVerdict = {decision:"allow"}|{decision:"deny";reason:string}|{decision:"ask";cause:"unavailable"|"tooLarge"};
+export type ReviewVerdict = {decision:"allow"}|{decision:"deny";reason:string}|{decision:"ask";cause:"unavailable"|"tooLarge"|"unconfigured"};
 export type ActionReviewer = (action:ReviewAction)=>Promise<ReviewVerdict>;
 export type RegisterReviewer = (reviewer:ActionReviewer)=>void;
 export type ToolAccess = {

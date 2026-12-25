@@ -8,7 +8,7 @@ import { Automation } from "../src/main/automation";
 import { reviewChanges } from "../src/main/review-changes";
 import type { Store } from "../src/storage/store";
 import { nextRun } from "../src/storage/schedules";
-import { configureModel } from "./fixtures/assistant";
+import { automaticModel, configureModel } from "./fixtures/assistant";
 import { LibraryFixture } from "./fixtures/library";
 
 const start = new Date(2026,11,21,9).getTime();
@@ -21,7 +21,7 @@ const report = {title:"確認待ち",body:"今日中に連絡"};
 function setup(store:Store) {
   configureModel(store);
   const agent = store.assistant.saveAgent({id:"",name:template.name,soul:template.soul,skills:[...template.skills],memory:emptyMemory,
-    dreaming:false,paused:false,revision:0,language:"日本語"});
+    dreaming:false,paused:false,revision:0,language:"日本語",...automaticModel});
   const id = store.tasks.schedule({...schedule,agent},start-1);
   return {agent,id,home:store.assistant.home(agent)};
 }

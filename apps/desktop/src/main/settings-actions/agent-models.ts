@@ -1,5 +1,4 @@
 import { agentChoice, agentModelKinds, type AgentModelKind } from "../../contract/agent-model";
-import { sameModel } from "../../contract/generation-models";
 import type { Preferences } from "../../contract/preferences";
 import { harnessName, thinkingLevels, type Model, type Thinking } from "../../contract/provider";
 import type { AgentPreference } from "../../storage/preferences";
@@ -29,7 +28,7 @@ function fields(agent:AgentPreference,models:Model[],kind:AgentModelKind):Settin
   ];
 }
 
-export function agentModelChanges(previous:Preferences,models:Model[],requested:Change[],kind:AgentModelKind) {
+export function agentModelChanges(models:Model[],requested:Change[],kind:AgentModelKind) {
   const agent = requested[0]!.setting.agent!;
   const resetting = requested.some(item=>item.setting.id===`agent.${kind}Model` && item.after==="");
   const changes = fields(agent,models,kind).map(setting=>{
@@ -41,8 +40,8 @@ export function agentModelChanges(previous:Preferences,models:Model[],requested:
   const next:AgentPreference = Object.assign({...agent},...changes.map(change=>change.patch));
   const choice = agentChoice(next,kind);
   if (choice) requireModel(models,choice);
-  function matches(current:Preferences,available:Model[]) {
-    if (!choice) return kind==="intake" || sameModel(previous,current);
+  function matches(_:Preferences,available:Model[]) {
+    if (!choice) return true;
     try { requireModel(available,choice); return true; }
     catch { return false; }
   }

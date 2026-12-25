@@ -8,7 +8,7 @@ import type { Completion } from "../src/contract/provider";
 import { Automation } from "../src/main/automation";
 import { searchTools } from "../src/main/meeting-tools";
 import { databaseName } from "../src/storage/store";
-import { configureModel } from "./fixtures/assistant";
+import { automaticModel, configureModel } from "./fixtures/assistant";
 import { LibraryFixture } from "./fixtures/library";
 
 const initial = {id:"", name:"Worker", soul:"", skills:[], memory:emptyMemory, dreaming:false,
@@ -94,7 +94,7 @@ test("revocation before launch fails closed, retries and scheduled tasks cannot 
   const {store} = fixture;
   configureModel(store);
   const {assistant, tasks} = store;
-  const agent = assistant.saveAgent(initial);
+  const agent = assistant.saveAgent({...initial,...automaticModel});
   const id = tasks.assign({agent, prompt:"Search", meetingTools:meetingSearchNames});
   assistant.saveAgent({...assistant.agent(agent), workerDenied:[allMeetingTools]});
   expect(() => tasks.assign({agent, prompt:"Search", meetingTools:meetingSearchNames})).toThrow();

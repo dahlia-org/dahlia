@@ -8,11 +8,11 @@ import { Calendar } from "../src/main/calendar";
 import { Automation } from "../src/main/automation";
 import { nextRun } from "../src/storage/schedules";
 import { databaseName, type Store } from "../src/storage/store";
-import { configureModel } from "./fixtures/assistant";
+import { automaticModel, configureModel } from "./fixtures/assistant";
 import { LibraryFixture } from "./fixtures/library";
 
 const blank = {id:"", name:"Prep", soul:"", skills:[], memory:emptyMemory, dreaming:false,
-  paused:false, revision:0, language:"日本語"};
+  paused:false, revision:0, language:"日本語", ...automaticModel};
 const prep = templates[0].schedules[0];
 const weekly = templates[3].schedules[0];
 const hour = 3600000;

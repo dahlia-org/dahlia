@@ -10,7 +10,7 @@ import { emptyMemory } from "../src/contract/assistant";
 import { skills } from "../src/contract/agents";
 import { LibraryFixture } from "./fixtures/library";
 import { microphoneAudio } from "./fixtures/meetings";
-import { configureModel } from "./fixtures/assistant";
+import { automaticModel, configureModel } from "./fixtures/assistant";
 
 test("view discovery does not prepare a home, synchronize instructions or require valid registration to read a file",()=>{
   using fixture=new LibraryFixture();
@@ -96,7 +96,7 @@ test("app views require a local project and re-check the confirmed definition be
 test("automation coalesces overdue runs, waits for recording, and keeps reports out of other chats",async()=>{
   using fixture = new LibraryFixture();
   const {store, id, other, root} = fixture;
-  const agent = store.assistant.saveAgent({id:"",name:"係",soul:"簡潔に",skills:["action-items"],memory:emptyMemory+"非公開",dreaming:false,paused:false,revision:0,language:"日本語"});
+  const agent = store.assistant.saveAgent({id:"",name:"係",soul:"簡潔に",skills:["action-items"],memory:emptyMemory+"非公開",dreaming:false,paused:false,revision:0,language:"日本語",...automaticModel});
   const folder=join(store.assistant.skillFolder(agent),"prepare");
   mkdirSync(folder);
   writeFileSync(join(folder,"SKILL.md"),"---\nname: prepare\ndescription: Agenda\n---\nInclude the agenda.");
@@ -150,7 +150,7 @@ test("automation coalesces overdue runs, waits for recording, and keeps reports 
 test("recording events wait once per recording without sharing prior meetings, notes or drafts",async()=>{
   using fixture = new LibraryFixture();
   let {store, id} = fixture;
-  const agent = store.assistant.saveAgent({id:"",name:"係",soul:"確認",skills:[],memory:emptyMemory,dreaming:false,paused:false,revision:0,language:"日本語"});
+  const agent = store.assistant.saveAgent({id:"",name:"係",soul:"確認",skills:[],memory:emptyMemory,dreaming:false,paused:false,revision:0,language:"日本語",...automaticModel});
   const prompts:string[]=[];
   let notifications=0;
   const complete:AssistantProvider["complete"]=async input=>{prompts.push(input.prompt);return "完了";};

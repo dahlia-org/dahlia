@@ -15,10 +15,11 @@ export type ImageModels = {
   imageProvider:string; imageModel:string; imageFallbackProvider:string; imageFallbackModel:string;
 };
 export type SummaryModels = {
-  provider:string; model:string; summaryProvider:string; summaryModel:string; summaryThinking:Thinking | "";
+  summaryProvider:string; summaryModel:string; summaryThinking:Thinking | "";
   summaryFallbackProvider:string; summaryFallbackModel:string;
 };
 export type GenerationPlan = {primary:ModelChoice; fallback?:ModelChoice};
+export const summaryModelMissing = "設定で要約モデルを選択してください。";
 export type GenerationKind = "summary" | "image";
 
 export function sameModel(left:ModelChoice | undefined, right:ModelChoice | undefined) {
@@ -30,9 +31,9 @@ export function samePlan(left:GenerationPlan, right:GenerationPlan) {
 }
 
 export function summaryPlan(settings:SummaryModels):GenerationPlan {
-  const {provider,model,summaryProvider,summaryModel,summaryThinking,summaryFallbackProvider,summaryFallbackModel} = settings;
+  const {summaryProvider,summaryModel,summaryThinking,summaryFallbackProvider,summaryFallbackModel} = settings;
   return {
-    primary:{provider:summaryModel ? summaryProvider : provider,model:summaryModel || model,thinking:summaryThinking || undefined},
+    primary:{provider:summaryProvider,model:summaryModel,thinking:summaryThinking || undefined},
     fallback:summaryFallbackModel ? {provider:summaryFallbackProvider,model:summaryFallbackModel} : undefined,
   };
 }

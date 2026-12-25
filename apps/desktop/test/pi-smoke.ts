@@ -144,7 +144,7 @@ try {
   for (const {provider,model} of workspaceModels) {
     const signal=AbortSignal.timeout(30_000);
     const gate=new ToolReviews(signal,()=>{});
-    gate.policy={mode:()=>"autoReview",settings:()=>({}),validate:()=>{}};
+    gate.policy={mode:()=>"autoReview",settings:()=>undefined,validate:()=>{}};
     const reviews:PiReviews=new PiReviews(gate.registerReviewer,message=>reply.send(message),async()=>undefined,()=>{});
     const tools={definitions:searchTools,async execute(){ throw new Error("Unexpected tool call for greeting"); }};
     const prompt=JSON.stringify({request:"こんにちは",context:{history:[]}});
@@ -181,7 +181,7 @@ try {
       decisions.push(card.action);
       gate.decide(card.id,card.url==="https://fixture.example/allow" && (card.action==="finished" || card.message==="Review access"));
     });
-    gate.policy={mode:()=>"fullAccess",validate:()=>{},settings:()=>({})};
+    gate.policy={mode:()=>"fullAccess",validate:()=>{},settings:()=>undefined};
     const page=mcpPages({host,service},gate,signal,()=>{},url=>{ decisions.push(url); return true; });
     const prompt=revoke ? `${input.prompt}・購読中に解除` : input.prompt;
     const task=start({...input,prompt,external:{host,service,interactiveMcp:true,pages:true}},signal,undefined,{
@@ -218,7 +218,7 @@ try {
       gate.decide(card.id,false);
     });
     const missing=scenario.includes("モデルなし");
-    const model=scenario==="許可" ? undefined : {provider:input.provider,model:missing ? "missing" : input.model};
+    const model={provider:input.provider,model:missing ? "missing" : input.model};
     const triageHost=scenario.startsWith("事前") ? host : scenario==="接続なし" ? "other.cloud.databricks.com" : undefined;
     gate.policy={mode:()=>"autoReview",settings:()=>({model,triageHost}),validate:()=>{}};
     const reviews:PiReviews=new PiReviews(gate.registerReviewer,message=>task.send(message),async()=>"fixture",()=>{});

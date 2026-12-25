@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
 import { join } from "node:path";
 import type { Completion, Model, ModelChoice } from "../src/contract/provider";
+import { unattendedModelMissing } from "../src/contract/agent-model";
 import { Automation } from "../src/main/automation";
 import { databaseName, Store } from "../src/storage/store";
 import { initial } from "./fixtures/agent-conversation";
@@ -198,20 +199,21 @@ test("a scheduled task keeps its destination across restart, while manual replie
   }
 });
 
-test("reminders pin an absent default too, and explicit retry picks up the newly selected model",async()=>{
+test("automatic tasks never use the chat default, and explicit retry picks up the newly selected model",async()=>{
   using fixture = new LibraryFixture();
   const {store} = fixture;
+  configureModel(store);
   const agent = store.assistant.saveAgent(active);
   const at = Date.now()+60_000;
   store.tasks.reminders.save({agent,at,note:"Follow up"});
   expect(store.tasks.dispatch(at)).toBe(1);
-  configureModel(store);
   const sent:ModelChoice[] = [];
   const service = runner(store,input=>{sent.push(input);return "Done";});
   await service.tick(at);
   expect(sent).toBeEmpty();
   const task = store.tasks.inbox(agent).tasks[0]!;
   expect(task.status).toBe("failed");
+  expect(task.error).toContain(unattendedModelMissing);
   expect(task.executionModel).toBeNull();
   store.assistant.saveModels(agent,{unattended:{expected:null,choice}});
   store.tasks.changeTask({id:task.id,agent,action:"retry",revision:task.revision});
@@ -221,7 +223,7 @@ test("reminders pin an absent default too, and explicit retry picks up the newly
   expect(sent).toMatchObject([choice]);
 });
 
-test("v42 pending tasks retain their previous default behavior, and new preparations snapshot the effective model",async()=>{
+test("v42 pending tasks follow the Agent's automatic-run model, and new preparations snapshot it",async()=>{
   using fixture = new LibraryFixture();
   const {store,root} = fixture;
   configureModel(store);
@@ -244,6 +246,6 @@ test("v42 pending tasks retain their previous default behavior, and new preparat
   const preparation = pending.find(task=>task.id!==old.id)!;
   expect(pending.find(task=>task.id===old.id)).not.toHaveProperty("executionModel");
   expect(preparation.executionModel).toEqual(defaults);
-  expect(reopened.tasks.models.resolve(old,reopened.preferences.read())).toEqual({...defaults,model:"changed"});
-  expect(reopened.tasks.models.resolve(preparation,reopened.preferences.read())).toEqual(defaults);
+  expect(reopened.tasks.models.resolve(old)).toEqual(choice);
+  expect(reopened.tasks.models.resolve(preparation)).toEqual(defaults);
 });
