@@ -2,11 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { Check, Copy, FileText, MessageSquare, Sparkles, Text } from "lucide-react";
 import { ChatMarkdown } from "../../../../../packages/ui/src/screens/ChatMarkdown";
 import type { Client, State } from "../../contract/api";
-import type { SummaryStyle } from "../../contract/ai-preferences";
 import type { Generation, ReferencePreview } from "../../contract/assistant";
 import type { DocumentPage } from "../../contract/library";
 import type { SummaryImageReview } from "../../contract/summary-images";
-import { EditorDialog } from "../EditorDialog";
 import { SummaryStyleSelect } from "../GenerationOptions";
 import { requestError, translate } from "../language";
 import { richText } from "./rich-text";
@@ -17,6 +15,7 @@ import { SummaryImagePicker } from "./SummaryImagePicker";
 import { SummaryMenu, type SummaryAction } from "./SummaryMenu";
 import { SummaryOrigin } from "./SummaryOrigin";
 import { SummaryReferences } from "./SummaryReferences";
+import { SummaryRegenerate, type SummaryDraft } from "./SummaryRegenerate";
 import "./output.css";
 
 type Props = Pick<State,"generating" | "recordings" | "generation" | "shots"> & {
@@ -31,8 +30,7 @@ export function Summary({api,id,current,draft,trashed,generating,recordings,shot
   const [selection,select]=useState("");
   const [review,setReview]=useState<{images:SummaryImageReview;request:Generation}>();
   const [composing,setComposing]=useState(false);
-  const [prompt,setPrompt]=useState("");
-  const [style,setStyle]=useState<SummaryStyle | "">("");
+  const [inputs,setInputs]=useState<SummaryDraft>({prompt:"",style:""});
   const [working,setBusy]=useState(false);
   const [exporting,setExporting]=useState(false);
   const [original,setOriginal]=useState<ReferencePreview>();
@@ -62,7 +60,7 @@ export function Summary({api,id,current,draft,trashed,generating,recordings,shot
     setBusy(true); setError("");
     try {
       if (!request.imageSelection) {
-        const images=await api.reviewSummaryImages({id});
+        const images=await api.reviewSummaryImages({id,model:request.model});
         if (images.candidates.length) {
           setReview({images,request});
           return;
@@ -71,7 +69,7 @@ export function Summary({api,id,current,draft,trashed,generating,recordings,shot
       }
       await api.generate(request);
       setPage(await api.document({id,kind:"summary"}));
-      setPrompt(""); setComposing(false);
+      setInputs(current=>({...current,prompt:"",model:undefined})); setComposing(false);
     } catch (reason) { setError(requestError(reason)); }
     finally { setBusy(false); }
   }
@@ -109,17 +107,18 @@ export function Summary({api,id,current,draft,trashed,generating,recordings,shot
     {label:translate("Google Docs 用にコピー"),icon:FileText,run:()=>copy("docs")},
     {label:translate("Slack 用にコピー"),icon:MessageSquare,run:()=>copy("slack")},
   ];
-  const request=page && {id,operation:"summary",prompt,base:page.current,detail:style || generation.summaryStyle} satisfies Generation;
+  const {prompt,style,model}=inputs;
+  const request=page && {id,operation:"summary",prompt,base:page.current,detail:style || generation.summaryStyle,model} satisfies Generation;
   const actions=request && <fieldset className="actions generate" disabled={busy || !!generating}>
-    <input aria-label={translate("生成の追加指示")} placeholder={translate("追加の指示（任意）")} value={prompt} onChange={event=>setPrompt(event.target.value)}/>
-    <SummaryStyleSelect value={style} change={setStyle} defaultStyle={generation.summaryStyle}/>
+    <input aria-label={translate("生成の追加指示")} placeholder={translate("追加の指示（任意）")} value={prompt} onChange={event=>setInputs({...inputs,prompt:event.target.value})}/>
+    <SummaryStyleSelect value={style} change={style=>setInputs({...inputs,style})} defaultStyle={generation.summaryStyle}/>
     {generation.summaryConfigured ? <button onClick={()=>generate(request)}>
       <Sparkles/>{generating==="summary" ? translate("生成中…") : translate("AI で生成")}</button>
       : <button onClick={openAISettings}><Sparkles/>{translate("AI を設定")}</button>}
   </fieldset>;
   const alert=error && <p role="alert">{error}</p>;
   return <section className="editor" data-kind="summary" aria-busy={busy} data-unsaved={busy || !!error || !!prompt || undefined}>
-    {review && <SummaryImagePicker api={api} id={id} review={review.images} busy={working || !!generating}
+    {review && <SummaryImagePicker api={api} id={id} review={review.images} model={review.request.model} busy={working || !!generating}
       stale={!page || page.current!==review.request.base} cancel={()=>setReview(undefined)}
       confirm={imageSelection=>generate({...review.request,imageSelection})}/>}
     {!page?.current ? <>{alert}{page && <div className="empty document-start">
@@ -142,15 +141,12 @@ export function Summary({api,id,current,draft,trashed,generating,recordings,shot
             <Sparkles/>{generating==="summary" ? translate("生成中…") : translate("再生成")}</button>}
         </div>
       </div>
-      {composing && !revision && request && <EditorDialog title={translate("要約を再生成")} focus="summary.prompt" dirty={false} commandEnter close={()=>setComposing(false)}
-        submit={generation.summaryConfigured ? translate("AI で生成") : translate("AI を設定")} save={async()=>{
+      {composing && !revision && request && <SummaryRegenerate api={api} generation={generation} draft={inputs} change={setInputs}
+        close={()=>setComposing(false)} submit={async()=>{
           setComposing(false);
-          if (generation.summaryConfigured) await generate(request);
+          if (generation.summaryConfigured || request.model) await generate(request);
           else openAISettings();
-        }}>
-        <label data-setting="summary.prompt">{translate("追加の指示（任意）")}<textarea value={prompt} onChange={event=>setPrompt(event.target.value)}/></label>
-        <label>{translate("要約スタイル")}<SummaryStyleSelect value={style} change={setStyle} defaultStyle={generation.summaryStyle}/></label>
-      </EditorDialog>}
+        }}/>}
       {alert}
       {original && !revision && <ShareSummary api={api} id={id} summary={page.current} original={original} disabled={busy || !!generating}
         openChat={openChat} configureChat={generation.chatConfigured ? undefined : openAISettings} cancel={()=>setOriginal(undefined)}/>}

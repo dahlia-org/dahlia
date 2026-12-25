@@ -1,5 +1,6 @@
 import type { AIPreferences } from "../contract/ai-preferences";
-import { ModelFailure } from "../contract/provider";
+import { withSummaryModel } from "../contract/generation-models";
+import { ModelFailure, type ModelChoice } from "../contract/provider";
 import type { SummaryImageCoverage, SummaryImageSelection } from "../contract/summary-images";
 import type { Media } from "../platform/media";
 import type { GenerateContent } from "./generation-models";
@@ -7,12 +8,12 @@ import type { Store } from "../storage/store";
 import { reviewSummaryImages, selectedSummaryImages } from "./summary-image-review";
 import { selectedDescriptions, selectionInstructions } from "./summary-image-selection";
 
-export function summaryImages(store: Pick<Store,"preferences"|"imageBytes"|"library"|"shots">,id:string,settings:AIPreferences,signal:AbortSignal,accountRevision?:number,selection?:SummaryImageSelection) {
+export function summaryImages(store: Pick<Store,"preferences"|"imageBytes"|"library"|"shots">,id:string,settings:AIPreferences,signal:AbortSignal,accountRevision?:number,selection?:SummaryImageSelection,model?:ModelChoice) {
   const review=reviewSummaryImages(store,id,settings,accountRevision);
   const selected=selectedSummaryImages(review,selection);
   const validate=()=>{
     signal.throwIfAborted();
-    const current=reviewSummaryImages(store,id,store.preferences.read(),accountRevision);
+    const current=reviewSummaryImages(store,id,withSummaryModel(store.preferences.read(),model),accountRevision);
     if (current.revision!==review.revision) throw new Error("画像または送信先が変更されました。もう一度確認してください。");
   };
   async function describe(generate:GenerateContent,media:Pick<Media,"preview">,deadline=AbortSignal.timeout(90_000)) {

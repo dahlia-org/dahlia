@@ -11,7 +11,7 @@ import { readProfile } from "../platform/profile";
 import type { ChatFileSession } from "./chat-file-access";
 import type { WebSessionFactory } from "./web-access";
 import type { Media } from "../platform/media";
-import { defaultChatModel, defaultModel } from "../contract/generation-models";
+import { defaultChatModel, defaultModel, withSummaryModel } from "../contract/generation-models";
 import { summaryGeneration } from "./summary-generation";
 import { MeetingReadBudget, meetingSearch, type MeetingSearchStore } from "./meeting-tools";
 import { allowsUnboundServices, chatToolPolicy } from "../contract/agent-tools";
@@ -94,10 +94,11 @@ export function assistantGeneration(dependencies:Context) {
 
   async function generate(input: Generation, options: GenerationOptions = {}) {
     const {id, scope, operation, base, references, searchMeetings, external} = input;
-    const {batchSignal, settings = store.preferences.read(), accepted, share} = options;
+    const {batchSignal, settings:saved = store.preferences.read(), accepted, share} = options;
     const {assistant,documents,library} = store;
     const target = {id,scope};
     const organizing=validateRequest(input,options);
+    const settings = withSummaryModel(saved,input.model);
     const choice = options.choice;
     const selected = choice ?? (operation==="chat" ? defaultChatModel(settings) : defaultModel(settings));
     if (external && harnessName(selected)!=="Pi") throw new Error("外部 MCP には Pi のモデルを選択してください。");
@@ -154,7 +155,7 @@ export function assistantGeneration(dependencies:Context) {
         const search = searchMeetings===true || searchMeetings==="withCanvas" ? meetingSearch(store, signal, {
           budget, policy, current:agent && (()=>assistant.agent(agent.id).revision===agent.revision),
         }) : undefined;
-        const summarize = source && summaryGeneration({store,id,base:base!,settings,signal,selection:input.imageSelection,
+        const summarize = source && summaryGeneration({store,id,base:base!,settings,model:input.model,signal,selection:input.imageSelection,
           runtime:provider,media:services.media,context,source,background:!!options.settings,progress:summary?.progress});
         const profile = share ? "" : settings.profilePath ? await readProfile(settings.profilePath, signal) : settings.profile;
         signal.throwIfAborted();
