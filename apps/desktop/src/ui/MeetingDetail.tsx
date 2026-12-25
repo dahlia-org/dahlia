@@ -54,7 +54,7 @@ function MeetingHeader({api, state, page, detail, act, capture, open}: Pick<Prop
       </div>
     </div>
     <div className="actions">
-      <StartRecording meeting={id} job={job} disabled={!!state.playback || switching || !!metadata?.trashed}
+      <StartRecording meeting={id} job={job} disabled={switching || !!metadata?.trashed}
         start={()=>detail.startRecording(id)} stop={recording=>act(api.stop({recording}))} open={open}/>
       <button id="capture" className="icon" aria-label={translate("スクリーンショットを撮る")}
         aria-description={state.joinPlan.analyzeCaptures ? translate("撮影画像を AI に送信") : undefined}
@@ -103,7 +103,7 @@ function MeetingTabs({api, state, page, changes, detail, act, notify, capture, o
     <TabPanel value="text">
       <Transcript key={`${id}:${latest}:${destination?.visit}`} initialRecording={destination?.recording} hit={destination?.hit}
         switching={switching} correctionInput={detail.correctionInput}
-        api={api} id={id} recordings={recordings} job={job} canRecord={!job && !state.playback && !state.metadata?.trashed}
+        api={api} id={id} recordings={recordings} job={job} canRecord={!job && !state.metadata?.trashed}
         retry={params => act(api.transcribe(params))}/>
     </TabPanel>
     <TabPanel value="note"><Notes page={page} readOnly={switching} autoFocus={!state.metadata} save={next => edit(next, "note")}/></TabPanel>

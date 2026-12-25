@@ -168,7 +168,6 @@ fi
     await waitFor(()=>app.captions(recording).mic,"プレビュー");
     expect((await Bun.file(join(root,"options.json")).json()).subtitleSource).toBe("both");
     expect(app.captions("wrong")).toEqual({});
-    expect(()=>app.play(id,recording,0)).toThrow();
     await expect(app.capture(id)).rejects.toThrow("denied");
     expect(app.state(other).job?.phase).toBe("recording");
     expect(() => app.stop("wrong")).toThrow();

@@ -39,7 +39,6 @@ test("expiry requires completed intact audio and retains the transcript",()=>{
   expect(store.details(id).recordings.find(item=>item.id===finished)?.audio).toBe(false);
   const meetings = new Meetings(store, new Media("unused"), () => {});
   expect(() => meetings.transcribe(id, finished)).toThrow("保存された音声がありません");
-  expect(() => meetings.play(id, finished, 0)).toThrow("保存された音声がありません");
   expect(meetings.active).toBeUndefined();
   expect(store.documents.transcript(id).find(line=>line.recording===finished)?.text).toBe("発言");
   store.close();

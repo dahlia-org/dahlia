@@ -48,4 +48,4 @@ export type WorkspaceChange =
   | {kind: "chatRead"; target: ChatTarget; thread:string}
   | {kind: "outbox"; target: ChatTarget; thread:string; activityChanged:boolean}
   | {kind: "chatDraft"; target: ChatTarget; thread:string}
-  | {kind: "meeting" | "content" | "status" | "recordingStatus" | "recordings" | "playback" | "canvas"; id: string};
+  | {kind: "meeting" | "content" | "status" | "recordingStatus" | "recordings" | "canvas"; id: string};

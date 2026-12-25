@@ -21,7 +21,6 @@ const descriptions: Record<DiagnosticEvent, Record<DisplayLanguage, string>> = {
   "issue:automaticCapture": {ja:"自動撮影の問題", en:"Automatic screenshot issue"},
   "issue:conference": {ja:"会議への参加に失敗", en:"Could not join meeting"},
   "issue:transcription": {ja:"文字起こしの問題", en:"Transcription issue"},
-  "issue:playback": {ja:"再生の問題", en:"Playback issue"},
   "issue:summary": {ja:"要約生成の問題", en:"Summary issue"},
   "issue:liveCanvas": {ja:"ライブ Canvas の問題", en:"Live Canvas issue"},
   "issue:recordingEvents": {ja:"録音イベントの問題", en:"Recording event issue"},

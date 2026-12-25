@@ -2,7 +2,7 @@ import type { MeetingError, MeetingErrorRequests } from "../contract/library";
 import { notifyObserver } from "./notify-observer";
 
 type Source = "start" | "recording" | "mic" | "system" | "inputChange" | "liveTranscript" | "captionOverlay" | "captionChange" | "automaticCapture" | "conference" |
-  "transcription" | "playback" | "summary" | "liveCanvas" | "recordingEvents";
+  "transcription" | "summary" | "liveCanvas" | "recordingEvents";
 
 export class MeetingErrors {
   private entries = new Map<string, Map<Source, {error: MeetingError; recording?: string}>>();

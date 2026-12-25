@@ -120,8 +120,6 @@ export type RecordingRequests = RecordingControls & {
   record: Request<{id:string; expected?:RecordingSetup}>;
   confirmedHead: Request<{recording:string}, number>;
   confirmed: Request<{recording:string; cursor?:ConfirmedCursor}, ConfirmedPage>;
-  play: Request<{id:string; recording:string; offset:number}>;
-  stopPlayback: Request<{}>;
   transcribe: Request<{id:string; recording:string; locale?:string; summarize?:boolean; retryAttempt?:string}>;
   pendingRecordings: Request<{offset:number}, {items:PendingRecording[]; more:boolean}>;
   dismissTranscription: Request<{attempt:string}>;

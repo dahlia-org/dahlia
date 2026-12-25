@@ -77,7 +77,7 @@ export async function exerciseCalendar(
     (await find('.recording-dock #action.stop','停止')).click();
     await find('select[aria-label="文字起こしの版"] option','ライブ初版');
     await find('.line p','こんにちは');
-    await find('.session button','▶ 再生');
+    await find('.session button:enabled','再文字起こし');
     await setJoinPreferences(false);
     await record('会議情報');
     const toggle = await find('.linked-attendees button[aria-expanded=false]','22人');

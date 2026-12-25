@@ -28,11 +28,11 @@ test("failed recording observers do not prevent independent updates",()=>{
   expect(events).toEqual(["phase","notices","turns","delegations","dispatch","waits","intake","outboxes","chat","window:recordingStatus","review","tray","activity"]);
 });
 
-test("an asynchronous notice failure does not delay or reject playback updates",async()=>{
+test("an asynchronous notice failure does not delay or reject recording updates",async()=>{
   const notice = Promise.withResolvers<void>();
   const {changed,events} = observe([],()=>notice.promise);
-  changed({kind:"playback",id:"meeting"});
-  expect(events).toEqual(["outboxes","chat","window:playback","review","tray","activity"]);
+  changed({kind:"recordingStatus",id:"meeting"});
+  expect(events).toEqual(["phase","turns","delegations","dispatch","waits","intake","outboxes","chat","window:recordingStatus","review","tray","activity"]);
   notice.reject(new Error("notice unavailable"));
   await Bun.sleep(0);
 });

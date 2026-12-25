@@ -1,6 +1,7 @@
 import { language, requestError, translate, useDisplayLanguage } from "./language";
-import {type Ref, memo, useState, useEffect} from "react";
+import {type ReactNode, type Ref, memo, useState, useEffect, useLayoutEffect, useRef} from "react";
 import {AudioLines, RefreshCw} from "lucide-react";
+import { clickedBackdrop } from "./dialog-backdrop";
 import { SpeechSource } from "./SpeechSource";
 import type { Client } from "../contract/api";
 import { linePageCharacters } from "../contract/media";
@@ -10,15 +11,13 @@ import {date, elapsed, phases} from "./time";
 import {RetrySpeechOptions} from "./SpeechOptions";
 import {failureMessage} from "./transcription";
 
-type LineProps = {correctionInput:Ref<HTMLTextAreaElement>; editing?:number; setEditing:(index?:number)=>void; api: Client; id: string; recording: string; revision: string; editable: boolean; play?:(offset:number)=>void; hit?:LineHit};
+type LineProps = {correctionInput:Ref<HTMLTextAreaElement>; editing?:number; setEditing:(index?:number)=>void; api: Client; id: string; recording: string; revision: string; editable: boolean; hit?:LineHit};
 
-function SpeechTime({offset,play}: {offset:number|null; play?:LineProps["play"]}) {
-  if (offset === null) return <span/>;
-  const stamp = elapsed(offset,"full");
-  return play ? <button aria-label={`${translate("ここから再生")} ${stamp}`} onClick={()=>play(offset)}>{stamp}</button> : <time>{stamp}</time>;
+function SpeechTime({offset}: {offset:number|null}) {
+  return offset === null ? <span/> : <time>{elapsed(offset,"full")}</time>;
 }
 
-const Lines = memo(function Lines({correctionInput,editing,setEditing,api,id,recording,revision,editable,play,hit}: LineProps) {
+const Lines = memo(function Lines({correctionInput,editing,setEditing,api,id,recording,revision,editable,hit}: LineProps) {
   useDisplayLanguage();
   const [saving,setSaving] = useState(false);
   const [saveError,setSaveError] = useState("");
@@ -60,7 +59,7 @@ const Lines = memo(function Lines({correctionInput,editing,setEditing,api,id,rec
       const complete = !start && !(index === lines.length - 1 && next?.offset);
       const edit = editable && !saving && complete && editing === undefined ? () => setEditing(index) : undefined;
       return <div key={ordinal} className={line.source ? "line" : "legacy"} data-match={match}>
-        {line.source && <><SpeechTime offset={line.startMs} play={play}/><SpeechSource source={line.source}/></>}
+        {line.source && <><SpeechTime offset={line.startMs}/><SpeechSource source={line.source}/></>}
         {editing === index ? <form className="details" data-unsaved onSubmit={event => {
           event.preventDefault();
           if (saving || !editable) return;
@@ -84,6 +83,16 @@ const Lines = memo(function Lines({correctionInput,editing,setEditing,api,id,rec
   </>;
 });
 
+function TranscribeDialog({label,close,children}: {label:string; close:()=>void; children:ReactNode}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => { dialog.current?.showModal(); }, []);
+  return <dialog ref={dialog} className="settings transcribe-dialog" aria-labelledby="transcribe-title" onClose={close}
+    onClick={event => { if (clickedBackdrop(event)) event.currentTarget.close(); }}>
+    <h2 id="transcribe-title">{label}</h2>
+    {children}
+  </dialog>;
+}
+
 type Props = {
   canRecord: boolean; switching:boolean; correctionInput:LineProps["correctionInput"];
   initialRecording?: string;
@@ -105,18 +114,15 @@ export function Transcript({switching,correctionInput,api,id,recordings,job,retr
   const editing = correction?.index;
   const running = job?.recording === recording.id;
   const readingLive = running && job.liveDraft && job.phase !== "transcribing";
-  const play = recording.audio && !job ? (offset:number)=>{
-    void api.play({id,recording:recording.id,offset}).catch(reason=>setError(String(reason)));
-  } : undefined;
+  const label = recording.failure ? translate("再試行") : revision ? translate("再文字起こし") : translate("文字起こしを開始");
   return <>
-    <div className="session">
+    <div className="session transcript-actions">
       {recordings.length > 1 && <select disabled={editing !== undefined} aria-label={translate("開始日時を選択")} value={recording.id} onChange={e => {
           setSelected(e.target.value); setVersion("");
         }}>{recordings.map(item => <option key={item.id} value={item.id}>
           {new Date(item.created).toLocaleString(language(),{dateStyle:"short",timeStyle:"medium"})}
         </option>)}</select>}
       {revisions.length===1 && !!revision?.live && <span>{translate("ライブ初版")}</span>}
-      {play && <button onClick={()=>play(0)}>{translate("▶ 再生")}</button>}
       {revisions.length > 1 && <select disabled={editing !== undefined} aria-label={translate("文字起こしの版")} value={revision?.id} onChange={e => setVersion(e.target.selectedIndex === 0 ? "" : e.target.value)}>
         {revisions.map((r,i) => <option key={r.id} value={r.id}>
           {translate("第{0}版", r.number)}{r.live ? translate("・ライブ初版") : ""}{i === 0 ? translate("（現在）") : ""}{r.created ? "　"+date(r.created) : ""}
@@ -127,26 +133,32 @@ export function Transcript({switching,correctionInput,api,id,recordings,job,retr
           setVersion(""); setError("");
         }).catch(reason => setError(String(reason)));
       }}>{translate("この版を復元")}</button>}
-      {(recording.audio || recording.audioProblem) && <button disabled={!!job || editing !== undefined} aria-expanded={options===recording.id} onClick={() => setOptions(options===recording.id ? "" : recording.id)}>
-        <RefreshCw/>{recording.failure ? translate("再試行") : revision ? translate("再文字起こし") : translate("文字起こしを開始")}
+      {(recording.audio || recording.audioProblem) && <button disabled={!!job || editing !== undefined} aria-haspopup="dialog" onClick={() => setOptions(recording.id)}>
+        <RefreshCw/>{label}
       </button>}
     </div>
-    {!job && options===recording.id && <form className="session" onSubmit={event=>{
-      event.preventDefault();
-      const values = new FormData(event.currentTarget);
-      const choice = String(values.get("locale"));
-      setVersion(""); setOptions("");
-      retry({id, recording:recording.id, summarize:values.has("summarize"),
-        ...choice === "previous" ? {retryAttempt:recording.failure?.attempt} : {locale:choice || undefined}});
-    }}>
-      <select name="locale" aria-label={translate("今回の認識言語")} defaultValue={recording.failure ? "previous" : ""}>
-        {recording.failure && <option value="previous">{translate("前回の条件 ·")} {recording.failure.languageDetection === "off" ? recording.failure.locale : translate("自動判定")}</option>}
-        <option value="">{translate("現在の録音設定")}</option><option value="auto">{translate("区間ごとに自動判定")}</option><RetrySpeechOptions api={api}/>
-      </select>
-      {recording.audio && <small>{translate("自動判定は初回のみモデルをダウンロードします。")}</small>}
-      <label><input type="checkbox" name="summarize"/>{translate("完了後に AI で要約を再生成する")}</label>
-      <button disabled={editing !== undefined}>{translate("開始")}</button><button type="button" onClick={()=>setOptions("")}>{translate("キャンセル")}</button>
-    </form>}
+    {options===recording.id && <TranscribeDialog label={label} close={()=>setOptions("")}>
+      <form method="dialog" className="details" onSubmit={event=>{
+        const values = new FormData(event.currentTarget);
+        const choice = String(values.get("locale"));
+        setVersion("");
+        retry({id, recording:recording.id, summarize:values.has("summarize"),
+          ...choice === "previous" ? {retryAttempt:recording.failure?.attempt} : {locale:choice || undefined}});
+      }}>
+        <label>{translate("今回の認識言語")}
+          <select name="locale" defaultValue={recording.failure ? "previous" : ""}>
+            {recording.failure && <option value="previous">{translate("前回の条件 ·")} {recording.failure.languageDetection === "off" ? recording.failure.locale : translate("自動判定")}</option>}
+            <option value="">{translate("現在の録音設定")}</option><option value="auto">{translate("区間ごとに自動判定")}</option><RetrySpeechOptions api={api}/>
+          </select>
+        </label>
+        {recording.audio && <small>{translate("自動判定は初回のみモデルをダウンロードします。")}</small>}
+        <label><input type="checkbox" name="summarize"/>{translate("完了後に AI で要約を再生成する")}</label>
+        <div className="actions">
+          <button type="button" onClick={event=>event.currentTarget.closest("dialog")?.close()}>{translate("キャンセル")}</button>
+          <button disabled={!!job || editing !== undefined}>{translate("開始")}</button>
+        </div>
+      </form>
+    </TranscribeDialog>}
     {recording.failure && <p className="notice">{failureMessage(recording.failure)}{revision && translate("保存済みの版を表示しています。")}</p>}
     {recording.missingTrack && <p className="notice">{translate("{0}の音声を受信できませんでした。片方の音声のみ保存されています。",requestError(recording.missingTrack))}</p>}
     {recording.audioProblem && <p role="alert">{requestError(recording.audioProblem)}</p>}
@@ -159,7 +171,7 @@ export function Transcript({switching,correctionInput,api,id,recordings,job,retr
         if (index === undefined) setCorrection(current=>current?.revision === revision.id ? undefined : current);
         else setCorrection({revision:revision.id,index});
       }}
-      api={api} id={id} key={revision.id} revision={revision.id} recording={recording.id} play={play}
+      api={api} id={id} key={revision.id} revision={revision.id} recording={recording.id}
       hit={hit?.revision===revision.id ? hit : undefined} editable={!switching && !job && revision === revisions[0]}/> :
       !readingLive && <div className="empty"><AudioLines/><b>{running ? translate(phases[job.phase]) : translate("文字起こしは未完了です")}</b>
       {running && job.phase === "recording" && translate("停止後も保存した音声から文字起こしできます。")}</div>}

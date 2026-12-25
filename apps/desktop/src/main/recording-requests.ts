@@ -72,8 +72,6 @@ export function recordingRequests(meetings: Meetings, store: Pick<Store,"lines"|
     },
     confirmedHead: ({recording}) => meetings.confirmedHead(recording),
     confirmed: ({recording,cursor}) => meetings.confirmedLines(recording,cursor),
-    play: ({id, recording, offset}) => meetings.play(id, recording, offset),
-    stopPlayback: () => meetings.stopPlayback(),
     transcribe: ({id, recording, locale, summarize, retryAttempt}) => meetings.transcribe(id, recording, locale, summarize, retryAttempt),
     pendingRecordings: ({offset}) => store.recordings.transcriptions.pending(offset),
     dismissTranscription: ({attempt}) => { store.recordings.transcriptions.dismiss(attempt); pendingChanged?.(); },
