@@ -3,6 +3,8 @@ import type { CalendarFields, InvitationResponse } from "../contract/calendar-re
 import type { CalendarChoice } from "../contract/calendar-selection";
 import { calendarCommand, macCalendars } from "./calendar";
 
+export class CalendarChangedError extends Error {}
+
 type Occurrence = {event:string;eventStart:number};
 export type AppleMutation = {calendarID:string} & (
   | {action:"create";fields:CalendarFields}
@@ -37,13 +39,16 @@ export function appleCalendarWriter(helper:string):AppleCalendarWriter {
       try {
         child.stdin.write(JSON.stringify(request)+"\n");
         await child.stdin.flush();
-        if (!revision || await readLine(reader)!==revision) throw new Error("Calendar changed since approval");
+        if (!revision || await readLine(reader)!==revision) throw new CalendarChangedError("Calendar changed since approval");
         signal.throwIfAborted();
         validate();
         signal.throwIfAborted();
         child.stdin.write("commit\n");
         await child.stdin.end();
-        if (await readLine(reader)!=="saved" || await child.exited!==0) throw new Error("Calendar change not confirmed");
+        const result=await readLine(reader);
+        if (result==="changed") throw new CalendarChangedError("Calendar changed since approval");
+        if (/^failed:-?\d+$/.test(result)) console.error("calendar-commit",result);
+        if (result!=="saved" || await child.exited!==0) throw new Error("Calendar change not confirmed");
       } finally {
         reader.releaseLock();
         if (child.exitCode===null) child.kill();
