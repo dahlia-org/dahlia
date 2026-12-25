@@ -2,16 +2,20 @@ import { useId, useRef } from "react";
 import { Info, TriangleAlert } from "lucide-react";
 import type { State } from "../../contract/api";
 import type { SummarySource } from "../../contract/library";
-import type { ModelChoice } from "../../contract/provider";
+import { harnessName, type ModelChoice } from "../../contract/provider";
 import type { SummaryImageCoverage } from "../../contract/summary-images";
 import { summaryStyles } from "../../contract/ai-preferences";
+import { HarnessIcon } from "../HarnessTabs";
 import { translate } from "../language";
 import { intensity } from "../reasoning";
 import { positionSummaryPopover } from "./popover";
 
 function modelDetails(choice:ModelChoice, requested=false) {
-  const effort=choice.thinking ? translate(intensity[choice.thinking]) : requested ? translate("自動") : translate("指定なし");
-  return <>{choice.provider} / {choice.model}<small>{translate("推論強度")} · {effort}</small></>;
+  const effort=choice.thinking ? translate(intensity[choice.thinking]) : requested ? translate("自動") : undefined;
+  return <span className="summary-origin-model" title={`${choice.provider} / ${choice.model}`}>
+    <HarnessIcon name={harnessName(choice)}/><bdi>{choice.model}</bdi>
+    {effort && <small aria-label={`${translate("推論強度")} · ${effort}`}>{effort}</small>}
+  </span>;
 }
 
 function imageDetails({total,described,failed,timedOut}:SummaryImageCoverage) {
@@ -30,7 +34,7 @@ export function SummaryOrigin({source,recordings}:{source?:SummarySource;recordi
   const missed=source.images && source.images.failed+source.images.timedOut;
   return <>
     <button className="summary-model" ref={trigger} popoverTarget={panelId} aria-description={translate("生成情報")}>
-      <span>{source.model}</span>{source.thinking && <small>· {translate(intensity[source.thinking])}</small>}<Info aria-hidden/>
+      <HarnessIcon name={harnessName(source)}/><span>{source.model}</span>{source.thinking && <small>{translate(intensity[source.thinking])}</small>}<Info aria-hidden/>
     </button>
     <div className="summary-origin" id={panelId} popover="auto" role="group" aria-label={translate("生成情報")}
       onToggle={event=>{if (event.newState==="open" && trigger.current) positionSummaryPopover(event.currentTarget,trigger.current);}}>
