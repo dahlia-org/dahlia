@@ -66,10 +66,11 @@ aside .agenda-heading .lucide-calendar-days { display:none }
 .agenda-row .agenda-caption { display:flex; align-items:center; gap:6px }
 .agenda-row .agenda-caption strong { flex:1; margin:0; font-weight:500 }
 .agenda-row .agenda-caption time { order:1; display:block; white-space:nowrap; max-width:65%; overflow:hidden; text-overflow:ellipsis }
-.linked-event time,.event-reply { display:flex; align-items:center; flex-wrap:wrap; gap:6px }
-.event-reply { margin-bottom:10px }
-.event-reply :is(select,button) { padding:5px 8px; border:1px solid var(--line); border-radius:7px; font-size:var(--control) }
-.event-reply small { color:var(--sub); font-size:var(--secondary) }
+.linked-event time { display:flex; align-items:center; flex-wrap:wrap; gap:6px }
+.event-status:has(select) { position:relative; padding:4px 6px; border-radius:6px }
+.event-status:has(select:enabled):hover,.event-status:focus-within { background:color-mix(in srgb,currentColor 10%,transparent) }
+.event-status:focus-within { outline:2px solid currentColor }
+.event-status select { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer }
 .agenda-join { display:none; padding:4px 8px; font-size:var(--secondary); color:var(--color-primary) }
 .agenda-row:has(.agenda-join):is(:hover,:focus-within) { background:var(--hover) }
 .agenda-row:has(.agenda-join) .agenda-item { background:transparent }
@@ -82,7 +83,7 @@ aside .agenda-heading button:first-child span { display:none }
 .agenda dialog.event-sheet { margin:auto; width:min(460px,90vw); max-height:85vh; overflow:auto; padding:19px 22px 22px; border:1px solid var(--line); border-radius:17px; background:var(--surface); color:var(--color-foreground); box-shadow:0 18px 55px #07061d33; overflow-wrap:anywhere; font-size:var(--control) }
 .event-sheet::backdrop { background:rgb(18 16 36 / 24%) }
 .event-heading { justify-content:space-between }
-.event-heading time { font-size:var(--control) }
+.event-heading time { font-size:var(--control); flex-wrap:wrap }
 .agenda .event-sheet .icon { border:none; padding:4px; color:var(--sub) }
 .agenda .event-sheet h2 { font-size:1.35rem; letter-spacing:-.02em; font-weight:650; margin:8px 0 16px }
 .agenda .event-sheet h2:has(+ .calendar-page) { margin-bottom:3px }
