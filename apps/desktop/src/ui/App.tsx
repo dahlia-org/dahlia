@@ -22,7 +22,7 @@ import { Projects } from "./projects/Projects";
 import { MeetingDetail } from "./MeetingDetail";
 import { TranscriptionNotice } from "./PendingRecordings";
 import { Sidebar } from "./Sidebar";
-import { SettingsButton } from "./SidebarTabs";
+import { WorkspaceButtons } from "./SidebarTabs";
 import type { SearchLocation } from "./search/sidebar-scopes";
 import { chatPlace } from "./navigation";
 import { useWindowErrors, WindowErrors } from "./WindowErrors";
@@ -59,6 +59,7 @@ export function App({api, changes, workspace}: Props) {
       visit={()=>navigate(job.meeting)} act={task=>void task.catch(error=>setNotice(requestError(error)))}/>;
   const title = page?.title.trim() || translate("新しいミーティング");
   const openSettings = () => showSettings("general");
+  const workspaceButtons = <WorkspaceButtons open={openSettings} dashboard={()=>visit({page:"home"})} current={place.page==="home"}/>;
   const openAISettings = () => showSettings("providers");
   const checkAccess = () => showSettings("permissions");
   const showMain=useEffectEvent((event:Event)=>{
@@ -110,7 +111,7 @@ export function App({api, changes, workspace}: Props) {
     const links = {api, state, act, projects, select: (id: string) => navigate(id)};
     switch (place.page) {
       case "schedule": return <Schedule api={api} enabled={state.calendarEnabled} place={place} change={navigation.changeSchedule} select={links.select}/>;
-      case "home": return <Home {...links} openRecording={openRecording} openNote={id => visit({page:"meeting",id,tab:"note"})}
+      case "home": return <Home {...links} openInbox={()=>visit({page:"ai",section:"inbox"})} openRecording={openRecording} openNote={id => visit({page:"meeting",id,tab:"note"})}
         openSettings={()=>showSettings("recording")} checkAccess={checkAccess}
         guide={setup.completed ? undefined : showSetup} resume={!!setup.resume}/>;
       case "projects": return <Projects key={place.id} place={place} change={navigation.changeProjectView} {...links}
@@ -131,14 +132,14 @@ export function App({api, changes, workspace}: Props) {
   return <AgendaProvider openMeeting={occurrence=>visit({page:"meeting",occurrence,tab:"note"})}
     openSchedule={()=>visit({page:"schedule",day:Date.now()})} api={api} changes={changes} active={!!state?.calendarEnabled && !settings}
     plan={state?.joinPlan} blocked={!!state?.job}>
-    <AgentDirectory showAgentSettings={showAgentSettings} api={api} changes={changes} mode={!state ? "hidden" : place.page==="ai" ? "full" : sidebar && (navigation.sidebarTab==="chat" || navigation.sidebarTab==="home") ? "sidebar" : "hidden"}
+    <AgentDirectory showAgentSettings={showAgentSettings} api={api} changes={changes} mode={!state ? "hidden" : place.page==="ai" ? "full" : place.page==="home" || (sidebar && navigation.sidebarTab==="chat") ? "sidebar" : "hidden"}
       created={agent=>visit({page:"ai",agent})} removed={navigation.agentRemoved}>
     <NewChatCommands changes={changes} personal={state && !navigation.detail.switching ? thread=>visit({page:"ai",thread}) : undefined}>
     <div className="shell">
     <WindowNavigation quickRecord={quickRecord} navigation={navigation} changes={changes} openSettings={openSettings} report={errors.report} capture={shooting ? undefined : capture}/>
     <Sidebar visible={sidebar} recordingControls={recordingControls} searchOpen={navigation.searchOpen} closeSearch={navigation.closeSearch}
       api={api} changes={changes} shelf={shelf} state={state} openAISettings={openAISettings} selected={viewing ? page?.id : undefined}
-      tab={navigation.sidebarTab} switchTab={navigation.setSidebarTab} openSettings={openSettings}
+      tab={navigation.sidebarTab} switchTab={navigation.setSidebarTab} workspaceButtons={workspaceButtons}
       agentPlace={place.page==="ai" ? place : undefined} visitAgent={visit} quickRecord={startQuickRecording}
       session={searchSession} notify={setNotice} openProject={projects} selectedProject={place.page === "projects" ? place.id : undefined}
       selectedImage={place.page === "meeting" && place.tab === "images" ? place.shot : undefined}
@@ -149,7 +150,7 @@ export function App({api, changes, workspace}: Props) {
         {state && <SummaryActivity api={api} act={act} state={state} open={id=>visit({page:"meeting",id,tab:"summary"})}/>}
         <ReviewShortcuts api={api} changes={changes} visit={chat=>visit(chatPlace(chat))} report={errors.report}/>
         <UpdateButton api={api} changes={changes} report={errors.report}/>
-        {!sidebar && <SettingsButton open={openSettings}/>}
+        {!sidebar && workspaceButtons}
       </div>
       {navigation.dock && <DockToggle dock={navigation.dock}/>}
       {settings && <Settings workspace={workspace} api={api} changes={changes} initial={settings} setup={setup} audioBusy={!!state?.job} close={() => showSettings(undefined)}/>}

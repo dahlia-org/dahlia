@@ -30,7 +30,12 @@ export async function exerciseNavigation(
   await find('aside > nav > .new-meeting:first-child .quick-record:enabled[aria-label="クイック録音"][aria-description="新しいミーティングで録音を始める"]');
   if (document.querySelector('.workspace-bar #action')) throw Error('Quick recording left in the workspace bar');
   if (document.querySelector('.recording-dock')) throw Error('Unexpected idle recording dock');
-  if (sideTabs.querySelectorAll('[role=tab]').length!==4 || sideTabs.querySelectorAll('span').length!==1 ||
+  const title=await find('.home header h2','ダッシュボード');
+  const centerY=(node:Element)=>node.getBoundingClientRect().top+node.getBoundingClientRect().height/2;
+  if (Math.abs(centerY(title)-centerY(meetings))>1 || settings.parentElement!.getBoundingClientRect().right-settings.getBoundingClientRect().right>16) {
+    throw new Error('Misaligned dashboard heading or settings button');
+  }
+  if (sideTabs.querySelectorAll('[role=tab]').length!==3 || sideTabs.querySelectorAll('span').length!==1 ||
     settings.getBoundingClientRect().bottom<innerHeight-20 || document.querySelector('.workspace-bar :is(.panel-button,[aria-label="録音パネル"],[aria-label="設定"])')) {
     throw new Error('Incorrect sidebar controls');
   }
@@ -58,12 +63,9 @@ export async function exerciseNavigation(
   }
   const currentMeetings=await find('#sidebar-meetings');
   arrow(currentMeetings,'Home');
-  const homeTab=await find('#sidebar-home[aria-selected=true]','ホーム');
-  await find('.sidebar-home .agenda + .agent-sidebar');
-  if (document.querySelector('.sidebar-home :is(.sidebar-inbox,[aria-keyshortcuts="Control+0"])')) throw Error('Home sidebar kept inbox or home row');
-  if (document.querySelector('.workspace-bar .destinations,aside .meeting-row')) throw new Error('Mixed home and meeting navigation');
-  arrow(homeTab,'ArrowRight');
   await find('#sidebar-meetings[aria-selected=true]');
+  if (document.querySelector('#sidebar-home')) throw Error('Unexpected sidebar tabs');
+  await find('aside .sidebar-footer [aria-label="ダッシュボード"][aria-current=page]');
   arrow(currentMeetings,'ArrowRight');
   const projects=await find('#sidebar-projects[aria-selected=true]','プロジェクト');
   await find('aside .new-project');
@@ -77,6 +79,7 @@ export async function exerciseNavigation(
   toggle.click();
   await waitFor(()=>!document.querySelector('aside'));
   await find('.workspace-bar [aria-label="設定"]');
+  await find('.workspace-bar [aria-label="ダッシュボード"]');
   if (navigationPositions()!==positions) throw new Error('Navigation moved when sidebar closed');
   window.dispatchEvent(new KeyboardEvent('keydown',{key:'2',ctrlKey:true,cancelable:true}));
   await find('.library h2','プロジェクト');
@@ -98,6 +101,10 @@ export async function exerciseNavigation(
   await find('aside .sidebar-inbox');
   (await find('#sidebar-meetings')).click();
   await find('aside .new');
+  (await find('aside .dashboard-button')).click();
+  await find('.home .dashboard-summary button','エージェントの受信箱');
+  back.click();
+  await find('.library h2','プロジェクト');
   if (navigationPositions()!==positions) throw new Error('Navigation moved when sidebar opened');
   toggle.click();
   await waitFor(()=>!document.querySelector('aside'));
@@ -112,7 +119,7 @@ export async function exerciseNavigation(
   await waitFor(()=>!document.querySelector('.search-dialog,aside'));
   toggle.click();
   window.dispatchEvent(new KeyboardEvent('keydown',{key:'0',ctrlKey:true,cancelable:true}));
-  (await find('.welcome button', 'アクセス権を確認')).click();
+  (await find('.dashboard-setup button', 'アクセス権を確認')).click();
   await find('.access-guide[aria-busy="false"] [data-permission="systemAudio"] [data-state]');
   await find('.access-guide [data-permission="screen"]', '音声の録音には不要');
   await trace({step:'new chat during settings',newChat:true});
@@ -124,14 +131,14 @@ export async function exerciseNavigation(
   await waitFor(()=>!!document.activeElement?.matches('.composer textarea:enabled'));
   back.click();
   await find('.home');
-  (await find('.welcome button', 'メモから始める')).click();
+  (await find('.home header button', '新しいミーティング')).click();
   await waitFor(() => !!document.activeElement?.matches('.dahlia-document[contenteditable=true]')).catch(reason => {
     const focused = document.activeElement;
     const editor = document.querySelector('.dahlia-document');
     throw new Error(`${reason}: focus=${focused?.tagName}.${focused?.className} editor=${editor?.getAttribute('contenteditable')} tab=${document.querySelector('.tabs [role=tab][aria-selected=true]')?.textContent}`);
   });
   back.click();
-  await find('.welcome h2', 'ミーティングを始める');
+  await find('.home header h2', 'ダッシュボード');
   (await find('#sidebar-meetings')).click();
   (await find("button.new")).click();
   await find('aside .quick-record[aria-description="新しいミーティングで録音を始める"]');
@@ -139,9 +146,11 @@ export async function exerciseNavigation(
   await failSave(1);
   await type("input.meeting-title", "保存の再試行");
   await find('[role="alert"]', "smoke-save-1");
-  const journal = Object.keys(localStorage).find(key => key.startsWith("pending-edit:") && !key.includes(":backup:") &&
-    localStorage.getItem(key)?.includes("保存の再試行"));
-  if (!journal) throw new Error("Failed edit missing from journal");
+  const unrelatedJournal = `pending-edit:${crypto.randomUUID()}`;
+  const unrelatedValue = JSON.stringify({title:"保存の再試行"});
+  localStorage.setItem(unrelatedJournal,unrelatedValue);
+  const journal = document.documentElement.dataset.smokeJournal;
+  if (!journal || !localStorage.getItem(journal)?.includes("保存の再試行")) throw new Error("Failed edit missing from journal");
   const original = JSON.parse(localStorage.getItem(journal)!);
   localStorage.setItem(journal + ":backup:100", JSON.stringify({...original, title:"旧形式の退避",note:"元の会議とは別のメモ"}));
   await failSave(2);
@@ -165,6 +174,8 @@ export async function exerciseNavigation(
   (await find('[role="alert"] button', "再試行")).click();
   await find("button.row", "一時保存を再試行");
   await waitFor(() => !localStorage.getItem(journal));
+  if (localStorage.getItem(unrelatedJournal)!==unrelatedValue) throw new Error("Changed another workspace's pending edit");
+  localStorage.removeItem(unrelatedJournal);
   await type("input.meeting-title","動作確認");
   await find("button.row","動作確認");
 
@@ -186,7 +197,16 @@ export async function exerciseNavigation(
   const panel = await find("main .panel");
   if (capture.getBoundingClientRect().top < panel.getBoundingClientRect().bottom) throw new Error("Banner overlaps meeting");
   window.dispatchEvent(new KeyboardEvent('keydown',{key:'0',ctrlKey:true,cancelable:true}));
-  await find(".library h2", "ホーム");
+  await find(".library h2", "ダッシュボード");
+  const storage = await find(".home .storage-summary:enabled", "ローカルストレージ使用量");
+  const collapsed = storage.getBoundingClientRect();
+  storage.click();
+  await find(".storage-breakdown dt", "データベース（画像を含む）");
+  const expanded = storage.getBoundingClientRect();
+  if (expanded.left!==collapsed.left || expanded.width!==collapsed.width) throw Error("Storage card shifted on expansion");
+  if (document.querySelectorAll(".storage-breakdown dd").length!==5) throw Error("Incomplete storage breakdown");
+  storage.click();
+  await waitFor(()=>!document.querySelector(".storage-breakdown"));
   await waitFor(() => !!document.querySelector(".home") && !document.querySelector('aside [aria-current=true]'));
   const date = await find('.home .recent-meeting small');
   const today=await find('aside .meeting-section h3 button[aria-expanded=true]','今日');

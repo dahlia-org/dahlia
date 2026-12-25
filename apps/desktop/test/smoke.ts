@@ -1290,6 +1290,7 @@ const startup = Bun.file(join(resources,"views/main/index.html"));
 const interruptedEdit = {id:crypto.randomUUID(), created:Date.now(), title:"書式が壊れた退避", note:"書式のない復旧結果", checkpoint:""};
 await Bun.write(startup, (await startup.text()).replace("<head>", `<head><script>
   document.documentElement.dataset.smokeJournal='pending-edit:${initial.workspace}';
+  document.documentElement.dataset.smokeWorkspace='${initial.workspace}';
   const personalSelection=${JSON.stringify(chatPrefix(personal,initial.workspace))};
   if (${audio} && localStorage.getItem(personalSelection)===null) localStorage.setItem(personalSelection,'');
   localStorage.setItem(document.documentElement.dataset.smokeJournal,JSON.stringify(${JSON.stringify(interruptedEdit)}));

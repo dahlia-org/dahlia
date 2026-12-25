@@ -83,6 +83,7 @@ export async function exerciseChat(
   await waitFor(()=>!document.querySelector('.search-dialog'));
   const settled='aside .thread-section[data-group=settled]';
   const activeChats='aside .thread-section[data-group=chat]';
+  const savedChats=`${activeChats} .thread-option > [data-choice]:not([data-draft])`;
   if (withModel) {
     await readReply(await find(`${activeChats} [data-unread] [data-choice]`,'整理の練習 01'),1,'再起動しても元の質問は一つです');
     await find('.chat .session-divider','再起動後に回答を再開しました');
@@ -128,9 +129,14 @@ export async function exerciseChat(
   await find('aside .thread-actions','1 件選択');
   await mark('整理の練習 24',true);
   await find('aside .thread-actions','3 件選択');
+  const draftKey=`chat:personal:${document.documentElement.dataset.smokeWorkspace}:draft:${crypto.randomUUID()}:draft`;
+  const draftValue=JSON.stringify({prompt:'復元中も保持する下書き',fresh:false});
+  localStorage.setItem(draftKey,draftValue);
+  window.dispatchEvent(new StorageEvent('storage',{key:draftKey}));
+  await find(`${activeChats} [data-draft]`,'復元中も保持する下書き');
   (await find(`${settled} [data-choice]`,'整理の練習 25')).dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
   await click('.thread-menu:popover-open button','チャットに戻す');
-  await waitFor(()=>document.querySelectorAll(`${activeChats} [data-choice]`).length===3);
+  await waitFor(()=>document.querySelectorAll(savedChats).length===3);
   if (document.querySelector(`${activeChats} .thread-count`)) throw new Error('Redundant count on open chats');
   await find(`${settled} .thread-count`,'23');
   await click(`${activeChats} h3 [aria-expanded=true]`);
@@ -145,11 +151,16 @@ export async function exerciseChat(
   await find(`${activeChats} [aria-current=true] time[datetime][aria-description]`);
   await click('.thread-bar [aria-label="対応済みにする"]:enabled');
   await find('.thread-bar [aria-label="チャットに戻す"]:enabled');
-  await waitFor(()=>document.querySelectorAll(`${activeChats} [data-choice]`).length===2);
-  (await find(`${activeChats} [data-choice]`)).dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',metaKey:true,bubbles:true,cancelable:true}));
-  await waitFor(()=>document.querySelectorAll(`${activeChats} [data-choice]`).length===1);
+  await waitFor(()=>document.querySelectorAll(savedChats).length===2);
+  (await find(savedChats)).dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',metaKey:true,bubbles:true,cancelable:true}));
+  await waitFor(()=>document.querySelectorAll(savedChats).length===1);
   await click(`${activeChats} .thread-place:enabled`);
-  await waitFor(()=>!document.querySelector(`${activeChats} [data-choice]`));
+  await waitFor(()=>!document.querySelector(savedChats));
+  await find(`${activeChats} [data-draft]`,'復元中も保持する下書き');
+  if (localStorage.getItem(draftKey)!==draftValue) throw new Error('Moving chats changed an unsent draft');
+  localStorage.removeItem(draftKey);
+  window.dispatchEvent(new StorageEvent('storage',{key:draftKey}));
+  await waitFor(()=>!Array.from(document.querySelectorAll(`${activeChats} [data-draft]`)).some(row=>row.textContent?.includes('復元中も保持する下書き')));
   await click(history);
   await click('.thread-results button','中断の復旧確認');
   await find('.chat-failure[data-status=interrupted]','自動で再送はしていません');

@@ -2,7 +2,8 @@ import { Calendar } from "../src/main/calendar";
 import { expect, test } from "bun:test";
 import { Meetings } from "../src/main/meetings";
 import { Media } from "../src/platform/media";
-import { Store } from "../src/storage/store";
+import { storageBytes } from "../src/platform/storage-usage";
+import { databaseName, Store } from "../src/storage/store";
 import { createMeeting, temporaryDirectories } from "./fixtures/meetings";
 
 const temporaryDirectory = temporaryDirectories();
@@ -22,7 +23,28 @@ test("only the active store holds the exclusive lock, even while closed queries 
   } finally { second.close(); }
 });
 
-test("home orders saved meetings and projects by edits, excluding trash and removed projects",()=>{
+test("dashboard measures nested recording files in the data folder",async()=>{
+  const root = temporaryDirectory();
+  const data = crypto.getRandomValues(new Uint8Array(65536));
+  for (const path of [`${crypto.randomUUID()}/audio.caf`,databaseName,`${databaseName}-wal`,"Backups/one/db","agents/a/file","other/file"]) {
+    await Bun.write(`${root}/${path}`,data);
+  }
+  const usage = await storageBytes(root,databaseName);
+  for (const size of Object.values(usage)) expect(size).toBeGreaterThan(0);
+  expect(usage.database).toBeGreaterThan(usage.recordings);
+  const total = await Bun.$`/usr/bin/du -sk ${root}`.text();
+  expect(Object.values(usage).reduce((sum,size)=>sum+size,0)).toBe(parseInt(total,10)*1024);
+});
+
+test("dashboard storage handles an empty data folder and rejects a missing one",async()=>{
+  const root = temporaryDirectory();
+  const usage = await storageBytes(root,databaseName);
+  expect(usage).toEqual({recordings:0,database:0,backups:0,ai:0,other:usage.other});
+  expect(usage.other).toBeGreaterThanOrEqual(0);
+  await expect(storageBytes(`${root}/missing`,databaseName)).rejects.toThrow();
+});
+
+test("dashboard orders saved meetings and projects by edits, excluding trash and removed projects",()=>{
   const store = new Store(temporaryDirectory());
   const id = createMeeting(store,"first");
   for (let index=0;index<5;index++) createMeeting(store,String(index));

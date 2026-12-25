@@ -1,7 +1,8 @@
-import { projectLabel, translate } from "./language";
+import { language, projectLabel, translate } from "./language";
 import { useEffect, useState } from "react";
-import { ArrowRight, CalendarDays, ChevronRight, Compass, FolderPlus, KeyRound, NotebookPen, SlidersHorizontal } from "lucide-react";
-import type { Client, State } from "../contract/api";
+import { ArrowRight, CalendarDays, ChevronRight, Compass, Database, FolderPlus, Inbox, KeyRound, SquarePen, SlidersHorizontal } from "lucide-react";
+import { useAgentDirectory } from "./agents/AgentDirectory";
+import type { Client, State, StorageBytes } from "../contract/api";
 import type { PendingRecording } from "../contract/media";
 import { PendingRecordings } from "./PendingRecordings";
 import { ArchivedEdits } from "./recovery/ArchivedEdits";
@@ -19,19 +20,48 @@ function Meetings({items,select}:{items:Meeting[];select:Links["select"]}) {
   </button>) : <p className="notice">{translate("まだ会議はありません。")}</p>;
 }
 
-function Waveform() {
-  const peaks = [3,5,7,4,9,14,9,5,8,18,26,16,31,43,23,13,22,31,18,9,6,12,17,8,5,9,15,23,40,29,21,49,36,20,13,21,14,7,5,8,16,11,6,4,6,3];
-  return <svg className="waveform" viewBox="0 0 376 112" aria-hidden="true">
-    <defs><linearGradient id="wave" x1="0" x2="1"><stop stopColor="#8384ec" stopOpacity=".2"/><stop offset=".28" stopColor="#7166dd"/>
-      <stop offset=".55" stopColor="#ba6bca"/><stop offset=".72" stopColor="#ed6580"/><stop offset="1" stopColor="#ff9276" stopOpacity=".18"/></linearGradient></defs>
-    <path stroke="url(#wave)" strokeWidth="4.5" strokeLinecap="round" d={peaks.map((height,index)=>`M${8+index*8} ${56-height}v${height*2}`).join("")}/>
-  </svg>;
+function formatBytes(bytes:number) {
+  const index = bytes>=1e9 ? 3 : bytes>=1e6 ? 2 : bytes>=1e3 ? 1 : 0;
+  const unit = ["byte","kilobyte","megabyte","gigabyte"][index];
+  return new Intl.NumberFormat(language(),{style:"unit",unit,maximumFractionDigits:1}).format(bytes/1000**index);
 }
 
-export function Home({api,state,select,projects,openNote,openSettings,checkAccess,guide,resume,act,openRecording}:Links & Actions & {
+function StorageSummary({api}:{api:Client}) {
+  const [bytes,setBytes] = useState<StorageBytes|null>();
+  const [expanded,setExpanded] = useState(false);
+  useEffect(()=>{
+    let active=true;
+    api.storageBytes({}).catch(()=>null).then(value=>{if (active) setBytes(value);});
+    return ()=>{active=false;};
+  },[api]);
+  const parts = [
+    ["recordings",translate("録音")],["database",translate("データベース（画像を含む）")],
+    ["backups",translate("バックアップ")],["ai",translate("AI 関連")],["other",translate("その他")],
+  ] as const;
+  const total = bytes && Object.values(bytes).reduce((sum,value)=>sum+value,0);
+  return <>
+    <button className="storage-summary" disabled={!bytes} aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>
+      <Database aria-hidden/><span>{translate("ローカルストレージ使用量")}
+        <strong>{total===undefined ? translate("読み込み中…") : total===null ? translate("取得できません") : formatBytes(total)}</strong>
+        {bytes && <span className="storage-bar" aria-hidden>
+          {parts.map(([key])=><i key={key} data-part={key} style={{flexGrow:bytes[key]}}/>)}
+        </span>}
+      </span><ChevronRight aria-hidden/>
+    </button>
+    {expanded && bytes && <dl className="storage-breakdown" aria-label={translate("ストレージの内訳")}>
+      {parts.map(([key,label])=><div key={key}>
+        <dt><i data-part={key}/>{label}</dt><dd>{formatBytes(bytes[key])}</dd>
+      </div>)}
+    </dl>}
+  </>;
+}
+
+export function Home({api,state,select,projects,openInbox,openNote,openSettings,checkAccess,guide,resume,act,openRecording}:Links & Actions & {
+  openInbox:()=>void;
   openNote:(id?:string)=>void; openSettings:()=>void; checkAccess:()=>void; openRecording:(target:PendingRecording)=>void;
   guide?:()=>void; resume:boolean;
 }) {
+  const {counts,error:inboxError} = useAgentDirectory();
   const [recent,setRecent] = useState<Awaited<ReturnType<Client["recents"]>>>();
   const [error,setError] = useState("");
   useEffect(()=>{
@@ -42,31 +72,33 @@ export function Home({api,state,select,projects,openNote,openSettings,checkAcces
   },[api,state.libraryRevision]);
   const empty = recent && !recent.meetings.length && !recent.projects.length && !state.job;
   const setup = guide && <button className="quiet setup-entry" onClick={guide}><Compass/>{translate(resume ? "初期設定を再開" : "初期設定ガイド")}</button>;
-  const start = <div className="actions start-meeting">
-    <button onClick={()=>openNote()}><NotebookPen/>{translate("メモから始める")}</button>
-  </div>;
-  return <section className="panel details library home" aria-label={translate("ホーム")}>
-    {!empty && <header><h2>{translate("ホーム")}</h2>{recent && start}</header>}
+  return <section className="panel details library home" aria-label={translate("ダッシュボード")}>
+    <header>
+      <h2>{translate("ダッシュボード")}</h2>
+      <button className="primary" onClick={()=>openNote()}><SquarePen/>{translate("新しいミーティング")}</button>
+    </header>
     {recent && !empty && resume && !state.job && setup}
-    {state.calendarEnabled && <Upcoming api={api} source={state.calendarSource}/>}
     <PendingRecordings api={api} state={state} act={act} openRecording={openRecording}/>
     <ArchivedEdits api={api} workspace={state.workspace} openNote={openNote}/>
+    {state.calendarEnabled && <Upcoming today api={api} source={state.calendarSource}/>}
+    <div className="dashboard-summary">
+      <button onClick={openInbox}>
+        <Inbox aria-hidden/><span>{translate("エージェントの受信箱")}
+          <strong>{inboxError ? translate("取得できません") : counts.total ? translate("未読 {0} 件",counts.total) : translate("未読はありません")}</strong>
+        </span><ChevronRight aria-hidden/>
+      </button>
+      <StorageSummary api={api}/>
+    </div>
     {error && <p role="alert">{error}</p>}
-    {empty ? <div className="welcome">
-      <Waveform/>
-      <h2>{translate("ミーティングを始める")}</h2>
-      <p>{translate("会話を録音して文字に残すか、先にメモを準備できます。")}</p>
-      {start}
-      <div className="actions welcome-options">
+    {recent && <>
+      <section><h3>{translate("最近更新したミーティング")}</h3><Meetings items={recent.meetings} select={select}/></section>
+      {empty ? <div className="actions dashboard-setup">
         {setup || <button className="quiet" onClick={openSettings}><SlidersHorizontal/>{translate("録音と文字起こしの設定")}</button>}
         <button className="quiet" onClick={checkAccess}><KeyRound/>{translate("アクセス権を確認")}</button>
-      </div>
-    </div> : recent && <>
-      <section><h3>{translate("最近更新したミーティング")}</h3><Meetings items={recent.meetings} select={select}/></section>
-      <section><div className="actions"><h3>{translate("プロジェクト")}</h3><button className="quiet" onClick={()=>projects()}>{translate("すべてのプロジェクト")}<ArrowRight/></button></div>
+      </div> : <section><div className="actions"><h3>{translate("プロジェクト")}</h3><button className="quiet" onClick={()=>projects()}>{translate("すべてのプロジェクト")}<ArrowRight/></button></div>
         {recent.projects.length ? recent.projects.map(item=><button key={item.id} className="row" onClick={()=>projects(item.id)}>
           <ProjectMark appearance={item.appearance}/><bdi className="truncate">{projectLabel(item.name)}</bdi><ChevronRight/></button>) :
-          <button className="quiet" onClick={()=>projects()}><FolderPlus/>{translate("プロジェクトを作成")}</button>}</section>
+          <button className="quiet" onClick={()=>projects()}><FolderPlus/>{translate("プロジェクトを作成")}</button>}</section>}
     </>}
   </section>;
 }

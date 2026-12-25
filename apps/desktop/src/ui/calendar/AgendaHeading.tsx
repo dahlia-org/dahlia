@@ -7,10 +7,10 @@ import { requestError, translate } from "../language";
 import { useAgenda } from "./AgendaProvider";
 import { calendarName } from "./coverage";
 
-type Props = {api:RequestClient<CalendarDirectoryRequests>; source?:CalendarSource; heading:string; expanded:boolean; toggle:()=>void};
+type Props = {api:RequestClient<CalendarDirectoryRequests>; source?:CalendarSource; heading:string; count:number; expanded:boolean; toggle:()=>void};
 
-export function AgendaHeading({api, source, heading, expanded, toggle}: Props) {
-  const {events, reload, refreshing} = useAgenda();
+export function AgendaHeading({api, source, heading, count, expanded, toggle}: Props) {
+  const {reload, refreshing} = useAgenda();
   const [opening, setOpening] = useState<CalendarProvider>();
   const [failure, setFailure] = useState("");
   async function open(provider: CalendarProvider) {
@@ -23,7 +23,7 @@ export function AgendaHeading({api, source, heading, expanded, toggle}: Props) {
   return <>
     <div className="agenda-heading">
       <button aria-expanded={expanded} onClick={toggle}>
-        <CalendarDays/>{heading}{!!events?.length && <span>{events.length}</span>}{expanded ? <ChevronDown/> : <ChevronRight/>}
+        <CalendarDays/>{heading}{count>0 && <span>{count}</span>}{expanded ? <ChevronDown/> : <ChevronRight/>}
       </button>
       {source && <div className="agenda-sources">
         {(["mac", "google"] as const).filter(provider=>includesCalendar(source, provider)).map(provider=>{

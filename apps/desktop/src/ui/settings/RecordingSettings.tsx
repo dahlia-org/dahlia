@@ -34,7 +34,7 @@ export function RecordingSettings({ api, settings, update, disabled, speech, mic
     <label data-setting="meetings.stallTimeout">{translate("音声解析が進まないときの待機時間")}<select value={settings.stallMinutes} onChange={event=>update({stallMinutes:Number(event.target.value)})}>
       {speechStallMinutes.map(minutes=><option key={minutes} value={minutes}>{minutes}{translate("分")}</option>)}
     </select></label>
-    <small>{translate("処理が進んでいる間は停止しません。停止した録音はホームの「未処理の録音」から再試行できます。")}</small>
+    <small>{translate("処理が進んでいる間は停止しません。停止した録音はダッシュボードの「未処理の録音」から再試行できます。")}</small>
     </div>
     <label data-setting="meetings.automaticStop"><input type="checkbox" checked={settings.autoStop} onChange={event=>update({autoStop:event.target.checked})}/>{translate("通話終了時に録音を自動停止")}</label>
     {settings.autoStop && <small>{translate("30秒以上検知した通話が対象です。ブラウザでは会議ウィンドウの確認に画面収録権限が必要です。対面の会議は手動で停止してください。")}</small>}

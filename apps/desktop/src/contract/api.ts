@@ -39,10 +39,13 @@ export type State = WorkspaceOverview & MeetingSnapshot & ActivitySnapshot & {
   pendingRevision: number;
 };
 
+export type StorageBytes = {recordings:number; database:number; backups:number; ai:number; other:number};
+
 export type API = {
   bun: {
     requests: RecordingSetupRequests & PluginChatRequests & PluginSettingsRequests & WebRequests & PiLaunchRequests & ChatFileRequests & DiagnosticRequests & MicrophoneTestRequests & ShowCanvasRequest & ChatWindowRequests & ChatDraftRequests & OutboxRequests & UpdateRequests & AppearanceRequests & LibraryRequests & MeetingErrorRequests & ExportRequests & PreferenceRequests & McpConfigRequest & AssistantRequests & SubscriptionRequests & GatewayRequests &
       RankingRequests & DictionaryRequests & CalendarDirectoryRequests & CalendarRequests & GoogleRequests & StorageRequests & BackupRequests & TaskRequests & ItemRequests & AgentEventRequests & IntakeRequests & ViewRequests & AgentPackageRequests & DeviceRequests & RecordingRequests & WorkspaceRequests & OpenAgentLink & CopyAgentLink & {
+      storageBytes: {params:{}; response:StorageBytes|null};
       takeAgentChat: {params:{}; response:string|null};
       recover: { params: { workspace: string; page: PendingMeetingEdit }; response: void };
       edit: { params: MeetingEdit; response: void };

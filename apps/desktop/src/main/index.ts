@@ -13,7 +13,8 @@ import { Media } from "../platform/media";
 import { copySummary } from "../platform/export";
 import { openInObsidian } from "../platform/summary-file";
 import { withDataDirectory } from "../storage/directory";
-import { Store } from "../storage/store";
+import { storageBytes } from "../platform/storage-usage";
+import { databaseName, Store } from "../storage/store";
 import { ProviderConnection } from "../storage/provider-connection";
 import { Meetings } from "./meetings";
 import { LiveCanvas } from "./live-canvas";
@@ -411,6 +412,7 @@ const rpc = BrowserView.defineRPC<API>({
         return appearance();
       },
       ...updates.requests,
+      storageBytes: () => storageBytes(root,databaseName).catch(()=>null),
       ...libraryRequests(store,meetings,changed,drawingCanvas),
       ...rankingRequests(store.searchBenchmark),
       ...dictionaries.handlers,

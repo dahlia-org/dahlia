@@ -130,7 +130,7 @@ export function useWorkspaceNavigation(api: NavigationClient, changes: EventTarg
       setHistory(remember(stack, previous, next, direction));
       if (inbox) showTasks();
       setPlace(next);
-      if (!direction && next.page === "ai" && place.page !== "ai" && !(sidebarTab==="home" && (next.agent || next.section==="inbox"))) setSidebarTab("chat");
+      if (!direction && next.page === "ai" && place.page !== "ai") setSidebarTab("chat");
       if (window.innerWidth <= 650) setSidebar(false);
       if (start && next.page === "meeting" && next.id) await startRecording(next.id,start===true ? undefined : start);
       return true;

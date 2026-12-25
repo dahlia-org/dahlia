@@ -6,7 +6,7 @@ import { isDraftAddress } from "../contract/chat-draft";
 import { chatKey } from "../contract/chat-queue";
 import type { ChatLocation } from "../contract/chat-window";
 
-export type SidebarTab = "home" | "meetings" | "projects" | "chat";
+export type SidebarTab = "meetings" | "projects" | "chat";
 export type AgentPlace = {page: "ai"; agent?: string} & (
   | {section?: "chat"; thread?: string; position?:number}
   | {section: "inbox"; filter?: InboxFilter; before?: string}
