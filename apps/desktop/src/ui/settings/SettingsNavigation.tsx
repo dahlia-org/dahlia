@@ -2,7 +2,7 @@ import { Activity, Archive, AudioLines, Brain, CalendarDays, Cable, Compass, Har
 import type { KeyboardEvent, RefObject } from "react";
 import { language, translate } from "../language";
 import { settingPages } from "../../contract/setting-navigation";
-import { detailPages, parentPage, settingsGroups, type Category, type categories } from "./categories";
+import { parentPage, settingsGroups, type Category, type categories } from "./categories";
 
 const icons = {
   recording: AudioLines, appearance: Palette, calendar: CalendarDays, general: Settings2,
@@ -10,18 +10,6 @@ const icons = {
   skills: WandSparkles, plugins: Puzzle, mcp: Plug, storage: HardDrive, backup: Archive, search: Search, meetingLinks: Link2, diagnostics: Activity,
   runtime:SlidersHorizontal, connectors:Workflow,
 };
-
-export function SettingsDetails({active,select}:Pick<Props,"active"|"select">) {
-  if (!active) return null;
-  const root=parentPage(active);
-  const details=detailPages[root];
-  if (!details) return null;
-  return <div className="settings-details" role="group" aria-label={settingPages[root][language()]}>
-    {details.map(id=><button type="button" key={id} data-page={id} aria-pressed={active===id} onClick={()=>select(id)}>
-      {id==="recording" ? translate("文字起こし") : settingPages[id][language()]}
-    </button>)}
-  </div>;
-}
 
 type Props = {
   navigation: RefObject<HTMLElement | null>;

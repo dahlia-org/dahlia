@@ -2,7 +2,9 @@ import { language, translate } from "../language";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { categories, matchesSetupGuide, matchingCategories, rememberCategory, savedCategory, type Category } from "./categories";
 import { Compass, Search, X } from "lucide-react";
-import { SettingsDetails, SettingsNavigation } from "./SettingsNavigation";
+import { SettingsNavigation } from "./SettingsNavigation";
+import { MeetingProcessingFlow } from "./MeetingProcessingFlow";
+import { isProcessingPage } from "./meeting-processing";
 import { settingPages } from "../../contract/setting-navigation";
 import type { Autosaver } from "./useAutosave";
 
@@ -45,6 +47,7 @@ export function SettingsDialog({workspace, initial, pages, close, pending, statu
   const activePage = useRef<HTMLElement>(null);
   const revealed = useRef<Props["initial"]>(undefined);
   const validation = useRef<HTMLFormElement>(null);
+  const flowFocus = useRef(false);
   const [query, setQuery] = useState("");
   const [selected, select] = useState<Category>(initial.page);
   const matches = matchingCategories(query);
@@ -170,9 +173,13 @@ export function SettingsDialog({workspace, initial, pages, close, pending, statu
           <p>{translate("録音と言語、アクセス権、AI、カレンダーの設定を順に確認できます。")}</p>
           <button type="button" disabled={!!pending} onClick={guide}>{guideTitle}</button>
         </div> : <p role="status">{translate("該当する設定がありません。")}</p>)}
-        <SettingsDetails active={active?.id} select={id=>{setQuery("");choose(id);}}/>
         {categories.map(({id}) => <section key={id} data-category={id} aria-label={settingPages[id][language()]} tabIndex={-1}
           ref={id === active?.id ? activePage : null} hidden={id !== active?.id}>
+          {id === active?.id && isProcessingPage(id) && <MeetingProcessingFlow active={id} focus={flowFocus} select={page=>{
+            flowFocus.current = page !== id;
+            setQuery("");
+            choose(page);
+          }}/>}
           {(id === active?.id || !["recording","permissions","meetingLinks","subtitles","memory","search","storage","backup","diagnostics","chat","plugins"].includes(id)) && pages[id]}
         </section>)}
       </form>

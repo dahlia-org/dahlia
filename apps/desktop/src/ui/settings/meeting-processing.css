@@ -1,0 +1,42 @@
+.processing-hub { display:grid; gap:8px; margin-bottom:28px }
+.processing-hub header { display:grid; gap:2px }
+.processing-hub header h2 { font-size:1.18rem }
+.processing-hub header p,.processing-hub .processing-hint { font-size:var(--secondary) }
+.processing-hub h3 { margin-top:12px; font-weight:600; font-size:var(--control) }
+.processing-flow { overflow-x:auto; overscroll-behavior-x:contain; border-radius:14px; background:var(--color-muted) }
+.processing-grid {
+  position:relative; display:grid; grid-template-columns:auto minmax(max-content,1fr) minmax(max-content,1fr); align-items:center;
+  gap:16px 48px; min-width:min-content; padding:18px 24px 32px;
+}
+.processing-grid svg { width:16px; height:16px; flex:none }
+.processing-source { display:flex; align-items:center; gap:7px; font-size:var(--control); font-weight:550; white-space:nowrap }
+.processing-source svg { color:var(--sub) }
+.processing-source[data-source=audio] { grid-area:2/1 }
+.processing-source[data-source=video] { grid-area:3/1 }
+.processing-grid [data-node=subtitles] { grid-area:1/2 }
+.processing-grid [data-node=recording] { grid-area:2/2 }
+.processing-grid [data-node=screenshots] { grid-area:3/2 }
+.processing-grid [data-node=generation] { grid-area:2/3 }
+.processing-grid [data-node=vision] { grid-area:3/3 }
+.processing-grid :is(.processing-stage,.processing-step) {
+  position:relative; z-index:1; min-height:40px; padding:8px 12px; gap:8px; border:1px solid var(--line);
+  background:var(--surface); color:var(--color-foreground); font-size:var(--control); box-shadow:0 1px 2px #0000000a; white-space:nowrap;
+}
+.processing-grid .processing-step { margin-inline:14px; justify-content:start }
+.processing-stage small { padding:1px 8px; border-radius:99px; background:var(--hover); color:var(--sub); font-size:var(--secondary); font-weight:500; white-space:nowrap }
+.processing-grid :is(.processing-stage,.processing-step):enabled:hover { background:color-mix(in srgb,var(--color-foreground) 4%,var(--surface)) }
+.processing-grid :is(.processing-stage,.processing-step)[aria-pressed=true] { border-color:var(--color-primary); background:var(--color-primary); color:var(--color-primary-foreground); font-weight:600 }
+.processing-grid [aria-pressed=true] small { background:color-mix(in srgb,var(--color-primary-foreground) 22%,transparent); color:inherit }
+.processing-workspace,.processing-workspace-spacer { display:flex; align-items:center; gap:8px; padding:10px 14px; font-size:var(--control); font-weight:600 }
+.processing-grid .processing-workspace {
+  grid-area:1/3/4/4; align-self:stretch; margin-bottom:-14px; align-items:start; justify-content:start; border:1px solid var(--line);
+  border-radius:12px; color:var(--color-foreground); background:color-mix(in srgb,var(--surface) 55%,transparent);
+}
+.processing-grid .processing-workspace:enabled:hover { background:var(--surface) }
+.processing-grid .processing-workspace[aria-pressed=true] { border-color:var(--color-primary); box-shadow:inset 0 0 0 1px var(--color-primary); background:var(--tint) }
+.processing-workspace[aria-pressed=true] svg { color:var(--color-primary) }
+.processing-workspace-spacer { grid-area:1/3; visibility:hidden }
+.processing-grid .processing-arrows {
+  position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none;
+  fill:none; stroke:var(--sub); stroke-width:1.3; stroke-linecap:round; stroke-linejoin:round;
+}
