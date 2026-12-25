@@ -233,10 +233,10 @@ test("v42 pending tasks retain their previous default behavior, and new preparat
   db.exec("DROP TABLE task_models; DROP TABLE agent_models; PRAGMA user_version=42");
   db.close();
   const reopened = fixture.store = new Store(root);
-  expect(reopened.preferences.agentModels(agent).unattended).toBeNull();
+  expect(reopened.preferences.agentModels(agent).unattended).toEqual(defaults);
   reopened.tasks.schedule({...timer,trigger:"preparation",agent},due);
   expect(reopened.tasks.preparations.dispatch([{event:"next",start:due+1000,series:"series"}],due)).toBe(1);
-  reopened.assistant.saveModels(agent,{unattended:{expected:null,choice}});
+  reopened.assistant.saveModels(agent,{unattended:{expected:defaults,choice}});
   reopened.preferences.save({...reopened.preferences.read(),model:"changed"});
   const pending = reopened.tasks.inbox(agent).tasks;
   expect(pending).toHaveLength(2);

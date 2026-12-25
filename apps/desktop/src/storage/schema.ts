@@ -4,7 +4,7 @@ import { segmentFiles } from "./segments";
 import { join } from "node:path";
 import type { Utterance } from "../contract/media";
 import { migrateIntake, migrateIntakeBindings, migrateIntakeToolLog } from "./intake-schema";
-import { migrateAgentModels } from "./agent-model";
+import { migrateAgentModels, migrateModelChoices } from "./agent-model";
 import { migrateDelegations, migrateDelegationTimeline } from "./delegation-schema";
 import { migrateInboxItems, migrateTaskInputs } from "./item-schema";
 import { migrateWorkerInputs } from "./worker-input-schema";
@@ -30,8 +30,8 @@ export function appendRevision(db: Database, recording: string, lines: Utterance
 
 export function migrate(db: Database, root: string) {
   const version = db.query<{user_version: number}, []>("PRAGMA user_version").get()!.user_version;
-  if (version > 90) throw new Error("このデータベースには新しいバージョンの Dahlia Bun が必要です。");
-  if (version === 90) return;
+  if (version > 91) throw new Error("このデータベースには新しいバージョンの Dahlia Bun が必要です。");
+  if (version === 91) return;
   if (version < 22) migratePreferencesAndTasks(db, root, version);
   if (version < 27) migrateAutomation(db, version);
   if (version < 28) db.transaction(() => db.exec(`CREATE TABLE IF NOT EXISTS agent_packages(
@@ -383,6 +383,7 @@ export function migrate(db: Database, root: string) {
         END;
       PRAGMA user_version=90`);
   })();
+  if (version < 91) migrateModelChoices(db);
 }
 
 function migrateAutomation(db: Database, version: number) {

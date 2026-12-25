@@ -390,6 +390,53 @@ test("worktrees open independent stores and reset only their own data", () => {
   }
 });
 
+test("v90 copies the chat default into every empty model choice once and keeps explicit choices", () => {
+  const root = temporaryDirectory();
+  const store = new Store(root);
+  const chat = {provider:"chat-host",model:"chat"};
+  const explicit = {provider:"own-host",model:"own",thinking:"low"} as const;
+  const empty = store.assistant.saveAgent({...initial,name:"Empty"});
+  const chosen = store.assistant.saveAgent({...initial,name:"Chosen",unattended:{expected:null,choice:explicit}});
+  const intakeOnly = store.assistant.saveAgent({...initial,name:"Intake",intake:{expected:null,choice:explicit}});
+  store.preferences.save({...store.preferences.read(),...chat,chatThinking:"high",reviewProvider:"own-host",reviewModel:"review",dreamThinking:"low"});
+  store.close();
+  const db = new Database(join(root,"dahlia-electrobun.sqlite"));
+  db.exec("PRAGMA user_version=90");
+  db.close();
+  const reopened = new Store(root);
+  try {
+    const {preferences} = reopened;
+    expect(preferences.read()).toMatchObject({...chat,chatThinking:"high",summaryProvider:"chat-host",summaryModel:"chat",summaryThinking:"",
+      dreamProvider:"chat-host",dreamModel:"chat",dreamThinking:"low",reviewProvider:"own-host",reviewModel:"review"});
+    expect(preferences.agentModels(empty)).toMatchObject({unattended:chat,intake:null});
+    expect(preferences.agentModels(empty).unattended?.thinking).toBeUndefined();
+    expect(preferences.agentModels(chosen)).toMatchObject({unattended:explicit,intake:null});
+    expect(preferences.agentModels(intakeOnly)).toMatchObject({unattended:chat,intake:explicit});
+    preferences.save({...preferences.read(),provider:"later-host",model:"later"});
+    reopened.assistant.saveModels(empty,{unattended:{expected:{...chat,thinking:undefined},choice:null}});
+  } finally { reopened.close(); }
+  const again = new Store(root);
+  try {
+    expect(again.preferences.read()).toMatchObject({provider:"later-host",summaryModel:"chat",dreamModel:"chat",reviewModel:"review"});
+    expect(again.preferences.agentModels(empty).unattended).toBeNull();
+  } finally { again.close(); }
+});
+
+test("v90 leaves model choices empty when there is no chat default", () => {
+  const root = temporaryDirectory();
+  const store = new Store(root);
+  const id = store.assistant.saveAgent(initial);
+  store.close();
+  const db = new Database(join(root,"dahlia-electrobun.sqlite"));
+  db.exec("PRAGMA user_version=90");
+  db.close();
+  const reopened = new Store(root);
+  try {
+    expect(reopened.preferences.read()).toMatchObject({summaryModel:"",dreamModel:"",reviewModel:""});
+    expect(reopened.preferences.agentModels(id).unattended).toBeNull();
+  } finally { reopened.close(); }
+});
+
 test("v89 moves assignments into meetings and keeps unassigned meetings without a join table", () => {
   const root = temporaryDirectory();
   const store = new Store(root);

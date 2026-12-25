@@ -20,6 +20,26 @@ export function migrateAgentModels(db:Database) {
   })();
 }
 
+export function migrateModelChoices(db:Database) {
+  db.transaction(()=>{
+    const rows=db.query<{workspace:string;value:string},[]>("SELECT workspace,value FROM preferences").all();
+    for (const {workspace,value} of rows) {
+      let stored:Record<string,unknown>;
+      try { stored=JSON.parse(value); } catch { continue; }
+      const {provider,model}=stored ?? {};
+      if (typeof provider!=="string" || typeof model!=="string" || !provider || !model) continue;
+      // Earlier versions sent these to the chat default while they were empty, without its reasoning level.
+      for (const kind of ["summary","dream","review"]) {
+        if (!stored[`${kind}Model`]) Object.assign(stored,{[`${kind}Provider`]:provider,[`${kind}Model`]:model});
+      }
+      db.run("UPDATE preferences SET value=? WHERE workspace=?",[JSON.stringify(stored),workspace]);
+      db.run(`INSERT INTO agent_models(agent,kind,provider,model,thinking) SELECT id,'unattended',?,?,NULL FROM agents
+        WHERE workspace=? AND id NOT IN (SELECT agent FROM agent_models WHERE kind='unattended')`,[provider,model,workspace]);
+    }
+    db.exec("PRAGMA user_version=91");
+  })();
+}
+
 export function agentModel(db:Database, workspace:string, id:string, kind:AgentModelKind):ModelChoice | null {
   const row = db.query<{provider:string|null;model:string|null;thinking:Thinking|null},[string,string,string]>(`
     SELECT provider,model,thinking FROM agents LEFT JOIN agent_models ON agent=id AND kind=?
