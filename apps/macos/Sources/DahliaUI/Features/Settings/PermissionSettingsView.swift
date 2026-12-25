@@ -9,7 +9,7 @@ package struct PermissionSettingsView: View {
     private let showsPermissionFooters: Bool
     private let prominentLabels: Bool
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.dahliaColorTheme) private var theme
+    @Environment(PreferencesStore.self) private var preferences
 
     @MainActor
     package init(
@@ -61,7 +61,7 @@ package struct PermissionSettingsView: View {
         }
         .task(id: model.guidedPermission) {
             guard let permission = model.guidedPermission else { return }
-            await PermissionGuidePanel.present(permission, from: guideSource, theme: theme, model: model)
+            await PermissionGuidePanel.present(permission, from: guideSource, preferences: preferences, model: model)
             if !Task.isCancelled { model.guidedPermission = nil }
         }
         .onDisappear { model.guidedPermission = nil }

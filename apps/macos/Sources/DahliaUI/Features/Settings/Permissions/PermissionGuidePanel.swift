@@ -7,12 +7,13 @@ enum PermissionGuidePanel {
     static func makePanel(
         _ permission: AppPermission,
         width: CGFloat = 410,
-        theme: AppColorTheme = .dahlia,
+        preferences: PreferencesStore,
         dismiss: @escaping () -> Void
     ) -> NSPanel {
         let content = NSHostingView(rootView: PermissionGuideContent(permission: permission, dismiss: dismiss)
             .frame(width: width)
-            .environment(\.dahliaColorTheme, theme))
+            .dahliaAppearance()
+            .environment(preferences))
         let panel = NSPanel(
             contentRect: CGRect(origin: .zero, size: content.fittingSize),
             styleMask: [.borderless, .nonactivatingPanel],
@@ -29,9 +30,9 @@ enum PermissionGuidePanel {
         return panel
     }
 
-    static func present(_ permission: AppPermission, from source: CGPoint?, theme: AppColorTheme, model: PermissionGuideModel) async {
+    static func present(_ permission: AppPermission, from source: CGPoint?, preferences: PreferencesStore, model: PermissionGuideModel) async {
         let dismiss = { model.guidedPermission = nil }
-        var panel = makePanel(permission, theme: theme, dismiss: dismiss)
+        var panel = makePanel(permission, preferences: preferences, dismiss: dismiss)
         defer {
             panel.orderOut(nil)
             if model.visibleGuide == permission { model.visibleGuide = nil }
@@ -49,7 +50,7 @@ enum PermissionGuidePanel {
                 let window = CGRect(x: bounds.minX, y: primary.frame.maxY - bounds.maxY, width: bounds.width, height: bounds.height)
                 let screen = NSScreen.screens.first { $0.frame.contains(CGPoint(x: window.midX, y: window.midY)) } ?? primary
                 let placement = fit(&panel, window: window, visible: screen.visibleFrame) { width in
-                    makePanel(permission, width: width, theme: theme, dismiss: dismiss)
+                    makePanel(permission, width: width, preferences: preferences, dismiss: dismiss)
                 }
                 guard let origin = placement else { return }
                 if !panel.isVisible {

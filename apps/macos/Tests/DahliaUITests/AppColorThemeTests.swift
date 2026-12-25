@@ -36,6 +36,25 @@ import DahliaFoundation
             #expect(await pollUntil { matches(host, Dictionary(uniqueKeysWithValues: dahlia.enumerated().map { ($0, $1) })) })
         }
 
+        @Test(arguments: [CGFloat(410), CGFloat(260)])
+        func permissionGuideTracksThemeChangesWithoutReopening(width: CGFloat) async throws {
+            _ = NSApplication.shared
+            let suite = UUID().uuidString
+            let defaults = try #require(UserDefaults(suiteName: suite))
+            defer { defaults.removePersistentDomain(forName: suite) }
+            let settings = AppSettings(generalDefaults: defaults)
+            let panel = PermissionGuidePanel.makePanel(.microphone, width: width, preferences: settings.preferences) {}
+            let host = try #require(panel.contentView)
+            let original = try colors(host)[2]
+            settings.appColorTheme = .grove
+            #expect(await pollUntil {
+                guard let background = try? colors(host)[2] else { return false }
+                return !isClose(background, original)
+            })
+            settings.appColorTheme = .dahlia
+            #expect(await pollUntil { matches(host, [2: original]) })
+        }
+
         @Test func unknownStoredThemeFallsBackToDahlia() throws {
             let suite = "AppColorThemeTests.\(UUID())"
             let defaults = try #require(UserDefaults(suiteName: suite))
