@@ -114,6 +114,7 @@ export const workspace = {
   "関連する会議をまとめる": "Keep related meetings together",
   "会議情報で会議の移動先を選べます。": "Choose a destination in meeting details.",
   "ミーティング": "Meetings",
+  "パンくず": "Breadcrumbs",
   "前へ": "Previous",
   "次へ": "Next",
   "録音": "Recording",
