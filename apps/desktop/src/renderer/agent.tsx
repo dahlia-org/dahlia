@@ -3,7 +3,10 @@ import { createRoot } from "react-dom/client";
 import type { AgentViewAPI } from "../contract/api";
 import { AgentDocument } from "../ui/AgentDocument";
 import { appearanceChanged, loadAppearance } from "../ui/appearance";
+import { focusClickedControls } from "../ui/control-focus";
 import "../ui/style.css";
+
+focusClickedControls();
 
 const root=createRoot(document.getElementById("root")!);
 const rpc=Electroview.defineRPC<AgentViewAPI>({handlers:{messages:{appearanceChanged}}});

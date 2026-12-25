@@ -465,6 +465,9 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
   await waitFor(() => !!document.querySelector(`${regenerate} option:checked`)?.textContent?.includes('イベント時系列'));
   (await find(`${regenerate} button`, 'キャンセル')).click();
   await waitFor(() => !document.querySelector(regenerate));
+  if (!document.activeElement?.matches('.summary-tools .regenerate') || document.querySelector('.tabs [role=tabpanel][tabindex]')) {
+    throw new Error(`Focus left the controls: ${document.activeElement?.tagName}.${document.activeElement?.className}`);
+  }
   await tab("メモ");
   await find('.dahlia-document strong', '確認完了');
   if (audio) {
