@@ -62,6 +62,8 @@ View の登録は起動許可ではなく、アプリ型 View は既存の起動
 
 Electrobun 版は Agent を Bot と呼び、取り込み・書き出し・ホームの定義ファイル名を `bot.json` に揃える。書き出しは Dahlia の schema 2 を使う。既存の `agent.json` は読み込まず、自動移行もしない。Swift 版は `agent.json` だけを受け付ける。
 
+旧ホームの `agent.json` にだけ登録したビューは、一覧にも書き出しにも含まれない。引き継ぐ場合はアプリを終了してホームをバックアップし、`bot.json` がまだなければ同じホーム内で `agent.json` を `bot.json` にコピーする。すでに `bot.json` がある場合は上書きせず、必要なビューだけを再登録する。
+
 ローカルの `.tar.gz` と Orca の共有 URL は同じ構成を読み込む。`dev.orca.bot-sharing/bot.json` に定義、ルートに `SOUL.md` と `skills/<名前>/` を置く。配布用の `dev.orca.bot-sharing/manifest.json` は省略できる。ルートの `bot.json` でも schema 1 なら Orca Bots の定義として読む。両方の定義を含む場合は拒否する。schema 2 に変換してから上記と同じ検証を行い、新しい schema は拒否する。
 
 | Orca Bots | Dahlia |

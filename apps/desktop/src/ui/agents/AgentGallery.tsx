@@ -17,7 +17,7 @@ const descriptions = {
   "Supervisor":"仕事をワーカーに任せて進捗を確認",
 } as const satisfies Record<Template["name"],Message>;
 
-type Props = {close:()=>void; loading:boolean; error:string; prepare:(url?:string)=>void; choose:(template?:Template)=>void};
+type Props = {close?:()=>void; loading:boolean; error:string; prepare:(url?:string)=>void; choose:(template?:Template)=>void};
 
 export function AgentGallery({close,loading,error,prepare,choose}:Props) {
   const dialog=useRef<HTMLDialogElement>(null);
@@ -29,17 +29,14 @@ export function AgentGallery({close,loading,error,prepare,choose}:Props) {
     element.querySelector<HTMLInputElement>("input:checked")?.focus({preventScroll:true});
     return ()=>element.close();
   },[]);
-  function cancel() {
-    if (!loading) close();
-  }
   return <dialog className="agent-gallery" aria-label="Dahlia Bots" aria-busy={loading} ref={dialog}
-    onClick={event=>{if (event.target===event.currentTarget) cancel();}} onCancel={event=>{event.preventDefault();cancel();}}>
+    onClick={event=>{if (event.target===event.currentTarget) close?.();}} onCancel={event=>{event.preventDefault();close?.();}}>
     <div className="gallery-content">
       <div className="gallery-heading">
         <h2>Dahlia Bots</h2>
         <button type="button" disabled={loading} onClick={()=>prepare()}><FolderOpen/>{loading ? translate("読み込み中…") : translate("パッケージを読み込む…")}</button>
         <button type="button" disabled={loading} onClick={()=>choose()}><Plus/>{translate("空の Bot")}</button>
-        <button type="button" disabled={loading} aria-label={translate("閉じる")} onClick={cancel}><X/></button>
+        <button type="button" disabled={!close} aria-label={translate("閉じる")} onClick={close}><X/></button>
       </div>
       <form className="gallery-url" onSubmit={event=>{event.preventDefault(); if (url.trim()) prepare(url.trim());}}>
         <Link2 aria-hidden/>
