@@ -36,3 +36,6 @@
 .summary-references button:is(:enabled:hover,:focus-visible) { border-color:var(--color-primary) }
 .summary-references img { width:100%; height:100%; object-fit:contain }
 .summary-references button span { position:absolute; bottom:3px; left:3px; padding:0 5px; color:white; background:#171824bc; border-radius:4px; font-size:11px; font-variant-numeric:tabular-nums }
+.editor-dialog-actions > fieldset:has(> .chat-model) { display:flex; flex:1; min-width:0; align-items:center; gap:8px }
+.editor-dialog-actions .chat-model { min-width:0; margin-right:auto; padding:6px 10px; gap:6px; border-radius:18px; color:var(--color-foreground); font-weight:500 }
+.editor-dialog-actions .chat-model[aria-expanded=true] { background:var(--hover) }

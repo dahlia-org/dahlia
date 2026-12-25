@@ -1,6 +1,7 @@
 import type { Calendar } from "./calendar";
 import type { Handlers } from "../contract/request";
 import { joinPlan } from "../contract/recording-preferences";
+import { summaryPlan } from "../contract/generation-models";
 import type { WorkspaceRequests } from "../contract/workspace";
 import type { Store } from "../storage/store";
 import type { Assistant } from "./assistant";
@@ -18,10 +19,12 @@ export function workspaceRequests(store: Pick<Store,"workspace"|"preferences"|"l
     workspaceId: () => store.workspace,
     overview: () => {
       const settings = store.preferences.read();
-      const {calendar, detail, model, summaryModel} = settings;
+      const {calendar, detail, model} = settings;
+      const summary = summaryPlan(settings).primary;
       return {
         projects: store.library.projects(), calendarEnabled: calendar, calendarSource:settings.calendarSource, joinPlan: joinPlan(settings),
-        generation: {summaryStyle: detail, chatConfigured: !!model, summaryConfigured: !!(summaryModel || model), summaryImages: settings.summaryImages},
+        generation: {summaryStyle: detail, chatConfigured: !!model, summaryConfigured: !!summary.model, summaryImages: settings.summaryImages,
+          summaryModel: summary.model ? summary : undefined},
       };
     },
     activity: () => {

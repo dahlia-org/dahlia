@@ -19,11 +19,11 @@ import { SummaryRegenerate, type SummaryDraft } from "./SummaryRegenerate";
 import "./output.css";
 
 type Props = Pick<State,"generating" | "recordings" | "generation" | "shots"> & {
-  api:Client; id:string; current?:string | null; draft:boolean; trashed?:boolean;
+  api:Client; changes:EventTarget; id:string; current?:string | null; draft:boolean; trashed?:boolean;
   openChat:(thread:string)=>void; visitShot:(shot:string)=>void; openAISettings:()=>void;
 };
 
-export function Summary({api,id,current,draft,trashed,generating,recordings,shots,generation,openChat,visitShot,openAISettings}:Props) {
+export function Summary({api,changes,id,current,draft,trashed,generating,recordings,shots,generation,openChat,visitShot,openAISettings}:Props) {
   const content=useRef<HTMLDivElement>(null);
   const [page,setPage]=useState<DocumentPage>();
   const [revision,setRevision]=useState("");
@@ -141,7 +141,7 @@ export function Summary({api,id,current,draft,trashed,generating,recordings,shot
             <Sparkles/>{generating==="summary" ? translate("生成中…") : translate("再生成")}</button>}
         </div>
       </div>
-      {composing && !revision && request && <SummaryRegenerate api={api} generation={generation} draft={inputs} change={setInputs}
+      {composing && !revision && request && <SummaryRegenerate api={api} changes={changes} generation={generation} draft={inputs} change={setInputs}
         close={()=>setComposing(false)} submit={async()=>{
           setComposing(false);
           if (generation.summaryConfigured || request.model) await generate(request);

@@ -388,7 +388,6 @@ export const workspace = {
   "この版を現在の版にする": "Make this version current",
   "再生成": "Regenerate",
   "要約を再生成": "Regenerate summary",
-  "設定の要約モデル": "Summary model in Settings",
   "生成情報": "Generation details",
   "生成情報不明": "Generation details unavailable",
   "記録なし": "Not recorded",

@@ -82,7 +82,7 @@ function MeetingTabs({api, state, page, changes, detail, act, notify, capture, o
       <TabsTrigger value="info" aria-keyshortcuts="Meta+6"><Info/><span>{translate("会議情報")}</span></TabsTrigger>
     </TabsList>
     <TabsContent value="summary">
-      <Summary api={api} id={id} current={documents?.summary} draft={!state.metadata} trashed={state.metadata?.trashed}
+      <Summary api={api} changes={changes} id={id} current={documents?.summary} draft={!state.metadata} trashed={state.metadata?.trashed}
         generating={generating} recordings={recordings} shots={shots} visitShot={detail.visitShot} openChat={next => selectTab("chat", next)}
         generation={state.generation} openAISettings={openAISettings}/>
     </TabsContent>

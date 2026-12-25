@@ -23,7 +23,7 @@
 .chat-reasoning { flex:none; width:min(178px,33vw); padding:6px; border-left:1px solid var(--line); overflow:auto }
 .chat-reasoning .chat-model-heading { margin:0 6px 4px; border-bottom:1px solid var(--line); white-space:nowrap }
 .chat-reasoning bdi { margin-left:auto; font-size:0.92em }
-.composer .chat-reasoning button.quiet {
+.chat-model-popup .chat-reasoning button.quiet {
   width:100%; min-height:31px; padding:5px 8px; font:inherit; justify-content:space-between; border-radius:8px;
   color:inherit; text-align:left; outline-offset:-2px;
 }
@@ -32,15 +32,15 @@
 .chat-model-list {
   width:268px; max-width:100%; display:flex; flex-direction:column; padding:6px;
 }
-.composer .chat-model-list button.chat-default-action { justify-content:flex-start; padding:7px 10px; font-size:var(--secondary); color:var(--sub); border-top:1px solid var(--line) }
+.chat-model-popup .chat-model-list button.chat-default-action { justify-content:flex-start; padding:7px 10px; font-size:var(--secondary); color:var(--sub); border-top:1px solid var(--line) }
 .chat-model-list > [role=alert] { color:var(--red); font-size:var(--secondary); overflow:auto }
 .chat-model-heading { display:flex; align-items:center; min-height:30px; gap:4px; font-size:var(--secondary); color:var(--sub) }
 .chat-model-heading span { padding-left:10px }
-.composer .chat-model-heading button.quiet { padding:6px; gap:6px; color:inherit }
+.chat-model-popup .chat-model-heading button.quiet { padding:6px; gap:6px; color:inherit }
 .chat-model-heading button.model-filter { margin-left:auto }
 .chat-model-heading input[type=search] { min-width:0; width:100%; padding:3px 8px; background:var(--color-muted); border-radius:7px; color:var(--color-foreground) }
 .chat-model-rows { overflow:auto; overscroll-behavior:contain; min-height:0 }
-.composer .chat-model-rows button.quiet:not(.model-star) {
+.chat-model-popup .chat-model-rows button.quiet:not(.model-star) {
   width:100%; min-height:31px; padding:5px 10px; font:inherit; justify-content:flex-start; border-radius:9px;
   gap:8px; color:inherit; text-align:left; outline-offset:-2px;
 }
