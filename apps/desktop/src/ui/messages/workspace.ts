@@ -308,6 +308,7 @@ export const workspace = {
   "Google カレンダーで回答": "Respond in Google Calendar",
   "カレンダーで回答": "Respond in Calendar",
   "この招待には返信できません。カレンダーで確認してください。": "This invitation can’t be answered here. Check your calendar.",
+  "予定が変更されたため返信しませんでした。更新して再度お試しください。": "The event changed. No reply was sent. Refresh and try again.",
   "出欠の返信を確認できませんでした。予定を更新して確認してください。": "Couldn’t confirm the reply. Refresh the event to check its status.",
   "回答不明": "Response unknown",
   "予定の詳細": "Event details",

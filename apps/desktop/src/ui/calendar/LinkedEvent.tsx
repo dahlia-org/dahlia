@@ -1,4 +1,3 @@
-import { EventStatus } from "./EventStatus";
 import { useState } from "react";
 import { sameOccurrence, type CalendarRequests, type LinkedEventInfo, type Occurrence } from "../../contract/calendar";
 import type { RequestClient } from "../../contract/request";
@@ -6,7 +5,7 @@ import { requestError, translate } from "../language";
 import { date } from "../time";
 import { useAgenda } from "./AgendaProvider";
 import { eventTime } from "./event-time";
-import { EventBody, EventControls } from "./EventDetails";
+import { Attendance, EventBody, EventControls } from "./EventDetails";
 import { LinkedAttendees } from "./LinkedAttendees";
 
 type Props = {api:RequestClient<CalendarRequests>; id:string; linked:LinkedEventInfo | Occurrence; enabled:boolean; trashed:boolean};
@@ -29,7 +28,7 @@ export function LinkedEvent({api, id, linked, enabled, trashed}: Props) {
   }
 
   return <div className="linked-event">
-    <time>{item ? eventTime(item) : date(start)}{item && <EventStatus item={item} mode="detail"/>}</time><strong>{item?.title ?? (saved && linked.title)}</strong>
+    <time>{item ? eventTime(item) : date(start)}{item && <Attendance api={api} item={item} busy={busy} run={run} reservable={!trashed}/>}</time><strong>{item?.title ?? (saved && linked.title)}</strong>
     {item && <EventControls api={api} item={item} busy={busy} run={run} reservable={!trashed} id={saved ? id : undefined}/>}
     {unavailable && !failure && <small role="status">{error ?? translate("予定が見つかりません。カレンダーを確認してください。")}</small>}
     {failure && <p role="alert">{failure}</p>}

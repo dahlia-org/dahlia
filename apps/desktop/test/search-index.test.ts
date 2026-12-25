@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
 import { join } from "node:path";
 import type { OpenAnalyzer, SearchAnalyzer } from "../src/contract/search-dictionary";
-import { LibraryFixture } from "./fixtures/library";
+import { LibraryFixture, testImage } from "./fixtures/library";
 import { localMCP } from "../src/main/local-mcp";
 import { queryMeetings } from "../src/main/meeting-tools";
 import { queryScreenshots } from "../src/main/mcp-images";
@@ -56,7 +56,7 @@ test("public meeting and image cursors expire on enqueue, projection and generat
   index.start(open);
   for (const meeting of [id, other]) {
     store.edit({id: meeting, title: "予算", note: ""});
-    const shot = store.addShot(meeting, Uint8Array.of(1), 0);
+    const shot = store.addShot(meeting, testImage(), 0);
     store.documents.annotate({id: meeting, shot, caption: "予算", hidden: false});
   }
   const args = {query: "予算", limit: 1};
@@ -82,7 +82,7 @@ test("public meeting and image cursors expire on enqueue, projection and generat
 test("first pages observe source edits during analyzer startup but can drain unchanged postings", async () => {
   using fixture = new LibraryFixture();
   const {store, id} = fixture;
-  const shot = store.addShot(id, Uint8Array.of(1), 0);
+  const shot = store.addShot(id, testImage(), 0);
   store.documents.annotate({id, shot, caption: "決めた", hidden: false});
   const ready = Promise.withResolvers<void>();
   store.searchIndex.start(async (...args) => {
@@ -107,7 +107,7 @@ test("first pages observe source edits during analyzer startup but can drain unc
 test("an isolated image error exhausts five tries but does not block meeting search or cleanup", async () => {
   using fixture = new LibraryFixture();
   const {store, id} = fixture;
-  const shot = store.addShot(id, Uint8Array.of(1), 0);
+  const shot = store.addShot(id, testImage(), 0);
   store.documents.annotate({id, shot, caption: "不正画像", hidden: false});
   let failed = 0;
   const index = store.searchIndex;
@@ -202,7 +202,7 @@ test("the sidebar, ranking evaluation and MCP share lemmas without publishing pr
   store.edit({id, title: "朝会", note: "決めた"});
   store.documents.save({id: other, kind: "summary", base: null, body: "費用 決めた"});
   const project = store.library.project({name: "決めた", instructions: ""});
-  const shot = store.addShot(id, Uint8Array.of(1), 1234);
+  const shot = store.addShot(id, testImage(), 1234);
   store.editImage(id, shot, 0, null, null, "決めた");
   store.documents.annotate({id, shot, caption: "予算案", hidden: false});
   const query = "決める";
@@ -279,7 +279,7 @@ test("project removal and screenshot visibility invalidate their own search proj
   const index = store.searchIndex;
   index.start(open);
   const project = store.library.project({name: "会議準備", instructions: "秘密"});
-  const shot = store.addShot(id, new Uint8Array([1]), 3000);
+  const shot = store.addShot(id, testImage(), 3000);
   store.editImage(id, shot, 0, null, null, "投影資料");
   expect((await index.query("会議"))?.lookup(project, "name", "会議準備")).toBeDefined();
   expect(await index.query("秘密")).toBeUndefined();

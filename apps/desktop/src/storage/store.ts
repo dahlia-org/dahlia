@@ -6,6 +6,7 @@ import type { MeetingEdit, MeetingPage, NoteCopy, PendingMeetingEdit } from "../
 import { sameOccurrence, type CalendarEntry, type Occurrence } from "../contract/calendar";
 import { linePageCharacters } from "../contract/media";
 import type { Crop, LineCursor, LineHit, LinePage, ShotRevision, Utterance } from "../contract/media";
+import { imageFormat, screenshotFormats } from "../contract/screenshot-format";
 import { migrate } from "./schema";
 import { Library } from "./library";
 import { SearchBenchmark } from "./search-benchmark";
@@ -260,15 +261,15 @@ export class Store {
     return {lines};
   }
 
-  saveCapture(id:string,frame:{jpeg:Uint8Array;created:number;edit?:{crop:Crop;jpeg:Uint8Array}},connection?:string,draft?:MeetingPage) {
+  saveCapture(id:string,frame:{image:Uint8Array;created:number;edit?:{crop:Crop;image:Uint8Array}},connection?:string,draft?:MeetingPage) {
     return this.db.transaction(()=>{
-      const shot=this.addShot(id,frame.jpeg,frame.created,draft,frame.edit);
+      const shot=this.addShot(id,frame.image,frame.created,draft,frame.edit);
       this.imageJobs.enqueue(shot,this.preferences.read(),connection);
       return shot;
     })();
   }
 
-  addShot(id: string, jpeg: Uint8Array, created: number, draft?: MeetingPage, edit?:{crop:Crop;jpeg:Uint8Array}) {
+  addShot(id: string, image: Uint8Array, created: number, draft?: MeetingPage, edit?:{crop:Crop;image:Uint8Array}) {
     const candidate = this.db.query<{id:string;started:number},[string,number,number]>(`
       SELECT id,started FROM recordings WHERE meeting=? AND started<=?
         AND ((status='recording' AND ended IS NULL) OR ended>?) ORDER BY started DESC LIMIT 1`).get(id,created,created);
@@ -278,11 +279,11 @@ export class Store {
     this.db.transaction(() => {
       if (draft) this.materialize(draft);
       this.db.run("INSERT INTO screenshots VALUES (?, ?, ?, ?, ?, ?)", [
-        shot, id, created, jpeg, session?.id ?? null, session ? created - session.started : null,
+        shot, id, created, image, session?.id ?? null, session ? created - session.started : null,
       ]);
       if (edit) {
-        if (!edit.jpeg.length) throw new Error("切り抜きに失敗しました。");
-        this.db.run("INSERT INTO shot_edits VALUES (?,0,?,?,'')",[shot,JSON.stringify(edit.crop),edit.jpeg]);
+        if (!edit.image.length) throw new Error("切り抜きに失敗しました。");
+        this.db.run("INSERT INTO shot_edits VALUES (?,0,?,?,'')",[shot,JSON.stringify(edit.crop),edit.image]);
       }
     })();
     return shot;
@@ -307,7 +308,8 @@ export class Store {
   }
 
   image(id:string,shot:string,original=false) {
-    return "data:image/jpeg;base64," + Buffer.from(this.imageBytes(id,shot,original)).toString("base64");
+    const bytes=this.imageBytes(id,shot,original);
+    return `data:${screenshotFormats[imageFormat(bytes)].mime};base64,${Buffer.from(bytes).toString("base64")}`;
   }
 
   imageText(id:string,shot:string) {
@@ -316,16 +318,16 @@ export class Store {
       WHERE s.meeting=? AND e.shot=?`).get(id,shot)?.text ?? "";
   }
 
-  editImage(id:string,shot:string,version:number,crop:Crop|null,jpeg:Uint8Array|null,text:string) {
+  editImage(id:string,shot:string,version:number,crop:Crop|null,image:Uint8Array|null,text:string) {
     this.db.transaction(()=>{
       this.requireMeeting(id);
       const recognized=this.imageAnalysis.edited(shot,crop,text);
       const region=crop ? JSON.stringify(crop) : null;
-      if (Boolean(crop)!==Boolean(jpeg?.length) || !this.db.run(`INSERT INTO shot_edits
+      if (Boolean(crop)!==Boolean(image?.length) || !this.db.run(`INSERT INTO shot_edits
         SELECT s.id,?,?,?,? FROM screenshots s LEFT JOIN shot_edits e ON e.shot=s.id
         WHERE s.meeting=? AND s.id=? AND coalesce(e.version,0)=?
         ON CONFLICT(shot) DO UPDATE SET version=excluded.version,crop=excluded.crop,jpeg=excluded.jpeg,recognized_text=excluded.recognized_text`,
-        [version+1,region,jpeg,recognized,id,shot,version]).changes) throw new Error("画像が変更されました。開き直してください。");
+        [version+1,region,image,recognized,id,shot,version]).changes) throw new Error("画像が変更されました。開き直してください。");
     })();
   }
 }

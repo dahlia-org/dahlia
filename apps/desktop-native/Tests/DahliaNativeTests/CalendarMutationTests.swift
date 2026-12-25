@@ -1,3 +1,4 @@
+import EventKit
 import Foundation
 import Testing
 @testable import DahliaNative
@@ -38,8 +39,28 @@ private func mutation(_ json: String) throws -> CalendarMutation {
         changed[key]?.append("!")
         #expect(try token != request.revision(of: changed))
     }
-    for (before, after) in [("work", "home"), ("tentative", "declined"), ("one", "two")] {
+    for (before, after) in [("work", "home"), ("tentative", "declined"), ("one", "two"), ("Start\":1", "Start\":2")] {
         let changed = try mutation(input.replacingOccurrences(of: before, with: after))
         #expect(try token != changed.revision(of: snapshot))
     }
+}
+
+@Test func invitationRevisionIgnoresOnlyAttendeeOrder() throws {
+    let request = try mutation(#"{"action":"respond","calendarID":"work","event":"one","eventStart":1,"response":"tentative"}"#)
+    func revision(_ attendees: [[String]]) throws -> String {
+        try request.revision(of: revisionOrder(attendees) { $0 })
+    }
+    let a = ["A", "accepted"], b = ["B", "tentative"]
+    let token = try revision([a, b])
+    #expect(try token == revision([b, a]))
+    #expect(try token != revision([a]))
+    #expect(try token != revision([a, b, ["C", "accepted"]]))
+    #expect(try token != revision([a, ["B", "declined"]]))
+}
+
+@Test func calendarOccurrenceRequiresOneUnchangedMatch() throws {
+    let event = EKEvent(eventStore: EKEventStore())
+    #expect(try calendarOccurrence([event]) === event)
+    #expect(throws: CalendarCommitFailure.self) { try calendarOccurrence([]) }
+    #expect(throws: CalendarCommitFailure.self) { try calendarOccurrence([event, event]) }
 }

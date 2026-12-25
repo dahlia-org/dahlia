@@ -40,7 +40,7 @@ export function EventDetails({api, item, id, close, select}: Props) {
 
   const content = <>
     <div className="event-heading">
-      <time><CalendarClock/>{eventTime(item)}<EventStatus item={item} mode="detail"/></time>
+      <time><CalendarClock/>{eventTime(item)}<Attendance api={api} item={item} busy={busy} run={run} reservable={!id}/></time>
       {close && <button className="icon" aria-label={translate("閉じる")} disabled={busy} onClick={close}><X/></button>}
     </div>
     <h2>{item.title}</h2>
@@ -66,13 +66,8 @@ export function EventControls({api,item,busy,run,reservable,id,opened,children}:
   const {event,start,autoRecord,host} = item;
   const {reload,blocked}=useAgenda();
   const invitation=item.participation==="invitee" && reservable;
-  const canReply=invitation && item.provider==="mac" && item.canRespond;
+  const canReply=reservable && supportsReply(item);
   return <>
-    {canReply && <Reply key={JSON.stringify([event,start,item.response,item.title,item.end])} current={item.response} busy={busy}
-      send={response=>run(async()=>{
-        try { await api.respondEvent({event,start,title:item.title,end:item.end,expected:item.response,response}); }
-        finally { reload(true); }
-      })}/>}
     {item.hasCalendarPage && <button className="quiet calendar-page" disabled={busy}
       onClick={()=>run(()=>api.openCalendarPage({event,start}))}>
       {translate(item.provider==="google" ? (invitation ? "Google カレンダーで回答" : "Google カレンダーで開く")
@@ -138,21 +133,28 @@ export function Participants({names,icon=true}:{names:string;icon?:boolean}) {
   </div>;
 }
 
-const replies={accepted:"承諾して返信",tentative:"仮承諾して返信",declined:"辞退して返信"} as const;
+function supportsReply(item:AgendaItem) {
+  return item.participation==="invitee" && item.provider==="mac" && item.canRespond;
+}
 
-function Reply({current,busy,send}:{current:AgendaItem["response"];busy:boolean;send:(value:InvitationResponse)=>void}) {
-  const [choice,choose]=useState<InvitationResponse | "">("");
-  return <div className="event-reply">
-    <select aria-label={translate("出欠を回答")} disabled={busy} value={choice}
-      onChange={event=>choose(event.target.value as InvitationResponse | "")}>
-      <option value="">{translate("出欠を回答")}</option>
-      <option value="accepted" disabled={current==="accepted"}>{translate("承諾")}</option>
-      <option value="tentative" disabled={current==="tentative"}>{translate("仮承諾")}</option>
-      <option value="declined" disabled={current==="declined"}>{translate("辞退")}</option>
+export function Attendance({api,item,busy,run,reservable}:Parameters<typeof EventControls>[0]) {
+  const {reload,refreshing}=useAgenda();
+  const {event,start,title,end,response:expected}=item;
+  if (!reservable || !supportsReply(item)) return <EventStatus item={item} mode="detail"/>;
+  function send(response:InvitationResponse) {
+    run(async()=>{
+      try { await api.respondEvent({event,start,title,end,expected,response}); }
+      finally { reload(true); }
+    });
+  }
+  return <EventStatus item={item} mode="detail">
+    <select aria-label={translate("出欠を回答")} disabled={busy || refreshing}
+      aria-description={translate("主催者に出欠の返信を送ります。")}
+      ref={select=>{ if (select) select.value=expected ?? ""; }}
+      onChange={e=>send(e.currentTarget.value as InvitationResponse)}>
+      <option value="accepted" disabled={expected==="accepted"}>{translate("承諾")}</option>
+      <option value="tentative" disabled={expected==="tentative"}>{translate("仮承諾")}</option>
+      <option value="declined" disabled={expected==="declined"}>{translate("辞退")}</option>
     </select>
-    {choice && <>
-      <button disabled={busy} onClick={()=>{send(choice); choose("");}}>{translate(replies[choice])}</button>
-      <small>{translate("主催者に出欠の返信を送ります。")}</small>
-    </>}
-  </div>;
+  </EventStatus>;
 }

@@ -1,4 +1,5 @@
-import { CalendarDays, CircleCheck, CircleDashed, CircleHelp, CircleX, Clock3, UserRound } from "lucide-react";
+import { CalendarDays, ChevronDown, CircleCheck, CircleDashed, CircleHelp, CircleX, Clock3, UserRound } from "lucide-react";
+import type { ReactNode } from "react";
 import type { AgendaItem } from "../../contract/calendar";
 import { translate } from "../language";
 
@@ -8,7 +9,7 @@ const statuses={
   organizer:[UserRound,"主催"], personal:[CalendarDays,"招待なし"],
 } as const;
 
-export function EventStatus({item,mode="icon"}:{item:AgendaItem;mode?:"icon"|"dot"|"detail"}) {
+export function EventStatus({item,mode="icon",children}:{item:AgendaItem;mode?:"icon"|"dot"|"detail";children?:ReactNode}) {
   const {participation,response}=item;
   const status=participation && participation!=="invitee" ? participation : response ?? "unknown";
   const [Icon,message]=statuses[status];
@@ -16,9 +17,10 @@ export function EventStatus({item,mode="icon"}:{item:AgendaItem;mode?:"icon"|"do
   const activity=item.away ? "不在" : !item.allDay && item.start<=Date.now() ? "進行中" : undefined;
   return <>
     <span className={mode==="dot" ? "event-dot" : "event-status"} data-response={status}
-      role="img" aria-label={label}>
+      role={children ? undefined : "img"} aria-label={children ? undefined : label}>
       {mode!=="dot" && <Icon aria-hidden="true"/>}
       {mode==="detail" && label}
+      {children && <><ChevronDown aria-hidden="true"/>{children}</>}
     </span>
     {mode==="detail" && activity && <span>{translate(activity)}</span>}
   </>;

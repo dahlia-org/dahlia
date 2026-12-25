@@ -56,7 +56,10 @@ struct CalendarEntry: Encodable {
     let shortened: Bool
 
     init(_ item: EKEvent) {
-        let attendees = item.attendees ?? []
+        self.init(item, attendees: item.attendees ?? [])
+    }
+
+    init(_ item: EKEvent, attendees: [EKParticipant]) {
         let status = attendees.first(where: \.isCurrentUser)?.participantStatus
         let organizer = item.organizer?.isCurrentUser == true
         let confirmed = attendees.isEmpty || organizer || status == .accepted

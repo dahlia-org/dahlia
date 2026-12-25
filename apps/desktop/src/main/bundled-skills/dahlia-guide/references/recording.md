@@ -55,6 +55,8 @@ In Settings → Recording & transcription → Screenshots, optionally enable mee
 
 ## Screenshot processing
 
+Open Settings → Screenshots (スクリーンショット) to choose Format (保存形式): WebP (default), JPEG or PNG. Quality (画質) defaults to 80 and offers 50–100 in steps of 10; PNG is lossless and ignores quality. Changes apply to the next manual screenshot or crop immediately, but automatic capture keeps its recording-start settings until the next recording. Existing images are not converted. Choose another format to change future captures; AI previews remain JPEG.
+
 Apple Vision recognizes screenshot text on this Mac and resumes unfinished OCR on launch. AI descriptions are paused. Previous upload settings and pending uploads are cleared at startup. Live Canvas sharing is separate.
 
 Edit captions manually in Images (画像). You can remove earlier AI results while keeping local recognition and manually edited captions. Existing summaries and exports are unchanged.

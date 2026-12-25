@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { chmodSync } from "node:fs";
 import { join } from "node:path";
-import { appleCalendarWriter, type AppleMutation } from "../src/platform/calendar-writer";
+import { appleCalendarWriter, CalendarChangedError, type AppleMutation } from "../src/platform/calendar-writer";
 import { LibraryFixture } from "./fixtures/library";
 
 const request:AppleMutation={action:"create",calendarID:"work",fields:{title:"Meeting",start:1,end:2,description:"日本語\ncommit\n"}};
@@ -50,4 +50,13 @@ test("a missing saved acknowledgement is not a successful calendar change",async
   const input={...request,calendarID:"unconfirmed"};
   await expect(writer.commit(input,"original",new AbortController().signal,()=>{})).rejects.toThrow("not confirmed");
   expect(await saved().json()).toEqual(input);
+});
+
+test("an occurrence lost during commit reports changed without saving",async()=>{
+  using fixture=new LibraryFixture();
+  const {writer,saved}=await setup(fixture);
+  const reply:AppleMutation={action:"respond",calendarID:"changed",event:"one",eventStart:1,response:"tentative"};
+  await expect(writer.commit(reply,"original",new AbortController().signal,()=>{}))
+    .rejects.toBeInstanceOf(CalendarChangedError);
+  expect(await saved().exists()).toBeFalse();
 });

@@ -1,6 +1,7 @@
 import { writeFile } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import type { ExportRequests } from "../contract/library";
+import { screenshotFormatNames, screenshotFormats, type ScreenshotFormat } from "../contract/screenshot-format";
 
 export async function copySummary(helper: string, {html, markdown}: Required<ExportRequests["copySummary"]["params"]>) {
   if (typeof html!=="string" || typeof markdown!=="string" || !markdown.trim() || html.length>8_000_000) {
@@ -13,9 +14,12 @@ export async function copySummary(helper: string, {html, markdown}: Required<Exp
 
 export type ExportFile = {
   title: string;
-  format: ExportRequests["saveExport"]["params"]["format"] | "jpeg" | "png";
+  format: ExportRequests["saveExport"]["params"]["format"] | ScreenshotFormat;
   data: string | Uint8Array;
 };
+
+const extensions: Record<ExportFile["format"], string> = {markdown: "md", text: "txt", srt: "srt",
+  ...Object.fromEntries(screenshotFormatNames.map(name => [name, screenshotFormats[name].extension])) as Record<ScreenshotFormat, string>};
 
 export function exportDirectory(selection: string[]) {
   if (!selection.length || (selection.length===1 && !selection[0])) return;
@@ -31,7 +35,7 @@ export async function writeExport(selection: string[], prepare: () => ExportFile
   const directory=exportDirectory(selection);
   if (!directory) return;
   const {title, format, data} = await prepare();
-  const extension = {markdown:"md",text:"txt",srt:"srt",jpeg:"jpg",png:"png"}[format];
+  const extension = extensions[format];
   if (typeof extension!=="string") throw new Error("書き出し形式を選択してください。");
   const path = join(directory,`${exportName(title)}.${extension}`);
   try { await writeFile(path,data,{flag:"wx",mode:0o600}); }

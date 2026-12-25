@@ -2,6 +2,7 @@ import { defaultPreferences, type Preferences } from "../../contract/preferences
 import { allowsMemoryReview } from "../../contract/ai-preferences";
 import { notificationStyles } from "../../contract/meeting-notification";
 import { speechStallMinutes } from "../../contract/recording-preferences";
+import { screenshotFormatNames, screenshotQualities } from "../../contract/screenshot-format";
 import { speechLanguage } from "../../contract/recognition";
 import type { SettingsPage, SettingTiming, SettingValue } from "../../contract/setting-navigation";
 import type { Setting } from "./setting";
@@ -54,6 +55,8 @@ export function protectedSettings(settings:Preferences):Setting[] {
     recording("meetings.screenshotThreshold","画像の変化量（%）","Screenshot change threshold (%)",prefs=>prefs.screenshotChange,[5,10,20,30,50],"screenshots"),
     recording("meetings.screenshotSharedRegion","共有領域で判定","Detect shared region changes",prefs=>prefs.screenshotShared,undefined,"screenshots"),
     recording("meetings.screenshotCrop","共有コンテンツを切り抜く","Crop shared content",prefs=>prefs.screenshotCrop,undefined,"screenshots"),
+    field("meetings.screenshotFormat","screenshots","スクリーンショットの保存形式","Screenshot format",capture,"manual-now-automatic-next-recording",prefs=>prefs.screenshotFormat,screenshotFormatNames),
+    field("meetings.screenshotQuality","screenshots","スクリーンショットの画質","Screenshot quality",capture,"manual-now-automatic-next-recording",prefs=>prefs.screenshotQuality,screenshotQualities),
     field("calendar.sources","calendar","カレンダーの取得元","Calendar source",process,"now",prefs=>prefs.calendar ? prefs.calendarSource : "off",["off","mac","google","both"]),
     {id:"calendar.selection",page:"calendar",label:{ja:"表示するカレンダー",en:"Selected calendars"},reason:access,applies:"now",
       terms:"カレンダーの選択 予定表 Apple Google calendars selection"},
