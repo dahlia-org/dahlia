@@ -11,6 +11,7 @@ import { MeetingInfo } from "./MeetingInfo";
 import { ProjectMark } from "./projects/ProjectMark";
 import { Notes } from "./Notes";
 import { Screenshots } from "./Screenshots";
+import { Summary } from "./summary/Summary";
 import { Transcript } from "./Transcript";
 import { VersionedEditor } from "./VersionedEditor";
 import { date, phases } from "./time";
@@ -80,12 +81,16 @@ function MeetingTabs({api, state, page, changes, detail, act, notify, capture, o
       <TabsTrigger value="canvas" aria-keyshortcuts="Meta+5"><LayoutDashboard/><span>Canvas</span></TabsTrigger>
       <TabsTrigger value="info" aria-keyshortcuts="Meta+6"><Info/><span>{translate("会議情報")}</span></TabsTrigger>
     </TabsList>
-    {(["summary", "canvas"] as const).map(kind => <TabsContent key={kind} value={kind}>
-      <VersionedEditor api={api} id={id} kind={kind} current={documents?.[kind]} draft={!state.metadata} trashed={state.metadata?.trashed}
-        meetingTitle={page.title} creatingCanvasThread={state.creatingCanvasThread} live={!!(state.canvasRecording || state.canvasRunning)}
+    <TabsContent value="summary">
+      <Summary api={api} id={id} current={documents?.summary} draft={!state.metadata} trashed={state.metadata?.trashed}
         generating={generating} recordings={recordings} shots={shots} visitShot={detail.visitShot} openChat={next => selectTab("chat", next)}
         generation={state.generation} openAISettings={openAISettings}/>
-    </TabsContent>)}
+    </TabsContent>
+    <TabsContent value="canvas">
+      <VersionedEditor api={api} id={id} current={documents?.canvas} draft={!state.metadata} trashed={state.metadata?.trashed}
+        meetingTitle={page.title} creatingCanvasThread={state.creatingCanvasThread} live={!!(state.canvasRecording || state.canvasRunning)}
+        generating={generating} openChat={next => selectTab("chat", next)} generation={state.generation} openAISettings={openAISettings}/>
+    </TabsContent>
     {tab === "chat" && <section className="meeting-chat" aria-label={translate("会議チャット")}><Chat key={`${thread ?? id}:${detail.position ?? ""}:${detail.threadVisit}`} initialThread={thread} position={detail.position} api={api} id={id} changes={changes}
       visitThread={detail.visitThread} resolveThread={detail.resolveThread}
       configureChat={state.generation.chatConfigured ? undefined : openAISettings}/></section>}

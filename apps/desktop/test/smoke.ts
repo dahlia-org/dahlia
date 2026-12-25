@@ -66,7 +66,7 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
     if (event.isTrusted && (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement)) event.preventDefault();
   },true);
   const wait = (ms:number) => new Promise(resolve => setTimeout(resolve,ms));
-  const renderer = window as Window & {smokeTrace?:(input:{step:string;recoverInputs?:boolean;readCaptions?:boolean})=>Promise<string>};
+  const renderer = window as Window & {smokeTrace?:(input:{step:string;seedSummary?:string;recoverInputs?:boolean;readCaptions?:boolean})=>Promise<string>};
   async function find(selector:string, text = "") {
     renderer.smokeTrace?.({step: `${selector} ${text}`});
     const deadline = Date.now() + (audio ? 20_000 : 10_000);
@@ -298,6 +298,8 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
         if (attempt===99) throw new Error("Canvas failed: "+frame.contentDocument?.body.innerText);
         await wait(50);
       }
+      (await find(".editor button","保存")).click();
+      await wait(200);
     } else {
       const style = await find('.editor select[aria-label="要約スタイル"]') as HTMLSelectElement;
       if (style.value || !style.selectedOptions[0]?.text.includes("標準") || !style.querySelector('option[value="eventSummary"]') || !style.querySelector('option[value="eventTimeline"]')) {
@@ -317,14 +319,10 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
         if (draft.value !== '送信しない下書き' || style.value !== 'eventSummary') throw new Error('Lost generation draft');
         await type(instructions, '');
       }
-      (await find('.editor button', '自分で書く')).click();
-      await type(`textarea[aria-label="${name}"]`,"# "+name);
-    }
-    (await find(".editor button","保存")).click();
-    await wait(200);
-    if (name==="要約") {
-      (await find(".editor button","プレビュー")).click();
+      if ([...document.querySelectorAll('.editor button')].some(button=>button.textContent==='自分で書く')) throw new Error('Summary offered manual writing');
+      await renderer.smokeTrace!({step:'seed-summary',seedSummary:'# 要約'});
       await find(".summary h1","要約");
+      if (document.querySelector('.editor textarea')) throw new Error('Summary is editable');
       await actions.exerciseSummaryExport(find,waitFor);
       if (audio) {
         await reviewImages(find,type,waitFor);
@@ -462,6 +460,7 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
   await wait(100);
   if (note.querySelector('strong')?.textContent!=="確認完了") throw new Error('Bold failed: '+note.innerHTML);
   await tab("要約");
+  (await find('.summary-tools .regenerate:enabled')).click();
   await waitFor(() => !!document.querySelector('.generate option:checked')?.textContent?.includes('イベント時系列'));
   await tab("メモ");
   await find('.dahlia-document strong', '確認完了');
@@ -782,6 +781,11 @@ function toggleBatchFixture(enabled) {
     smokeChanged({kind:'preferences'});
   };
 }
+function seedSummaryDocument(body) {
+  if (!summaryMeeting) throw new Error('Missing synthetic meeting');
+  store.documents.save({id:summaryMeeting,kind:'summary',base:null,body});
+  smokeChanged({kind:'content',id:summaryMeeting});
+}
 function seedReferenceMeeting(image) {
   const id=crypto.randomUUID();
   store.materialize({id,title:'画像資料照合',created:1000,note:''});
@@ -793,6 +797,11 @@ function seedReferenceMeeting(image) {
     sections:[{id:crypto.randomUUID(),heading:'議論',blocks}]});
   store.documents.annotate({id,shot:blocks[0].screenshot_id,caption:'非表示',hidden:true});
   smokeChanged({kind:'meeting',id});
+}
+function reviseReferenceSummary(body) {
+  const {id}=store.library.search({query:'画像資料照合'}).items[0];
+  store.documents.save({id,kind:'summary',base:store.documents.current({id,kind:'summary'}),body});
+  smokeChanged({kind:'content',id});
 }
 function updateReferenceLabels() {
   const {id}=store.library.search({query:'画像資料照合'}).items[0];
