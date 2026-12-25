@@ -154,7 +154,7 @@ export function Transcript({switching,correctionInput,api,id,recordings,job,retr
         {recording.audio && <small>{translate("自動判定は初回のみモデルをダウンロードします。")}</small>}
         <label><input type="checkbox" name="summarize"/>{translate("完了後に AI で要約を再生成する")}</label>
         <div className="actions">
-          <button type="button" onClick={()=>setOptions("")}>{translate("キャンセル")}</button>
+          <button type="button" onClick={event=>event.currentTarget.closest("dialog")?.close()}>{translate("キャンセル")}</button>
           <button disabled={!!job || editing !== undefined}>{translate("開始")}</button>
         </div>
       </form>

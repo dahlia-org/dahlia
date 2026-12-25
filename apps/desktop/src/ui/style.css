@@ -162,13 +162,14 @@ header .actions button:not(.record,.icon) { padding:5px 9px; border:1px solid va
 .session button { padding:5px 8px; border-radius:7px }
 .session button:first-of-type { margin-left:auto }
 [role=tabpanel]:has(> .transcript-actions) { padding-top:8px }
-.transcript-actions { position:sticky; top:0; float:right; z-index:1; padding:0; margin:0 0 6px 12px; max-width:100% }
+.transcript-actions { float:right; padding:0; margin:0 0 6px 12px; max-width:100% }
 .transcript-actions button { background:var(--color-background); border:1px solid var(--line); box-shadow:0 2px 8px #0001 }
 .transcribe-dialog h2 { font-size:1rem; font-weight:600 }
 .transcribe-dialog label:has(select) { display:grid; gap:6px; font-size:var(--control) }
 .transcribe-dialog .actions { align-self:stretch; justify-content:flex-end; margin-top:6px }
 select { padding:4px; border-radius:5px; background:var(--color-muted); max-width:100% }
 .line,.speech-row { display:grid; grid-template-columns:max-content 1rem minmax(0,1fr); gap:8px; align-items:start; padding-block:4px }
+.line { min-width:min-content }
 .line > :is(time,button,span) { min-width:8ch; font:var(--secondary)/1.55rem ui-monospace,monospace; font-variant-numeric:tabular-nums; padding:0; color:var(--sub) }
 .line > button:is(:hover,:focus-visible) { color:var(--color-primary); text-decoration:underline }
 .speech-source { width:1rem; height:1rem; margin-top:.275rem; color:var(--sub) }

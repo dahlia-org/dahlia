@@ -42,8 +42,10 @@ import { exerciseCaptureAnalysis, exerciseImageEditor } from "./smoke-images";
 import { checkRecoveredAudio, exerciseCapture, exerciseInputRecovery, exerciseLiveCaptions, exerciseVolume } from "./smoke-recording";
 import { instrumentSmoke, launchSmoke } from "./smoke-runtime";
 import { exerciseSpeech, speechFixture } from "./smoke-speech";
+import { checkTranscriptReading } from "./smoke-transcript";
 
 const steps={
+  checkTranscriptReading,
   exerciseMeetingSelection, exerciseMeetingLabels, exerciseAgentViews,
   checkCanvasWindow, exerciseCanvasVersions, openCanvasWindow,
   exerciseProjects, exerciseFilters, exerciseProjectSearch, exerciseImageSearch, exerciseTagSearch, exerciseCaptureAnalysis,
@@ -526,14 +528,20 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
     await find('select[aria-label="文字起こしの版"] option','ライブ初版');
     await find('.session button:enabled','再文字起こし');
     if (document.querySelector('.line > button')) throw new Error('Transcript timestamps must not play audio');
-    (await find('.transcript-actions button','再文字起こし')).click();
+    const retryAction=await find('.transcript-actions button','再文字起こし');
+    actions.checkTranscriptReading(retryAction.closest<HTMLElement>('[role=tabpanel]')!);
+    retryAction.focus();
+    retryAction.click();
     const retryDialog = await find('dialog.transcribe-dialog[open]');
     const retryLanguage = await find('dialog.transcribe-dialog select[name=locale]') as HTMLSelectElement;
     if (retryLanguage.value !== '') throw new Error('Unexpected retry language default');
     await find('dialog.transcribe-dialog select option[value=auto]');
     retryLanguage.value = 'auto';
-    (await find('dialog.transcribe-dialog button','キャンセル')).click();
+    const cancelRetry=await find('dialog.transcribe-dialog button','キャンセル');
+    cancelRetry.focus();
+    cancelRetry.click();
     await waitFor(()=>!retryDialog.isConnected);
+    if (document.activeElement!==retryAction) throw new Error('Cancel did not restore retry action focus');
     (await find('.transcript-actions button','再文字起こし')).click();
     const reopenedLanguage = await find('dialog.transcribe-dialog select[name=locale]') as HTMLSelectElement;
     if (reopenedLanguage.value !== '') throw new Error('Cancelled retry options leaked into the next dialog');

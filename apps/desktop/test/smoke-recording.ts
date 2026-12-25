@@ -170,7 +170,7 @@ export async function exerciseInputRecovery(
   await find(".line p","こんにちは");
   await find('.line:has(.speech-source)');
   if (document.querySelector('.meeting-header .meta')?.textContent?.includes('録音') || document.querySelector('.line .correction')) throw Error('Unexpected recording count or edit button');
-  await find('.line > button','00:00:');
+  await find('.line > time','00:00:');
   const versions=await find('select[aria-label="文字起こしの版"]') as HTMLSelectElement;
   versions.selectedIndex=1;
   versions.dispatchEvent(new Event("change",{bubbles:true}));
