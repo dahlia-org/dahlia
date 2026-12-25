@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { dataFolder } from "../src/storage/directory";
@@ -449,6 +449,50 @@ test("screenshot response budgets still bound batches and recheck earlier images
   const {result}=await call("get_screenshots",{screenshot_ids:[first,last]});
   expect(result.isError).toBeTrue();
   expect(result.content.every((item:{type:string})=>item.type!=="image")).toBeTrue();
+});
+
+test.each(["success","failure","cancelled"])("screenshot image reads are single-flight across connections and release after %s",async(outcome)=>{
+  store.preferences.save({...store.preferences.read(),mcp:"read"});
+  const png=new Uint8Array(5_750_001);
+  png.set(testImage("png"));
+  const shot=store.addShot(meeting_id,png,200);
+  const encoded=Buffer.from(testImage("jpeg")).toString("base64");
+  const pending=Promise.withResolvers<string>(), started=Promise.withResolvers<void>();
+  let encodes=0;
+  using reads=spyOn(store,"imageBytes");
+  const respond=localMCP(store,()=>{},undefined,async()=>{
+    if (++encodes===1) { started.resolve(); return pending.promise; }
+    return encoded;
+  });
+  const controller=new AbortController();
+  const firstConnection={signal:controller.signal,send(){}};
+  const otherConnection={signal:new AbortController().signal,send(){}};
+  const invoke=async(id:number,name:string,args:object,connection=otherConnection)=>{
+    const response=await respond(JSON.stringify({jsonrpc:"2.0",id,method:"tools/call",params:{name,arguments:args}}),true,connection);
+    return response ? JSON.parse(response) : undefined;
+  };
+  const first=invoke(1,"get_screenshots",{screenshot_ids:[shot]},firstConnection);
+  try {
+    await started.promise;
+    expect((await invoke(1,"get_screenshots",{screenshot_ids:[shot]},firstConnection)).error.code).toBe(-32602);
+    expect((await invoke(2,"get_screenshot",{meeting_id,screenshot_id:shot})).result).toMatchObject({isError:true});
+    expect(reads).toHaveBeenCalledTimes(1);
+    expect(encodes).toBe(1);
+    expect((await invoke(3,"get_screenshots",{screenshot_ids:[shot],include_images:false})).result.content).toHaveLength(1);
+    if (outcome==="cancelled") {
+      controller.abort();
+      expect((await invoke(5,"get_screenshot",{meeting_id,screenshot_id:shot})).result.isError).toBeTrue();
+      expect(reads).toHaveBeenCalledTimes(1);
+    }
+    if (outcome==="failure") pending.reject(new Error("Encoder failed"));
+    else pending.resolve(encoded);
+    const completed=await first;
+    if (outcome==="cancelled") expect(completed).toBeUndefined();
+    else if (outcome==="failure") expect(completed.result.isError).toBeTrue();
+    else expect(completed.result.content[1].type).toBe("image");
+    expect((await invoke(4,"get_screenshot",{meeting_id,screenshot_id:shot})).result.content[0].type).toBe("image");
+    expect(encodes).toBe(2);
+  } finally { pending.resolve(encoded); await first; }
 });
 
 test("registration retains spaces and quotes in app paths, and only adds write on request",()=>{

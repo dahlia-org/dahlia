@@ -26,6 +26,7 @@ export function localMCP(store:LocalMcpStore, changed:(id:string,kind:"meeting"|
     properties:{...item.inputSchema.properties,workspace_id:text}}}));
   const read=withScope(readable), edit=[...read,...withScope(writeTools)], manage=[...edit,...withScope(projectWrites)];
   const requests=new MCPRequests();
+  let readingImages=false;
   const events=new TranscriptEvents(store,requests);
   const serverInfo={name:"dahlia-bun",version:"1"};
   const supported=["2026-07-28","2025-06-18"];
@@ -90,8 +91,15 @@ export function localMCP(store:LocalMcpStore, changed:(id:string,kind:"meeting"|
           if (name==="get_meetings") return result(mcpMeetings(store,args));
           if (name==="update_meeting_summary") return result(updateSummary(store,args,changed));
           if (name==="get_screenshots" || name==="get_screenshot") {
+            const images=name==="get_screenshot" || args.include_images!==false;
             const request=requests.begin(connection,input.id);
             if (!request) return error(-32602,"Request already exists");
+            if (images && readingImages) {
+              request.close();
+              return result({isError:true,content:[{type:"text",
+                text:"Screenshot images are busy; retry after the current read finishes, or use get_screenshots with include_images: false."}]});
+            }
+            if (images) readingImages=true;
             try {
               const images=await getScreenshots(store,args,request.signal,preview);
               request.signal.throwIfAborted();
@@ -100,7 +108,7 @@ export function localMCP(store:LocalMcpStore, changed:(id:string,kind:"meeting"|
             } catch (reason) {
               if (!request.signal.aborted) throw reason;
               return;
-            } finally { request.close(); }
+            } finally { if (images) readingImages=false; request.close(); }
           }
           if (name===readCanvasTool.name || name===writeCanvasTool.name) {
             const request=requests.begin(connection,input.id);
