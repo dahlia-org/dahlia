@@ -1,4 +1,7 @@
 export const chatWork={
+  "思考":"Thinking",
+  "思考中":"Thinking…",
+  "最終回答":"Final answer",
   "MCP の資料を一覧表示":"List MCP resources",
   "MCP の資料を参照":"Read an MCP resource",
   "購読できるイベントを確認":"List available events",
@@ -34,7 +37,7 @@ export const chatWork={
   "生成を中止":"Response stopped",
   "生成を中止する":"Stop generation",
   "回答に失敗":"Reply failed",
-  "回答のないイベント通知の操作履歴":"Actions from notifications without a reply",
+  "回答のない Agent の操作履歴":"Agent actions without a reply",
   "見送り":"Declined",
   "古い操作":"Older actions",
   "新しい操作":"Newer actions",

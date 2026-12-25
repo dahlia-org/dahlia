@@ -25,8 +25,8 @@ test("restart retains completed notice actions, interrupts outstanding work and 
   const {assistant}=fixture.store;
   const destination=assistant.turns.open(assistant.saveAgent(initial));
   const {thread}=destination;
-  assistant.turns.beginNotice(destination,"empty",1000);
-  assistant.turns.beginNotice(destination,"busy",2000);
+  assistant.turns.beginWork(destination,"empty",1000);
+  assistant.turns.beginWork(destination,"busy",2000);
   const run={thread,attempt:"busy"};
   assistant.work.startOperation(run,"inbox_read")!("completed");
   assistant.work.startOperation(run,"event_close");
@@ -45,9 +45,9 @@ test("notice history pages only within the requested agent conversation",async()
   const address={id,scope:"agent",thread:destination.thread} as const;
   for (let index=0;index<14;index++) {
     const attempt=String(index);
-    assistant.turns.beginNotice(destination,attempt,1000);
+    assistant.turns.beginWork(destination,attempt,1000);
     if (index<13) assistant.work.startOperation({thread:address.thread,attempt},"inbox_read")!("declined");
-    assistant.turns.endNotice(destination,attempt,"failed");
+    assistant.turns.endWork(destination,attempt,"failed");
   }
   const api=assistantRequests(fixture.store,async()=>"unused");
   const latest=(await api.conversations(address)).noticeWork!;
@@ -62,13 +62,15 @@ test("notice history pages only within the requested agent conversation",async()
   expect(()=>api.noticeWorkPage({...address,id:other.agent,before:latest.next!})).toThrow();
 });
 
-test("tool activity is visible before a reply and stays out of text, model input, references and search",async()=>{
+test("thinking and tools are ordered before a reply and stay out of text, model input, references and search",async()=>{
   using fixture=new LibraryFixture();
   const {store}=fixture;
   const grant=Promise.withResolvers<ToolAccess>();
   const reply=Promise.withResolvers<string>();
   const api=assistantRequests(store,async({tools},_signal,delta)=>{
     grant.resolve(tools!);
+    delta?.thinking?.(true);
+    delta?.thinking?.(false,"Step preview");
     delta?.("not saved");
     return reply.promise;
   });
@@ -77,17 +79,18 @@ test("tool activity is visible before a reply and stays out of text, model input
   const tools=await grant.promise;
   expect(typeof tools.execute("dahlia_guide",{topic:"summaries"})).toBe("string");
   const progress=await api.chatProgress(address);
-  expect(progress).toMatchObject({text:"not saved",work:{count:1,revision:2}});
+  expect(progress).toMatchObject({text:"not saved",work:{count:2,revision:4}});
   const attempt=progress!.attempt;
   const details=await api.chatOperations({...address,attempt});
-  expect(details.items).toMatchObject([{name:"dahlia_guide",status:"completed",input:{topic:"summaries"},truncated:true}]);
-  expect(details.items[0]!.excerpt).toHaveLength(600);
+  expect(details.items[0]).toEqual({position:expect.any(Number),started:expect.any(Number),name:":thinking",status:"completed",excerpt:"Step preview",truncated:false});
+  expect(details.items[1]).toMatchObject({name:"dahlia_guide",status:"completed",input:{topic:"summaries"},truncated:true});
+  expect(details.items[1]!.excerpt).toHaveLength(600);
   expect((await api.conversations(address)).messages).toHaveLength(1);
   reply.resolve("Answer");
   await Bun.sleep(0);
   const page=await api.conversations(address);
   expect(page.messages.map(item=>item.body)).toEqual(["Question","Answer"]);
-  expect(page.messages[1]?.work).toEqual([{attempt,status:"answered",count:1,duration:expect.any(Number)}]);
+  expect(page.messages[1]?.work).toEqual([{attempt,status:"answered",count:2,duration:expect.any(Number)}]);
   expect(JSON.stringify(page.messages)).not.toContain("summaries");
   expect((await api.chatOperations({...address,attempt}))).toEqual(details);
   expect((await api.conversations(address)).visibleReply).toEqual({index:1,attempt});
@@ -99,7 +102,7 @@ test("tool activity is visible before a reply and stays out of text, model input
   expect(assistant.work.page(thread,attempt)).toEqual(details);
   expect(assistant.conversationDetail(personal,thread).messages).toEqual(page.messages);
   for (const source of [assistant.modelHistory(personal,thread),assistant.chatContext(personal,thread),assistant.threadReference(thread)]) {
-    expect(JSON.stringify(source)).not.toMatch(/work|summaries|dahlia_guide|not saved/);
+    expect(JSON.stringify(source)).not.toMatch(/work|:thinking|Step preview|summaries|dahlia_guide|not saved/);
   }
   expect((await assistant.searchChats({query:"dahlia_guide"})).items).toBeEmpty();
 });
@@ -114,12 +117,13 @@ test("a pending decision is not a successful operation and denial does not persi
   const live=await api.chatProgress(address);
   expect(live?.work).toEqual({count:1,revision:1});
   const query={...address,attempt:live!.attempt};
-  expect((await api.chatOperations(query)).items[0]?.status).toBe("running");
+  const running=(await api.chatOperations(query)).items[0]!;
+  expect(running).toMatchObject({status:"running",started:expect.any(Number)});
   await decide(request!.id,false);
   expect(JSON.parse(await pending).success).toBeFalse();
   expect((await api.chatProgress(address))?.work).toEqual({count:1,revision:2});
   await finish();
-  expect((await api.chatOperations(query)).items).toEqual([{position:expect.any(Number),status:"declined",name:"remind"}]);
+  expect((await api.chatOperations(query)).items).toEqual([{position:running.position,started:running.started,status:"declined",name:"remind"}]);
   expect((await api.conversations(address)).messages.at(-1)?.work?.[0]).toMatchObject({count:1,status:"answered"});
 });
 

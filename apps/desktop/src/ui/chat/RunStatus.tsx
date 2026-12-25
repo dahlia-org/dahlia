@@ -10,14 +10,16 @@ function status({compacting,waiting,reviewing,agentTurn}:Props) {
   if (compacting) return translate("コンテキストを圧縮しています…");
   if (agentTurn==="notice") return translate("未対応のイベントを確認中…");
   if (agentTurn==="greeting") return translate("最初のメッセージを準備中…");
-  return translate("生成中…");
 }
 
 export function RunStatus(props:Props) {
   const {agent,started}=props;
+  const label=status(props);
+  const statusText=<span role="status" className={label ? undefined : "sr-only"}>{label ?? translate("生成中…")}</span>;
+  if (!label && started===undefined) return statusText;
   return <div className="chat-running">
     {agent && <bdi>{agent}</bdi>}
-    <span role="status">{status(props)}</span>
+    {statusText}
     {started!==undefined && <span className="run-time"><ElapsedTime start={started}/></span>}
   </div>;
 }

@@ -15,7 +15,7 @@ export function CopyChatText({ api, text, code = false, label:customLabel }: Pro
   const label = customLabel ?? (code ? translate("コードをコピー") : translate("発言をコピー"));
   const Icon = status === "copied" ? Check : status === "failed" ? RefreshCw : Copy;
   return <button type="button" className="chat-copy" data-status={status} aria-description={feedback || label}
-    aria-label={label} aria-disabled={status === "writing"} onClick={copy}>
+    aria-label={label} aria-disabled={status === "writing"} onMouseDown={event=>event.preventDefault()} onClick={copy}>
     <Icon aria-hidden/>
     <span role="status">{feedback}</span>
   </button>;
