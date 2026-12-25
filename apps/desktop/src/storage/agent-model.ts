@@ -1,6 +1,6 @@
 import type { Database } from "bun:sqlite";
 import { agentModelKinds, sameChoice, type AgentModelEdit, type AgentModelEdits, type AgentModelKind } from "../contract/agent-model";
-import type { ModelChoice, Thinking } from "../contract/provider";
+import { harnessName, type ModelChoice, type Thinking } from "../contract/provider";
 
 export function migrateAgentModels(db:Database) {
   db.transaction(()=>{
@@ -29,7 +29,8 @@ export function migrateModelChoices(db:Database) {
       const {provider,model}=stored ?? {};
       if (typeof provider!=="string" || typeof model!=="string" || !provider || !model) continue;
       // Earlier versions sent these to the chat default while they were empty, without its reasoning level.
-      for (const kind of ["summary","dream","review"]) {
+      // An empty review model reviewed with the Pi chat's own model, so only a Pi default can stand in for it.
+      for (const kind of harnessName({provider})==="Pi" ? ["summary","dream","review"] : ["summary","dream"]) {
         if (!stored[`${kind}Model`]) Object.assign(stored,{[`${kind}Provider`]:provider,[`${kind}Model`]:model});
       }
       db.run("UPDATE preferences SET value=? WHERE workspace=?",[JSON.stringify(stored),workspace]);

@@ -422,6 +422,23 @@ test("v90 copies the chat default into every empty model choice once and keeps e
   } finally { again.close(); }
 });
 
+test("v90 leaves AI review unselected when the chat default cannot review", () => {
+  const root = temporaryDirectory();
+  const store = new Store(root);
+  const codex = {provider:"Codex",model:"gpt"};
+  const id = store.assistant.saveAgent(initial);
+  store.preferences.save({...store.preferences.read(),...codex});
+  store.close();
+  const db = new Database(join(root,"dahlia-electrobun.sqlite"));
+  db.exec("PRAGMA user_version=90");
+  db.close();
+  const reopened = new Store(root);
+  try {
+    expect(reopened.preferences.read()).toMatchObject({summaryModel:"gpt",dreamModel:"gpt",reviewProvider:"",reviewModel:""});
+    expect(reopened.preferences.agentModels(id).unattended).toMatchObject(codex);
+  } finally { reopened.close(); }
+});
+
 test("v90 leaves model choices empty when there is no chat default", () => {
   const root = temporaryDirectory();
   const store = new Store(root);
