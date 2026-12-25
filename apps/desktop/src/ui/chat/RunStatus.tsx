@@ -15,10 +15,11 @@ function status({compacting,waiting,reviewing,agentTurn}:Props) {
 export function RunStatus(props:Props) {
   const {agent,started}=props;
   const label=status(props);
-  if (!label && started===undefined) return null;
+  const statusText=<span role="status" className={label ? undefined : "sr-only"}>{label ?? translate("生成中…")}</span>;
+  if (!label && started===undefined) return statusText;
   return <div className="chat-running">
     {agent && <bdi>{agent}</bdi>}
-    {label && <span role="status">{label}</span>}
+    {statusText}
     {started!==undefined && <span className="run-time"><ElapsedTime start={started}/></span>}
   </div>;
 }
