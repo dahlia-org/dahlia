@@ -445,7 +445,7 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
   if (language.value !== 'en') throw new Error('Display language was not saved');
   language.value = 'ja';
   language.dispatchEvent(new Event('change', {bubbles:true}));
-  (await find('.settings-actions button:enabled', '設定を保存')).click();
+  (await find('.settings-dialog .session button:enabled', '閉じる')).click();
   await waitFor(() => !document.querySelector('dialog[open]'));
   if (!kept.isConnected || kept.getAttribute('aria-label') !== 'メモ') throw new Error('Switching language replaced the editor or left stale labels');
   if (!audio) await actions.exerciseMeetingSelection(find,type,waitFor);

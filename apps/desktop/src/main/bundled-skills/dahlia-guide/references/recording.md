@@ -6,7 +6,7 @@ In Images (画像), click a screenshot to enlarge it. Use Left and Right to brow
 
 The Images slider adjusts thumbnail size. After recording and transcription finish, choose Select (選択), click thumbnails, Shift-click a range or use ⌘A for all. Done or Esc exits selection. Confirming Delete permanently removes the originals and recognition results. Summaries and their history retain image captions as text.
 
-From any Dahlia window, use File → New Meeting (⌘N) or Dahlia Bun → Settings (⌘,) to open the main window. Help → Diagnostics opens the diagnostics settings directly.
+From any Dahlia window, use File → New Meeting (⌘N) or Dahlia Bun → Settings (⌘,) to open the main window. Help → Diagnostics opens the diagnostics settings directly. Settings → Meetings → Recording & transcription opens with a meeting data processing diagram. Select Live captions, Transcription, Screenshot capture, Workspace settings, Summary generation or Image recognition (search) to show its settings below the diagram. Changes save as you make them.
 
 To check a microphone before a meeting, open Settings → Recording & transcription or Permissions → Test microphone and speech recognition. The test uses the selected microphone for at most 30 seconds. It does not create a meeting, save audio or persist the text. Stop it manually or leave the page. Use Clear results to dismiss the preview.
 
@@ -40,7 +40,7 @@ If the app closes during the first save of a calendar draft, recovery checks the
 
 In Schedule or Details (⌘6), **Join meeting (audio recording only)** or **Join and record** starts recording and opens the meeting link. Check the button for automatic screenshot and sharing settings before joining. **Auto-record this occurrence** schedules recording at the start time while Dahlia is open. Turning it off still allows manual joining with recording. **Join only** and the sidebar’s **Join** open the link without recording. In the menu bar, choose **Join and record** to record. All-day events support joining only. Both actions check the current event first. If it is unavailable, hidden, over or on a different host, refresh the agenda instead of using a saved link. Starting a recording clears that occurrence’s reservation. Scheduled recordings never open the link. Check the recording indicator even if opening the link fails after recording starts.
 
-In Settings → Recording & transcription → Screenshots, optionally enable meeting window capture when joining with recording. This takes precedence over main display capture and uses a 20-second interval if the display interval is off. Only a newly opened or retitled window of the destination app is considered. If there is no clear match, choose a window manually. Dahlia does not switch to the entire screen. Stop selection or capture in the meeting or sidebar without stopping the recording. Live Canvas shares new screenshots when enabled.
+In Settings → Recording & transcription, select Screenshot capture in the diagram and optionally enable meeting window capture when joining with recording. This takes precedence over main display capture and uses a 20-second interval if the display interval is off. Only a newly opened or retitled window of the destination app is considered. If there is no clear match, choose a window manually. Dahlia does not switch to the entire screen. Stop selection or capture in the meeting or sidebar without stopping the recording. Live Canvas shares new screenshots when enabled.
 
 ## Missing or incomplete text
 

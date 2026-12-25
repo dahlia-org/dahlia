@@ -11,7 +11,7 @@ export async function exerciseMemory(
     if (!scope.clientHeight || scope.scrollWidth>scope.clientWidth+1) throw new Error('Clipped Agent memory scope');
   }
   async function save() {
-    (await find('.settings-actions button:enabled','設定を保存')).click();
+    (await find('.settings-dialog .session button:enabled','閉じる')).click();
     await waitFor(()=>!document.querySelector('.settings-dialog[open]'));
   }
   await find(disclosure,'メモリー');

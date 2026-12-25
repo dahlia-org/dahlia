@@ -15,7 +15,6 @@ export async function exerciseChatFiles(
   const page = '.settings-pages section[data-category="chat"]:not([hidden])';
   async function open() {
     await click('button[aria-label="設定"]');
-    await find('.settings-dialog[open] .settings-actions button[type=submit]:enabled');
     await click('.settings-dialog[open] .settings-pages nav button:enabled', 'チャット');
     await find(page);
   }
