@@ -307,7 +307,7 @@ test("direct chats can look up exactly the static guide references without enabl
   }
 });
 
-test("project tools require separate opt-in and protect concurrent project edits and overlapping membership",async()=>{
+test("project tools require separate opt-in and protect concurrent project edits and stale assignments",async()=>{
   const changes:string[]=[];
   const call=caller(localMCP(store,id=>changes.push(id)));
   const setup={name:"Alpha",description:"Private AI instructions",workspace_id:store.workspace};
@@ -325,12 +325,12 @@ test("project tools require separate opt-in and protect concurrent project edits
   expect((await call("update_project",{project_id,revision,name:"stale"})).result.isError).toBeTrue();
   expect(()=>store.library.project({...expected,expected,name:"stale"})).toThrow("変更");
   const other=store.library.project({name:"Other",instructions:""});
-  store.library.organize({id:meeting_id,projects:[other]});
-  const add={meeting_id,project_id,expected_project_ids:[other]};
-  expect((await read("set_meeting_project_assignment",add)).project_ids).toEqual([other,project_id]);
+  store.library.organize({id:meeting_id,projectId: other});
+  const add={meeting_id,project_id,expected_project_id:other};
+  expect((await read("set_meeting_project_assignment",add)).project_id).toBe(project_id);
   expect((await read("get_project",{project_id})).projects[0]).toMatchObject({name:"Beta",direct_meeting_count:1});
-  expect((await call("remove_meeting_project_assignment",{meeting_id,expected_project_id:project_id})).result.isError).toBeTrue();
-  expect((await read("remove_meeting_project_assignment",{...add,expected_project_ids:[project_id,other]})).project_ids).toEqual([other]);
+  expect((await call("remove_meeting_project_assignment",{meeting_id,expected_project_id:other})).result.isError).toBeTrue();
+  expect((await read("remove_meeting_project_assignment",{meeting_id,expected_project_id:project_id})).project_id).toBeNull();
   store.library.organize({id:meeting_id,trashed:true});
   expect((await call("set_meeting_project_assignment",add)).result.isError).toBeTrue();
   expect(changes).toEqual([project_id,project_id,meeting_id,meeting_id]);

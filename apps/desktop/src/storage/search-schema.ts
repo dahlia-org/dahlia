@@ -56,11 +56,7 @@ export function migrateSearchRevisions(db: Database) {
       CREATE TRIGGER IF NOT EXISTS revision_search_jobs_DELETE AFTER DELETE ON search_jobs
         WHEN EXISTS(SELECT 1 FROM search_generations WHERE slot=old.slot AND active=1)
         BEGIN UPDATE search_revision SET value=value+1 WHERE id=1; END`);
-    const changes = [
-      ...sources.map(([table, , , fields]) => [table, fields] as const),
-      ["meeting_projects", "meeting,project"],
-    ] as const;
-    for (const [table, fields] of changes) {
+    for (const [table, , , fields] of sources) {
       const extra = table === "meeting_info" ? ",trashed" : table === "calendar_links" ? ",series,participants" : "";
       for (const event of ["INSERT", `UPDATE OF ${fields}${extra}`, "DELETE"]) {
         const name = `revision_${table}_${event.split(" ")[0]}`;

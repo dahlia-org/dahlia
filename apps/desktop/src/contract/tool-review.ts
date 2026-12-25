@@ -47,7 +47,7 @@ export type ReminderReview =
 export type AgentReview = {agent:string; paused:boolean} & (ScheduleReview | DocumentReview | WorkerReview | ReminderReview | InboxReview);
 export type ProjectReview = {kind:"project"} & (
   | {action:"create"|"update"; before?:{name:string;instructions:string}; after:{name:string;instructions:string}}
-  | {action:"assign"; meeting:string; created:number; before:string[]; after:string[]}
+  | {action:"assign"; meeting:string; created:number; before:string|null; after:string|null}
 );
 export type ToolProposal = ExternalReview | McpPageReview | AgentReview | SettingsReview | CalendarReview | CalendarEditReview | DelegationReview | ThreadReview | ProjectReview | FileReview | WebReview;
 export type ToolReview = {id:string; remainingReviews?:number; fallback?:ReviewFallback} & (ToolProposal | {kind:"workerWait"; item:{title:string}; deadline:number});

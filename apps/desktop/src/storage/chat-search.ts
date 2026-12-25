@@ -63,8 +63,7 @@ export class ConversationSearch {
       yield;
     }
     const owner=this.db.query<Owner,(string|number|null)[]>(`${visibleThreads} AND t.id=?2 AND t.updated>=?3 AND t.updated<?4
-        AND (?5='' OR EXISTS(SELECT 1 FROM meeting_projects mp JOIN projects p ON p.id=mp.project
-          WHERE mp.meeting=m.id AND p.workspace=?1 AND mp.project IN (SELECT value FROM json_each(?5))))
+        AND (?5='' OR m.project_id IN (SELECT value FROM json_each(?5)))
         AND (?6=0 OR (t.meeting IS ?7 AND t.agent IS ?8))`);
     const current=(thread:string)=>owner.get(this.workspace,thread,from,until,projects,Number(!!scope),scope?.[1] ?? null,scope?.[2] ?? null);
     const found:ChatHit[]=[];

@@ -4,7 +4,7 @@ import type { Client } from "../../contract/api";
 import type { Filter, Project, SearchPage } from "../../contract/library";
 import { tagKey } from "../../contract/meeting-labels";
 import { normalizeSearch, searchFacetLimit } from "../../contract/search";
-import { requestError, translate } from "../language";
+import { requestError, projectLabel, translate } from "../language";
 import { ProjectMark } from "../projects/ProjectMark";
 import { selectedProjects } from "./search-qualifiers";
 
@@ -73,8 +73,9 @@ export function FacetPicker(props: Props) {
     <div className="facet-options" key={`${byTag}:${query}`} aria-busy={!choices && !error}>
       {choices?.map(({id, name, appearance}) => {
         const checked = chosen.has(key(id));
-        return <button type="button" key={id} aria-description={name} aria-pressed={checked} disabled={!checked && full} onClick={() => toggle(id)}>
-          {byTag ? <Tag aria-hidden/> : <ProjectMark appearance={appearance}/>}<bdi className="truncate">{name}</bdi>
+        const label = byTag ? name : projectLabel(name);
+        return <button type="button" key={id} aria-description={label} aria-pressed={checked} disabled={!checked && full} onClick={() => toggle(id)}>
+          {byTag ? <Tag aria-hidden/> : <ProjectMark appearance={appearance}/>}<bdi className="truncate">{label}</bdi>
           {checked && <Check aria-hidden/>}</button>;
       })}
       {error ? <p role="alert">{error}</p> : !choices ? <p role="status">{translate("検索中…")}</p>

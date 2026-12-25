@@ -80,6 +80,6 @@ export async function exerciseProjects(find: Find, type: Type, waitFor: WaitFor,
   await click('#sidebar-meetings');
   await click('.project-meetings button.row', '動作確認');
   await click('.meeting-project', '開発');
-  await click(`${membership}:checked`);
+  await click(".project-membership label", "未分類");
   await waitFor(() => !document.querySelector('.meeting-project'));
 }

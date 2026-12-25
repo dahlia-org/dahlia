@@ -74,7 +74,7 @@ export function generationContext(store: Pick<Store,"assistant"|"preferences"|"l
   if (operation === "chat" && !prompt.trim()) throw new Error("質問を入力してください。");
   if (operation !== "chat" && documents.current({id, kind: operation}) !== base) throw new Error("新しい版があります。");
 
-  const projects = info ? library.projects().filter(item => info.projects.includes(item.id)) : [];
+  const project = info?.projectId ? library.projects().find(item => item.id === info.projectId) : undefined;
   const selected = operation === "chat" ? skillCommand(prompt) : undefined;
   const skills = agent?.skills.slice() ?? [];
   if (selected && !skills.includes(selected)) skills.push(selected);
@@ -92,7 +92,7 @@ export function generationContext(store: Pick<Store,"assistant"|"preferences"|"l
       agent.memory.split(/\r?\n/,200).join("\n"),
       "[End of MEMORY.md]",
     ] : []),
-    assistant.skillInstructions(agent), assistant.skills.instructions(skills), ...projects.map(item => item.instructions), task,
+    assistant.skillInstructions(agent), assistant.skills.instructions(skills), project?.instructions, task,
     agent ? agentLanguageRule(agent.language,display,!!session?.history.length || !!session?.recap) : "",
   ];
   const source = operation === "summary" ? {

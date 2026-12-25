@@ -30,8 +30,8 @@ export function appendRevision(db: Database, recording: string, lines: Utterance
 
 export function migrate(db: Database, root: string) {
   const version = db.query<{user_version: number}, []>("PRAGMA user_version").get()!.user_version;
-  if (version > 89) throw new Error("このデータベースには新しいバージョンの Dahlia Bun が必要です。");
-  if (version === 89) return;
+  if (version > 90) throw new Error("このデータベースには新しいバージョンの Dahlia Bun が必要です。");
+  if (version === 90) return;
   if (version < 22) migratePreferencesAndTasks(db, root, version);
   if (version < 27) migrateAutomation(db, version);
   if (version < 28) db.transaction(() => db.exec(`CREATE TABLE IF NOT EXISTS agent_packages(
@@ -352,6 +352,37 @@ export function migrate(db: Database, root: string) {
     bindSkillFolders(db,entries);
     db.exec("PRAGMA user_version=89");
   })();
+  if (version < 90) db.transaction(() => {
+    if (!db.query("SELECT 1 FROM pragma_table_info('meetings') WHERE name='project_id'").get()) {
+      db.exec("ALTER TABLE meetings ADD COLUMN project_id TEXT REFERENCES projects(id) ON DELETE SET NULL");
+    }
+    if (db.query("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='meeting_projects'").get()) {
+      if (db.query("SELECT meeting FROM meeting_projects GROUP BY meeting HAVING count(*)>1 LIMIT 1").get()) {
+        throw new Error("複数のプロジェクトに所属する会議があります。移行前に所属先を1つにしてください。");
+      }
+      // Backfilling an assignment is not a user edit.
+      db.exec(`DROP TRIGGER IF EXISTS recent_meetings_meetings_update;
+        UPDATE meetings SET project_id=(SELECT project FROM meeting_projects WHERE meeting=meetings.id)
+          WHERE id IN (SELECT meeting FROM meeting_projects);
+        DROP TABLE meeting_projects;`);
+      installRecentTriggers(db);
+    }
+    db.exec(`CREATE INDEX IF NOT EXISTS meetings_project ON meetings(project_id,workspace);
+      CREATE TRIGGER IF NOT EXISTS revision_meeting_project AFTER UPDATE OF project_id ON meetings
+        BEGIN UPDATE search_revision SET value=value+1,source=source+1 WHERE id=1; END;
+      CREATE TRIGGER IF NOT EXISTS recent_project_INSERT AFTER INSERT ON meetings
+        WHEN new.project_id IS NOT NULL BEGIN
+          INSERT INTO recent_projects(id) VALUES(new.project_id) ON CONFLICT(id) DO UPDATE SET position=excluded.position;
+        END;
+      CREATE TRIGGER IF NOT EXISTS recent_project_UPDATE AFTER UPDATE OF project_id ON meetings
+        WHEN old.project_id IS NOT new.project_id BEGIN
+          INSERT INTO recent_projects(id) SELECT id FROM projects WHERE id=old.project_id
+            ON CONFLICT(id) DO UPDATE SET position=excluded.position;
+          INSERT INTO recent_projects(id) SELECT id FROM projects WHERE id=new.project_id
+            ON CONFLICT(id) DO UPDATE SET position=excluded.position;
+        END;
+      PRAGMA user_version=90`);
+  })();
 }
 
 function migrateAutomation(db: Database, version: number) {
@@ -504,17 +535,19 @@ function installRecents(db:Database) {
     );
     INSERT OR IGNORE INTO recent_${table}(id) SELECT id FROM ${table} ORDER BY ${table === "meetings" ? "created," : ""}rowid;`);
   }
+  installRecentTriggers(db);
+}
+
+function installRecentTriggers(db:Database) {
   for (const [source,target,key] of [
     ["meetings","meetings","new.id"], ["projects","projects","new.id"],
     ["meeting_info","meetings","new.meeting"], ["documents","meetings","new.meeting"],
     ["recordings","meetings","new.meeting"], ["screenshots","meetings","new.meeting"],
     ["transcripts","meetings","(SELECT meeting FROM recordings WHERE id=new.recording)"],
-    ["meeting_projects","projects","new.project"], ["meeting_projects","meetings","new.meeting"],
   ]) {
-    for (const action of source==="meeting_projects" ? ["insert","delete"] : ["insert","update"]) {
-      const id = action==="delete" ? key.replace("new.","old.") : key;
+    for (const action of ["insert","update"]) {
       db.exec(`CREATE TRIGGER IF NOT EXISTS recent_${source}_${target}_${action} AFTER ${action} ON ${source}
-        BEGIN INSERT INTO recent_${target}(id) SELECT id FROM ${target} WHERE id=${id}
+        BEGIN INSERT INTO recent_${target}(id) SELECT id FROM ${target} WHERE id=${key}
           ON CONFLICT(id) DO UPDATE SET position=excluded.position; END`);
     }
   }
@@ -529,11 +562,6 @@ function migrateLibrary(db:Database,root:string,version:number) {
       id TEXT PRIMARY KEY NOT NULL, workspace TEXT NOT NULL REFERENCES workspaces(id),
       name TEXT NOT NULL COLLATE NOCASE, instructions TEXT NOT NULL, UNIQUE(workspace,name)
     );
-    CREATE TABLE IF NOT EXISTS meeting_projects(
-      meeting TEXT NOT NULL REFERENCES meetings(id), project TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
-      PRIMARY KEY(meeting,project)
-    );
-    CREATE INDEX IF NOT EXISTS project_members ON meeting_projects(project,meeting);
     CREATE TABLE IF NOT EXISTS meeting_info(
       meeting TEXT PRIMARY KEY NOT NULL REFERENCES meetings(id), favorite INTEGER NOT NULL DEFAULT 0,
       trashed INTEGER NOT NULL DEFAULT 0, participants TEXT NOT NULL DEFAULT ''

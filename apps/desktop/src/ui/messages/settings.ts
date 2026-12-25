@@ -1,4 +1,5 @@
 export const settings = {
+  "複数のプロジェクトに所属する会議があるため、このバージョンでは復元できません。旧バージョンで別の環境に復元し、各会議の所属先を1つにしてから、もう一度バックアップを書き出してください。": "This version cannot restore meetings that belong to multiple projects. Restore the backup in a separate environment using the previous version, choose one project per meeting, then export a new backup.",
   "Dahlia 管理の Pi を使用":"Use Dahlia-managed Pi",
   "外部の Pi を使用":"Use external Pi",
   "オンにすると内蔵 Bun で Pi をインストールします。":"Turn on to install Pi with bundled Bun.",

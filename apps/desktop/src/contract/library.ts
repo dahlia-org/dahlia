@@ -24,6 +24,7 @@ export type Project = { id: string; name: string; instructions: string; appearan
 export type ProjectActivity = {id: string; count: number; latest: number};
 export type ProjectMeeting = {id: string; title: string; date: number};
 export type ProjectDay = {day: number; count: number; meetings: ProjectMeeting[]};
+export const unassigned = "unassigned";
 export const projectPageSize = 40;
 export type GoogleStatus = {configured:boolean; email?:string; calendar:boolean; drive:boolean};
 export type GoogleAccess = "calendar"|"drive";
@@ -36,7 +37,7 @@ export type GoogleRequests = {
 };
 export type Metadata = {
   labels?: SavedLabels;
-  favorite: boolean; trashed: boolean; participants: string; projects: string[]; event?: LinkedEventInfo;
+  favorite: boolean; trashed: boolean; participants: string; projectId: string | null; event?: LinkedEventInfo;
 };
 export type MeetingDetail = {
   workspace: string;
@@ -88,7 +89,7 @@ export type LibraryRequests = MeetingSelectionRequests & {
   projectActivity: Request<{}, ProjectActivity[]>;
   projectMeetings: Request<{id: string; day?: number; offset: number}, SearchPage<ProjectMeeting>>;
   projectMonth: Request<{id: string; month: number}, ProjectDay[]>;
-  organize: Request<{id: string; favorite?: boolean; participants?: string; expectedParticipants?: string; projects?: string[]; expectedProjects?: string[]; trashed?: boolean; labels?: LabelEdit}>;
+  organize: Request<{id: string; favorite?: boolean; participants?: string; expectedParticipants?: string; projectId?: string | null; expectedProjectId?: string | null; trashed?: boolean; labels?: LabelEdit}>;
   document: Request<DocumentKey & {revision?: string}, DocumentPage>;
   saveDocument: Request<DocumentEdit, DocumentPage>;
   deleteCanvas: Request<{id:string; base:string}>;

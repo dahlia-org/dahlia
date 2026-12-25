@@ -1,4 +1,4 @@
-import { translate } from "./language";
+import { projectLabel, translate } from "./language";
 import { useEffect, useState } from "react";
 import { ArrowRight, CalendarDays, ChevronRight, Compass, FolderPlus, KeyRound, NotebookPen, SlidersHorizontal } from "lucide-react";
 import type { Client, State } from "../contract/api";
@@ -65,7 +65,7 @@ export function Home({api,state,select,projects,openNote,openSettings,checkAcces
       <section><h3>{translate("最近更新したミーティング")}</h3><Meetings items={recent.meetings} select={select}/></section>
       <section><div className="actions"><h3>{translate("プロジェクト")}</h3><button className="quiet" onClick={()=>projects()}>{translate("すべてのプロジェクト")}<ArrowRight/></button></div>
         {recent.projects.length ? recent.projects.map(item=><button key={item.id} className="row" onClick={()=>projects(item.id)}>
-          <ProjectMark appearance={item.appearance}/><bdi className="truncate">{item.name}</bdi><ChevronRight/></button>) :
+          <ProjectMark appearance={item.appearance}/><bdi className="truncate">{projectLabel(item.name)}</bdi><ChevronRight/></button>) :
           <button className="quiet" onClick={()=>projects()}><FolderPlus/>{translate("プロジェクトを作成")}</button>}</section>
     </>}
   </section>;

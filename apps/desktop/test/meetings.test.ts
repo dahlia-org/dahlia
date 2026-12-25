@@ -31,7 +31,7 @@ test("home orders saved meetings and projects by edits, excluding trash and remo
   expect(store.library.recents().meetings[0]?.id).toBe(id);
   const project = store.library.project({name:"First",instructions:""});
   store.library.project({name:"Second",instructions:""});
-  store.library.organize({id,projects:[project]});
+  store.library.organize({id,projectId: project});
   expect(store.library.recents().projects[0]?.id).toBe(project);
   store.library.removeProject(project);
   store.library.organize({id,trashed:true});
@@ -163,6 +163,27 @@ test("transcript pages are bounded, ordered and scoped to the meeting and revisi
   store.close();
 });
 
+test("moving a meeting updates both recent projects and clearing updates the former one", () => {
+  const store = new Store(temporaryDirectory());
+  try {
+    const {library} = store;
+    const first = library.project({name:"First",instructions:""});
+    const second = library.project({name:"Second",instructions:""});
+    store.materialize({id:"meeting",title:"Review",created:1,note:"",initialProject:first});
+    const recent = () => library.recents().projects.map(item => item.name);
+    expect(recent()).toEqual(["First","Second"]);
+    library.project({name:"Third",instructions:""});
+    library.organize({id:"meeting",projectId:second});
+    expect(recent()).toEqual(["Second","First","Third"]);
+    library.project({name:"Fourth",instructions:""});
+    library.organize({id:"meeting",projectId:null});
+    expect(recent()[0]).toBe("Second");
+    library.organize({id:"meeting",projectId:first});
+    library.removeProject(first);
+    expect(recent()).toEqual(["Second","Fourth","Third"]);
+  } finally { store.close(); }
+});
+
 test.each([false,true])("reopening an occurrence during a capture preserves its identity, joined=%s", async joined=>{
   const store=new Store(temporaryDirectory());
   try {
@@ -226,4 +247,16 @@ test("clearing the calendar title stays transient and survives the first memo",(
     expect(store.details(page.id).meeting?.title).toBe("新しいミーティング");
     expect(store.library.linkedMeeting(invitation)).toBe(page.id);
   } finally {store.close();}
+});
+
+test("saving a calendar draft preserves its project, occurrence and participants together", () => {
+  const store = new Store(temporaryDirectory());
+  try {
+    const app = new Meetings(store,new Media("unused"),()=>{});
+    const projectId = store.library.project({name:"Planning",instructions:""});
+    const page = app.newDraft(projectId,invitation).meeting!;
+    app.edit({...page,note:"準備",only:"note"});
+    expect(store.library.linkedMeeting(invitation)).toBe(page.id);
+    expect(store.library.metadata(page.id)).toMatchObject({projectId,participants:"A\nB"});
+  } finally { store.close(); }
 });

@@ -1,6 +1,6 @@
 import { Archive, ArchiveRestore, Check, ChevronDown, FileArchive, FolderOpen, History, RefreshCw, ShieldCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import type { BackupFile, BackupLocation, BackupPreview, BackupRequests } from "../../contract/backups";
+import { backupProjectConflict, type BackupFile, type BackupLocation, type BackupPreview, type BackupRequests } from "../../contract/backups";
 import type { RequestClient } from "../../contract/request";
 import type { StorageRequests } from "../../contract/volume";
 import { ConfirmButton } from "../ConfirmButton";
@@ -40,12 +40,13 @@ function BackupReview({preview,actions}:{preview:BackupPreview;actions:Actions})
       <div><dt>{translate("文字起こし")}</dt><dd>{preview.transcripts}</dd></div>
       <div><dt>{translate("画像")}</dt><dd>{preview.images}</dd></div>
     </dl>
-    <p>{translate("会議とプロジェクトを複製して追加します。既存の会議と予定の紐付けは変更しません。")}</p>
-    {keep && <small>{translate("あとで復元する場合は、会議を追加せずにこの Mac に保管できます。")}</small>}
+    {preview.projectConflict ? <p role="alert">{translate(backupProjectConflict)}</p> :
+      <p>{translate("会議とプロジェクトを複製して追加します。既存の会議と予定の紐付けは変更しません。")}</p>}
+    {keep && !preview.projectConflict && <small>{translate("あとで復元する場合は、会議を追加せずにこの Mac に保管できます。")}</small>}
     <div className="actions">
       <button type="button" autoFocus onClick={actions.cancel}>{translate("キャンセル")}</button>
       {keep && <button type="button" onClick={()=>actions.keep(preview.ticket)}>{translate("保管のみ")}</button>}
-      <button type="button" className="primary" onClick={()=>actions.restore(preview.ticket)}>{translate("コピーとして復元")}</button>
+      <button type="button" className="primary" disabled={preview.projectConflict} onClick={()=>actions.restore(preview.ticket)}>{translate("コピーとして復元")}</button>
     </div>
   </dialog>;
 }

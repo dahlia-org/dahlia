@@ -6,11 +6,11 @@ export type SelectedMeeting = {
   created: number;
   favorite: boolean;
   trashed: boolean;
-  projects: string[];
+  projectId: string | null;
 };
 
 export type MeetingAction =
-  | { kind: "add" | "remove" | "move"; project: {id: string; name: string} }
+  | { kind: "move"; project: {id: string; name: string} }
   | { kind: "clear" | "favorite" | "unfavorite" | "trash" | "restore" };
 
 export type MeetingSelectionRequests = {
@@ -23,18 +23,16 @@ export function requireMeetingSelection(ids: string[]) {
       ids.some(id => typeof id !== "string" || !id)) throw new Error("会議を1〜100件選択してください。");
 }
 
-export type MeetingChange = Pick<SelectedMeeting, "id"> & Partial<Pick<SelectedMeeting, "projects" | "favorite" | "trashed">>;
+export type MeetingChange = Pick<SelectedMeeting, "id"> & Partial<Pick<SelectedMeeting, "projectId" | "favorite" | "trashed">>;
 
-export function meetingChange({id, projects, favorite, trashed}: SelectedMeeting, action: MeetingAction): MeetingChange | undefined {
+export function meetingChange({id, projectId, favorite, trashed}: SelectedMeeting, action: MeetingAction): MeetingChange | undefined {
   switch (action.kind) {
     case "restore": return trashed ? {id, trashed: false} : undefined;
     case "trash": return !trashed ? {id, trashed: true} : undefined;
     case "favorite": return !favorite ? {id, favorite: true} : undefined;
     case "unfavorite": return favorite ? {id, favorite: false} : undefined;
-    case "clear": return projects.length ? {id, projects: []} : undefined;
-    case "add": return projects.includes(action.project.id) ? undefined : {id, projects: [...projects, action.project.id]};
-    case "remove": return projects.includes(action.project.id) ? {id, projects: projects.filter(key => key !== action.project.id)} : undefined;
-    case "move": return projects.length === 1 && projects[0] === action.project.id ? undefined : {id, projects: [action.project.id]};
+    case "clear": return projectId === null ? undefined : {id, projectId:null};
+    case "move": return projectId === action.project.id ? undefined : {id, projectId:action.project.id};
     default: throw new Error("会議情報を確認してください。");
   }
 }

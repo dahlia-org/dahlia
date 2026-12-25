@@ -69,7 +69,7 @@ export async function organizeReply(tools:ToolAccess) {
   if (!project || !meeting) throw new Error('Missing review targets');
   const {project_id,revision}=project;
   const saved=await call('update_project',{project_id,revision,description:'議事録の根拠を示す'});
-  const refused=await call('set_meeting_project_assignment',{meeting_id:meeting.id,project_id,expected_project_ids:meeting.projects});
+  const refused=await call('set_meeting_project_assignment',{meeting_id:meeting.id,project_id,expected_project_id:meeting.project_id});
   if (!saved.changed || refused.approval!=='declined') throw new Error('Wrong project decisions');
   return '指示だけを更新しました';
 }

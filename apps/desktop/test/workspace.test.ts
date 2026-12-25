@@ -80,7 +80,7 @@ test("library mutations notify only after a successful save and identify the aff
     const events: WorkspaceChange[] = [];
     const api = libraryRequests(store,new Meetings(store,new Media("unused"),()=>{}), change => events.push(change));
     const project = await api.project({name:"Notes",instructions:""});
-    await api.organize({id,projects:[project]});
+    await api.organize({id,projectId: project});
     await api.saveDocument({id,kind:"summary",base:null,body:"summary"});
     expect(() => api.saveDocument({id,kind:"summary",base:null,body:"stale"})).toThrow();
     expect(events).toEqual([{kind:"projects"},{kind:"meeting",id},{kind:"content",id}]);

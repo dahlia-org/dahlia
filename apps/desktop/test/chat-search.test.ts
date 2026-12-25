@@ -51,7 +51,7 @@ test("the chat index updates titles, turns and placement and respects owner, tra
   const agent={id:assistant.saveAgent(initial),scope:"agent"} as const;
   const thread=assistant.append(meeting,undefined,"user","今期の計画");
   const project=library.project({name:"開発",instructions:""});
-  library.organize({...meeting,projects:[project]});
+  library.organize({...meeting,projectId: project});
   const search=(query:string)=>assistant.searchChats({query});
   expect((await search("四半期")).items).toEqual([]);
   assistant.update({...meeting,thread,title:"四半期の進捗"});

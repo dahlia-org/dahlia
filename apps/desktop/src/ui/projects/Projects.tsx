@@ -1,8 +1,8 @@
 import { FolderPlus, Pencil, Pin, PinOff, SquarePen, ChevronLeft } from "lucide-react";
 import { useState } from "react";
 import type { Client, State } from "../../contract/api";
-import type { Project } from "../../contract/library";
-import { translate } from "../language";
+import { unassigned, type Project } from "../../contract/library";
+import { projectLabel, translate } from "../language";
 import type { ProjectPlace } from "../navigation";
 import { ProjectBrowser } from "./ProjectBrowser";
 import { ProjectCatalog } from "./ProjectCatalog";
@@ -22,7 +22,7 @@ type Props = {
 
 export function Projects({api, state, place, change, projects, select, create, act}: Props) {
   const [editor, setEditor] = useState<{project?: Project}>();
-  const project = state.projects.find(item => item.id === place.id);
+  const project = place.id === unassigned ? {id:unassigned, name:translate("未分類"), instructions:""} : state.projects.find(item => item.id === place.id);
   const close = () => setEditor(undefined);
   function done(id?: string) {
     close();
@@ -47,10 +47,13 @@ export function Projects({api, state, place, change, projects, select, create, a
     {place.id && <button className="quiet project-back" onClick={() => projects()}><ChevronLeft/>{translate("すべてのプロジェクト")}</button>}
     <header>
       <h2 className="project-heading">{project && <ProjectMark appearance={project.appearance}/>}
-        <bdi>{project?.name ?? translate("プロジェクト")}</bdi>
+        <bdi>{project ? projectLabel(project.id === unassigned ? null : project.name) : translate("プロジェクト")}</bdi>
       </h2>
-      {project ? actions(project) : !place.id && <button className="primary" onClick={() => setEditor({})}>
-        <FolderPlus/>{translate("新規プロジェクト")}</button>}
+      {project && place.id !== unassigned ? actions(project) : !place.id && <div className="actions">
+        <button onClick={() => projects(unassigned)}>{translate("未分類")}</button>
+        <button className="primary" onClick={() => setEditor({})}>
+          <FolderPlus/>{translate("新規プロジェクト")}</button>
+      </div>}
     </header>
     {project ? <ProjectBrowser api={api} revision={state.libraryRevision} project={project} workspace={state.workspace}
       place={place} change={change} select={select}/> : place.id ? <p role="status">{translate("削除されたプロジェクトです。")}</p> :

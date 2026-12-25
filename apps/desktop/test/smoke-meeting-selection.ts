@@ -82,7 +82,7 @@ export async function exerciseMeetingSelection(find: Find, type: Type, waitFor: 
   } finally { aside.style.cssText = previous; }
   await selectAll();
   (await find(`${bar} button`,"整理")).click();
-  await choose(`${review} select[aria-label="所属の変更方法"]`,"すべてのプロジェクトから外す");
+  await choose(`${review} select[aria-label="プロジェクト"]`,"未分類");
   await find(`${review} .review-membership`,"開発");
   await apply("2件を変更");
   await selectAll();

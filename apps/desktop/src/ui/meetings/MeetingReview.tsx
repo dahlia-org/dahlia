@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { FolderInput, Sparkles, Star, Trash2 } from "lucide-react";
 import type { SummaryStyle } from "../../contract/ai-preferences";
 import type { Client, State } from "../../contract/api";
+import { unassigned } from "../../contract/library";
 import { meetingChange, type MeetingAction, type MeetingChange, type SelectedMeeting } from "../../contract/meeting-selection";
 import { SummaryStyleSelect } from "../GenerationOptions";
-import { requestError, translate } from "../language";
+import { projectLabel, requestError, translate } from "../language";
 import { ReviewRows } from "./ReviewRows";
 import type { Review } from "./SelectionBar";
 
@@ -21,8 +22,6 @@ const modes = [
   ["projects", "プロジェクト", FolderInput], ["favorites", "お気に入り", Star],
   ["summary", "要約", Sparkles], ["trash", "ゴミ箱", Trash2],
 ] as const;
-const projectActions = {add:"プロジェクトに追加", move:"このプロジェクトだけに移動", remove:"プロジェクトから外す", clear:"すべてのプロジェクトから外す"} as const;
-type ProjectAction = keyof typeof projectActions;
 
 export function MeetingReview({api, state, review, openAISettings, close, done}: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -30,7 +29,6 @@ export function MeetingReview({api, state, review, openAISettings, close, done}:
   const [expected,setExpected] = useState<SelectedMeeting[]>();
   const [error,setError] = useState("");
   const [busy,setBusy] = useState(false);
-  const [operation,setOperation] = useState<ProjectAction>("add");
   const [destination,setDestination] = useState("");
   const [favorite,setFavorite] = useState(true);
   const [style,setStyle] = useState<SummaryStyle | "">("");
@@ -54,9 +52,9 @@ export function MeetingReview({api, state, review, openAISettings, close, done}:
     if (mode === "summary") return;
     if (mode === "favorites") return {kind:favorite ? "favorite" : "unfavorite"};
     if (mode !== "projects") return {kind:mode};
-    if (operation === "clear") return {kind:"clear"};
+    if (destination === unassigned) return {kind:"clear"};
     const project = projects.find(item => item.id === destination);
-    if (project) return {kind:operation, project:{id:project.id, name:project.name}};
+    if (project) return {kind:"move", project:{id:project.id, name:project.name}};
   }
   const action = selectedAction();
   const edits = new Map<string,MeetingChange>();
@@ -96,13 +94,11 @@ export function MeetingReview({api, state, review, openAISettings, close, done}:
       {modes.map(([key,text,Icon]) => <button key={key} aria-pressed={mode===key} disabled={busy} onClick={() => setMode(key)}><Icon/>{translate(text)}</button>)}
     </div>}
     {mode === "projects" && (projects.length ? <div className="review-fields">
-      <select aria-label={translate("所属の変更方法")} disabled={busy} value={operation} onChange={event => setOperation(event.target.value as ProjectAction)}>
-        {Object.entries(projectActions).map(([key,text]) => <option value={key} key={key}>{translate(text)}</option>)}
+      <select disabled={busy} aria-label={translate("プロジェクト")} value={destination} onChange={event => setDestination(event.target.value)}>
+        <option value="">{translate("移動先を選択…")}</option>
+        <option value={unassigned}>{translate("未分類")}</option>
+        {projects.map(item => <option key={item.id} value={item.id}>{projectLabel(item.name)}</option>)}
       </select>
-      {operation !== "clear" && <select disabled={busy} aria-label={translate("プロジェクト")} value={destination} onChange={event => setDestination(event.target.value)}>
-        <option value="">{translate("プロジェクトを選択…")}</option>
-        {projects.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-      </select>}
     </div> : <p>{translate("「プロジェクト」でプロジェクトを作成すると、会議をまとめて整理できます。")}</p>)}
     {mode === "favorites" && <div className="review-fields">
       <select disabled={busy} aria-label={translate("お気に入り")} value={favorite ? "add" : "remove"} onChange={event => setFavorite(event.target.value === "add")}>

@@ -13,7 +13,7 @@ test("sidebar projects match only names, preserve normalized evidence and stay i
   const {store, id} = fixture;
   const project = store.library.project({name: "ＡＢＣ　ｶﾞｲﾄﾞ", instructions: "confidential"});
   store.library.project({name: "履歴 ABC ガイド", instructions: ""});
-  store.library.organize({id, projects: [project]});
+  store.library.organize({id, projectId: project});
   const query = "abc ガイド";
   const page = await store.library.searchInteractive({query}, undefined, undefined, {});
   expect(page.items).toEqual([]);
@@ -55,7 +55,7 @@ test("sidebar ranks each visible image independently and requires every term in 
   expect((await store.library.searchPublished({query}, {}, new AbortController().signal)).images).toBeUndefined();
   expect((await store.library.searchInteractive({query, from: 1500}, undefined, undefined, {})).images?.items).toEqual([]);
   const project = store.library.project({name: "計画", instructions: ""});
-  store.library.organize({id, favorite: true, projects: [project]});
+  store.library.organize({id, favorite: true, projectId: project});
   expect((await store.library.searchInteractive({query, project, favorite: true}, undefined, undefined, {})).images).toEqual(page.images);
   store.library.organize({id, trashed: true});
   expect((await store.library.searchInteractive({query}, undefined, undefined, {})).images?.items).toEqual([]);

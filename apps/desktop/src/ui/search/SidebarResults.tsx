@@ -2,7 +2,7 @@ import { ChevronRight, Image, ScanText } from "lucide-react";
 import type { ImageHit, Project, ProjectHit } from "../../contract/library";
 import { ProjectMark } from "../projects/ProjectMark";
 import { Highlight } from "../Highlight";
-import { language, translate } from "../language";
+import { language, projectLabel, translate } from "../language";
 import { date, elapsed } from "../time";
 import { pageFor, type Scope } from "./sidebar-scopes";
 import type { useSidebarSearch } from "./useSidebarSearch";
@@ -41,8 +41,8 @@ export function ProjectResults({items, projects, selected, open}: {items: Projec
   if (!items.length) return <p className="notice" role="status">{translate("一致するプロジェクトはありません。")}</p>;
   return <div className="project-results">
     {items.map(({id, name, matchText}) => <button type="button" className="row" key={id} aria-current={selected === id}
-      aria-description={name} onClick={() => open(id)}><ProjectMark appearance={projects?.find(project => project.id === id)?.appearance}/>
-      <bdi className="truncate"><Highlight text={name} match={matchText}/></bdi>
+      aria-description={projectLabel(name)} onClick={() => open(id)}><ProjectMark appearance={projects?.find(project => project.id === id)?.appearance}/>
+      <bdi className="truncate"><Highlight text={projectLabel(name)} match={matchText}/></bdi>
       <ChevronRight aria-hidden/></button>)}
   </div>;
 }

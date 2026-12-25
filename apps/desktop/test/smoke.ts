@@ -1515,7 +1515,7 @@ console.log(audio ? 'PASS: configure storage → cancel → send copy → review
 if (generations.length!==1 || !(await Bun.file(join(home,`${generations[0]}.tar.gz`)).exists()) ||
     basename(await readExport("backup-folder"))!==generations[0]) throw new Error("Backup export or retained generation missing");
 console.log('PASS: local backup → verified counts → cancel → mock Finder → export → reopen archive → restore a copy → retained original');
-if (!audio) console.log('PASS: meeting actions → select page → project preview → add → clear → cancel trash → trash → restore both → reopened SQLite');
+if (!audio) console.log('PASS: meeting actions → select page → project preview → move → clear → cancel trash → trash → restore both → reopened SQLite');
 if (!audio) console.log('PASS: batch activity → one failure → cancel remaining → return to failed summary → dismiss batch');
 if (audio) {
   await checkRecoveredAudio(store);

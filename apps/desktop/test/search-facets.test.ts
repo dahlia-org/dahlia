@@ -10,8 +10,8 @@ test("sidebar combines project and tag groups without duplicating meetings or ad
   const {store, id, other} = fixture;
   const {library, assistant} = store;
   const projects = ["開発", "事業"].map(name => library.project({name, instructions: ""}));
-  library.organize({id, projects, labels: labels("ＡＢＣ", "ｶﾞｲﾄﾞ"), favorite: true});
-  library.organize({id: other, projects: [projects[1]!], labels: labels("abc def")});
+  library.organize({id, projectId: projects[0]!, labels: labels("ＡＢＣ", "ｶﾞｲﾄﾞ"), favorite: true});
+  library.organize({id: other, projectId: projects[1]!, labels: labels("abc def")});
   for (const meeting of [id, other]) {
     const shot = store.addShot(meeting, Uint8Array.of(1), 3000);
     store.documents.annotate({id: meeting, shot, caption: "参考資料", hidden: false});

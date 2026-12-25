@@ -8,6 +8,7 @@ import { backupRequests } from "../src/main/backups";
 import { DriveBackups } from "../src/platform/drive";
 import { saveArchive } from "../src/platform/backup-archive";
 import type { GoogleClient } from "../src/platform/google";
+import { backupFixture } from "./fixtures/backup";
 import { Store } from "../src/storage/store";
 import { backupChanged, type RemoteBackups } from "../src/contract/backups";
 
@@ -261,5 +262,25 @@ test.skipIf(!existsSync(helper))("Drive and file restore use a verified single-u
     active=true;
     expect(()=>api.importBackup(interrupted!)).toThrow("recording");
     expect(transfers()).toEqual([]);
+  } finally { store.close(); }
+});
+
+test("legacy assignment conflicts are visible before restore and cannot partially import", async () => {
+  const store = new Store(root);
+  try {
+    const api = localServices(store,root);
+    const projectId = store.library.project({name:"First",instructions:""});
+    const second = store.library.project({name:"Second",instructions:""});
+    store.materialize({id:"meeting",title:"Review",note:"",created:1,initialProject:projectId});
+    const localId = await api.backup({});
+    const snapshot = backupFixture(root,localId);
+    await snapshot.downgrade(11);
+    expect(await api.inspectBackup({localId})).toMatchObject({projectConflict:false});
+    await snapshot.rewrite(`INSERT INTO meeting_projects VALUES ('meeting','${second}')`);
+    const preview = await api.inspectBackup({localId});
+    expect(preview).toMatchObject({projectConflict:true,count:1,projects:2});
+    await expect(api.importBackup(preview!)).rejects.toThrow("旧バージョン");
+    expect(store.library.projects()).toHaveLength(2);
+    expect(store.library.recents().meetings).toHaveLength(1);
   } finally { store.close(); }
 });

@@ -109,16 +109,12 @@ export class Store {
 
   materialize(page: MeetingPage, item = this.library.draftEvent(page)) {
     this.db.transaction(() => {
-      const inserted = this.db.run(`INSERT INTO meetings(id,workspace,title,created,note) VALUES (?,?,?,?,?)
-        ON CONFLICT(id) DO NOTHING`, [page.id, this.workspace, page.title.trim() || "新しいミーティング", page.created, page.note]);
-      if (!inserted.changes) return;
-      if (item) {
+      const inserted = this.db.run(`INSERT INTO meetings(id,workspace,title,created,note,project_id)
+        VALUES (?,?,?,?,?,(SELECT id FROM projects WHERE workspace=? AND id=?)) ON CONFLICT(id) DO NOTHING`,
+      [page.id, this.workspace, page.title.trim() || "新しいミーティング", page.created, page.note, this.workspace, page.initialProject ?? null]);
+      if (inserted.changes && item) {
         this.library.link(item,page.id);
         this.library.organize({id:page.id,participants:this.library.eventParticipants(item)});
-      }
-      if (typeof page.initialProject === "string") {
-        this.db.run("INSERT INTO meeting_projects(meeting,project) SELECT ?,id FROM projects WHERE workspace=? AND id=?",
-          [page.id, this.workspace, page.initialProject]);
       }
     })();
   }

@@ -1,4 +1,4 @@
-import { translate } from "./language";
+import { projectLabel, translate } from "./language";
 import { useState } from "react";
 import { Folder, FolderPlus, MessagesSquare, Star, Trash2, Undo2 } from "lucide-react";
 import type { Client, State } from "../contract/api";
@@ -16,8 +16,8 @@ export function MeetingInfo({api,id,state,act,notify,openChat}: Props) {
   const [editing,setEditing] = useState<string>();
   const {metadata,projects} = state;
   const linked = metadata?.event ?? state.draftEvent;
-  const initialProject = state.meeting?.initialProject;
-  const selected = (metadata?.projects ?? (initialProject ? [initialProject] : [])).filter(key => projects.some(item => item.id === key));
+  const projectId = metadata ? metadata.projectId : state.meeting?.initialProject;
+  const selected = projects.find(item => item.id === projectId)?.id ?? null;
   const project = projects.find(item => item.id === editing);
   const update = (fields: Omit<Parameters<Client["organize"]>[0],"id">) => act(api.organize({id,...fields}));
   return <section className="details meeting-info">
@@ -35,9 +35,13 @@ export function MeetingInfo({api,id,state,act,notify,openChat}: Props) {
         <h3><Folder/>{translate("プロジェクト")}</h3>
         <button className="quiet" onClick={()=>setEditing("")}><FolderPlus/>{translate("新規プロジェクト")}</button>
       </div>
+      <div className="actions project-membership">
+        <label><input type="radio" name="project" checked={selected === null}
+          onChange={() => update({expectedProjectId:selected, projectId:null})}/>{translate("未分類")}</label>
+      </div>
       {projects.map(item => <div key={item.id} className="actions project-membership">
-        <label><input type="checkbox" checked={selected.includes(item.id)} onChange={event => update({expectedProjects:selected,projects:
-          event.target.checked ? [...selected,item.id] : selected.filter(key => key !== item.id)})}/><ProjectMark appearance={item.appearance}/><bdi>{item.name}</bdi></label>
+        <label><input type="radio" name="project" checked={selected === item.id}
+          onChange={() => update({expectedProjectId:selected, projectId:item.id})}/><ProjectMark appearance={item.appearance}/><bdi>{projectLabel(item.name)}</bdi></label>
         <button className="quiet" onClick={() => setEditing(item.id)}>{translate("編集")}</button>
       </div>)}
       {editing !== undefined && <ProjectEditor key={editing} api={api} project={project} close={()=>setEditing(undefined)} done={()=>setEditing(undefined)}/>}

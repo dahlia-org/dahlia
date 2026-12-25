@@ -21,6 +21,7 @@
 .meeting-info > .info-projects { gap:4px }
 .meeting-info .project-membership { border-radius:8px; padding:2px 0 2px 9px }
 .meeting-info .project-membership label { padding-block:5px; font-size:var(--control) }
+.meeting-info .project-membership input[type=radio] { width:auto; margin-right:7px; padding:0 }
 .meeting-info .project-membership:hover { background:var(--hover) }
 .meeting-info footer button { padding:8px 10px; margin-left:-10px; border-radius:8px }
 .meeting-info .restore-meeting { color:var(--color-primary) }

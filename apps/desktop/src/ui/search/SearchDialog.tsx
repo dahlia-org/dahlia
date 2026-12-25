@@ -1,7 +1,7 @@
 import {useLayoutEffect,useRef,type KeyboardEventHandler,type ReactNode} from "react";
 import {X} from "lucide-react";
 import type {Client,State} from "../../contract/api";
-import {translate} from "../language";
+import {projectLabel, translate} from "../language";
 import {ProjectQuery} from "../projects/ProjectQuery";
 import {ProjectMark} from "../projects/ProjectMark";
 import "./dialog.css";
@@ -42,7 +42,7 @@ export function RecentProjects({api,state,open}:{api:Client;state:State;open:(id
       {recent.map(({id,count})=>{
         const project=projects.get(id)!;
         return <button key={id} className="row" onClick={()=>open(id)}>
-          <ProjectMark appearance={project.appearance}/><bdi className="truncate">{project.name}</bdi>
+          <ProjectMark appearance={project.appearance}/><bdi className="truncate">{projectLabel(project.name)}</bdi>
           <small>{translate("会議 {0} 件",count)}</small>
         </button>;
       })}

@@ -18,8 +18,8 @@ test("literal meeting search skips the dictionary and matches metadata without s
   using fixture = new LibraryFixture();
   const {store, id, other} = fixture;
   const project = store.library.project({name:"Team", instructions:"Private"});
-  const second = store.library.project({name:"Internal", instructions:""});
-  store.library.organize({id, projects:[project, second], participants:"Only participant"});
+  store.library.project({name:"Internal", instructions:""});
+  store.library.organize({id, projectId:project, participants:"Only participant"});
   store.library.link({event:"event", series:"weekly", title:"50%_ Off weekly", start:1, end:2, participants:"Guest", url:""}, id);
   store.materialize({id:"another", title:"50%_ OFF", created:3000, note:""});
   store.materialize({id:"loose", title:"50 extra Off", created:4000, note:""});
