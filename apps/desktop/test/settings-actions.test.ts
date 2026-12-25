@@ -119,6 +119,8 @@ test("the setting catalog is opt-in, localized, and never projects arbitrary use
   expect(entries.find(item=>item.id==="meetings.subtitleTranslation")).toMatchObject({current:false,changeable:false});
   expect(entries.find(item=>item.id==="meetings.subtitleTranslationLanguage")).toMatchObject({current:"en-US",changeable:false});
   expect(entries.find(item=>item.id==="meetings.screenshotWindow")).toMatchObject({current:false,changeable:false});
+  expect(entries.find(item=>item.id==="meetings.screenshotFormat")).toMatchObject({current:"webp",options:["webp","jpeg","png"],changeable:false});
+  expect(entries.find(item=>item.id==="meetings.screenshotQuality")).toMatchObject({current:80,options:[50,60,70,80,90,100],changeable:false});
   expect(entries.some(item=>["meetings.analyzeCaptures","summary.imageAnalysis","summary.imageFallbackModel"].includes(item.id))).toBe(false);
   expect(entries.find(item=>item.id==="agents.memory")).toBeUndefined();
   expect(entries.find(item=>item.id==="agents.memoryReview")).toMatchObject({current:true,changeable:false});

@@ -4,6 +4,7 @@ import { RecordingInputs } from "../RecordingInputs";
 import type { RequestClient } from "../../contract/request";
 import type { MicrophoneRequests } from "../../contract/media";
 import { speechStallMinutes, type RecordingPreferences } from "../../contract/recording-preferences";
+import { screenshotFormatNames, screenshotFormats, screenshotQualities, type ScreenshotFormat } from "../../contract/screenshot-format";
 import { RecognitionLanguage, type SpeechState } from "./RecognitionLanguage";
 
 type Props<Settings = RecordingPreferences> = {
@@ -60,5 +61,14 @@ export function ScreenshotSettings({settings, update, disabled}: Props<Recording
       onChange={event=>update({screenshotChange:Number(event.target.value)})}>
       {[5,10,20,30,50].map(value=><option key={value} value={value}>{value}{translate("% 以上")}</option>)}
     </select></label>
+    <label data-setting="meetings.screenshotFormat">{translate("保存形式")}<select value={settings.screenshotFormat}
+      onChange={event=>update({screenshotFormat:event.target.value as ScreenshotFormat})}>
+      {screenshotFormatNames.map(format=><option key={format} value={format}>{screenshotFormats[format].label}</option>)}
+    </select></label>
+    <label data-setting="meetings.screenshotQuality">{translate("画質")}<select value={settings.screenshotQuality}
+      disabled={!screenshotFormats[settings.screenshotFormat].lossy} onChange={event=>update({screenshotQuality:Number(event.target.value)})}>
+      {screenshotQualities.map(quality=><option key={quality} value={quality}>{quality}</option>)}
+    </select></label>
+    <small>{translate("新しく撮影・切り抜きした画像に適用します。保存済みの画像は変換しません。PNG は画質を落とさず保存します。")}</small>
   </fieldset>;
 }
