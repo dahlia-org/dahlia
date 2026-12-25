@@ -1,3 +1,4 @@
+import { requireManualModel } from "../../contract/agent-model";
 import { chatToolPolicy, allowsAgentTool } from "../../contract/agent-tools";
 import type { Agent } from "../../contract/assistant";
 import type { TaskSignal } from "../../contract/inbox-items";
@@ -56,7 +57,7 @@ export function prepareWorker({tasks,agent,origin,attempt,stopped,routing,includ
   }
   const expected=tasks.models.manual();
   const destination=selection ?? {provider:expected.provider,model:expected.model};
-  if (events && !destination.model) throw new Error("「設定」→「チャット」で手動タスクのモデルを選択してください。");
+  if (events || name==="thread_launch") requireManualModel(destination);
   const enqueue=(create:()=>string)=>tasks.deliveries.dispatch(dispatch,()=>{
     tasks.models.verifyManual(expected);
     const task=create();
@@ -81,6 +82,7 @@ export function prepareWorker({tasks,agent,origin,attempt,stopped,routing,includ
     },
   };
   if (args.mode==="steer") throw new Error("Steering unavailable for this run");
+  requireManualModel(destination);
   const waiting=()=>item.status==="completed" && (item.notice==="report" || item.notice==="dismissed") && tasks.followUps.has(agent,id);
   if (workerActive(item) || waiting()) return {
     review:{kind:"workers",action:"send",item,message:prompt,destination,events,delivery:"queue"},

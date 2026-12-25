@@ -20,7 +20,7 @@ import { agentToolPolicy, workerSearchPolicy } from "../storage/worker-tools";
 import { meetingSearch, type MeetingSearchStore } from "./meeting-tools";
 import { runRollingReview } from "./rolling-review";
 import { allowsMeetingTool } from "../contract/agent-tools";
-import { unattendedModelMissing } from "../contract/agent-model";
+import { manualModelMissing, requireManualModel, unattendedModelMissing } from "../contract/agent-model";
 
 type AutomationStore = MeetingSearchStore & Pick<Store,"assistant"|"preferences"|"tasks">;
 
@@ -33,7 +33,7 @@ export function taskAvailability(phase:RecordingJob["phase"]|undefined,occupied:
 }
 
 function missingModel(task:Task) {
-  return task.runMode==="manual" ? "「設定」→「チャット」で手動タスクのモデルを選択してください。" : unattendedModelMissing;
+  return task.runMode==="manual" ? manualModelMissing : unattendedModelMissing;
 }
 
 export class Automation {
@@ -300,11 +300,16 @@ export class Automation {
       inboxCounts:() => queue.counts(),
       inboxItems:input=>queue.items.list(input),
       decideItem:input=>{ queue.items.decide(input); this.tasksChanged(input.agent); },
-      replyTask: input => { queue.reply(input,Date.now(),this.language()); this.tasksChanged(input.agent, true); },
+      replyTask: input => {
+        if (input.action!=="dismiss") requireManualModel(queue.models.manual());
+        queue.reply(input,Date.now(),this.language());
+        this.tasksChanged(input.agent,true);
+      },
       cancelQueuedRequest:({agent,id,runId})=>{ queue.followUps.cancel(agent,id,runId); this.tasksChanged(agent,true); },
       moveWorker: input => { queue.moveWorker(input); this.tasksChanged(input.agent, true); },
       resolveTask: input => { queue.resolveTask(input); this.tasksChanged(input.agent, true); },
       assignTask:input => {
+        requireManualModel(queue.models.manual());
         const id = queue.assign(input);
         this.tasksChanged(input.agent);
         return id;

@@ -200,16 +200,29 @@ test("a scheduled task keeps its destination across restart, while manual replie
   }
 });
 
-test("a chat model alone cannot send a manual assignment",async()=>{
+test("Inbox preserves automatic questions and suggestions until a manual model is selected",()=>{
   using fixture = new LibraryFixture();
   const {store} = fixture;
   store.preferences.save({...store.preferences.read(),...defaults});
-  const agent = store.assistant.saveAgent(active);
-  store.tasks.assign({agent,prompt:"Manual"});
-  const sent:Completion[]=[];
-  await runner(store,input=>{sent.push(input);return "Done";}).tick(due);
-  expect(sent).toHaveLength(0);
-  expect(store.tasks.inbox(agent).tasks[0]?.status).toBe("failed");
+  const agent=store.assistant.saveAgent({...active,unattended:{expected:null,choice}});
+  const api=runner(store,()=>"Done").requests();
+  expect(()=>api.assignTask({agent,prompt:"Manual"})).toThrow("手動タスクのモデル");
+  expect(store.tasks.inbox(agent).tasks).toHaveLength(0);
+  for (const kind of ["question","suggestion","report"] as const) {
+    store.tasks.reminders.save({agent,at:due,note:kind},0);
+    store.tasks.dispatch(due);
+    const task=store.tasks.claim()!;
+    store.tasks.finish(task,{kind,body:kind});
+    const before=store.tasks.inbox(agent).tasks.find(item=>item.id===task.id)!;
+    const target={agent,id:task.id,revision:before.revision};
+    const input=kind==="suggestion" ? {...target,action:"accept" as const} :
+      {...target,action:kind==="question" ? "answer" as const : "followUp" as const,prompt:"Tomorrow"};
+    expect(()=>api.replyTask(input)).toThrow("手動タスクのモデル");
+    expect(store.tasks.inbox(agent).tasks.find(item=>item.id===task.id)).toEqual(before);
+    if (kind==="suggestion") api.replyTask({...target,action:"dismiss"});
+  }
+  const id=store.tasks.delegate(agent,"Explicit",choice);
+  expect(store.tasks.inbox(agent).tasks.find(item=>item.id===id)?.executionModel).toMatchObject(choice);
 });
 
 test("automatic tasks never use the chat default, and explicit retry picks up the newly selected model",async()=>{

@@ -1249,6 +1249,7 @@ store.assistant.saveAgent=(input,...options)=>{
   if (!input.id && input.name === '記録係') pendingSmokeAgent=id;
   if (id===pendingSmokeAgent && !input.paused) {
     pendingSmokeAgent=undefined;
+    store.preferences.save({...store.preferences.read(),taskProvider:'test',taskModel:'test'});
     const at=Date.now();
     store.tasks.reminders.save({agent:id,at,note:'今回のタスク'},at-1);
     store.tasks.dispatch(at);

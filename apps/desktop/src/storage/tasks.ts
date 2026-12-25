@@ -1,3 +1,4 @@
+import { requireManualModel } from "../contract/agent-model";
 import type { Database } from "bun:sqlite";
 import type { DisplayLanguage } from "../contract/appearance";
 import { TaskModels } from "./task-models";
@@ -258,7 +259,10 @@ export class TaskStore {
         const task=this.db.query<Pick<Task,"thread"|"runMode">,[string]>("SELECT thread,runMode FROM tasks WHERE id=?").get(id)!;
         requireTaskThread(this.db,owner,task.thread);
         if (this.db.query("SELECT 1 FROM held_tasks WHERE task=?").get(id)) throw new Error("予定の状態を確認してください。");
-        if (task.runMode==="manual") this.models.verifyManual(expected);
+        if (task.runMode==="manual") {
+          this.models.verifyManual(expected);
+          requireManualModel(this.models.manual());
+        }
         this.db.run("UPDATE calendar_signals SET retryAt=0 WHERE task=?",[id]);
         if (task.runMode==="manual") this.models.pinManual(id);
         else this.models.pin(id,agent);

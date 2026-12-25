@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { emptyMemory } from "../src/contract/assistant";
 import { workerSettled } from "../src/contract/tasks";
 import { databaseName } from "../src/storage/store";
+import { configureModel } from "./fixtures/assistant";
 import { LibraryFixture } from "./fixtures/library";
 
 const initial = {id:"", name:"Worker", soul:"", skills:[], memory:emptyMemory, dreaming:false,
@@ -41,6 +42,7 @@ test("opening history for context does not read a report; only an accepted retry
   const queue = fixture.store.tasks;
   queue.finish(queue.claim()!, {error:"Rejected"});
   expect(workerSettled(worker())).toBe(true);
+  configureModel(fixture.store);
   queue.changeTask({id, agent, action:"retry",expected:queue.models.manual()});
   const pending = queue.claim()!;
   expect(workerSettled(worker())).toBe(false);
