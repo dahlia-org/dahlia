@@ -47,7 +47,7 @@ function scopeOf(setting:Setting) {
 }
 
 function location(setting:Setting,language:DisplayLanguage) {
-  if (setting.page==="chat") return language==="ja" ? "この会話 → 入力欄の承認方法" : "This chat → Approval selector in the composer";
+  if (setting.page==="conversation") return language==="ja" ? "この会話 → 入力欄の承認方法" : "This chat → Approval selector in the composer";
   if (setting.page==="agent") return language==="ja" ? "Agent の設定" : "Agent settings";
   return `${language==="ja" ? "設定" : "Settings"} → ${settingPages[setting.page][language]}`;
 }
@@ -89,7 +89,7 @@ export function settingsTools({store,runtime,agent,thread,signal,reviews,service
     if (name==="settings_open") {
       const item = entries[0];
       if (!item || args.agent!==undefined && !item.agent) throw new Error("Unknown setting");
-      if (item.page==="chat") return {opened:false,location:location(item,language),label:item.label[language],reason:item.reason};
+      if (item.page==="conversation") return {opened:false,location:location(item,language),label:item.label[language],reason:item.reason};
       const destination:SettingsDestination = item.page==="agent" ? {page:"agent",agent:target!.id,focus:item.id,thread:agent ? thread : undefined}
         : {page:item.page,focus:item.id};
       return {opened:await services.open(destination),location:location(item,language),label:item.label[language]};

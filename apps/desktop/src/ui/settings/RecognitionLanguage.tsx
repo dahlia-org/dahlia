@@ -29,7 +29,7 @@ export function RecognitionLanguage({speech:{catalog,refresh},settings,update}:P
       </select>
     </label>
     <label data-setting="meetings.automaticLanguageDetection" className="recognition-auto">
-      <input type="checkbox" checked={automatic} onChange={event=>edit({automatic:event.target.checked})}/>
+      <input type="checkbox" role="switch" checked={automatic} onChange={event=>edit({automatic:event.target.checked})}/>
       {translate("録音停止後、区間ごとに言語を自動判定")}
     </label>
     {automatic && <small>{translate("初回のみモデルをダウンロードし、Mac 内で区間ごとに判定します。判定できない場合は候補内でライブの既定言語を優先します。")}</small>}

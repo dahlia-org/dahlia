@@ -81,7 +81,7 @@ export function WorkerDetails({review}:{review:WorkerReview}) {
     {(review.action === "launch" || review.action === "send") && <>
       <div className="worker-destination">
         <Route aria-hidden="true"/>
-        <span>{translate(review.action==="send" && review.delivery==="steer" ? "実行中のモデル" : review.action==="launch" && review.suggested ? "提案モデル" : "チャットの既定モデル")}</span>
+        <span>{translate(review.action==="send" && review.delivery==="steer" ? "実行中のモデル" : review.action==="launch" && review.suggested ? "提案モデル" : "手動タスクのモデル")}</span>
         <bdi>{modelLabel(review.destination.model ? review.destination : null)}</bdi>
       </div>
       <pre dir="auto">{review.message}</pre>
@@ -94,7 +94,7 @@ export function WorkerDetails({review}:{review:WorkerReview}) {
         ? translate("今の作業にこの指示を加えます。間に合わなかった場合は、次の依頼として自動送信しません。")
         : translate("今の作業が終わったら、この依頼とタスクの直近40件を送ります。送信前なら受信箱で取り消せます。")}</p>
         : <small>{review.action === "launch" ? translate("この依頼を別のタスクとして実行します。会話履歴・会議検索・メモリーは渡しません。")
-          : translate("続けると、このタスクの直近40件と返信をチャットの既定モデルに送ります。外部操作は行いません。")}</small>}
+          : translate("続けると、このタスクの直近40件と返信を手動タスクのモデルに送ります。外部操作は行いません。")}</small>}
     </>}
   </>;
 }

@@ -288,7 +288,7 @@ test("a sharing choice cannot silently transfer to a different image model", () 
 test("chat effort is validated for the chosen model and never carries over to another provider",async()=>{
   const {api}=fixture();
   const base=store.preferences.read();
-  const preferences={...base,provider:"fixture",model:"text",chatThinking:"high",summaryThinking:"low"} as const;
+  const preferences={...base,provider:"fixture",model:"text",chatThinking:"high",summaryProvider:"fixture",summaryModel:"text",summaryThinking:"low"} as const;
   await expect(api.configure({preferences:{...base,chatThinking:"high"}})).rejects.toThrow("推論強度");
   await api.configure({preferences});
   await expect(api.configure({preferences:{...preferences,chatThinking:"medium"}})).rejects.toThrow("推論強度");
@@ -308,17 +308,19 @@ test("chat effort is validated for the chosen model and never carries over to an
   expect(store.preferences.read().chatThinking).toBe("");
 });
 
-test("drafts keep the same effective model, reset only affected consents and resolve model groups together",()=>{
-  const base = {...store.preferences.read(),provider:"fixture",model:"text",summaryThinking:"high",autoSummary:true,
+test("drafts reset only the changed model's settings and consents and resolve model groups together",()=>{
+  const base = {...store.preferences.read(),provider:"fixture",model:"text",summaryProvider:"fixture",summaryModel:"text",summaryThinking:"high",autoSummary:true,
     summaryFallbackProvider:"fixture",summaryFallbackModel:"other",imageProvider:"fixture",imageModel:"vision",
     imageFallbackProvider:"fixture",imageFallbackModel:"second",summaryImages:true,liveCanvas:true} as const;
-  const explicit = updateDraft(base,{summaryProvider:"fixture",summaryModel:"text"});
-  expect(explicit).toMatchObject({summaryThinking:"high",summaryFallbackModel:"other"});
-  expect(updateDraft(base,{model:"",provider:""})).toMatchObject({summaryThinking:"",summaryFallbackModel:"",autoSummary:false});
+  const kept = {summaryModel:"text",summaryThinking:"high",summaryFallbackModel:"other",autoSummary:true};
+  expect(updateDraft(base,{model:"",provider:""})).toMatchObject(kept);
+  expect(updateDraft(base,{model:"other"})).toMatchObject(kept);
+  expect(updateDraft(base,{summaryModel:"other"})).toMatchObject({summaryThinking:"",summaryFallbackModel:"",autoSummary:true});
+  expect(updateDraft(base,{summaryProvider:"",summaryModel:""})).toMatchObject({summaryThinking:"",summaryFallbackModel:"",autoSummary:false});
   expect(updateDraft(base,{imageFallbackModel:"third"})).toMatchObject({summaryImages:false,liveCanvas:true});
   expect(updateDraft(base,{imageModel:"another"})).toMatchObject({summaryImages:false,liveCanvas:false,imageFallbackModel:""});
   const draft = {...mergePreferences(undefined,base),value:updateDraft(base,{summaryThinking:"low"})};
-  const incoming = updateDraft(base,{model:"other",theme:"dark"});
+  const incoming = updateDraft(base,{summaryModel:"other",theme:"dark"});
   const merged = mergePreferences(draft,incoming);
   expect(merged.conflicts).toContain("summaryThinking");
   expect(resolvePreferences(merged,true).value).toEqual({...draft.value,theme:"dark"});

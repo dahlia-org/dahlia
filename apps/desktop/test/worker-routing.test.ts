@@ -135,7 +135,7 @@ for (const change of ["review","default","account","beforeSend","restart"]) {
       expect(store.tasks.inbox(agent).tasks).toBeEmpty();
       return;
     }
-    if (change==="default") store.preferences.save({...store.preferences.read(),model:"new-default"});
+    if (change==="default") store.preferences.save({...store.preferences.read(),taskModel:"new-default"});
     if (change==="account") revision++;
     if (change==="restart") {store=fixture.reopen();service=runner();}
     await service.tick();

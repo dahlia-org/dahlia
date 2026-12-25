@@ -27,7 +27,7 @@ function validatePlan(previous:Preferences,changes:Change[]) {
   for (const change of changes) if (!change.setting.agent) Object.assign(patch,change.patch);
   if (!Object.keys(patch).length) return previous;
   const next = validatePreferences({...previous,...patch});
-  if (next.autoSummary && !next.summaryModel && !next.model) throw new Error("Summary model required");
+  if (next.autoSummary && !next.summaryModel) throw new Error("Summary model required");
   return next;
 }
 
@@ -68,7 +68,7 @@ function proposal(context:Context,previous:Preferences,models:Model[],input:unkn
   for (const kind of agentModelKinds) {
     const agentModels = changes.filter(item=>agentModelKind(item.setting.id)===kind);
     for (const requested of Map.groupBy(agentModels,item=>item.setting.agent!.id).values()) {
-      if (requested.some(change=>change.before!==change.after)) groups.push(agentModelChanges(previous,models,requested,kind));
+      if (requested.some(change=>change.before!==change.after)) groups.push(agentModelChanges(models,requested,kind));
     }
   }
   validatePlan(previous,groups.flatMap(group=>group.changes));

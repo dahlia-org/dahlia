@@ -136,7 +136,7 @@ try {
     customTools, tools: customTools.map(tool=>tool.name), sessionManager: SessionManager.inMemory(cwd),
   }));
   if (request.stream && request.steering) stopSteering = enableSteering(session,model);
-  if (process.env.DAHLIA_PI_AUTO_REVIEW) stopReviews = enableReviews({session,modelRuntime,catalog,model,cwd,workspaces});
+  if (process.env.DAHLIA_PI_AUTO_REVIEW) stopReviews = enableReviews({session,modelRuntime,catalog,cwd,workspaces});
   if (request.stream) session.subscribe(event => {
     if (event.type !== "message_update") return;
     const update = event.assistantMessageEvent;

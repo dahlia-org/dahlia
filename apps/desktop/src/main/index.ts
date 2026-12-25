@@ -361,7 +361,6 @@ const preferences = preferenceRequests({
       changed({kind:"ranking"});
     }
     await (mcpReady = mcpReady.then(syncMCP));
-    if (mcpError) throw new Error(mcpError);
   },
 });
 

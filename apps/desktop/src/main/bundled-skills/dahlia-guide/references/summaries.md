@@ -2,7 +2,7 @@
 
 **Text sent for generation:** meeting title and date, entered participants, notes, saved captions on visible screenshots, and current transcript text with available times and source labels. This is different from Local MCP access: notes are not a Local MCP resource. The old summary, Canvas and chat history are not the meeting text for regeneration.
 
-**Instructions:** the profile, answer language, applicable project instructions, summary prompt and style guide the result. General instructions apply to summaries only when enabled. In Settings → Recording & transcription → Summary, choose the default style or override it for one generation. Brief focuses on outcomes, standard groups by topic and detailed includes alternatives and open questions. Talk and timeline styles replace the default minutes prompt with an event prompt, but keep a custom prompt. Edit the saved Markdown directly for a small correction instead of regenerating the whole document.
+**Instructions:** the profile, answer language, applicable project instructions, summary prompt and style guide the result. General instructions apply to summaries only when enabled. In Settings → Recording & transcription, select Summary generation in the meeting data processing diagram to choose the default style or override it for one generation. Brief focuses on outcomes, standard groups by topic and detailed includes alternatives and open questions. Talk and timeline styles replace the default minutes prompt with an event prompt, but keep a custom prompt. Edit the saved Markdown directly for a small correction instead of regenerating the whole document.
 
 ## Progress and cancellation
 

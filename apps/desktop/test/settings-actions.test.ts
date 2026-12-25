@@ -46,7 +46,7 @@ test("runtime settings report current choices, open concrete locations and never
   const lookup = async (id:string)=>JSON.parse(await tools.execute("settings_search",{query:id})).settings[0];
   const open = async (id:string)=>JSON.parse(await tools.execute("settings_open",{id}));
   for (const [id,page,current] of [
-    ["agents.workingDirectory","files",true],["agents.fileAccess","files",2],
+    ["agents.workingDirectory","chat",true],["agents.fileAccess","chat",2],
     ["agents.managedPi","runtime",true],["workspace.processingLocation","recording","local"],
   ] as const) {
     expect(await lookup(id)).toMatchObject({id,current,changeable:false,scope:page==="recording" ? "workspace" : "app"});
@@ -135,9 +135,11 @@ test("the setting catalog is opt-in, localized, and never projects arbitrary use
   await tools.execute("settings_open",{id:"appearance.enabledLanguages"});
   await tools.execute("settings_open",{id:"agents.memoryReview"});
   await tools.execute("settings_open",{id:"agents.modelVisibility"});
+  await tools.execute("settings_open",{id:"agents.deliveryMode"});
   expect(opened).toEqual([{page:"general",focus:"general.audioRetention"},{page:"permissions",focus:"general.permissions"},
     {page:"recording",focus:"appearance.enabledLanguages"},{page:"memory",focus:"agents.memoryReview"},
-    {page:"providers",focus:"agents.modelVisibility"}]);
+    {page:"providers",focus:"agents.modelVisibility"},{page:"chat",focus:"agents.deliveryMode"}]);
+  expect(JSON.parse(await tools.execute("settings_search",{query:"agents.deliveryMode"})).settings[0].location).toBe("設定 → チャット");
   expect(entries.find(item=>item.id==="general.permissions")).not.toHaveProperty("current");
   await expect(Promise.resolve(tools.execute("settings_open",{id:"mcp"}))).rejects.toThrow();
   await finish();
@@ -236,7 +238,7 @@ test("a denial, cancellation, completed turn or cancellation during model rechec
     }
     expect((await pending).applied).toEqual([]);
     if (mode==="deny") await expect(edit(dark)).rejects.toThrow();
-    expect(fixture.store.preferences.read()).toMatchObject({theme:"system",summaryModel:""});
+    expect(fixture.store.preferences.read()).toMatchObject({theme:"system",summaryModel:"mock"});
     await finish();
   }
 });
@@ -557,19 +559,16 @@ test("a concurrent effort edit or lost capability skips the whole model group bu
   }
 });
 
-test("implicit, qualified and short model names compare by identity and retained choices are validated on change",()=>{
+test("qualified and short model names compare by identity and retained choices are validated on change",()=>{
   using fixture = new LibraryFixture();
   const {store} = fixture;
-  store.preferences.save({...store.preferences.read(),provider:"other",model:"reasoning",summaryThinking:"high",
-    summaryFallbackProvider:"fixture",summaryFallbackModel:"text"});
-  expect(()=>prepareSettings(store,choices,[dark,{...fallback,value:"other/reasoning"}])).toThrow();
+  store.preferences.save({...store.preferences.read(),provider:"fixture",model:"text",summaryProvider:"other",summaryModel:"reasoning",
+    summaryThinking:"high",summaryFallbackProvider:"fixture",summaryFallbackModel:"text"});
+  expect(()=>prepareSettings(store,choices,[dark,{...fallback,value:"reasoning"}])).toThrow();
   expect(()=>prepareSettings(store,choices,[dark,{...primary,value:"photo"}])).toThrow();
   expect(()=>prepareSettings(store,choices,[dark,{...effort,value:"medium"}])).toThrow();
   expect(()=>prepareSettings(store,[...choices,{provider:"another",model:"reasoning"}],[primary])).toThrow();
-  expect(store.preferences.read().theme).toBe("system");
-  const proposal = prepareSettings(store,choices,[primary]);
-  expect(proposal.review?.changes).toHaveLength(1);
-  expect(proposal.commit!(choices).result.applied).toMatchObject([{after:"other/reasoning"},{after:"high"},{after:"fixture/text"}]);
+  expect(store.preferences.read()).toMatchObject({theme:"system",summaryModel:"reasoning",summaryThinking:"high"});
   const keep = prepareSettings(store,choices,[{...primary,value:"photo"},{...effort,value:"low"},fallback]);
   expect(keep.commit!(choices).result.applied).toMatchObject([{after:"other/photo"},{after:"low"},{after:"fixture/text"}]);
   const unchanged = {...fallback,expected:fallback.value};

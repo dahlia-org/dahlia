@@ -8,21 +8,31 @@ const groups:Key[][] = [
   ["meetingDetection","notifyCall","reminders","notificationPresentation"],
   ["customRanking","searchWeights"],
   ["translateCaptions","translateTo"],
-  ["reviewProvider","reviewModel"],
-  ["provider","model","chatThinking","summaryProvider","summaryModel","summaryThinking","summaryFallbackProvider","summaryFallbackModel","autoSummary"],
+  ["taskProvider","taskModel"],["reviewProvider","reviewModel"],
+  ["provider","model","chatThinking"],["summaryProvider","summaryModel","summaryThinking","summaryFallbackProvider","summaryFallbackModel","autoSummary"],
   ["imageProvider","imageModel","imageFallbackProvider","imageFallbackModel","summaryImages","liveCanvas","analyzeCaptures"],
   ["memoryReview","dreamProvider","dreamModel","dreamThinking"],["profilePath","profile"],["calendarSource","calendar","calendarSelection"],
 ];
 
-export function mergePreferences(draft:PreferenceDraft | undefined, incoming:Preferences):PreferenceDraft {
+export function preferenceGroups(settings:Preferences) {
+  const keys = Object.keys(settings) as Key[];
+  return [...groups,...keys.filter(key=>!groups.some(group=>group.includes(key))).map(key=>[key])];
+}
+
+export function mergePreferences(draft:PreferenceDraft | undefined, incoming:Preferences, saving?:{snapshot:Preferences;baseline:Preferences}):PreferenceDraft {
   if (!draft) return {base:incoming,value:incoming,conflicts:[]};
   const value = {...incoming};
   const conflicts:Key[] = [];
   const changed = (left:Preferences,right:Preferences,key:Key)=>JSON.stringify(left[key])!==JSON.stringify(right[key]);
-  const keys = Object.keys(incoming) as Key[];
-  const independent = keys.filter(key=>!groups.some(group=>group.includes(key)));
-  for (const group of [...groups,...independent.map(key=>[key])]) {
-    if (!group.some(key=>changed(draft.base,draft.value,key)) || !group.some(key=>changed(incoming,draft.value,key))) continue;
+  for (const group of preferenceGroups(incoming)) {
+    const submitted = saving && group.some(key=>changed(saving.baseline,saving.snapshot,key));
+    // Either writer can publish the submitted value. Keep later edits against that durable baseline.
+    if (submitted && group.every(key=>!changed(incoming,saving.snapshot,key))) {
+      for (const key of group) Object.assign(value,{[key]:draft.value[key]});
+      continue;
+    }
+    if (!submitted && !group.some(key=>changed(draft.base,draft.value,key))) continue;
+    if (!group.some(key=>changed(incoming,draft.value,key))) continue;
     if (group.some(key=>draft.conflicts.includes(key) || changed(draft.base,incoming,key))) conflicts.push(...group);
     for (const key of group) Object.assign(value,{[key]:draft.value[key]});
   }

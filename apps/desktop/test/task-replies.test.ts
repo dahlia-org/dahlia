@@ -98,6 +98,8 @@ test("dismissal is local, and a late reply cannot replace a retried follow-up", 
   assistant.saveAgent({...assistant.agent(agent),paused:true});
   expect(() => tasks.changeTask({agent,id,action:"retry"})).toThrow("停止中");
   assistant.saveAgent({...assistant.agent(agent),paused:false});
+  expect(() => tasks.changeTask({agent,id,action:"retry",expected:tasks.models.manual()})).toThrow("手動タスクのモデル");
+  configureModel(fixture.store);
   tasks.changeTask({agent,id,action:"retry",expected:tasks.models.manual()});
   const fresh = tasks.claim()!;
   tasks.finish(pending,{body:"Too late"});

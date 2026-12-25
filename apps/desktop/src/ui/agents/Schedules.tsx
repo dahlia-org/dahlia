@@ -46,6 +46,9 @@ export function Schedules({api, changes, agent, settings, visit}: Props) {
       <div className="actions"><button onClick={()=>setReminder("new")}><BellPlus/>{translate("リマインダーを追加")}</button>
         <button className="primary" onClick={() => setEditor("new")}><Plus/>{translate("予定を追加")}</button></div>
     </div>
+    {model.current && !model.current.unattended && <div className="calendar-disabled" role="status">
+      <span>{translate("自動実行のモデルが未選択です。選ぶまで予定・録音イベント・リマインダーのタスクは実行できません。")}</span>
+      <button className="quiet" onClick={()=>settings("unattended")}>{translate("モデルを選択")}</button></div>}
     {page?.calendarEnabled===false && page.schedules.some(item=>item.enabled && (item.calendar || item.trigger==="preparation")) &&
       <div className="calendar-disabled"><CalendarOff aria-hidden="true"/><span>{translate("カレンダーがオフのため、予定を使う自動実行は待機しています。")}</span>
         <button className="quiet" onClick={()=>void requestSetting(changes,{page:"calendar"})}>{translate("カレンダー設定を開く")}</button></div>}

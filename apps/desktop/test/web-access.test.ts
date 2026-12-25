@@ -40,7 +40,7 @@ function setup(root:string) {
 
 function turn(session:WebSession,validate=()=>{}) {
   const reviews = new ToolReviews(session.signal,()=>{});
-  reviews.policy = {mode:()=>"fullAccess",settings:()=>({}),validate};
+  reviews.policy = {mode:()=>"fullAccess",settings:()=>undefined,validate};
   const group = webTools({session,reviews,validate})!;
   return {reviews,...group.tools};
 }

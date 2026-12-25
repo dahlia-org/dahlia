@@ -26,7 +26,8 @@ function describe(id:string,value:SettingValue) {
   if ((id==="agent.language" || id==="summary.reasoningEffort" || id==="agent.unattendedEffort" || id==="agent.intakeEffort") && value==="") return translate("自動");
   if (id==="agent.intakeModel" && value==="") return translate("取り込み元ごとに選択");
   if (id==="summary.fallbackModel" && value==="") return translate("使わない");
-  if (value==="") return id==="summary.model" || id==="agent.unattendedModel" ? translate("チャットの既定モデル") : translate("未設定");
+  if (id==="agents.autoReviewModel" && value==="") return translate("使わない（毎回手動で確認）");
+  if (value==="") return id==="summary.model" || id==="agent.unattendedModel" || id==="agents.memoryModel" ? translate("未選択") : translate("未設定");
   if (typeof value!=="string") return String(value);
   if (id.startsWith("meetingLinks.")) {
     if (value==="inherit") return translate("共通のブラウザを使う");

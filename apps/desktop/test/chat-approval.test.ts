@@ -87,12 +87,18 @@ test("draft approvals follow the target between windows, transfer once and never
   expect((await api.conversations({id,thread})).approval).toBe("autoReview");
 });
 
-test("a pending review cannot be overridden by switching mode and a new model applies on the next decision",async()=>{
+test("a pending review cannot be overridden by switching mode, and clearing the review model asks the user instead",async()=>{
   using fixture=new LibraryFixture();
   const {store,id}=fixture;
   const start=Promise.withResolvers<Completion>();
   const reply=Promise.withResolvers<string>();
   const api=assistantRequests(store,async input=>{start.resolve(input);return reply.promise;});
+  const preferences=store.preferences.read();
+  for (const reviewModel of ["","unknown"]) {
+    await expect(api.configure({preferences:{...preferences,reviewModel,reviewProvider:"test"}})).rejects.toThrow("モデル");
+  }
+  const special={provider:"test",model:"special"};
+  await api.configure({preferences:{...preferences,reviewModel:special.model,reviewProvider:special.provider}});
   const thread=await api.sendChat({id,prompt:"write message",external});
   const completion=await start.promise;
   expect(completion.external?.interactiveMcp).toBe(true);
@@ -106,7 +112,7 @@ test("a pending review cannot be overridden by switching mode and a new model ap
   const rejected:string[]=[];
   const pending=review("send",{text:"review me"},reason=>rejected.push(reason));
   expect((await api.conversations({id,thread})).reviewing).toBe(true);
-  expect(actions[0]).toEqual({tool:"send",input:{...external,arguments:{text:"review me"}},model:undefined});
+  expect(actions[0]).toEqual({tool:"send",input:{...external,arguments:{text:"review me"}},model:special});
   await api.setChatApproval({id,thread,previous:"autoReview",mode:"fullAccess"});
   first.resolve({decision:"deny",reason:"Not authorized"});
   expect(await pending).toBe(false);
@@ -121,16 +127,16 @@ test("a pending review cannot be overridden by switching mode and a new model ap
   await api.setChatApproval({id,thread,previous:"ask",mode:"autoReview"});
   await api.reviewTool({id,thread,review:card.id,allow:false});
   expect(await manual).toBe(false);
-  const preferences=store.preferences.read();
-  for (const reviewModel of ["","unknown"]) {
-    await expect(api.configure({preferences:{...preferences,reviewModel,reviewProvider:"test"}})).rejects.toThrow("モデル");
-  }
-  await api.configure({preferences:{...preferences,reviewModel:"special",reviewProvider:"test"}});
   expect(await review("send",{})).toBe(true);
-  expect(actions[1].model).toEqual({provider:"test",model:"special"});
+  expect(actions[1].model).toEqual(special);
   await api.configure({preferences});
-  expect(await review("send",{})).toBe(true);
-  expect(actions[2].model).toBeUndefined();
+  const unconfigured=review("send",{});
+  await Bun.sleep(0);
+  const asked=(await api.conversations({id,thread})).review!;
+  expect(asked.fallback).toBe("unconfigured");
+  expect(actions).toHaveLength(2);
+  await api.reviewTool({id,thread,review:asked.id,allow:true});
+  expect(await unconfigured).toBe(true);
   reply.resolve("Done");
   await Bun.sleep(0);
   expect(await review("send",{})).toBe(false);
@@ -147,6 +153,7 @@ test("settings changes pass the effective diff and reason to review, not a mutab
     outcome.resolve(result);
     return "Declined";
   },{language:()=>"ja",open:async()=>false,meetingApplications:async()=>[],refresh:()=>{throw new Error("Unexpected edit");}});
+  store.preferences.save({...store.preferences.read(),reviewProvider:"test",reviewModel:"special"});
   const api=service.requests(key=>store.requireMeeting(key));
   const thread=await api.sendChat({id,prompt:"font size"});
   expect(JSON.parse(await outcome.promise)).toEqual({applied:[],success:false,approval:"declined",error:"Declined by reviewer"});
@@ -163,8 +170,9 @@ test("review IPC pairs out-of-order verdicts, ignores unrelated messages and res
   let review!:ActionReviewer;
   const sent:object[]=[];
   const reviews=new PiReviews(register=>{review=register;},message=>sent.push(message),async()=>null,()=>{});
-  const action={tool:"write",input:{}};
+  const action={tool:"write",input:{},model:{provider:"test",model:"special"}};
   const first=review(action),second=review(action),third=review(action);
+  await Bun.sleep(0);
   expect(sent).toHaveLength(3);
   expect(reviews.receive({id:2,review:true})).toBe(false);
   expect(reviews.receive({reviewResult:2,verdict:{decision:"allow"}})).toBe(true);

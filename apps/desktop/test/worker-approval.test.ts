@@ -45,6 +45,7 @@ test("a running follow-up observes tighter worker limits, never exceeds its init
   const start=Promise.withResolvers<Completion>();
   const reply=Promise.withResolvers<string>();
   const api=assistantRequests(store,async input=>{start.resolve(input);return reply.promise;});
+  store.preferences.save({...store.preferences.read(),reviewProvider:"test",reviewModel:"special"});
   expect(await api.sendChat({...address,prompt:"Follow up",external})).toBe(address.thread);
   const input=await start.promise;
   expect(input.external?.interactiveMcp).toBeUndefined();

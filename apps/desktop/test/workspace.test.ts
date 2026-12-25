@@ -28,6 +28,10 @@ test("workspace, execution state and one meeting never fetch the sidebar list or
     store.library.search = () => { throw new Error("unexpected list read"); };
     expect(await api.workspaceId({})).toBe(store.workspace);
     expect((await api.overview({})).projects).toEqual([]);
+    store.preferences.save({...store.preferences.read(),provider:"fixture",model:"chat"});
+    expect((await api.overview({})).generation).toMatchObject({chatConfigured:true,summaryConfigured:false});
+    store.preferences.save({...store.preferences.read(),summaryProvider:"fixture",summaryModel:"summary"});
+    expect((await api.overview({})).generation.summaryConfigured).toBe(true);
     expect((await api.activity({})).titles).toEqual({[id]:"First",[other]:"Second"});
     expect(reads).toEqual([]);
     store.library.projects = () => { throw new Error("unexpected project read"); };

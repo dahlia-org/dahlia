@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { Automation, taskAvailability } from "../src/main/automation";
 import { taskLabel } from "../src/ui/agents/task-label";
 import { initial } from "./fixtures/agent-conversation";
-import { configureModel } from "./fixtures/assistant";
+import { automaticModel, configureModel } from "./fixtures/assistant";
 import { LibraryFixture } from "./fixtures/library";
 
 test("only steady recording accepts a manual task; startup, shutdown, transcription and an occupied model block the queue",()=>{
@@ -19,7 +19,7 @@ for (const changed of ["recording","pause","agent","account"] as const) {
     using fixture=new LibraryFixture();
     const {store}=fixture;
     configureModel(store);
-    const agent=store.assistant.saveAgent({...initial,paused:false,dreaming:false});
+    const agent=store.assistant.saveAgent({...initial,...automaticModel,paused:false,dreaming:false});
     const id=store.tasks.schedule({agent,minutes:15,trigger:"interval",prompt:"確認"},0);
     let recording=false,revision=0,sent=0;
     const service=new Automation(store,{
@@ -47,7 +47,7 @@ test("a mixed queue skips earlier automatic work and reminders while capturing, 
   using fixture=new LibraryFixture();
   const {store,id}=fixture;
   configureModel(store);
-  const agent=store.assistant.saveAgent({...initial,paused:false,dreaming:false});
+  const agent=store.assistant.saveAgent({...initial,...automaticModel,paused:false,dreaming:false});
   const now=Date.now();
   const sent:string[]=[];
   let recording=true;
@@ -90,7 +90,7 @@ test("an automatic job yields before dispatch if recording starts while loading 
   using fixture=new LibraryFixture();
   const {store}=fixture;
   configureModel(store);
-  const agent=store.assistant.saveAgent({...initial,paused:false,dreaming:false});
+  const agent=store.assistant.saveAgent({...initial,...automaticModel,paused:false,dreaming:false});
   const profilePath=join(fixture.root,"profile.txt");
   writeFileSync(profilePath,"profile");
   store.preferences.save({...store.preferences.read(),profilePath});
@@ -110,7 +110,7 @@ test("an automatic job yields before dispatch if recording starts while loading 
 test("a follow-up changes the run mode but preserves the automatic origin across restart",async()=>{
   using fixture=new LibraryFixture();
   const {store}=fixture;
-  const agent=store.assistant.saveAgent({...initial,paused:false,dreaming:false});
+  const agent=store.assistant.saveAgent({...initial,...automaticModel,paused:false,dreaming:false});
   store.tasks.schedule({agent,minutes:15,trigger:"interval",prompt:"通知"},0);
   store.tasks.dispatch(900_000);
   const task=store.tasks.claim()!;

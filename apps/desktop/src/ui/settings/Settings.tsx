@@ -15,7 +15,7 @@ import type { Preferences, ProviderPreference } from "../../contract/preferences
 import { Skills } from "../Skills";
 import { RecordingInputs } from "../RecordingInputs";
 import { latestRequest, observeWorkspace } from "../workspace-changes";
-import { mergePreferences, resolvePreferences, updateDraft, type PreferenceDraft } from "./preference-draft";
+import { useAutosave } from "./useAutosave";
 import { AppearanceSettings, DisplayLanguage } from "./AppearanceSettings";
 import { BackupSettings } from "./BackupSettings";
 import { StorageSettings } from "./StorageSettings";
@@ -36,6 +36,7 @@ import { PiLaunchControls } from "./PiLaunchControls";
 import { HarnessLaunch } from "./HarnessLaunch";
 import { PluginSettings } from "./PluginSettings";
 import { GeneralSettings } from "./GeneralSettings";
+import { SettingsSection } from "./SettingRow";
 import { RecordingSettings, ScreenshotSettings } from "./RecordingSettings";
 import { RecognitionLanguage } from "./RecognitionLanguage";
 import { useSpeechCatalog } from "../SpeechOptions";
@@ -58,7 +59,11 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
   const [selected,select]=useState<Harness>();
   const [destination,setDestination]=useState(initial);
   useEffect(()=>{setDestination(initial);select(undefined);},[initial]);
-  const [draft, setDraft] = useState<PreferenceDraft>();
+  const [operation, setBusy] = useState("");
+  const [launchBusy, setLaunchBusy] = useState("");
+  const busy = launchBusy || operation;
+  const autosave = useAutosave(api,!!busy);
+  const {draft, update} = autosave;
   const settings = draft?.value;
   const [version, setVersion] = useState("");
   const [models, setModels] = useState<Model[]>();
@@ -67,9 +72,6 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
   const [installed,setInstalled] = useState(false);
   const catalog = useMemo(()=>modelCatalog(models ?? [],settings?.modelVisibility ?? {}),[models,settings?.modelVisibility]);
   const [accounts,setAccounts]=useState<Gateway[]>([]);
-  const [operation, setBusy] = useState("");
-  const [launchBusy, setLaunchBusy] = useState("");
-  const busy = launchBusy || operation;
   const [providerConnecting, setProviderConnecting] = useState(false);
   const [googleConnecting, setGoogleConnecting] = useState(false);
   const [drive, setDrive] = useState<string>();
@@ -99,13 +101,17 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
 
   useEffect(() => {
     const request = latestRequest();
-    const refresh = () => request.run(()=>api.settings({}),result=>{
-      setDraft(current=>mergePreferences(current,result.preferences));
-      setVersion(result.version);
-      setInstalled(result.installed);
-      setManaged(result.managed);
-      setManagedInstalled(result.managedInstalled);
-    },reason=>setError(String(reason)));
+    const refresh = ():Promise<void> => {
+      const saves = autosave.saves();
+      return request.run(()=>api.settings({}),result=>{
+        if (autosave.saves()!==saves) return void refresh();
+        autosave.received(result.preferences);
+        setVersion(result.version);
+        setInstalled(result.installed);
+        setManaged(result.managed);
+        setManagedInstalled(result.managedInstalled);
+      },reason=>setError(String(reason)));
+    };
     const stop = observeWorkspace(changes,change=>{
       if (change.kind!=="preferences") return;
       if (change.providerAccounts) update({analyzeCaptures:false});
@@ -123,31 +129,24 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
     return modelRequest.cancel;
   },[api,installed,draft?.base.enablePi,draft?.base.enableClaude,draft?.base.enableCodex]);
 
-  function update(patch: Partial<Preferences>) {
-    setDraft(current => current && {...current,value:updateDraft(current.value,patch)});
-  }
-
   function saveProvider<K extends ProviderPreference>(key:K,value:Preferences[K]) {
     if (!draft || busy || connecting) return;
     void perform(translate("保存中…"),async()=>{
       const saved=await api.setProviderPreference({key,value,previous:draft.base[key]});
-      setDraft(current=>current && mergePreferences(current,{...current.base,[key]:saved}));
+      autosave.applied(current=>({...current,[key]:saved}));
     });
   }
 
   function disconnected(host: string) {
-    setDraft(current=>{
-      if (!current) return current;
-      const value=disconnectModels(current.value,host);
-      return {...current,value:volumeHost(value.backupLocation)===host ? {...value,backupLocation:"mac"} : value};
-    });
+    autosave.applied(current=>disconnectModels(current,host));
+    if (settings && volumeHost(settings.backupLocation)===host) update({backupLocation:"mac"});
   }
 
   function switchProfile(source: "file" | "managed") {
     if (!settings) return;
     void perform(translate("プロフィールを切り替え中…"), async () => {
       const selected = await api.switchProfile({source, draft: settings.profile});
-      if (selected) setDraft(current=>current && {...current,base:{...current.base,...selected},value:{...current.value,...selected}});
+      if (selected) autosave.applied(current=>({...current,...selected}));
     });
   }
 
@@ -155,29 +154,15 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
     if (!draft || connecting || busy) return;
     void perform(host ? translate("OpenJev を確認中…") : translate("保存中…"),async()=>{
       await api.setReviewTriage({host,previous:draft.base.triageHost});
-      setDraft(current=>current && mergePreferences(current,{...current.base,triageHost:host}));
+      autosave.applied(current=>({...current,triageHost:host}));
     });
-  }
-
-  function save(done: () => void) {
-    if (!draft || draft.conflicts.length || connecting || busy) return;
-    void perform(translate("保存中…"), async () => {
-      await api.configure({preferences:draft.value,baseline:draft.base});
-      setDraft(current => mergePreferences(undefined, current && current.base !== draft.base ? current.base : draft.value));
-      done();
-    });
-  }
-
-  function discard() {
-    setError("");
-    setDraft(current => current && mergePreferences(undefined, current.base));
   }
 
   const pending = busy || (!draft && !error ? translate("読み込み中…") : providerConnecting ? translate("プロバイダーの接続を処理中…") : googleConnecting ? translate("Google の接続を処理中…") : "");
+  const status = pending || (autosave.slow ? translate("保存中…") : "");
   const edit = settings && {settings, update, disabled: !!busy};
   const microphoneTest = settings && <MicrophoneTest key={settings.locale} api={api} settings={settings} blocked={audioBusy}/>;
-  const resolve = draft?.conflicts.length ? (keepEdits:boolean)=>setDraft(current=>current && resolvePreferences(current,keepEdits)) : undefined;
-  const dirty = !!draft && JSON.stringify(draft.base) !== JSON.stringify(draft.value);
+  const resolve = autosave.status.kind!=="saving" && draft?.conflicts.length ? autosave.resolve : undefined;
   const gateway = useGatewaySettings({api,installed,dreamHost:draft && allowsMemoryReview(draft.base) ? draft.base.dreamProvider : undefined,accounts,setAccounts,disabled:!!pending,lock:setProviderConnecting,reload,disconnected});
   const focus=destination.focus;
   const harness=selected ?? (focus==="providers.claude" ? "Claude" : focus==="providers.codex" ? "Codex" :
@@ -194,14 +179,11 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
   const pages = edit && {
     general: <GeneralSettings {...edit}/>,
     workspace: <WorkspaceSettings {...edit}/>,
-    tracing: <fieldset className="details"><legend>{translate("トレーシング")}</legend>
-      <p>{translate("このバージョンではトレーシングの設定と送信に対応していません。")}</p>
-    </fieldset>,
     recording: <RecordingSettings api={api} speech={speech} microphoneTest={microphoneTest} {...edit}/>,
     subtitles: <SubtitleSettings api={api} locales={speech.catalog?.locales ?? []} {...edit}/>,
     screenshots: <ScreenshotSettings {...edit}/>,
     appearance: <AppearanceSettings {...edit}/>,
-    search: <SearchSettings api={api} {...edit}/>,
+    search: <SearchSettings api={api} saved={draft!.base} {...edit}/>,
     permissions: <Permissions api={api} source={edit.settings.source} microphoneTest={microphoneTest}/>,
     meetingLinks: <MeetingLinkSettings api={api} {...edit}/>,
     calendar: <GoogleSettings api={api} {...edit} disabled={!!pending} lock={setGoogleConnecting} onDrive={setDrive}
@@ -249,41 +231,42 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
       {gateway.connectors}
       <button type="button" onClick={()=>{select("Pi");setDestination({page:"providers",focus:"providers.gateway"});}}>{translate("プロバイダーを開く")}</button>
     </>,
-    runtime: <>
-      <fieldset className="details" disabled={!!busy}>
-        <legend>Pi {installed && version}</legend>
-        <small data-setting="agents.managedPi" tabIndex={-1}>{translate(managed ? "Dahlia 管理の Pi を使用" : "外部の Pi を使用")}</small>
-        <PiLaunchControls key={runtimeRevision} api={api} disabled={!!pending} changed={()=>{syncProvider(n=>n+1);refreshModels();}}/>
-      </fieldset>
+    runtime: <fieldset className="details" disabled={!!busy}>
+      <legend>Pi {installed && version}</legend>
+      <small data-setting="agents.managedPi" tabIndex={-1}>{translate(managed ? "Dahlia 管理の Pi を使用" : "外部の Pi を使用")}</small>
+      <PiLaunchControls key={runtimeRevision} api={api} disabled={!!pending} changed={()=>{syncProvider(n=>n+1);refreshModels();}}/>
+    </fieldset>,
+    chat: <>
       <ChatSettings {...edit} catalog={catalog} triage={{accounts,change:changeTriage,connecting}}/>
+      <ChatFileSettings api={api} disabled={!!busy}/>
     </>,
     generation: <SummarySettings {...edit} catalog={catalog}/>,
     vision: <VisionSettings {...edit} catalog={catalog}/>,
-    profile: <ProfileSettings {...edit} switchProfile={switchProfile}/>,
+    profile: <ProfileSettings {...edit} switchProfile={autosave.status.kind==="saving" || draft?.conflicts.includes("profile") ? undefined : switchProfile}/>,
     memory: <MemorySettings {...edit} api={api} changes={changes} catalog={catalog}/>,
     skills: <Skills api={api}/>,
     plugins: <PluginSettings api={api} disabled={!!pending} open={setDestination}/>,
-    mcp: <LocalMcpSettings api={api} access={edit.settings.mcp} saved={draft?.base.mcp ?? edit.settings.mcp}
-      update={mcp => update({mcp})} disabled={!!busy}/>,
+    mcp: <LocalMcpSettings savedAccess={draft!.base.mcp} api={api} access={edit.settings.mcp} update={mcp => update({mcp})} disabled={!!busy}/>,
     storage: <StorageSettings api={api} drive={drive} disabled={!!pending} lock={setProviderConnecting}
       changed={key=>{if (key===edit.settings.backupLocation) update({backupLocation:"mac"});}}
       open={page=>{if (page==="providers") select("Pi");setDestination({page,focus:page==="providers" ? "providers.gateway" : undefined});}}/>,
     backup: <BackupSettings api={api} location={edit.settings.backupLocation} drive={drive} connecting={connecting}
       disabled={!!busy} select={backupLocation => update({backupLocation})} manage={()=>setDestination({page:"storage"})}/>,
     diagnostics: <DiagnosticSettings api={api}/>,
-    files: <ChatFileSettings api={api} disabled={!!busy}/>,
   } satisfies Record<Category, ReactNode>;
   if (guiding) {
     const step = setup.resume ?? "recording";
-    return <SetupGuide progress={setup} close={close} pending={pending} error={error} resolve={resolve}
-      settings={settings} dirty={dirty} save={save} discard={discard}>
+    return <SetupGuide progress={setup} close={close} pending={pending} status={status} error={error} resolve={resolve}
+      settings={settings} saving={autosave}>
       {edit && pages && step !== "review" && (step === "recording" ? <fieldset className="details" disabled={!!busy}>
-        <DisplayLanguage {...edit}/>
-        <RecordingInputs api={api} {...edit}/>
-        <RecognitionLanguage speech={speech} {...edit}/>
+        <SettingsSection>
+          <DisplayLanguage {...edit}/>
+          <RecordingInputs api={api} {...edit}/>
+        </SettingsSection>
+        <SettingsSection><RecognitionLanguage speech={speech} {...edit}/></SettingsSection>
       </fieldset> : pages[step])}
     </SetupGuide>;
   }
-  return <SettingsDialog launchBusy={!!launchBusy} workspace={workspace} initial={destination} dirty={dirty} close={close} save={()=>save(close)} pending={pending} error={error} resolve={resolve}
-    pages={pages} resume={!!setup.resume} guide={dirty || resolve ? undefined : ()=>setGuiding(true)}/>;
+  return <SettingsDialog operationBusy={!!busy} workspace={workspace} initial={destination} close={close} pending={pending} status={status}
+    error={error} resolve={resolve} saving={autosave} pages={pages} resume={!!setup.resume} guide={()=>autosave.leave(()=>setGuiding(true))}/>;
 }

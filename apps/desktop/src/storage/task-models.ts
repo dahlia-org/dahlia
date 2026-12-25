@@ -20,7 +20,7 @@ export class TaskModels {
   }
 
   manual():ManualDestination {
-    const {provider,model}=this.preferences.read();
+    const {taskProvider:provider,taskModel:model}=this.preferences.read();
     return {provider,model,connection:`${this.session}:${this.revision() ?? 0}`};
   }
 
@@ -32,8 +32,7 @@ export class TaskModels {
   }
 
   automatic(agent:string):ModelChoice {
-    const {provider,model,thinking}:ModelChoice=agentModel(this.db,this.workspace,agent,"unattended") ?? this.preferences.read();
-    return {provider,model,thinking};
+    return agentModel(this.db,this.workspace,agent,"unattended") ?? {provider:"",model:""};
   }
 
   pin(task:string,agent:string,destination:ModelChoice=this.automatic(agent)) {
@@ -57,14 +56,14 @@ export class TaskModels {
       defaults?.connection ?? null,defaults?.provider ?? null,defaults?.model ?? null]);
   }
 
-  resolve(task:Task,defaults:ModelChoice):ModelChoice {
+  resolve(task:Task):ModelChoice {
     const pinned=this.db.query<PinnedModel,[string,string,string]>(`
       SELECT m.* FROM task_models m JOIN tasks t ON t.id=m.task JOIN agents a ON a.id=t.agent
       WHERE a.workspace=? AND t.agent=? AND t.id=?`).get(this.workspace,task.agent,task.id);
     if (task.runMode==="manual") this.verifyManual(pinned?.connection ? {
       provider:pinned.manualDefaultProvider ?? pinned.provider,model:pinned.manualDefaultModel ?? pinned.model,connection:pinned.connection,
     } : undefined);
-    if (!pinned) return {provider:defaults.provider,model:defaults.model};
+    if (!pinned) return this.automatic(task.agent);
     return {provider:pinned.provider,model:pinned.model,thinking:pinned.thinking ?? undefined};
   }
 }

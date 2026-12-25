@@ -20,7 +20,7 @@ export function limitedApproval(requested:ApprovalMode,limit:ApprovalMode) {
   return approvalModes[rank] ?? "ask";
 }
 
-export type ReviewFallback="unavailable"|"tooLarge";
+export type ReviewFallback="unavailable"|"tooLarge"|"unconfigured";
 export type ScheduleReview =
   | {kind:"schedules"; schedules:Schedule[]}
   | {kind:"schedule"; action:"create"|"update"|"pause"|"resume"|"delete"; previous?:Schedule; draft:ScheduleDraft};

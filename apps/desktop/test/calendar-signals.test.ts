@@ -10,7 +10,7 @@ import { Calendar } from "../src/main/calendar";
 import { agendaNote, dueAgendas } from "../src/storage/calendar-agenda";
 import { databaseName, type Store } from "../src/storage/store";
 import { taskLabel } from "../src/ui/agents/task-label";
-import { configureModel } from "./fixtures/assistant";
+import { automaticModel, configureModel } from "./fixtures/assistant";
 import { LibraryFixture } from "./fixtures/library";
 
 const hour=3600000;
@@ -28,7 +28,7 @@ function create(store:Store,calendar:CalendarRule) {
   configureModel(store);
   store.preferences.save({...store.preferences.read(),calendar:true,calendarSource:"both"});
   const agent=store.assistant.saveAgent({id:"",name:"Planner",soul:"",skills:[],memory:emptyMemory,dreaming:false,
-    paused:false,revision:0,language:"日本語"});
+    paused:false,revision:0,language:"日本語",...automaticModel});
   const id=store.tasks.schedule({agent,trigger:"calendar",minutes:0,prompt:"Plan",calendar});
   return {id,agent};
 }

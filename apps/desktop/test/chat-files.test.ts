@@ -30,7 +30,7 @@ function documents(fixture: LibraryFixture, perform?: FileOperation) {
 function conversation(access: ReturnType<typeof chatFileAccess>) {
   const controller = new AbortController();
   const reviews = new ToolReviews(controller.signal, () => {});
-  reviews.policy = {mode: () => "fullAccess", settings: () => ({}), validate() {}};
+  reviews.policy = {mode: () => "fullAccess", settings: () => undefined, validate() {}};
   const group = chatFileTools({session: access.session()!, signal: controller.signal, reviews, validate() {}});
   async function review() {
     for (let index = 0; index < 150 && !reviews.current; index++) await Bun.sleep(10);

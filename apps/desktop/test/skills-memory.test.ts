@@ -150,3 +150,24 @@ test("Dreaming uses only completed private turns before 04:00 and protects later
     expect(reviews).toHaveLength(2);
   } finally { setSystemTime(); }
 });
+
+test("Dreaming waits for its own model instead of using the chat default",async()=>{
+  using fixture = new LibraryFixture();
+  const {store} = fixture;
+  const cutoff=new Date(2026,11,20,4).getTime();
+  const api=assistantRequests(store, async()=>"answer");
+  const agent=store.assistant.saveAgent({id:"",name:"係",soul:"",skills:[],memory:emptyMemory,dreaming:true,paused:false,revision:0,language:"日本語"});
+  const sent:Parameters<AssistantProvider["complete"]>[0][]=[];
+  const runner=new Automation(store,{complete:async input=>{sent.push(input);return "[]";}},()=>"idle",()=>{},()=>{});
+  try {
+    setSystemTime(cutoff-10);
+    await api.generate({id:agent,scope:"agent",operation:"chat",prompt:"remember this"});
+    await runner.tick(cutoff+10);
+    expect(store.preferences.read()).toMatchObject({provider:"fixture",model:"mock",memoryReview:true,dreamModel:""});
+    expect(sent).toBeEmpty();
+    store.preferences.save({...store.preferences.read(),dreamProvider:"provider",dreamModel:"memory-model"});
+    await runner.tick(cutoff+20);
+    expect(sent).toMatchObject([{provider:"provider",model:"memory-model"}]);
+    expect(sent[0]!.prompt).toContain("remember this");
+  } finally { setSystemTime(); }
+});

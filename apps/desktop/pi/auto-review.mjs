@@ -34,10 +34,10 @@ async function triageSettings({workspaces,modelRuntime},{triageHost:host,tool}) 
 }
 
 async function assess(context,{action,apiKey}) {
-  const {session,modelRuntime,catalog,model,cwd,signal}=context;
+  const {session,modelRuntime,catalog,cwd,signal}=context;
   const {review,configured}=await import(process.env.DAHLIA_PI_AUTO_REVIEW);
   if (typeof configured!=="function" || typeof review!=="function") return unavailable;
-  const selected=action.model ? catalog.find(item=>item.provider===action.model.provider && item.id===action.model.model) : model;
+  const selected=action.model && catalog.find(item=>item.provider===action.model.provider && item.id===action.model.model);
   if (!selected) return unavailable;
   if (apiKey) await modelRuntime.setRuntimeApiKey(selected.provider,apiKey);
   signal.throwIfAborted();

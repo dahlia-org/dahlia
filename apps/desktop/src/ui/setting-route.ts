@@ -48,6 +48,6 @@ export function useSettingRoute(changes:EventTarget, navigation:WorkspaceNavigat
     const current=place.page==="ai" && place.agent===agent && dock?.kind==="agent";
     if (current || await navigation.visit({page:"ai",agent},false,undefined,"preserve")) edit({agent});
   }
-  return {settings,showAgentSettings,showSettings:(page?:SettingsPage)=>select(page && {page}),showSetup:()=>select({page:"recording",guide:true}),
+  return {settings,showAgentSettings,showSettings:(page?:SettingsPage,focus?:string)=>select(page && {page,focus}),showSetup:()=>select({page:"recording",guide:true}),
     editAgent,handled:()=>edit(undefined)};
 }

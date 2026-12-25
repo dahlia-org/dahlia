@@ -8,11 +8,11 @@ import type { Store } from "../storage/store";
 export type ApprovalPolicy = {
   workerLimit?:ApprovalMode;
   mode:()=>ApprovalMode;
-  settings:()=>ReviewSettings;
+  settings:()=>ReviewSettings|undefined;
   validate:()=>void;
 };
 
-export function reviewAction(details:ToolProposal):ReviewAction|undefined {
+export function reviewAction(details:ToolProposal):Omit<ReviewAction,keyof ReviewSettings>|undefined {
   switch (details.kind) {
     case "external": return {tool:details.name,input:{host:details.host,service:details.service,arguments:JSON.parse(details.arguments)}};
     case "schedule": return {tool:"schedule",input:structuredClone(details)};
@@ -72,7 +72,7 @@ export class ChatApprovals {
       settings:()=>{
         const {reviewProvider:provider,reviewModel:model,triageHost}=store.preferences.read();
         if (!!provider!==!!model) throw new Error("審査モデルを確認してください。");
-        return {model:model ? {provider,model} : undefined,triageHost};
+        return model ? {model:{provider,model},triageHost} : undefined;
       },
     };
   }

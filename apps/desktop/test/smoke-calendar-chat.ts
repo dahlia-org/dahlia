@@ -16,7 +16,7 @@ export async function exerciseCalendarChat(
     const control=label.querySelector('input')!;
     if (control.checked===enabled) throw new Error('Unexpected calendar setting');
     control.click();
-    await click('.settings-actions button:enabled');
+    await click('.settings-dialog .session button:enabled','閉じる');
     await waitFor(()=>!document.querySelector('.settings-dialog[open]'));
   }
   async function ask(label:string,contains:string) {

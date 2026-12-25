@@ -9,7 +9,7 @@ import { latestRequest, observeWorkspace } from "../workspace-changes";
 export function automationLabel(state:AgentModelState,kind:AgentModelKind) {
   const choice=state[kind];
   if (choice) return modelLabel(choice);
-  return kind==="intake" ? translate("取り込み元ごとに選択") : translate("チャットと同じ · {0}",modelLabel(state.defaultModel));
+  return kind==="intake" ? translate("取り込み元ごとに選択") : translate("未選択");
 }
 
 export function savedModelState(current:AgentModelState,edits:AgentModelEdits):AgentModelState {

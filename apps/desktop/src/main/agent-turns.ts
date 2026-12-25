@@ -98,10 +98,8 @@ export class AgentTurns {
     if (this.greetingFailures.size>20) this.greetingFailures.delete(this.greetingFailures.keys().next().value!);
   }
 
-  private model(id:string,thread?:string) {
-    const {unattended,defaultModel}=this.store.preferences.agentModels(id);
-    const target={scope:"agent",id} as const;
-    return unattended ?? (thread ? this.store.assistant.threadModel(target,thread) : undefined) ?? defaultModel;
+  private model(id:string) {
+    return this.store.preferences.agentModels(id).unattended;
   }
 
   async tick(now=Date.now()) {
@@ -120,8 +118,8 @@ export class AgentTurns {
       if (!count) continue;
       const current=assistant.turns.current(id);
       if (current?.blocked) continue;
-      const model=this.model(id,current?.thread);
-      if (!model?.provider || !model.model) continue;
+      const model=this.model(id);
+      if (!model) continue;
       try { await this.run(id,model,{kind:"notice",count,now}); }
       finally {
         if (tasks.signals.due(now).some(item=>item.agent===id)) this.retryAt.set(id,Math.max(now,Date.now())+retryDelay);
@@ -160,7 +158,7 @@ export class AgentTurns {
     const validate=()=>{
       signal.throwIfAborted();
       if (turn.kind==="greeting") turn.validate();
-      else if (!this.services.available() || !sameChoice(model,this.model(id,thread))) throw new Error("自動実行の設定が変わりました。");
+      else if (!this.services.available() || !sameChoice(model,this.model(id))) throw new Error("自動実行の設定が変わりました。");
       if (account!==revision() || display!==this.services.language() ||
           !assistant.turns.matches(destination,agent.revision)) throw new Error("Agent の設定または会話が変わりました。");
     };

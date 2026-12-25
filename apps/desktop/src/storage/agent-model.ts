@@ -20,6 +20,21 @@ export function migrateAgentModels(db:Database) {
   })();
 }
 
+export function migrateModelChoices(db:Database) {
+  db.transaction(()=>{
+    const rows=db.query<{workspace:string;value:string},[]>("SELECT workspace,value FROM preferences").all();
+    for (const {workspace,value} of rows) {
+      let stored:Record<string,unknown>;
+      try { stored=JSON.parse(value); } catch { continue; }
+      if (stored && !stored.summaryModel && (stored.autoSummary || stored.summaryThinking || stored.summaryFallbackModel)) {
+        Object.assign(stored,{autoSummary:false,summaryThinking:"",summaryFallbackProvider:"",summaryFallbackModel:""});
+        db.run("UPDATE preferences SET value=? WHERE workspace=?",[JSON.stringify(stored),workspace]);
+      }
+    }
+    db.exec("PRAGMA user_version=91");
+  })();
+}
+
 export function agentModel(db:Database, workspace:string, id:string, kind:AgentModelKind):ModelChoice | null {
   const row = db.query<{provider:string|null;model:string|null;thinking:Thinking|null},[string,string,string]>(`
     SELECT provider,model,thinking FROM agents LEFT JOIN agent_models ON agent=id AND kind=?

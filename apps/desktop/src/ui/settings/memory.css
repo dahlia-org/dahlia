@@ -1,11 +1,6 @@
-.memory-switch { display:grid; gap:3px }
-.memory-switch label { font-weight:550 }
-.settings-pages .memory-switch label:has(:disabled),.settings-pages .memory-model:disabled label { color:var(--sub) }
-.memory-switch small { padding-inline-start:22px }
-.memory-model { min-width:0; margin-inline-start:22px; padding:0; border:0 }
-.memory-scope { border-top:1px solid var(--line); padding-top:16px }
-.memory-scope h3 { font-size:var(--control); font-weight:600; margin:0 0 6px }
-.memory-scope ul { margin:0; padding:0; list-style:none }
+.settings-pages .memory-model:disabled label { color:var(--sub) }
+.memory-model { min-width:0; border:0 }
+.settings-card > .memory-scope { margin:0; padding-block:4px; list-style:none }
 .memory-scope li { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; padding:8px 0; font-size:var(--control) }
 .memory-scope li + li { border-top:1px solid var(--line) }
 .memory-scope bdi { min-width:0; overflow-wrap:anywhere }

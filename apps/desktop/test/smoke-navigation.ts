@@ -139,9 +139,8 @@ export async function exerciseNavigation(
   await failSave(1);
   await type("input.meeting-title", "保存の再試行");
   await find('[role="alert"]', "smoke-save-1");
-  const journal = Object.keys(localStorage).find(key => key.startsWith("pending-edit:") && !key.includes(":backup:") &&
-    localStorage.getItem(key)?.includes("保存の再試行"));
-  if (!journal) throw new Error("Failed edit missing from journal");
+  const journal = document.documentElement.dataset.smokeJournal;
+  if (!journal || !localStorage.getItem(journal)?.includes("保存の再試行")) throw new Error("Failed edit missing from journal");
   const original = JSON.parse(localStorage.getItem(journal)!);
   localStorage.setItem(journal + ":backup:100", JSON.stringify({...original, title:"旧形式の退避",note:"元の会議とは別のメモ"}));
   await failSave(2);

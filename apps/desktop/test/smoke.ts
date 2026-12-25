@@ -314,7 +314,7 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
         style.value = 'eventSummary';
         style.dispatchEvent(new Event('change', {bubbles:true}));
         (await find('.generate button', 'AI を設定')).click();
-        await find('.settings-pages [data-category="providers"]:not([hidden]) .harness-nav button[aria-label="Pi"]');
+        await find('.settings-pages [data-category="generation"]:not([hidden]) [data-setting="summary.model"]');
         (await find('.settings-dialog button', '閉じる')).click();
         await waitFor(() => !document.querySelector('dialog[open]'));
         const draft = await find(instructions) as HTMLInputElement;
@@ -471,7 +471,7 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
   if (language.value !== 'en') throw new Error('Display language was not saved');
   language.value = 'ja';
   language.dispatchEvent(new Event('change', {bubbles:true}));
-  (await find('.settings-actions button:enabled', '設定を保存')).click();
+  (await find('.settings-dialog .session button:enabled', '閉じる')).click();
   await waitFor(() => !document.querySelector('dialog[open]'));
   if (!kept.isConnected || kept.getAttribute('aria-label') !== 'メモ') throw new Error('Switching language replaced the editor or left stale labels');
   if (!audio) await actions.exerciseMeetingSelection(find,type,waitFor);
@@ -895,7 +895,7 @@ if (${audio}) {
   const beginCanvas = liveCanvas.begin.bind(liveCanvas);
   liveCanvas.enable = () => { throw new Error('simulated Canvas startup failure'); };
   liveCanvas.begin = job => beginCanvas(job, true);
-  store.preferences.save({...store.preferences.read(),source:'mic',live:true,liveDraft:true,autoTranscribe:true,screenshotInterval:0,provider:'test',model:'test'});
+  store.preferences.save({...store.preferences.read(),source:'mic',live:true,liveDraft:true,autoTranscribe:true,screenshotInterval:0,taskProvider:'test',taskModel:'test',provider:'test',model:'test'});
   const retryTranscription = media.transcribe.bind(media);
   media.transcribe = async () => {
     media.transcribe = retryTranscription;
@@ -1249,6 +1249,7 @@ store.assistant.saveAgent=(input,...options)=>{
   if (!input.id && input.name === '記録係') pendingSmokeAgent=id;
   if (id===pendingSmokeAgent && !input.paused) {
     pendingSmokeAgent=undefined;
+    store.preferences.save({...store.preferences.read(),taskProvider:'test',taskModel:'test'});
     const at=Date.now();
     store.tasks.reminders.save({agent:id,at,note:'今回のタスク'},at-1);
     store.tasks.dispatch(at);

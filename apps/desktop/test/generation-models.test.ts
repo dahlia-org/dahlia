@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { backupFixture } from "./fixtures/backup";
 import { ModelFailure, type Completion, type Model } from "../src/contract/provider";
+import { summaryModelMissing, summaryPlan } from "../src/contract/generation-models";
 import { assistantService } from "./fixtures/assistant";
 import { LibraryFixture } from "./fixtures/library";
 
@@ -10,7 +11,7 @@ const models:Model[] = [
   {provider:"fixture",model:"vision",vision:true,levels:["low","medium"]},
   {provider:"second",model:"image",vision:true,levels:["low"]},
 ];
-const summary = {summaryThinking:"high",summaryFallbackProvider:"second",summaryFallbackModel:"text"} as const;
+const summary = {summaryProvider:"fixture",summaryModel:"mock",summaryThinking:"high",summaryFallbackProvider:"second",summaryFallbackModel:"text"} as const;
 const vision = {imageProvider:"fixture",imageModel:"vision",imageFallbackProvider:"second",imageFallbackModel:"image"};
 
 function setup({store,id}:LibraryFixture, respond:(request:Completion)=>string | Promise<string>) {
@@ -31,6 +32,17 @@ test("an empty catalog stops before either model receives any input",async()=>{
   const {provider,calls,generate} = setup(fixture,()=>"unexpected");
   provider.models = async()=>[];
   await expect(generate()).rejects.toThrow("利用できるモデル");
+  expect(calls).toHaveLength(0);
+});
+
+test("without a summary model, summaries report it instead of using the chat default",async()=>{
+  using fixture = new LibraryFixture();
+  const {store} = fixture;
+  const {calls,generate} = setup(fixture,()=>"unexpected");
+  store.preferences.save({...store.preferences.read(),summaryProvider:"",summaryModel:"",summaryThinking:"",summaryFallbackProvider:"",summaryFallbackModel:""});
+  expect(store.preferences.read()).toMatchObject({provider:"fixture",model:"mock"});
+  expect(summaryPlan(store.preferences.read()).primary.model).toBe("");
+  await expect(generate()).rejects.toThrow(summaryModelMissing);
   expect(calls).toHaveLength(0);
 });
 
