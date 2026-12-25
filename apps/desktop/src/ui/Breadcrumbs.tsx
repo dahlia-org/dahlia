@@ -1,5 +1,5 @@
 import { FileText, LayoutGrid } from "lucide-react";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Client, State } from "../contract/api";
 import { unassigned } from "../contract/library";
 import { projectLabel, translate } from "./language";
@@ -26,6 +26,12 @@ function Crumb({icon, label, heading, children, wide}: {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const cancel = () => clearTimeout(timer.current);
   useEffect(() => cancel, []);
+  useLayoutEffect(() => {
+    if (!open) return;
+    const dismiss = () => panel.current?.hidePopover();
+    window.addEventListener("resize", dismiss);
+    return () => window.removeEventListener("resize", dismiss);
+  }, [open]);
   function leave() {
     cancel();
     if (hovering.current) timer.current = setTimeout(() => panel.current?.hidePopover(), 180);
