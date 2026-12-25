@@ -2,8 +2,11 @@ import { Electroview } from "electrobun/view";
 import { createRoot } from "react-dom/client";
 import type { ChatWindowAPI } from "../contract/api";
 import { appearanceChanged, loadAppearance } from "../ui/appearance";
+import { focusClickedControls } from "../ui/control-focus";
 import { ChatWindow } from "../ui/chat/ChatWindow";
 import "../ui/style.css";
+
+focusClickedControls();
 
 const changes=new EventTarget();
 const rpc=Electroview.defineRPC<ChatWindowAPI>({

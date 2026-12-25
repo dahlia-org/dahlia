@@ -177,6 +177,24 @@ test("summary style and model are independent of chat and custom instructions ar
   expect(calls[2]?.system).toContain("alternatives");
 });
 
+test("a regeneration can choose its own summary model without changing settings",async()=>{
+  using fixture = new LibraryFixture();
+  const {store, id} = fixture;
+  const calls:Parameters<AssistantProvider["complete"]>[0][]=[];
+  const api = assistantRequests(store, async input=>{calls.push(input);return "回答";});
+  store.preferences.save({...store.preferences.read(),summaryProvider:"test",summaryModel:"special"});
+  const model = {provider:"fixture",model:"vision",thinking:"high"} as const;
+  const images = await api.reviewSummaryImages({id,model});
+  await api.generate({id,operation:"summary",base:null,prompt:"",model,imageSelection:{revision:images.revision,included:[]}});
+  expect(calls[0]).toMatchObject({provider:"fixture",model:"vision"});
+  expect(store.documents.read({id,kind:"summary"}).source?.requested).toEqual(model);
+  expect(store.preferences.read().summaryModel).toBe("special");
+  const invalid = async (run:()=>unknown) => expect(Promise.resolve().then(run)).rejects.toThrow("要約のモデル");
+  await invalid(()=>api.generate({id,operation:"chat",prompt:"質問",model}));
+  await invalid(()=>api.reviewSummaryImages({id,model:{provider:"",model:"vision"}}));
+  await invalid(()=>api.generate({id,operation:"summary",base:null,prompt:"",model:{...model,thinking:"huge" as never}}));
+});
+
 test("talk and timeline summaries preserve evidence, overrides and the style of each revision", async () => {
   using fixture = new LibraryFixture();
   const {store, id} = fixture;

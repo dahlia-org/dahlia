@@ -8,7 +8,7 @@
 .model-list:has(>.harness-tabs),.chat-model-list:has(>.harness-tabs) { display:grid; grid-template-columns:38px minmax(0,1fr); grid-template-rows:auto minmax(0,1fr); column-gap:7px }
 .harness-tabs { grid-row:1/3 }
 .chat-model-list:has(>.harness-tabs) { width:316px }
-.composer .chat-model-rows .harness-icon { margin:0 }
+.chat-model-popup .chat-model-rows .harness-icon { margin:0 }
 .model-row { display:flex; align-items:center; min-width:0 }
 .model-row > :not(.model-star) { flex:1; min-width:0 }
 .model-row button.quiet.model-star { display:grid; place-items:center; padding:0; width:28px; height:28px; flex:none; border:0; border-radius:6px; color:var(--sub); background:transparent }

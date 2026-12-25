@@ -4,7 +4,7 @@ export async function exerciseMeetingLabels(
   waitFor:(check:() => boolean) => Promise<void>,
   tab:(name:string) => Promise<void>,
 ) {
-  const trace = (window as Window & {smokeTrace?:(input:{step:string; referenceImage?:string; changeLabels?:boolean}) => Promise<void>}).smokeTrace!;
+  const trace = (window as Window & {smokeTrace?:(input:{step:string; referenceImage?:string; reviseReference?:string; changeLabels?:boolean}) => Promise<void>}).smokeTrace!;
   const canvas = document.createElement("canvas");
   canvas.width = 400; canvas.height = 240;
   const context = canvas.getContext("2d")!;
@@ -62,20 +62,22 @@ export async function exerciseMeetingLabels(
   await waitFor(()=>!document.querySelector(viewer));
   await click('button[aria-label="戻る"]:enabled');
   await find(`${strip} img`);
-  await click(".summary-edits button", "本文");
-  await find(".summary-edit-hint", "Markdown");
-  await type('textarea[aria-label="要約"]', "# 別の本文");
-  await click(".summary-edits .save:enabled");
-  await waitFor(() => !document.querySelector(".summary-edit-hint"));
-  await click(".summary-edits button", "プレビュー");
+  const exportControl=()=>find('.summary-output > button', '書き出し');
+  let previousExport=await exportControl();
+  await trace({step:"revise-references", reviseReference:"# 別の本文"});
   await find(".summary h1", "別の本文");
+  if (previousExport.isConnected) throw new Error("Summary export state survived a current-version change");
   if (document.querySelector(strip)) throw new Error("Stale summary images");
   const history = await find(".summary-history select:enabled") as HTMLSelectElement;
+  previousExport=await exportControl();
   history.selectedIndex = 1;
   history.dispatchEvent(new Event("change", {bubbles:true}));
   await find(`${strip} img`);
-  await click(".summary-edits .adopt:enabled");
-  await waitFor(() => !document.querySelector(".summary-edits .adopt"));
+  if (previousExport.isConnected) throw new Error("Summary export state survived selecting a historical version");
+  previousExport=await exportControl();
+  await click(".summary-output .adopt:enabled");
+  await waitFor(() => !document.querySelector(".summary-output .adopt"));
+  if (previousExport.isConnected) throw new Error("Summary export state survived restoring a historical version");
   await tab("メモ");
   const writeNote = async (text:string) => {
     const editor = await find('.dahlia-document[contenteditable="true"]');

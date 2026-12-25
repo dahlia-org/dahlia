@@ -101,7 +101,7 @@ export async function instrumentSmoke(resources: string, home: string) {
           chooseDirectory:async () => ${JSON.stringify(home)}, show:path => { smokePackagePath = path; }});
       }
       var packages = smokePackages({`).replace(handler, `${handler}
-      smokeTrace: ({step, failure, summaryImages, releaseSummary, batchFixture, captureAnalysis, saveFailure, recordingSignals, speech, referenceImage, changeLabels, newMeeting, newChat, readCaptions, recoverInputs, openAgentLink, holdAgentTurns}) => {
+      smokeTrace: ({step, failure, seedSummary, reviseReference, summaryImages, releaseSummary, batchFixture, captureAnalysis, saveFailure, recordingSignals, speech, referenceImage, changeLabels, newMeeting, newChat, readCaptions, recoverInputs, openAgentLink, holdAgentTurns}) => {
         if (holdAgentTurns!==undefined) smokeHoldAgentTurns=holdAgentTurns;
         if (openAgentLink) links.openAgentLink({href:smokeAgentLinks.at(-1)});
         if (newMeeting) rpc.send.openMeeting({start:false});
@@ -111,7 +111,9 @@ export async function instrumentSmoke(resources: string, home: string) {
           store.preferences.save({...store.preferences.read(),source:'both'});
           showMeeting(undefined,true);
         }
+        if (seedSummary) return seedSummaryDocument(seedSummary);
         if (referenceImage) seedReferenceMeeting(referenceImage);
+        if (reviseReference) reviseReferenceSummary(reviseReference);
         if (changeLabels) updateReferenceLabels();
         if (speech) changeSmokeSpeech(speech);
         if (saveFailure!==undefined) smokeSaveFailure=saveFailure;

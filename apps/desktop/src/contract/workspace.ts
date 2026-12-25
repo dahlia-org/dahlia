@@ -5,13 +5,14 @@ import type { CalendarSource } from "./calendar-selection";
 import type { MeetingDetail, Project, RecordingActivity } from "./library";
 import type { Request } from "./request";
 import type { JoinPlan } from "./recording-preferences";
+import type { ModelChoice } from "./provider";
 
 export type WorkspaceOverview = {
   projects: Project[];
   calendarEnabled: boolean;
   calendarSource: CalendarSource;
   joinPlan: JoinPlan;
-  generation: {summaryStyle: SummaryStyle; chatConfigured: boolean; summaryConfigured: boolean; summaryImages: boolean};
+  generation: {summaryStyle: SummaryStyle; chatConfigured: boolean; summaryConfigured: boolean; summaryImages: boolean; summaryModel?: ModelChoice};
 };
 
 export type MeetingSnapshot = MeetingDetail & {

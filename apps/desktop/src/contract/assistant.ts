@@ -98,7 +98,7 @@ export type ManualQuestion = ChatRequest & {images?:ChatImages};
 export type ChatSubmission = ManualQuestion & {choice?:ModelChoice|null; expected?:ChatDestination; initialApproval?:ApprovalMode};
 export type ChatInstruction = ManualQuestion & {thread:string; attempt:string; expected:ChatDestination};
 export type Generation = ChatRequest & {
-  operation: "summary" | "chat" | "canvas"; base?: string | null; detail?:SummaryStyle; imageSelection?:SummaryImageSelection;
+  operation: "summary" | "chat" | "canvas"; base?: string | null; detail?:SummaryStyle; imageSelection?:SummaryImageSelection; model?:ModelChoice;
 };
 export const emptyMemory = "# MEMORY.md\n\n## Facts\n\n## Preferences\n\n## Commitments\n";
 export type Agent = Partial<AgentAvatar> & {
@@ -115,8 +115,8 @@ export type AssistantRequests = {
   skillVersion:Request<{name:string;revision:number},SkillVersion>;
   saveSkill:Request<SkillDraft & {archived?:boolean}>;
   learn:Request<ChatTarget & {thread?:string;prompt:string;expected?:ChatDestination},SkillDraft>;
-  reviewSummaryImages:Request<{id:string},SummaryImageReview>;
-  previewSummaryImage:Request<{id:string;shot:string;revision:string},string>;
+  reviewSummaryImages:Request<{id:string; model?:ModelChoice},SummaryImageReview>;
+  previewSummaryImage:Request<{id:string;shot:string;revision:string;model?:ModelChoice},string>;
   generate: Request<Generation, string>;
   previewReference: Request<ReferenceSource,ReferencePreview>;
   prepareChatImage: Request<{data:string},string>;

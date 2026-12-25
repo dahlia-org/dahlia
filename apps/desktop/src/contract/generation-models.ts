@@ -37,6 +37,20 @@ export function summaryPlan(settings:SummaryModels):GenerationPlan {
   };
 }
 
+export function withSummaryModel<T extends SummaryModels>(settings:T, choice?:ModelChoice):T {
+  if (!choice) return settings;
+  const fallback=sameModel(choice,{provider:settings.summaryFallbackProvider,model:settings.summaryFallbackModel});
+  return {...settings,summaryProvider:choice.provider,summaryModel:choice.model,summaryThinking:choice.thinking ?? "",
+    ...fallback && {summaryFallbackProvider:"",summaryFallbackModel:""}};
+}
+
+export function validSummaryChoice(choice:unknown):choice is ModelChoice {
+  if (!choice || typeof choice!=="object") return false;
+  const {provider,model,thinking}=choice as Record<string,unknown>;
+  return typeof provider==="string" && !!provider && typeof model==="string" && !!model &&
+    (thinking===undefined || thinkingLevels.includes(thinking as Thinking));
+}
+
 export function imagePlan(settings:ImageModels):GenerationPlan {
   const {imageProvider,imageModel,imageFallbackProvider,imageFallbackModel} = settings;
   return {
