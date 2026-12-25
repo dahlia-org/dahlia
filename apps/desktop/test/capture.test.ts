@@ -148,7 +148,6 @@ test("a failed screenshot cannot cancel an in-flight transcript", async () => {
   const result = Promise.withResolvers<Utterance[]>();
   const app = new Meetings(store, {
     record: async () => { throw new Error("unexpected recording"); },
-    play: async () => { throw new Error("unexpected playback"); },
     transcribe: () => result.promise,
     screenshot: async () => { throw new Error("cancelled"); },
     captureWindows: async () => [],

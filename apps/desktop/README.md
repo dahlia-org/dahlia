@@ -402,7 +402,7 @@ main → storage → contract
 - `main/index.ts` が `Store` を生成し、機能側は必要なストアと操作だけを型で指定します。会議の検索・読み取りは `MeetingSearchStore` をチャット、自動実行、Local MCP で共有します。権限の判定は各入口で行い、型の制限を認可の代わりにはしません。
 - `main/workspace-updates.ts` が録音・画像・会話の更新条件を判定し、`main/workspace-changes.ts` が再評価、画面配信、トレイ等の更新を順に行います。通知の失敗は宛先ごとに隔離します。画像処理の結果は配信だけを行い、画像キューの入力には戻しません。
 - `main/assistant.ts` は RPC と各機能の組み立て、`main/assistant-generation.ts` は生成要求の検証、モデル呼び出しと結果の保存を担当します。`main/assistant-runs.ts` は同時実行制限と中断を管理し、生成・`/compact`・`/learn` の実行枠を解放してから待機中の処理に通知します。
-- `main/meetings.ts` は会議の表示と操作の窓口です。`main/meeting-drafts.ts` は未保存の会議、`main/meeting-playback.ts` は再生、`main/manual-capture.ts` は録音とは独立した手動撮影と中止を管理します。
+- `main/meetings.ts` は会議の表示と操作の窓口です。`main/meeting-drafts.ts` は未保存の会議、`main/manual-capture.ts` は録音とは独立した手動撮影と中止を管理します。
 - `main/recording-jobs.ts` が録音・再処理の排他、開始、停止、終了時の確定と実行枠の解放を所有します。開始準備や音声取得に失敗した録音は中断扱いで残し、同じ会議で再試行できます。`main/recording-transcription.ts` は認識条件の復元と文字起こしの保存・失敗判定を担当します。
 - `main/recording-requests.ts` で録音操作を定義し、再生・再処理・履歴の読み取りはメイン画面にだけ公開します。`main/automatic-capture.ts` が録音ごとに撮影を管理し、停止は録音と撮影の両方が一致する場合だけ受け付けます。`ui/LiveTranscript.tsx` がライブ字幕と確定済みの発話の表示を分けます。入力レベルは表示専用で、録音内容や履歴に保存しません。`main/recording-monitor.ts` は音源別の最新値だけを保持し、入力が途切れたときや録音が終わったときに破棄します。
 - 設定の既定値と検証は `contract/preferences.ts`、永続化は `storage/preferences.ts` が担当します。`main/preferences.ts` は保存期間の短縮確認、接続・モデルの検証、処理中の競合検出を行い、保存後にだけ各機能へ変更を通知します。

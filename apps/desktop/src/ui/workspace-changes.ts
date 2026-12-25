@@ -20,7 +20,6 @@ export function affectsConversation(change: WorkspaceChange, target: ChatTarget)
 }
 
 export function affectedMeeting(change: WorkspaceChange) {
-  if (change.kind === "playback") return undefined;
   return "id" in change && change.kind !== "agents" ? change.id : undefined;
 }
 

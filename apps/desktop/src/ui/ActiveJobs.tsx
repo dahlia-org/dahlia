@@ -23,13 +23,8 @@ export function RecordingActions({api, act, job}: Actions & {job: RecordingJob})
 
 export function ActiveJobs({viewing, ...props}: JobProps & {viewing: boolean}) {
   const {api, act, state, navigate} = props;
-  const {job, playback} = state;
+  const {job} = state;
   return <>
-    {playback && <div className="active-job">
-      <button className="return" onClick={() => navigate(playback.id)}>{translate("再生中の会議へ")}</button>
-      <Timer started={playback.started - playback.offset}/>
-      <button onClick={() => act(api.stopPlayback({}), playback.id)}>{translate("再生を停止")}</button>
-    </div>}
     {job?.phase === "transcribing" && (!viewing || job.meeting !== state.meeting?.id) && <div className="active-job">
       <button className="return" onClick={() => navigate(job.meeting)}>
         <AudioLines/><span className="truncate">{state.titles[job.meeting] ?? translate("会議を開く")}</span>

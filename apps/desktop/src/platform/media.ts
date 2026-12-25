@@ -46,12 +46,6 @@ export class Media {
     return captureAudio(this.helper,cwd,settings,events);
   }
 
-  async play(cwd:string, offset:number, signal:AbortSignal) {
-    const child = Bun.spawn([this.helper,"play",String(offset)],{cwd,signal,stdout:"ignore",stderr:"pipe"});
-    const [code,error] = await Promise.all([child.exited,new Response(child.stderr).text()]);
-    if (code) throw new Error(error.trim() || "再生できません。");
-  }
-
   async transcribe(cwd: string, signal: AbortSignal, locale = "ja-JP", stallMinutes = 1,
     detection: LanguageDetection = "off", onFallback?: (count: number) => void) {
     const command = [this.helper, "transcribe", locale, String(stallMinutes)];
