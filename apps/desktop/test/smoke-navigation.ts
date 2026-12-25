@@ -209,10 +209,13 @@ export async function exerciseNavigation(
   if (document.querySelectorAll(banners).length !== 1) throw new Error("Meeting error visible on Home");
   (await find("button.new")).click();
   await find("input.meeting-title");
+  await find('.tabs [role=tab][aria-selected=true]', "メモ");
   if (document.querySelectorAll(banners).length !== 1) throw new Error("Meeting error leaked to new draft");
   (await find(`${banners} button`, "閉じる")).click();
   await waitFor(() => !document.querySelector(banners));
   (await find("button.row", "動作確認")).click();
+  await waitFor(() => document.querySelector<HTMLInputElement>("input.meeting-title")?.value === "動作確認");
+  await find('.tabs [role=tab][aria-selected=true]', "メモ");
   for (let occurrence = 0; occurrence < 2; occurrence++) {
     if (occurrence) (await find("#capture:enabled")).click();
     await find(banners, "smoke-capture");
