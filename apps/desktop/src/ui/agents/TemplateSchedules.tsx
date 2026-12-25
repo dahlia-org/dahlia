@@ -7,7 +7,7 @@ export function TemplateSchedules({options, selected, change}: {
 }) {
   return <section className="template-schedules">
     <b>{translate("一緒に追加する予定")}</b>
-    <small>{translate("選んだ予定だけを追加します。Agent の自動実行を有効にするまで動きません。")}</small>
+    <small>{translate("選んだ予定だけを追加します。Bot の自動実行を有効にするまで動きません。")}</small>
     {options.map((item, index) => <label key={index}>
       <input type="checkbox" checked={selected.includes(item)} onChange={event => change(event.target.checked
         ? [...selected, item] : selected.filter(current => current !== item))}/>

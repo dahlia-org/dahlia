@@ -113,7 +113,7 @@ export class TaskStore {
 
   private enqueueRequest({agent,prompt,meetingTools}:TaskRequests["assignTask"]["params"],now:number,origin:Task["origin"],selection?:ModelChoice) {
     const owner = this.assistant.agent(agent);
-    if (owner.paused) throw new Error("Agent の自動実行は停止中です。");
+    if (owner.paused) throw new Error("Bot の自動実行は停止中です。");
     validatePrompt(prompt);
     const id = crypto.randomUUID();
     this.db.run("INSERT INTO tasks(id,agent,prompt,created,searchGrant,origin,runMode) VALUES (?,?,?,?,?,?,?)",

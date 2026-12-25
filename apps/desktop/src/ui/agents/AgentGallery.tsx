@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, CalendarClock, FileText, FolderOpen, Plus, ShieldCheck, X } from "lucide-react";
+import { ArrowRight, CalendarClock, FileText, FolderOpen, Link2, Plus, ShieldCheck, X } from "lucide-react";
 import { workerMeetingTools } from "../../contract/agent-tools";
 import { skills, templates } from "../../contract/agents";
 import { translate, type Message } from "../language";
@@ -17,11 +17,12 @@ const descriptions = {
   "Supervisor":"仕事をワーカーに任せて進捗を確認",
 } as const satisfies Record<Template["name"],Message>;
 
-type Props = {close:()=>void; loading:boolean; error:string; prepare:()=>void; choose:(template?:Template)=>void};
+type Props = {close:()=>void; loading:boolean; error:string; prepare:(url?:string)=>void; choose:(template?:Template)=>void};
 
 export function AgentGallery({close,loading,error,prepare,choose}:Props) {
   const dialog=useRef<HTMLDialogElement>(null);
   const [selected,select]=useState<Template>(templates[0]);
+  const [url,setUrl]=useState("");
   useEffect(()=>{
     const element=dialog.current!;
     element.showModal();
@@ -31,15 +32,21 @@ export function AgentGallery({close,loading,error,prepare,choose}:Props) {
   function cancel() {
     if (!loading) close();
   }
-  return <dialog className="agent-gallery" aria-label={translate("Agent のテンプレート")} aria-busy={loading} ref={dialog}
+  return <dialog className="agent-gallery" aria-label="Dahlia Bots" aria-busy={loading} ref={dialog}
     onClick={event=>{if (event.target===event.currentTarget) cancel();}} onCancel={event=>{event.preventDefault();cancel();}}>
     <div className="gallery-content">
       <div className="gallery-heading">
-        <h2>{translate("Agent のテンプレート")}</h2>
-        <button type="button" disabled={loading} onClick={prepare}><FolderOpen/>{loading ? translate("読み込み中…") : translate("パッケージを読み込む…")}</button>
-        <button type="button" disabled={loading} onClick={()=>choose()}><Plus/>{translate("空の Agent")}</button>
+        <h2>Dahlia Bots</h2>
+        <button type="button" disabled={loading} onClick={()=>prepare()}><FolderOpen/>{loading ? translate("読み込み中…") : translate("パッケージを読み込む…")}</button>
+        <button type="button" disabled={loading} onClick={()=>choose()}><Plus/>{translate("空の Bot")}</button>
         <button type="button" disabled={loading} aria-label={translate("閉じる")} onClick={cancel}><X/></button>
       </div>
+      <form className="gallery-url" onSubmit={event=>{event.preventDefault(); if (url.trim()) prepare(url.trim());}}>
+        <Link2 aria-hidden/>
+        <input type="url" value={url} disabled={loading} placeholder="https://share.orca.dev/bots/share/…" aria-label={translate("Bot の URL")}
+          aria-description={translate("Orca Bots の共有リンク、または .tar.gz・JSON の URL")} onChange={event=>setUrl(event.target.value)}/>
+        <button type="submit" disabled={loading || !url.trim()}>{translate("URL から読み込む")}</button>
+      </form>
       {error && <p role="alert">{error}</p>}
       <div className="gallery-columns">
         <div className="agent-templates" role="radiogroup" aria-label={translate("テンプレート")}>
@@ -84,7 +91,7 @@ function TemplatePreview({template}: {template:Template}) {
         <b>{scheduleLabel(item)}</b><p>{translate(item.prompt)}</p><small>{sharingScope(item.trigger)}</small>
       </div>)}
     </> : <p>{translate("予定はありません。作成後に追加できます。")}</p>}
-    <h4><ShieldCheck/>{translate("エージェントのツール")}</h4>
+    <h4><ShieldCheck/>{translate("Bot のツール")}</h4>
     <small>{translate("チャットとタスクで利用できる範囲です。会議の共有には別途許可が必要です。")}</small>
     <ul className="template-access">{workerMeetingTools().map(name=><li key={name}>{translate(meetingAccessLabels[name])}</li>)}</ul>
   </section>;

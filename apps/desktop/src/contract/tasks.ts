@@ -11,6 +11,11 @@ export function isMeetingSignal(trigger:Trigger):trigger is typeof meetingSignal
   return meetingSignals.some(signal=>trigger===signal);
 }
 export type ScheduleDraft = {name?:string; trigger:Trigger; minutes:number; prompt:string; calendar?:CalendarRule};
+export function validateScheduleName(name: unknown) {
+  if (name !== undefined && (typeof name !== "string" || name.length > 80 || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(name))) {
+    throw new Error("予定名は80文字以内の1行で入力してください。");
+  }
+}
 export type ScheduleInput = ScheduleDraft & {agent:string};
 export type Schedule = ScheduleInput & {id:string; due:number|null; enabled:boolean};
 export type ReminderDraft = {at:number; note:string};

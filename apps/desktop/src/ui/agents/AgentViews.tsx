@@ -54,7 +54,7 @@ export function AgentViews({api,id,name,changes,path,views}:Props & {api:Client;
     <div className="view-library-tools"><h2>{translate("登録済みのビュー")}</h2>
       <button disabled={!catalog} onClick={()=>views.edit()}><Plus/>{translate("ビューを追加")}</button>
     </div>
-    {catalog && !catalog.views.length && <p>{translate("この Agent の文書やローカルアプリを登録すると、ここから開けます。")}</p>}
+    {catalog && !catalog.views.length && <p>{translate("この Bot の文書やローカルアプリを登録すると、ここから開けます。")}</p>}
     <ViewList views={views}/>
   </div>;
 }

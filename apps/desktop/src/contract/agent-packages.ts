@@ -5,13 +5,22 @@ import type { Request } from "./request";
 import type { ScheduleDraft } from "./tasks";
 
 export type PackageFiles = Map<string, Uint8Array>;
+export type BotInput = PackageFiles | {json:Uint8Array};
+export const orcaManifest = "dev.orca.bot-sharing/bot.json";
+export const botManifests = [orcaManifest, "bot.json"] as const;
+/** A part of an imported bot that Dahlia does not carry over, shown in the review. */
+export type UnsupportedPart = {
+  part: "tool" | "event" | "schedule" | "timezone" | "results" | "memory" | "avatar" | "file" | "field" | "missing";
+  name: string;
+};
 export type AgentPackageReview = AgentAvatar & {
   token: string; name: string; version: string; summary: string;
   files: {path: string; size: number}[]; skills: string[]; commands: string[]; connectors: string[];
   tools: AgentToolPolicy; schedules: ScheduleDraft[]; inactive: string[];
+  unsupported: UnsupportedPart[]; note?: string;
 };
 export type AgentPackageRequests = {
-  reviewAgentPackage: Request<{language: DisplayLanguage; agent?: string}, AgentPackageReview | null>;
+  reviewAgentPackage: Request<{language: DisplayLanguage; agent?: string; url?: string}, AgentPackageReview | null>;
   previewAgentFile: Request<{token: string; path: string; offset: number}, {text: string; next?: number} | null>;
   importAgentPackage: Request<{token: string; name: string; selected: number[]}, string>;
   exportAgentPackage: Request<{token: string}, boolean>;

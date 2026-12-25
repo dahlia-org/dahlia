@@ -32,10 +32,10 @@ export function exportPlan(assistant: AssistantStore, id: string) {
     const body = `---\nname: ${name}\ndescription: ${JSON.stringify(description)}\n---\n\n${assistant.skills.instructions([skill])}\n`;
     files.set(`skills/${name}/SKILL.md`, encoder.encode(body));
   }
-  files.set("agent.json", encodeDefinition(definition));
+  files.set("bot.json", encodeDefinition(definition));
   function finish(assets: PackageFiles) {
     if (assistant.agent(id).revision !== agent.revision || home.config().revision !== revision || intakeChanged()) {
-      throw new Error("Agent の設定が変更されました。開き直してください。");
+      throw new Error("Bot の設定が変更されました。開き直してください。");
     }
     return parsePackage(new Map([...files, ...assets]));
   }

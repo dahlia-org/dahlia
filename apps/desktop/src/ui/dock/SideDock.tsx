@@ -8,7 +8,7 @@ import "./side-dock.css";
 
 export function DockToggle({dock:{kind,open,toggle}}:{dock:WorkspaceDock}) {
   const Icon=open ? PanelRightClose : PanelRightOpen;
-  const label=kind==="agent" ? open ? translate("Agent パネルを閉じる") : translate("Agent パネルを開く")
+  const label=kind==="agent" ? open ? translate("Bot パネルを閉じる") : translate("Bot パネルを開く")
     : open ? translate("チャットパネルを閉じる") : translate("チャットパネルを開く");
   return <button type="button" className="dock-toggle electrobun-webkit-app-region-no-drag" onClick={toggle}
     aria-expanded={open} aria-controls={open ? `${kind}-dock` : undefined} aria-label={label}

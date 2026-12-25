@@ -6,10 +6,10 @@ import { language, requestError } from "../language";
 export function usePackageReview(api:Client,fail:(error:string)=>void,agent?:string) {
   const [review,setReview]=useState<AgentPackageReview>();
   const [loading,setLoading]=useState(false);
-  async function prepare() {
+  async function prepare(url?:string) {
     fail("");
     setLoading(true);
-    try { setReview(await api.reviewAgentPackage({language:language(),agent}) ?? undefined); }
+    try { setReview(await api.reviewAgentPackage({language:language(),agent,url}) ?? undefined); }
     catch (reason) { fail(requestError(reason)); }
     finally { setLoading(false); }
   }

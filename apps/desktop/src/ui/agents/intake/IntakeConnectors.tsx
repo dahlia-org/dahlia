@@ -77,7 +77,7 @@ export function IntakeConnectors({api,changes,agent,restricted,defaultModel}:Pro
         {item.kind ? <button disabled={busy || restricted} onClick={()=>{fail("");edit(item);}}>{translate(item.connection ? "割り当てを変更" : "接続を割り当て")}</button>
           : <small>{translate("取り込み元のサービスの種類を確認してください。")}</small>}
         {item.connection && <ConfirmButton label={translate("割り当てを解除")}
-          disabled={busy} accept={()=>void detach(item)} message={translate("「{0}」の取り込み元をすべて停止しますか？ 条件と履歴は残り、ほかの Agent の接続には影響しません。",item.name)}/>}
+          disabled={busy} accept={()=>void detach(item)} message={translate("「{0}」の取り込み元をすべて停止しますか？ 条件と履歴は残り、ほかの Bot の接続には影響しません。",item.name)}/>}
       </div>
     </div>)}
     {editing && <AssignmentEditor api={api} changes={changes} agent={agent} item={editing} defaultModel={defaultModel} close={()=>edit(undefined)}/>}

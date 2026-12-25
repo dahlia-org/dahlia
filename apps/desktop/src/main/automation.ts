@@ -169,7 +169,7 @@ export class Automation {
       if (!provider || !model) throw new Error(missingModel(task));
       const policy = agentToolPolicy(agent);
       if (!["query_meetings","get_meetings"].every(name => allowsMeetingTool(policy,name,true))) {
-        throw new Error("この Agent は会議検索を利用できません。");
+        throw new Error("この Bot は会議検索を利用できません。");
       }
       const profile = settings.profilePath ? await readProfile(settings.profilePath,signal) : settings.profile;
       const system = [profile,agent.soul,assistant.skillInstructions(agent),assistant.skills.instructions(agent.skills),

@@ -83,7 +83,7 @@ export function Home({api,state,select,projects,openInbox,openNote,openSettings,
     {state.calendarEnabled && <Upcoming today api={api} source={state.calendarSource}/>}
     <div className="dashboard-summary">
       <button onClick={openInbox}>
-        <Inbox aria-hidden/><span>{translate("エージェントの受信箱")}
+        <Inbox aria-hidden/><span>{translate("Bot の受信箱")}
           <strong>{inboxError ? translate("取得できません") : counts.total ? translate("未読 {0} 件",counts.total) : translate("未読はありません")}</strong>
         </span><ChevronRight aria-hidden/>
       </button>

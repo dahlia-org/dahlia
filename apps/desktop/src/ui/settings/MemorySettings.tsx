@@ -13,7 +13,7 @@ type Props = MemorySource & {
 };
 
 function MemoryScope({agents,settings}:Pick<MemoryStatus,"agents"> & {settings:MemoryPreferences}) {
-  if (!agents.length) return <small>{translate("対象の Agent はいません。")}</small>;
+  if (!agents.length) return <small>{translate("対象の Bot はいません。")}</small>;
   return <SettingsSection title={translate("保存後の共有範囲")}>
     <ul className="memory-scope" aria-live="polite">
       {agents.map(agent=>{
@@ -31,10 +31,10 @@ export function MemorySettings({api,changes,settings,update,disabled,catalog}:Pr
   const review=allowsMemoryReview(settings);
   return <fieldset disabled={disabled} className="details memory-settings">
     <legend>{translate("メモリー")}</legend>
-    <small>{translate("Agent とのチャットでは、毎回その Agent の MEMORY.md の先頭200行を参照情報としてモデルに送ります。")}</small>
+    <small>{translate("Bot とのチャットでは、毎回その Bot の MEMORY.md の先頭200行を参照情報としてモデルに送ります。")}</small>
     <SettingsSection>
       <SettingRow title={translate("メモリーの自動整理（Dreaming）")} setting="agents.memoryReview" description={review
-        ? translate("毎日 4 時以降の待機中に、新しい対話とメモリーを整理用のモデルに送ります。自動実行と自動整理の両方を許可した Agent が対象です。")
+        ? translate("毎日 4 時以降の待機中に、新しい対話とメモリーを整理用のモデルに送ります。自動実行と自動整理の両方を許可した Bot が対象です。")
         : translate("整理待ちの対話と、停止中の対話は、再開しても自動整理に使いません。")}>
         <input type="checkbox" role="switch" checked={review} onChange={event=>update({memoryReview:event.target.checked})}/>
       </SettingRow>

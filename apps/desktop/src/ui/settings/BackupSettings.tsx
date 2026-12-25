@@ -98,7 +98,7 @@ function BackupHistory({api,location,connecting,disabled,select,manage,directory
     <legend>{translate("会議のバックアップ")}</legend>
     <BackupDestination choices={choices} location={location} busy={!!busy} select={select} manage={manage} loading={!directory.accounts && !directory.error}/>
     {directory.error && <div role="alert">{directory.error} <button type="button" disabled={!!busy} onClick={directory.reload}>{translate("再試行")}</button></div>}
-    <p>{translate("会議、予定の招待先、メモ、画像、プロジェクト、要約・文字起こしの履歴を保存します。音声、チャット、Agent、設定、接続情報は含みません。")}</p>
+    <p>{translate("会議、予定の招待先、メモ、画像、プロジェクト、要約・文字起こしの履歴を保存します。音声、チャット、Bot、設定、接続情報は含みません。")}</p>
     <fieldset className="backup-controls" disabled={!!busy}>
       <div className="actions">
         {location!=="mac" ? <ConfirmButton disabled={unavailable} label={translate("バックアップを作成")} message={translate("会議のバックアップを暗号化せずに {0} へ送信しますか？",selected ? `${selected.label} · ${selected.path}` : "")} accept={actions.create}/>

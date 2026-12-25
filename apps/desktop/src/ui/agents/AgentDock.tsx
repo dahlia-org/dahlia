@@ -41,7 +41,7 @@ function PanelTabs({active,select,overlay,count}:{count:number;active:Tab;select
     select(tabs[next][0]);
     event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next].focus();
   }
-  return <div ref={list} className="agent-panel-tabs" role="tablist" aria-label={translate("Agent パネル")} onKeyDown={navigate}>
+  return <div ref={list} className="agent-panel-tabs" role="tablist" aria-label={translate("Bot パネル")} onKeyDown={navigate}>
     {tabs.map(([key,label,Icon])=><button type="button" key={key} id={`agent-panel-${key}`} role="tab"
       aria-label={key==="tasks" && count ? translate(label)+" "+translate("未読 {0} 件",count) : translate(label)}
       aria-selected={active===key}
@@ -89,11 +89,11 @@ export function AgentDock({api,settings,changes,agent,dock,visit}:Props) {
     <PanelTabs count={counts.byAgent[agent.id] ?? 0} active={tab} select={open} overlay={dock.overlay}/>
     <div key={`${active}:${place.filter}:${place.before}`} className="agent-panel-content" role="tabpanel"
       id="agent-panel-content" aria-labelledby={`agent-panel-${tab}`} tabIndex={0}>
-      {detail && <nav className="agent-settings-path" aria-label={translate("Agent の設定")}>
+      {detail && <nav className="agent-settings-path" aria-label={translate("Bot の設定")}>
         <button type="button" className="quiet" onClick={()=>open("settings")}>
           <ChevronLeft aria-hidden/>{translate("設定")}
         </button>
-        <span aria-hidden>/</span><strong aria-current="page">{detail==="schedules" ? translate("自動実行") : detail==="skills" ? translate("スキル") : detail==="tools" ? translate("エージェントのツール") : detail}</strong>
+        <span aria-hidden>/</span><strong aria-current="page">{detail==="schedules" ? translate("自動実行") : detail==="skills" ? translate("スキル") : detail==="tools" ? translate("Bot のツール") : detail}</strong>
       </nav>}
       {active==="tasks" ? <Inbox current={agent} agents={[agent]} place={tasks} api={api} changes={changes}
         visit={navigate} settings={()=>select("settings")}/>

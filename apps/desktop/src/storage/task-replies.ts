@@ -15,7 +15,7 @@ export function taskHistory(db: Database, task: Task) {
 }
 
 export function requireTaskThread(db: Database, agent: Agent, thread: string | null) {
-  if (agent.paused) throw new Error("Agent の自動実行は停止中です。");
+  if (agent.paused) throw new Error("Bot の自動実行は停止中です。");
   if (thread && !db.query("SELECT 1 FROM threads WHERE id=? AND agent=? AND archived=0").get(thread, agent.id)) {
     throw new Error("会話を復元してください。");
   }

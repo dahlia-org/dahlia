@@ -18,7 +18,7 @@ export async function exerciseAgentSidebar(
     if (list.querySelectorAll('input').length!==5 || list.scrollWidth>list.clientWidth+1) throw new Error('Invalid template list');
     await click('.agent-templates label','Supervisor');
     await find('.template-preview','予定はありません');
-    await click('.gallery-heading button','空の Agent');
+    await click('.gallery-heading button','空の Bot');
     const blank=await focused(`${editor} ${name}`) as HTMLInputElement;
     if (blank.value || document.querySelector('.browse-templates')) throw new Error('Expected empty non-recursive editor');
     cancel(await find(editor));
@@ -88,7 +88,7 @@ export async function exerciseAgentSidebar(
   first.dispatchEvent(new MouseEvent('contextmenu',{clientX:innerWidth-1,clientY:innerHeight-1,bubbles:true,cancelable:true}));
   const bounds=(await find(menu)).getBoundingClientRect();
   if (bounds.bottom>innerHeight || bounds.right>innerWidth) throw new Error('Clipped agent actions');
-  await click(`${menu} button`,'Agent を削除');
+  await click(`${menu} button`,'Bot を削除');
   const trash=`${editor} input[type=checkbox]`;
   await click(`${trash}:not(:checked)`);
   await find(`${trash}:checked`);
@@ -107,15 +107,15 @@ export async function exerciseAgentSidebar(
     await find(".home");
   }
   await click(actions);
-  await click(`${menu} button`,'Agent の設定');
+  await click(`${menu} button`,'Bot の設定');
   await focused('#agent-panel-settings[aria-selected=true]');
-  await find('.agent-panel-settings .editor-remove','Agent を削除');
+  await find('.agent-panel-settings .editor-remove','Bot を削除');
   if (document.querySelector(editor)) throw Error('Sidebar opened a modal editor');
   await click('.window-navigation button[aria-label="戻る"]:enabled');
   await find(".home");
   await click(inbox);
   await find(`${inbox}[aria-current=true]`);
-  await find('.agent-crumb','すべての Agent');
+  await find('.agent-crumb','すべての Bot');
   await find('.agents .agent-task[data-unread=true]','今回のタスク');
   await click('.window-navigation button[aria-label="戻る"]:enabled');
   await find(".home");

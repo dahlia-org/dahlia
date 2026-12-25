@@ -25,7 +25,7 @@ async function install(fixture:LibraryFixture,sources:Source[]=[first,second],to
   const definition:Definition={schemaVersion:2,id:"fixture",version:"1.0",identity:{name:"Updates",summary:{en:"Monitor"},avatar:"M1",color:"purple"},
     connectors:[{id:"mail",name:"Email",kind:"mcp",required:true,purpose:{en:"Requests",ja:"依頼"}}],
     tools,skills:[],views:[],automation:{sources,schedules:[]}};
-  const contents=parsePackage(new Map([["agent.json",encodeDefinition(definition)],["SOUL.md",new TextEncoder().encode("Check for requests.")]]));
+  const contents=parsePackage(new Map([["bot.json",encodeDefinition(definition)],["SOUL.md",new TextEncoder().encode("Check for requests.")]]));
   const name=`Updates ${fixture.store.assistant.agents().length+1}`;
   return installPackageHome(fixture.root,contents.files,id=>fixture.store.assistant.installPackage(id,{contents,name,language:"ja",selected:[]}));
 }

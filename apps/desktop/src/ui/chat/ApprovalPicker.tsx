@@ -21,7 +21,7 @@ export function ApprovalPicker({mode,disabled,change}:Props) {
     </button>
     <div className="approval-picker" {...popup} aria-label={translate("この会話の承認方法")}>
       <header><strong>{translate("この会話の承認方法")}</strong><small>{translate("次の操作から適用")}</small></header>
-      <p>{translate("外部 MCP の呼び出し、設定の変更、Agent の予定と役割の変更が対象です。")}</p>
+      <p>{translate("外部 MCP の呼び出し、設定の変更、Bot の予定と役割の変更が対象です。")}</p>
       {approvalModes.map(value=>{
         const {Icon,title,description}=approvalOptions[value];
         return <button type="button" key={value} disabled={disabled} className="quiet" aria-pressed={value===mode} data-approval={value} onClick={()=>choose(value)}>

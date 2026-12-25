@@ -21,7 +21,7 @@ export function AgentHeading({api,place,visit,shelf,settings}:Props) {
     : !place.agent && shelf?.target.scope==="personal" && !shelf.selected;
   const chat=matches && (!place.section || place.section==="chat") ? shelf : undefined;
   const location=chat && "thread" in place && place.thread!==undefined && {...chat.target,thread:place.thread,position:place.position};
-  return <nav className="agent-heading electrobun-webkit-app-region-no-drag" aria-label={translate("Agent のページ")}>
+  return <nav className="agent-heading electrobun-webkit-app-region-no-drag" aria-label={translate("Bot のページ")}>
     <AgentSwitcher agents={agents ?? []} current={current} counts={counts} visit={visit} allInbox={!current && place.section==="inbox"}>
       {close=>(current || chat) && <>
         <hr/>
@@ -32,7 +32,7 @@ export function AgentHeading({api,place,visit,shelf,settings}:Props) {
         {current && <AgentLinkButton chat write={()=>api.copyAgentLink({id:current.id})}/>}
       </>}
     </AgentSwitcher>
-    {current && <button className="agent-settings" aria-label={translate("Agent の設定")} onClick={settings}>
+    {current && <button className="agent-settings" aria-label={translate("Bot の設定")} onClick={settings}>
       <Settings2 aria-hidden/>
     </button>}
     {history && chat && <ThreadPicker api={api} {...chat} close={()=>browse(false)}/>}
