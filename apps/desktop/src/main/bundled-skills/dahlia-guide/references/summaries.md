@@ -6,7 +6,7 @@
 
 ## Progress and cancellation
 
-Summary activity (要約の進捗) in the main window toolbar follows manual, automatic and batch summaries even on Home. Open it and choose a meeting to go to its Summary tab. Cancel a single run or the whole batch; already saved versions remain. Dismiss a canceled or failed run with Close. Check failed meetings and close the batch result before starting another batch. Returning to a meeting never sends it again. To retry, review the inputs and start a new generation there.
+Summary activity (要約の進捗) in the main window toolbar follows manual, automatic and batch summaries even on Dashboard. Open it and choose a meeting to go to its Summary tab. Cancel a single run or the whole batch; already saved versions remain. Dismiss a canceled or failed run with Close. Check failed meetings and close the batch result before starting another batch. Returning to a meeting never sends it again. To retry, review the inputs and start a new generation there.
 
 ## Screenshots
 

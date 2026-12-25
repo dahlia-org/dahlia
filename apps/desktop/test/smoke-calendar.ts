@@ -138,7 +138,9 @@ export async function exerciseCalendar(
   if (document.querySelectorAll('.home .agenda-sources button').length!==1) throw new Error('Unexpected calendar application');
   application.click();
   await waitFor(()=>application.matches(':enabled'));
+  await find('.home .agenda-heading span','2');
   if (document.querySelectorAll('.home .agenda-item').length !== 2) throw new Error('Unexpected calendar filter');
+  if (document.querySelector('.home .agenda-list')?.textContent?.includes('翌日の予定')) throw new Error('Tomorrow leaked into today');
   async function info(title:string) {
     await waitFor(()=>document.querySelector<HTMLInputElement>('input.meeting-title')?.value===title);
     await find('.tabs [role=tab][aria-selected=true]','メモ');
@@ -189,7 +191,7 @@ export async function exerciseCalendar(
   (await find(`${dialog} input:enabled`)).click();
   await find('.linked-event input:checked:enabled');
   await backHome();
-  (await find('#sidebar-home')).click();
+  (await find('#sidebar-meetings')).click();
   const next = await find('aside .agenda-item:has(.reserved)');
   const hint = '.event-hint:popover-open';
   function hover() { next.dispatchEvent(new PointerEvent('pointerover',{bubbles:true,pointerType:'mouse'})); }
@@ -219,7 +221,8 @@ export async function exerciseCalendar(
   await waitFor(() => !document.querySelector('.agenda-item .reserved'));
   await backHome();
   (await find('#sidebar-meetings')).click();
-  await find('aside .sidebar-home .agenda-item','製品定例');
+  await find('aside .sidebar-schedule .agenda-item','製品定例');
+  await find('aside .sidebar-schedule .agenda-item','翌日の予定');
   if (document.querySelector('aside .agent-sidebar')) throw new Error('Agent list leaked into meetings');
   const disable = await open();
   (await find(`${picker} button`,'1 件を選択中')).click();

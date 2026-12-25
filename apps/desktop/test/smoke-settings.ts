@@ -501,7 +501,7 @@ export async function exerciseSettings(
   await waitFor(()=>!recovery.checked);
   if (withModels) {
     const primary = `${page} [data-setting="summary.model"] .model-field > button:enabled`;
-    const fallback = `${page} [data-setting="summary.fallbackModel"] .model-field > button:enabled`;
+    const fallback = `${page} [data-setting="summary.fallbackModel"] .model-field > button`;
     const picker = '.model-search[open]';
     const searchModel = `${picker} input`;
     const effort = `${page} [data-setting="summary.reasoningEffort"] select`;
@@ -542,26 +542,26 @@ export async function exerciseSettings(
       if (Array.from(level.options).map(item=>item.value).join()!==",low,high") throw new Error("Unexpected supported levels");
       level.value="high";
       level.dispatchEvent(new Event("change",{bubbles:true}));
-      (await find(fallback)).click();
+      (await find(`${fallback}:enabled`)).click();
       const alternative = await find(`${picker} .model-results button`,"test");
       if (document.querySelector(`${picker} .model-results`)?.textContent?.includes("reasoning")) throw new Error("Duplicate fallback");
       alternative.click();
       await find(`${page} small`,"同じ会議内容");
     }
     await chooseModels();
-    (await find(fallback)).click();
+    (await find(`${fallback}:enabled`)).click();
     await type(searchModel,"no match");
     const filter = await find(searchModel) as HTMLInputElement;
     filter.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true}));
     await waitFor(()=>!filter.value && document.activeElement===filter);
     (await find(`${picker} button`,"使わない")).click();
     await find(fallback,"使わない");
-    (await find(fallback)).click();
+    (await find(`${fallback}:enabled`)).click();
     (await find(`${picker} .model-results button`,"test")).click();
     (await find(primary)).click();
     (await find(`${picker} button`,"未選択")).click();
     await find(`${page} [data-setting="summary.afterTranscription"] input:disabled`);
-    await find(fallback,"使わない");
+    await find(`${fallback}:disabled`,"使わない");
     if (document.querySelector(effort)) throw new Error("Stale reasoning effort");
     await chooseModels();
     await hideReasoning(false);

@@ -39,7 +39,7 @@ export function RecordingSettings({ api, settings, update, disabled, speech, mic
         <input type="checkbox" role="switch" checked={settings.autoTranscribe} onChange={event=>update({autoTranscribe:event.target.checked})}/>
       </SettingRow>
       <SettingRow title={translate("音声解析が進まないときの待機時間")} setting="meetings.stallTimeout"
-        description={translate("処理が進んでいる間は停止しません。停止した録音はホームの「未処理の録音」から再試行できます。")}>
+        description={translate("処理が進んでいる間は停止しません。停止した録音はダッシュボードの「未処理の録音」から再試行できます。")}>
         <select value={settings.stallMinutes} onChange={event=>update({stallMinutes:Number(event.target.value)})}>
           {speechStallMinutes.map(minutes=><option key={minutes} value={minutes}>{minutes}{translate("分")}</option>)}
         </select>

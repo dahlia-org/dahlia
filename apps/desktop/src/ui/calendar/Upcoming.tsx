@@ -9,28 +9,30 @@ import { AgendaRow } from "./AgendaRow";
 import { incompleteCalendar } from "./coverage";
 import { occurrenceKey } from "./event-time";
 import { EventDetails } from "./EventDetails";
+import { scheduleDay } from "./schedule-day";
 
-type Props = {api: RequestClient<CalendarRequests & CalendarDirectoryRequests>; compact?: boolean; source?:CalendarSource; id?:string};
+type Props = {api: RequestClient<CalendarRequests & CalendarDirectoryRequests>; compact?: boolean; source?:CalendarSource; id?:string; today?:boolean};
 
-export function Upcoming({api, id, compact, source}: Props) {
-  const {events, missing = [], error, settings, openSchedule, openMeeting} = useAgenda();
+export function Upcoming({api, id, compact, source, today}: Props) {
+  const {events:upcoming, missing = [], error, settings, openSchedule, openMeeting} = useAgenda();
+  const events = today && upcoming ? scheduleDay(Date.now(),upcoming).items : upcoming;
   const [expanded, expand] = useState(!id);
   const [selected, choose] = useState<Occurrence>();
   const current = selected && events?.find(item => sameOccurrence(item, selected));
   const limit = id ? 20 : 3;
   const [count, setCount] = useState(limit);
   const shown = events?.slice(0, count);
-  const heading = translate(id ? "予定を紐付ける" : "今後の予定");
+  const heading = translate(id ? "予定を紐付ける" : today ? "今日の予定" : "今後の予定");
   useEffect(() => { if (!current) choose(undefined); }, [current]);
 
   return <div className="agenda" aria-label={heading}>
-    <AgendaHeading api={api} source={source} heading={heading} expanded={expanded} toggle={()=>expand(!expanded)}/>
+    <AgendaHeading api={api} source={source} heading={heading} count={events?.length ?? 0} expanded={expanded} toggle={()=>expand(!expanded)}/>
     {expanded && <div className="agenda-list">
       {error || missing.length ? <div className="agenda-warning">
         {error ? <p role="alert">{error}</p> : <p role="status" className="calendar-incomplete">{incompleteCalendar(missing)}</p>}
         <button className="quiet" onClick={settings}>{translate("カレンダー設定を開く")}</button>
       </div>
-        : !events?.length && <p>{translate(events ? "今後7日間に表示する予定はありません" : "読み込み中…")}</p>}
+        : !events?.length && <p>{translate(!events ? "読み込み中…" : today ? "今日これからの予定はありません" : "今後7日間に表示する予定はありません")}</p>}
       {shown?.map(item => <AgendaRow key={occurrenceKey(item)} item={item} api={api} compact={compact}
         linking={!!id} previewEnabled={!current} choose={()=>id ? choose(item) : openMeeting({event:item.event,start:item.start})}/>)}
       {events && shown && (!id || events.length > limit) && <div className="agenda-more">

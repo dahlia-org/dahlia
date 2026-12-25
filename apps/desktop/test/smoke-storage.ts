@@ -78,6 +78,11 @@ export async function exerciseStorage(
   await find(`${page} [role=status]`,"コピーを送信しました");
   await select(".backup-destination");
   await find(`${page} .backup-path`,path);
+  await click('.settings-dialog .session button:enabled');
+  await waitFor(()=>!document.querySelector('.settings-dialog[open]'));
+  await click('button[aria-label="設定"]');
+  await click('.settings-pages nav button','バックアップ');
+  await find(`${page} .backup-path`,path);
   await click(`${row} button:enabled`,"復元内容を確認");
   const contents=await find(`${dialog} dl`);
   if (contents.querySelector("dd")?.textContent!=="2" || contents.closest("dialog")?.textContent?.includes("保管のみ")) throw new Error("Invalid remote generation");

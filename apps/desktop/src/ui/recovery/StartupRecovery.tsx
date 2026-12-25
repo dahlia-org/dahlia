@@ -34,7 +34,7 @@ export function StartupRecovery({workspace, saved, failure, reopen}: Props) {
     <div className="canvas-drag electrobun-webkit-app-region-drag"/>
     <section className="details recovery-sheet" aria-busy={busy}>
       <div className="recovery-heading"><FileClock/><h1>{translate("未保存の編集を復元できませんでした。")}</h1></div>
-      <p>{translate("編集を退避すると、あとでホームから内容を確認し、別の会議として保存できます。")}</p>
+      <p>{translate("編集を退避すると、あとでダッシュボードから内容を確認し、別の会議として保存できます。")}</p>
       <form onSubmit={event => { event.preventDefault(); void proceed(false); }}>
         {page && <label>{translate("ミーティング名")}
           <input value={title} maxLength={120} disabled={busy} onChange={event => setTitle(event.target.value)}/>

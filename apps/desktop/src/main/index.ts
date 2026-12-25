@@ -13,7 +13,9 @@ import { Media } from "../platform/media";
 import { copySummary } from "../platform/export";
 import { openInObsidian } from "../platform/summary-file";
 import { withDataDirectory } from "../storage/directory";
-import { Store } from "../storage/store";
+import { storageBytes } from "../platform/storage-usage";
+import { storageUsage } from "./storage-usage";
+import { databaseName, Store } from "../storage/store";
 import { ProviderConnection } from "../storage/provider-connection";
 import { Meetings } from "./meetings";
 import { LiveCanvas } from "./live-canvas";
@@ -398,6 +400,7 @@ const updates: ReturnType<typeof appUpdates> = appUpdates({
 const recordingSetupControls = recordingSetupRequests(meetings,store.preferences,microphoneControls,()=>{
   changed({kind:"preferences"});
 },speech);
+const measureStorage = storageUsage(()=>storageBytes(root,databaseName));
 const rpc = BrowserView.defineRPC<API>({
   maxRequestTime:20_000,
   handlers: {
@@ -410,6 +413,7 @@ const rpc = BrowserView.defineRPC<API>({
         return appearance();
       },
       ...updates.requests,
+      storageBytes: () => measureStorage().catch(()=>null),
       ...libraryRequests(store,meetings,changed,drawingCanvas),
       ...rankingRequests(store.searchBenchmark),
       ...dictionaries.handlers,

@@ -30,7 +30,7 @@ export async function exerciseSetup(
     dialog.style.removeProperty("width");
     dialog.style.removeProperty("height");
   };
-  (await find(".welcome .setup-entry", "初期設定ガイド")).click();
+  (await find(".dashboard-setup .setup-entry", "初期設定ガイド")).click();
   await check("recording");
   const originalSource = (await find(`${current} select[name=source]`) as HTMLSelectElement).value;
   await choose("source", "mic");
@@ -42,9 +42,11 @@ export async function exerciseSetup(
   await check("permissions");
   (await find(`${guide} .setup-top button:enabled`)).click();
   await waitFor(()=>!document.querySelector(guide));
-  const key = Object.keys(localStorage).find(key => key.startsWith("setup-guide:") && localStorage.getItem(key) === "permissions");
-  if (!key) throw new Error("Setup progress not persisted");
-  (await find(".welcome .setup-entry", "Resume setup")).click();
+  const unrelatedKey = `setup-guide:${crypto.randomUUID()}`;
+  localStorage.setItem(unrelatedKey,"permissions");
+  const key = `setup-guide:${document.documentElement.dataset.smokeWorkspace}`;
+  if (localStorage.getItem(key)!=="permissions") throw new Error("Setup progress not persisted");
+  (await find(".dashboard-setup .setup-entry", "Resume setup")).click();
   await check("permissions");
   (await find(next)).click();
   (await find(`${current} .harness-nav button[aria-label="Codex"]`)).click();
@@ -71,7 +73,9 @@ export async function exerciseSetup(
   await find(`${guide} .setup-review button`, originalSource === "mic" ? "マイクのみ" : "マイクと Mac の音声");
   (await find(next, "完了")).click();
   await waitFor(()=>!document.querySelector(guide) && localStorage.getItem(key) === "done");
-  if (document.querySelector(".welcome .setup-entry")) throw new Error("Guide not dismissed");
+  if (document.querySelector(".dashboard-setup .setup-entry")) throw new Error("Guide not dismissed");
+  if (localStorage.getItem(unrelatedKey)!=="permissions") throw new Error("Changed another workspace's setup progress");
+  localStorage.removeItem(unrelatedKey);
   (await find('button[aria-label="設定"]')).click();
   await find(".settings-dialog .guide-link:enabled", "初期設定ガイド");
   const search = '.settings-dialog input[type=search]';

@@ -1,7 +1,6 @@
 import { translate } from "./language";
 import { useRef, useState, useEffect, type RefObject } from "react";
 import { ListChecks, SquarePen, Zap } from "lucide-react";
-import { AgentSidebar } from "./agents/AgentSidebar";
 import { useAgenda } from "./calendar/AgendaProvider";
 import type { Client, State } from "../contract/api";
 import type { ChatHit } from "../contract/assistant";
@@ -23,7 +22,7 @@ import { Upcoming } from "./calendar/Upcoming";
 import { selectItem, type Selection } from "./list-selection";
 import { SelectionBar, type Review } from "./meetings/SelectionBar";
 import { MeetingReview } from "./meetings/MeetingReview";
-import { SettingsButton, SidebarTabs } from "./SidebarTabs";
+import { SidebarTabs } from "./SidebarTabs";
 import { SidebarDivider, restoreSidebarWidth } from "./SidebarDivider";
 import type { AgentPlace, SidebarTab } from "./navigation";
 
@@ -33,7 +32,7 @@ type Props = {
   api: Client;
   tab: SidebarTab;
   switchTab: (tab:SidebarTab) => void;
-  openSettings: () => void;
+  workspaceButtons: React.ReactNode;
   changes:EventTarget;
   openChat:(hit:ChatHit)=>void;
   agentPlace?:AgentPlace;
@@ -73,7 +72,7 @@ function SidebarAgenda({api,state}:Pick<Props,"api"|"state">) {
   </div>;
 }
 
-function LibraryBrowser({api, changes, state, tab, switchTab, openSettings, quickRecord, selected, selectedChat, selectedProject, selectedImage, openProject, session,
+function LibraryBrowser({api, changes, state, tab, switchTab, workspaceButtons, quickRecord, selected, selectedChat, selectedProject, selectedImage, openProject, session,
   shelf, openChat, agentPlace, visitAgent, select, create, openAISettings, notify, dialogClose, recordingControls}: Props & {dialogClose?:()=>void}) {
   const results = useRef<HTMLElement>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -165,9 +164,8 @@ function LibraryBrowser({api, changes, state, tab, switchTab, openSettings, quic
         <button className="icon quick-record" onClick={quickRecord} disabled={!quickRecord} aria-label={translate("クイック録音")}
           aria-description={translate("新しいミーティングで録音を始める")}><Zap/></button>
       </div>}
-      {!dialogClose && state && (tab==="home" || meetings) && <div className="sidebar-home">
+      {!dialogClose && state && meetings && <div className="sidebar-schedule">
         <SidebarAgenda api={api} state={state}/>
-        {tab==="home" && <AgentSidebar inbox={false} place={agentPlace} visit={visitAgent}/>}
       </div>}
       {showChats && <ChatResults results={chats} open={openChat} selected={selectedChat}/>}
       {scope === "projects" && result?.projects && <ProjectResults items={result.projects.items} projects={state?.projects} selected={selectedProject} open={openProject}/>}
@@ -195,7 +193,7 @@ function LibraryBrowser({api, changes, state, tab, switchTab, openSettings, quic
     {content}
     {recordingControls}
     <footer className="sidebar-footer">
-      <SettingsButton open={openSettings}/>
+      {workspaceButtons}
     </footer>
   </aside>;
 }

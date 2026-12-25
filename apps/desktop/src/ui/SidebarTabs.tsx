@@ -1,10 +1,9 @@
-import { CalendarDays, Folder, House, MessageCircle, Settings } from "lucide-react";
+import { CalendarDays, Folder, LayoutDashboard, MessageCircle, Settings } from "lucide-react";
 import type { KeyboardEvent } from "react";
 import { translate } from "./language";
 import type { SidebarTab } from "./navigation";
 
 const tabs = [
-  {id:"home", label:"ホーム", icon:House},
   {id:"meetings", label:"ミーティング", icon:CalendarDays},
   {id:"projects", label:"プロジェクト", icon:Folder},
   {id:"chat", label:"チャット", icon:MessageCircle},
@@ -30,8 +29,14 @@ export function SidebarTabs({tab, choose}: {tab:SidebarTab; choose:(tab:SidebarT
   </div>;
 }
 
-export function SettingsButton({open}: {open:()=>void}) {
-  return <button aria-label={translate("設定")} aria-description={translate("設定 (⌘,)")} className="icon electrobun-webkit-app-region-no-drag" onClick={open}>
-    <Settings aria-hidden/>
-  </button>;
+export function WorkspaceButtons({open, dashboard, current}: {open:()=>void; dashboard:()=>void; current:boolean}) {
+  return <>
+    <button aria-label={translate("ダッシュボード")} aria-keyshortcuts="Control+0" aria-current={current ? "page" : undefined}
+      className="icon dashboard-button electrobun-webkit-app-region-no-drag" onClick={dashboard}>
+      <LayoutDashboard aria-hidden/><span className="truncate">{translate("ダッシュボード")}</span>
+    </button>
+    <button aria-label={translate("設定")} aria-description={translate("設定 (⌘,)")} className="icon electrobun-webkit-app-region-no-drag" onClick={open}>
+      <Settings aria-hidden/>
+    </button>
+  </>;
 }

@@ -9,9 +9,9 @@ import { AgentRowActions } from "./AgentRowActions";
 import { Unread } from "./Unread";
 import "./agent-sidebar.css";
 
-type Props = {place?:AgentPlace; visit:(place:AgentPlace)=>void; dialogue?:Thread; otherSelected?:boolean; inbox?:boolean};
+type Props = {place?:AgentPlace; visit:(place:AgentPlace)=>void; dialogue?:Thread; otherSelected?:boolean};
 
-export function AgentSidebar({place,visit,dialogue,otherSelected,inbox=true}:Props) {
+export function AgentSidebar({place,visit,dialogue,otherSelected}:Props) {
   const {roster,counts,error,retry,edit}=useAgentDirectory();
   const [expanded,setExpanded]=useState(true);
   function create(start:"blank"|"templates") {
@@ -23,7 +23,7 @@ export function AgentSidebar({place,visit,dialogue,otherSelected,inbox=true}:Pro
       <Inbox/>{translate("受信箱")}<Unread count={counts.total}/>
     </button>;
   return <section className="agent-sidebar" aria-label={translate("すべての Agent")}>
-    {inbox && inboxButton}
+    {inboxButton}
     <div className="agent-sidebar-heading">
       <button type="button" aria-expanded={expanded} aria-controls="sidebar-agents" onClick={()=>setExpanded(!expanded)}>
         {translate("エージェント")}<ChevronDown/>

@@ -19,10 +19,10 @@ aside :is(.meeting-row,.thread-option):has(> button:enabled:hover) .row { backgr
 aside :is(.meeting-row .meeting-more,.thread-directory .thread-place):enabled:hover { background:none }
 aside .meeting-row:has(.meeting-more:focus-visible) .row { background:var(--tint) }
 aside nav > button.new-project,.new-meeting > .new { width:100%; justify-content:flex-start; padding:8px 10px; font-weight:550; gap:9px; outline-offset:-2px }
-.sidebar-home { display:grid; gap:10px; padding-top:8px; grid-template-columns:minmax(0,1fr) }
-.sidebar-home .agenda { border-bottom:1px solid var(--line); padding-bottom:10px }
-.sidebar-home .agenda-heading:not(:has(button)) { justify-content:start; padding:5px 7px; font-weight:600 }
-.sidebar-home .agenda > .quiet { padding:6px 8px; color:var(--color-primary); font-size:var(--secondary) }
+.sidebar-schedule { display:grid; gap:10px; padding-top:8px; grid-template-columns:minmax(0,1fr) }
+.sidebar-schedule .agenda { border-bottom:1px solid var(--line); padding-bottom:10px }
+.sidebar-schedule .agenda-heading:not(:has(button)) { justify-content:start; padding:5px 7px; font-weight:600 }
+.sidebar-schedule .agenda > .quiet { padding:6px 8px; color:var(--color-primary); font-size:var(--secondary) }
 .new-meeting { display:flex; align-items:center; gap:2px; border-radius:8px }
 aside :is(.new-meeting,.thread-section h3,.agent-sidebar-heading,.agenda-heading):has(> button:enabled:hover) { background:var(--tint); border-radius:8px }
 aside :is(.new-meeting,.thread-section h3,.agent-sidebar-heading,.agenda-heading) > button:enabled:hover { background:none }
@@ -33,8 +33,10 @@ aside { position:relative }
 .sidebar-divider { position:absolute; inset:0 -5px 0 auto; width:9px; z-index:1; cursor:col-resize; touch-action:none; user-select:none; outline:none }
 .sidebar-divider::before { content:""; position:absolute; left:3px; width:3px; inset-block:8px; border-radius:4px }
 .sidebar-divider:is(:hover,:active,:focus-visible)::before { background:var(--color-ring) }
-.sidebar-home .agent-sidebar-heading { margin-top:0 }
-.sidebar-footer { display:flex; align-items:center; gap:8px; flex:none; margin-inline:-12px; padding:7px 12px; color:var(--sub) }
+.dashboard-button[aria-current=page] { color:var(--color-primary); background:var(--tint) }
+.sidebar-footer { display:flex; align-items:center; justify-content:space-between; gap:8px; flex:none; margin-inline:-12px; padding:9px 12px; color:var(--sub); border-top:1px solid var(--line) }
+.sidebar-footer .dashboard-button { width:auto; min-width:0; flex-shrink:1; padding:0 10px; font-weight:600 }
+.workspace-bar .dashboard-button span { display:none }
 .sidebar-footer button:enabled:hover { color:var(--color-foreground) }
 aside kbd { margin-left:auto; color:var(--sub); font:500 11px -apple-system,sans-serif }
 .search-field { display:flex; align-items:center; gap:6px; padding:2px 4px 2px 10px; color:var(--sub); border-radius:9px; background:var(--hover) }
@@ -87,6 +89,34 @@ aside .row[aria-current=true] small { color:inherit }
 .panel.details.library { padding:0 clamp(20px,4vw,54px) 30px; overflow:auto; overflow-wrap:anywhere; gap:0 }
 .library header { align-items:center; margin-block:26px 22px }
 .library header .actions { align-self:center }
+.home.library > header { margin:0 0 22px; gap:10px; align-items:flex-start }
+.home header h2 { line-height:30px; font-size:1.45rem }
+.home header .primary { min-height:30px; padding:4px 12px; margin-left:auto }
+.home > * { flex-shrink:0 }
+.dashboard-summary { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
+@container (width < 33rem) {
+  .dashboard-summary { grid-template-columns:minmax(0,1fr) }
+}
+.home .dashboard-summary > * { display:flex; align-items:center; align-self:stretch; gap:12px; padding:15px 16px; border:1px solid var(--line); border-radius:13px; text-align:left; color:var(--sub); font-size:var(--secondary); font-weight:500; white-space:normal }
+.dashboard-summary strong { display:block; margin-top:3px; color:var(--color-foreground); font-size:1.07rem; font-weight:600; font-variant-numeric:tabular-nums }
+.dashboard-summary > * > svg:first-child { color:var(--color-primary); background:var(--tint); width:36px; height:36px; padding:9px; border-radius:11px }
+.dashboard-summary > .storage-summary > svg:first-child { color:light-dark(#167467,#75d5c6); background:color-mix(in srgb,currentColor 11%,transparent) }
+.dashboard-summary button svg:last-child { margin-left:auto; width:14px }
+.storage-summary[aria-expanded=true] svg:last-child { transform:rotate(90deg) }
+.storage-summary > span { flex:1; min-width:0 }
+.storage-bar { display:flex; height:5px; border-radius:4px; overflow:hidden; margin-top:7px; background:var(--line) }
+.dashboard-summary [data-part=recordings] { background:var(--color-primary) }
+.dashboard-summary [data-part=database] { background:light-dark(#209789,#63cebd) }
+.dashboard-summary [data-part=backups] { background:light-dark(#d89537,#ffc36f) }
+.dashboard-summary [data-part=ai] { background:light-dark(#cb628d,#f390ba) }
+.dashboard-summary [data-part=other] { background:light-dark(#979bad,#818397) }
+.home .dashboard-summary > .storage-breakdown { grid-column:1/-1; display:grid; gap:9px; background:var(--color-muted) }
+.storage-breakdown div,.storage-breakdown dt { display:flex; align-items:center; gap:9px }
+.storage-breakdown i { flex:none; width:9px; height:9px; border-radius:50% }
+.storage-breakdown dd { margin-left:auto; white-space:nowrap; color:var(--color-foreground); font-variant-numeric:tabular-nums }
+.home > section > h3,.home > section > .actions h3 { color:var(--color-foreground); font-size:1rem }
+.home > section > .notice { color:var(--sub); font-size:var(--control) }
+.dashboard-setup { margin-top:20px; padding-top:12px; border-top:1px solid var(--line) }
 .library h2 { font-size:1.65rem; font-weight:650; letter-spacing:-.03em }
 .library h3 { margin-right:auto; font-size:var(--control); font-weight:600; color:var(--sub) }
 .library > section { margin-top:20px }
@@ -102,7 +132,6 @@ aside .row[aria-current=true] small { color:inherit }
 .pending-recording .row small { margin-left:0; line-height:1.45; font-weight:400; white-space:normal }
 .library .pending-recording button:last-child { align-self:center }
 @container (max-width:35rem) {
-  .home > header { margin-block:18px 6px; gap:10px }
   .library button.recent-meeting { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:3px 12px; padding-block:10px }
   .recent-meeting > svg { grid-row:1 / 3 }
   .recent-meeting > svg:last-child { grid-column:3 }
@@ -111,12 +140,3 @@ aside .row[aria-current=true] small { color:inherit }
 .details .quiet { border-color:transparent; color:var(--sub); font-size:var(--control) }
 .details .primary { border-color:transparent; color:var(--color-primary-foreground); background:var(--color-primary) }
 .details .primary:enabled:hover { background-color:var(--color-primary); filter:brightness(1.1) }
-.welcome { display:flex; flex-direction:column; align-items:center; text-align:center; margin:auto; padding-block:32px 10vh }
-.welcome .waveform { width:min(260px,60vw); height:auto; margin-bottom:26px; stroke-width:4.5 }
-.welcome h2 { font-size:clamp(1.45rem,2.6vw,2rem) }
-.welcome p { color:var(--sub); margin:9px 0 26px; line-height:1.7; text-wrap:balance }
-.welcome .start-meeting { align-self:center; justify-content:center; gap:12px }
-.welcome .welcome-options { justify-content:center; margin-top:15px; gap:2px }
-.welcome button.quiet { align-self:center; font-size:var(--secondary) }
-.start-meeting button { font-size:var(--control); padding:8px 14px; height:auto; border-radius:9px; box-shadow:0 2px 4px #19183d08 }
-.welcome .start-meeting button { font-size:1rem; padding:11px 18px; border-radius:11px }

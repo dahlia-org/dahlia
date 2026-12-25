@@ -34,7 +34,7 @@ export async function exerciseCalendarChat(
   if (document.querySelector(starter)) throw new Error('Unexpected disabled calendar entry');
   await toggle(true);
   await ask('明日の空き時間','明日の9時');
-  const busy=await find('.calendar-preview','1 区間');
+  const busy=await find('.calendar-preview','2 区間');
   await find('.calendar-preview .calendar-incomplete','空き時間は確定できません');
   if (/製品定例|佐藤|休暇|会議室/.test(busy.innerText)) throw new Error('Busy preview included event data');
   await click(decision,'拒否');
@@ -48,7 +48,7 @@ export async function exerciseCalendarChat(
   await find('.calendar-directory','仕事（既定）');
   await find('.calendar-directory','書き込み可能');
   if (list.querySelector('.calendar-incomplete')) throw new Error('Warning outlived partial result');
-  if (!list.innerText.includes('終日') || list.querySelectorAll('li').length!==3 || /佐藤|会議室|meet.google/.test(list.innerText)) {
+  if (!list.innerText.includes('終日') || !list.innerText.includes('翌日の予定') || list.querySelectorAll('li').length!==4 || /佐藤|会議室|meet.google/.test(list.innerText)) {
     throw new Error('Incorrect calendar list disclosure');
   }
   await click(decision,'今回だけ共有');
@@ -83,7 +83,7 @@ export async function calendarReply(request:string,tools:ToolAccess) {
     return '空き時間の共有を見送りました';
   }
   const list=JSON.parse(await tools.execute('calendar_event_list',{}));
-  if (list.events?.length!==3 || /佐藤|会議室|meet.google/.test(JSON.stringify(list))) throw new Error('Unexpected event result');
+  if (list.events?.length!==4 || !list.events.some((item:{title:string})=>item.title==='翌日の予定') || /佐藤|会議室|meet.google/.test(JSON.stringify(list))) throw new Error('Unexpected event result');
   const {event_id,calendar_id,provider,start}=list.events.find((item:{title:string})=>item.title==='製品定例');
   const result=JSON.parse(await tools.execute('calendar_event_get',{event_id,calendar_id,provider,start}));
   if (result.event?.location!=='会議室 1' || result.event.meeting_url!=='https://meet.google.com/test') throw new Error('Missing approved detail');

@@ -43,6 +43,7 @@ import { checkRecoveredAudio, exerciseCapture, exerciseInputRecovery, exerciseLi
 import { instrumentSmoke, launchSmoke } from "./smoke-runtime";
 import { exerciseSpeech, speechFixture } from "./smoke-speech";
 import { checkTranscriptReading } from "./smoke-transcript";
+import { installSmokeClock, smokeClockOffset } from "./smoke-clock";
 
 const steps={
   checkTranscriptReading,
@@ -651,6 +652,7 @@ await cp(resolve(source),app,{recursive:true});
 const bilingual = process.argv.includes('--caption-languages');
 const translation = process.argv.includes('--caption-translation');
 const audio = translation || bilingual || process.argv.includes('--audio');
+const clockOffset = smokeClockOffset(Date.now());
 const timeoutMs = audio ? 600_000 : 420_000;
 const fixture = join(home,'mic.caf');
 if (audio) {
@@ -667,13 +669,13 @@ const resources = join(app,"Contents/Resources/app");
 const actions=Object.entries(steps).map(([name,step])=>`${name}:${step.toString()}`).join(',');
 for (const page of ["index.html","canvas.html","agent.html","chat.html"]) {
   const html = Bun.file(join(resources,"views/main",page));
-  await Bun.write(html,(await html.text()).replace("</body>",`<script>(${exercise.toString()})(${audio},${timeoutMs},${bilingual},${translation},{${actions}}).catch(async reason=>{
+  await Bun.write(html,(await html.text()).replace("<head>",`<head><script>(${installSmokeClock.toString()})(${clockOffset});</script>`).replace("</body>",`<script>(${exercise.toString()})(${audio},${timeoutMs},${bilingual},${translation},{${actions}}).catch(async reason=>{
     localStorage.setItem('smoke-window-error',String(reason));
     await window.smokeTrace?.({failure: String(reason)});
   })</script></body>`));
 }
 const main = Bun.file(join(resources,"bun/index.js"));
-const smokeMain = await instrumentSmoke(resources,home)+`
+const smokeMain = `(${installSmokeClock.toString()})(${clockOffset});\n`+await instrumentSmoke(resources,home)+`
 import { writeFileSync as writeSmokeFile, copyFileSync as copySmokeFile } from 'node:fs';
 const smokeWrite = (name,data)=>writeSmokeFile(${JSON.stringify(home)}+'/'+name,data);
 ${speechFixture(home)}
@@ -767,6 +769,7 @@ let smokeCalendarQuery=0;
 calendar.read = async range => {
   const ids=store.preferences.read().calendarSelection.mac;
   const entries=[smokeEvent, {...smokeEvent, event:'day', title:'チーム休暇', allDay:true, participants:smokeEvent.attendees.map(person=>person.email).join('、'), url:''},
+    {...smokeEvent,event:'tomorrow',title:'翌日の予定',start:smokeStart+86400000,end:smokeStart+90000000},
     {...smokeEvent, event:'no', title:'辞退した予定', response:'declined'}];
   if (ids) entries.push({...smokeEvent,event:'personal',calendarID:'personal',title:'非表示の予定'});
   return {entries:entries.filter(item=>!ids || ids.includes(item.calendarID)),macCalendars:smokeCalendars().filter(item=>!ids || ids.includes(item.id)),
@@ -1291,6 +1294,7 @@ const startup = Bun.file(join(resources,"views/main/index.html"));
 const interruptedEdit = {id:crypto.randomUUID(), created:Date.now(), title:"書式が壊れた退避", note:"書式のない復旧結果", checkpoint:""};
 await Bun.write(startup, (await startup.text()).replace("<head>", `<head><script>
   document.documentElement.dataset.smokeJournal='pending-edit:${initial.workspace}';
+  document.documentElement.dataset.smokeWorkspace='${initial.workspace}';
   const personalSelection=${JSON.stringify(chatPrefix(personal,initial.workspace))};
   if (${audio} && localStorage.getItem(personalSelection)===null) localStorage.setItem(personalSelection,'');
   localStorage.setItem(document.documentElement.dataset.smokeJournal,JSON.stringify(${JSON.stringify(interruptedEdit)}));
@@ -1304,7 +1308,7 @@ initial.assistant.update({...personal,thread:interrupted.thread,archived:true});
 for (let index=1;index<=26;index++) {
   const prompt=`整理の練習 ${String(index).padStart(2,"0")}`;
   if (audio && index===1) {
-    const settings={...initial.preferences.read(),provider:"test",model:"test"};
+    const settings={...initial.preferences.read(),provider:"test",model:"test",summaryProvider:"test",summaryModel:"test"};
     initial.preferences.save(settings);
     const connection=new ProviderConnection(join(initialRoot,"providers","pi"));
     const input={...personal,prompt,operation:"chat" as const};
