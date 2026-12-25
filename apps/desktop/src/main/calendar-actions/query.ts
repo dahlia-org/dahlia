@@ -25,12 +25,13 @@ export function calendarQuery(name:string,args:Args,source:CalendarSource,now=Da
   return {action:name==="calendar_event_list" ? "list" : "busy",range:{from,to}};
 }
 
-function busyIntervals(events:CalendarEntry[],range:CalendarRange) {
+export function busyIntervals(events:CalendarEntry[],range:CalendarRange) {
   const busy:BusyInterval[] = [];
   for (const event of events) {
     if (event.allDay || event.free || event.response==="declined") continue;
     const start = Math.max(range.from,event.start);
     const end = Math.min(range.to,event.end);
+    if (end<=start) continue;
     const previous = busy.at(-1);
     if (previous && start<=previous.end) previous.end = Math.max(previous.end,end);
     else busy.push({start,end});

@@ -1,6 +1,6 @@
 import { translate } from "./language";
 import { useRef, useState, useEffect, type RefObject } from "react";
-import { CalendarDays, ListChecks, SquarePen, Zap } from "lucide-react";
+import { ListChecks, SquarePen, Zap } from "lucide-react";
 import { AgentSidebar } from "./agents/AgentSidebar";
 import { useAgenda } from "./calendar/AgendaProvider";
 import type { Client, State } from "../contract/api";
@@ -65,14 +65,11 @@ export function Sidebar({visible,searchOpen,closeSearch,...props}:Props & {visib
   </>;
 }
 
-function HomeSidebar({api,state,select,agentPlace,visitAgent}:Pick<Props,"api"|"state"|"select"|"agentPlace"|"visitAgent">) {
+function SidebarAgenda({api,state}:Pick<Props,"api"|"state">) {
   const {settings}=useAgenda();
-  return <div className="sidebar-home">
-    {state?.calendarEnabled ? <Upcoming compact api={api} select={select}/> : <div className="agenda">
-      <div className="agenda-heading"><CalendarDays/>{translate("今後の予定")}</div>
-      <button className="quiet" onClick={settings}>{translate("カレンダー設定を開く")}</button>
-    </div>}
-    <AgentSidebar inbox={false} place={agentPlace} visit={visitAgent}/>
+  return state?.calendarEnabled ? <Upcoming compact api={api}/> : <div className="agenda">
+    <div className="agenda-heading">{translate("今後の予定")}</div>
+    <button className="quiet" onClick={settings}>{translate("カレンダー設定を開く")}</button>
   </div>;
 }
 
@@ -168,7 +165,10 @@ function LibraryBrowser({api, changes, state, tab, switchTab, openSettings, quic
         <button className="icon quick-record" onClick={quickRecord} disabled={!quickRecord} aria-label={translate("クイック録音")}
           aria-description={translate("新しいミーティングで録音を始める")}><Zap/></button>
       </div>}
-      {tab==="home" && state && <HomeSidebar api={api} state={state} select={select} agentPlace={agentPlace} visitAgent={visitAgent}/>}
+      {!dialogClose && state && (tab==="home" || meetings) && <div className="sidebar-home">
+        <SidebarAgenda api={api} state={state}/>
+        {tab==="home" && <AgentSidebar inbox={false} place={agentPlace} visit={visitAgent}/>}
+      </div>}
       {showChats && <ChatResults results={chats} open={openChat} selected={selectedChat}/>}
       {scope === "projects" && result?.projects && <ProjectResults items={result.projects.items} projects={state?.projects} selected={selectedProject} open={openProject}/>}
       {scope === "images" && result?.images && <ImageResults items={result.images.items} selected={selectedImage}

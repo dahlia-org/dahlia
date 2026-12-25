@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { AgendaItem, CalendarRequests, EventPreview } from "../../contract/calendar";
+import { sameOccurrence, type AgendaItem, type CalendarRequests, type EventPreview } from "../../contract/calendar";
 import type { RequestClient } from "../../contract/request";
 import { requestError } from "../language";
 
@@ -19,5 +19,5 @@ export function useEventPreview(api:RequestClient<CalendarRequests>, item:Agenda
     });
     return ()=>{ current = false; };
   }, [api, item]);
-  return result?.item === item ? result : {item};
+  return result && sameOccurrence(result.item,item) ? result : {item};
 }

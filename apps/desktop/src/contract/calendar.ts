@@ -1,3 +1,4 @@
+export type InvitationResponse = "accepted" | "declined" | "tentative";
 import type { Request } from "./request";
 import type { CalendarAttendee } from "./calendar-attendees";
 import type { JoinPlan } from "./recording-preferences";
@@ -15,6 +16,7 @@ export function canJoinAndRecord<Item extends {host?:string; allDay?:boolean}>(i
   return !!item?.host && !item.allDay;
 }
 
+export type CalendarGap = {start:number; end:number};
 export type CalendarRange = {from:number; to:number};
 export type PreparationSlot = Occurrence & {series: string};
 export type PreparationEvent = PreparationSlot & {title: string; end: number};
@@ -31,13 +33,15 @@ export type CalendarEntry = EventInfo & Partial<EventPreview> & {
   shortened?: boolean;
   allDay?: boolean;
   hasGuests?: boolean;
-  response?: "accepted" | "declined" | "unconfirmed" | "tentative" | "unknown";
+  response?: InvitationResponse | "unconfirmed" | "unknown";
+  participation?: "organizer" | "personal" | "invitee" | "unknown";
+  canRespond?: boolean;
   calendarID?: string;
   free?: boolean;
   away?: boolean;
 };
 export type CalendarLoad = {entries:CalendarEntry[];missing:CalendarProvider[];macCalendars?:CalendarChoice[]};
-export type AgendaItem = Pick<CalendarEntry, "event" | "start" | "end" | "title" | "allDay" | "response" | "away" | "provider"> & {
+export type AgendaItem = Pick<CalendarEntry, "event" | "start" | "end" | "title" | "allDay" | "response" | "participation" | "canRespond" | "away" | "provider"> & {
   host?: string;
   hasCalendarPage?: boolean;
   autoRecord: boolean;
@@ -62,7 +66,8 @@ export type CalendarDirectoryRequests = {
   openCalendarSource: Request<{provider:CalendarProvider}>;
 };
 export type CalendarRequests = {
-  upcoming: Request<{refresh?: boolean}, {events:AgendaItem[];missing:CalendarProvider[]}>;
+  upcoming: Request<{refresh?: boolean}, {events:AgendaItem[];missing:CalendarProvider[];gaps?:CalendarGap[]}>;
+  respondEvent: Request<Occurrence & {title:string; end:number; expected:CalendarEntry["response"]; response:InvitationResponse}>;
   eventPreview: Request<Occurrence, EventPreview>;
   linkedAttendees: Request<Occurrence & {id:string}, CalendarAttendee[]>;
   openCalendarPage: Request<Occurrence | {agent:string; task:string}>;

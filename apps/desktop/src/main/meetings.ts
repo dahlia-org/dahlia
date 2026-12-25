@@ -1,3 +1,4 @@
+import type { CalendarEntry } from "../contract/calendar";
 import { RecordingJobs, type RecordingServices, type MeetingChange, type MeetingLaunch } from "./recording-jobs";
 import { ManualCapture } from "./manual-capture";
 import type { MeetingDetail, MeetingEdit, RecordingActivity } from "../contract/library";
@@ -13,7 +14,7 @@ type MeetingStore = Pick<Store,"library"|"preferences"|"documents"|"recordings"|
 export type { MeetingLaunch } from "./recording-jobs";
 
 export class Meetings {
-  private readonly store: Pick<Store,"recordings"|"preferences"|"details"|"documents">;
+  private readonly store: Pick<Store,"recordings"|"preferences"|"details"|"documents"|"library">;
   private readonly changed: MeetingChange;
   private readonly drafts: MeetingDrafts;
   private readonly playback: MeetingPlayback;
@@ -34,7 +35,7 @@ export class Meetings {
     this.screenshots = new ManualCapture(store,media,this.drafts,this.changed,services.imageConnection);
   }
 
-  newDraft(project?:string) { return this.detail(this.drafts.create(project)); }
+  newDraft(project?:string, item?:CalendarEntry) { return this.detail(this.drafts.create(project,item)); }
 
   materializeMeeting(id:string) {
     if (this.drafts.materialize(id)) this.changed(id,"meeting");
@@ -60,7 +61,9 @@ export class Meetings {
     const meeting = details.meeting ?? this.drafts.find(selected) ?? null;
     const documents = details.meeting && {summary:this.store.documents.current({id:details.meeting.id,kind:"summary"}),
       canvas:this.store.documents.current({id:details.meeting.id,kind:"canvas"})};
-    return { ...details, meeting, documents:documents ?? undefined,
+    const item = meeting && !details.meeting && this.store.library.draftEvent(meeting);
+    const draftEvent = item ? {event:item.event,start:item.start,participants:this.store.library.eventParticipants(item)} : undefined;
+    return { ...details, meeting, draftEvent, documents:documents ?? undefined,
       errors: this.services.errors.list(meeting?.id) };
   }
 

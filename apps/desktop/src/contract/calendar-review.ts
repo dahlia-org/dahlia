@@ -1,4 +1,4 @@
-import type { CalendarEntry, CalendarRange } from "./calendar";
+import type { CalendarEntry, CalendarRange, InvitationResponse } from "./calendar";
 import type { CalendarProvider, CalendarSource } from "./calendar-selection";
 
 export type BusyInterval = {start:number;end:number};
@@ -15,7 +15,7 @@ export type CalendarReview = {kind:"calendar";source:CalendarSource;destination:
 );
 
 export type CalendarFields = {title?:string;start?:number;end?:number;allDay?:boolean;location?:string;description?:string};
-export type InvitationResponse = "accepted" | "declined" | "tentative";
+export type { InvitationResponse } from "./calendar";
 type Existing = {current:CalendarDetail;recurring:boolean};
 export type CalendarEditReview = {kind:"calendarEdit";calendarID:string;title:string;account?:string} & (
   | {action:"create";fields:CalendarFields}

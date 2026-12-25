@@ -48,7 +48,7 @@ export function Home({api,state,select,projects,openNote,openSettings,checkAcces
   return <section className="panel details library home" aria-label={translate("ホーム")}>
     {!empty && <header><h2>{translate("ホーム")}</h2>{recent && start}</header>}
     {recent && !empty && resume && !state.job && setup}
-    {state.calendarEnabled && <Upcoming api={api} select={select} source={state.calendarSource}/>}
+    {state.calendarEnabled && <Upcoming api={api} source={state.calendarSource}/>}
     <PendingRecordings api={api} state={state} act={act} openRecording={openRecording}/>
     <ArchivedEdits api={api} workspace={state.workspace} openNote={openNote}/>
     {error && <p role="alert">{error}</p>}

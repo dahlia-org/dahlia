@@ -144,3 +144,24 @@ test("a Google-only conversation has no mutation tools",async()=>{
   expect(()=>tools.execute(create,draft)).toThrow();
   await finish();
 });
+
+test("agenda replies target one writable Mac invitation and reject stale or Google responses",async()=>{
+  using fixture=new LibraryFixture();
+  const invitation={...entry,hasGuests:true,provider:"mac",participation:"invitee",canRespond:true} as const;
+  const google={...invitation,event:"google",provider:"google",calendarPage:"https://calendar.google.com/calendar/event?eid=test"} as const;
+  const events:CalendarEntry[]=[invitation,google];
+  const session=setup(fixture,events);
+  const api=session.calendar.requests(()=>{},undefined,undefined,session.writer);
+  const target={event:entry.event,start:entry.start,title:entry.title,end:entry.end,expected:entry.response,response:"tentative"} as const;
+  expect((await api.upcoming({})).events).toMatchObject([{participation:"invitee",canRespond:true},{hasCalendarPage:true}]);
+  await expect(api.respondEvent({...target,event:google.event})).rejects.toThrow();
+  await expect(api.respondEvent({...target,expected:"declined"})).rejects.toThrow();
+  expect(session.prepared).toHaveLength(0);
+  events.pop();
+  await api.respondEvent(target);
+  expect(session.saved).toEqual([{action:"respond",event:entry.event,eventStart:entry.start,calendarID:entry.calendarID!,response:"tentative"}]);
+  const prepare=session.writer.prepare;
+  session.writer.prepare=async(...args)=>({...await prepare(...args),invitation:"series"});
+  await expect(api.respondEvent(target)).rejects.toThrow();
+  expect(session.saved).toHaveLength(1);
+});

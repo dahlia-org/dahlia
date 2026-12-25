@@ -366,7 +366,10 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
   await tab('要約');
   window.dispatchEvent(new KeyboardEvent('keydown',{key:'3',ctrlKey:true,cancelable:true}));
   await find(".agent-crumb","チャット");
-  await find('.thread-bar .history-trigger','新しい会話');
+  const chatPanel=await find('.agents > .details.chat');
+  const heading=await find('.agents > .agent-heading');
+  if (chatPanel.querySelector('.thread-bar') || heading.clientWidth!==chatPanel.clientWidth ||
+      getComputedStyle(heading).borderBottomStyle==='none') throw Error('Unexpected new chat heading');
   const personalPrompt='textarea[aria-label="質問"]:enabled';
   if (!audio) {
     await find('.new-chat b','質問を下書きする');
@@ -420,6 +423,7 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
   await intake(find,type,waitFor,audio);
   await actions.exerciseAgentViews(find,type,waitFor,agentPage);
   (await find('#sidebar-meetings')).click();
+  await find('#sidebar-meetings[aria-selected=true]');
   window.dispatchEvent(new KeyboardEvent('keydown',{key:'0',ctrlKey:true,cancelable:true}));
   (await find('.library button.row','動作確認')).click();
   await find('input.meeting-title');
@@ -703,7 +707,7 @@ function smokeWriter() {
 let smokeCalendarQuery=0;
 calendar.read = async range => {
   const ids=store.preferences.read().calendarSelection.mac;
-  const entries=[smokeEvent, {...smokeEvent, event:'day', title:'チーム休暇', allDay:true, url:''},
+  const entries=[smokeEvent, {...smokeEvent, event:'day', title:'チーム休暇', allDay:true, participants:smokeEvent.attendees.map(person=>person.email).join('、'), url:''},
     {...smokeEvent, event:'no', title:'辞退した予定', response:'declined'}];
   if (ids) entries.push({...smokeEvent,event:'personal',calendarID:'personal',title:'非表示の予定'});
   return {entries:entries.filter(item=>!ids || ids.includes(item.calendarID)),macCalendars:smokeCalendars().filter(item=>!ids || ids.includes(item.id)),

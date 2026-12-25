@@ -6,7 +6,7 @@ import type { LineHit, PendingRecording } from "../contract/media";
 import type { RecordingStart, RecordingSetup } from "../contract/recording-preferences";
 import { useMeetingEdits } from "./meeting-edits";
 import { requestError, translate } from "./language";
-import { chatLocation, remember, resolveDraft, restorableHistory, withoutAgent, type Direction, type History, type Place, type ProjectPlace, type SidebarTab } from "./navigation";
+import { chatLocation, remember, resolveDraft, restorableHistory, withoutAgent, type Direction, type History, type Place, type ProjectPlace, type SchedulePlace, type SidebarTab } from "./navigation";
 import { retainedDraft } from "./chat/draft-directory";
 import { projectPlace } from "./projects/display-mode";
 import { useWindowPlacement } from "./chat/window-placement";
@@ -58,7 +58,7 @@ export function useWorkspaceNavigation(api: NavigationClient, changes: EventTarg
         return;
       }
       if (import.meta.env.MODE === "watch") {
-        sessionStorage.setItem("dev-place", JSON.stringify(place.page === "meeting" ? {page: "meeting", id: draft ? undefined : place.id, project: draft ? place.project : undefined, tab} : place));
+        sessionStorage.setItem("dev-place", JSON.stringify(place.page === "meeting" ? {page: "meeting", id: draft ? undefined : place.id, project: draft ? place.project : undefined, occurrence: draft ? place.occurrence : undefined, tab} : place));
       }
     }
     changes.addEventListener("canReload", guard);
@@ -77,7 +77,7 @@ export function useWorkspaceNavigation(api: NavigationClient, changes: EventTarg
   async function selectMeeting(target: Extract<Place, {page: "meeting"}>) {
     const previous = selection.current;
     const {id, query, recording, shot} = target;
-    const {next, hit} = await open(id, query, target.project);
+    const {next, hit} = await open(id, query, target.project, target.occurrence);
     revision.current++;
     setJump(hit || recording || shot ? {visit: revision.current, latest: next.recordings.at(-1)?.id, recording, hit, shot} : undefined);
     if (target.tab || previous !== next.meeting?.id) setTab(target.tab ?? "text");
@@ -195,6 +195,7 @@ export function useWorkspaceNavigation(api: NavigationClient, changes: EventTarg
     dock,split,
     navigate: (id?: string, start:RecordingStart = false) => visit({page: "meeting", id}, start),
     projects: (id?: string) => visit(projectPlace(workspace, id)),
+    changeSchedule: (view:SchedulePlace) => setPlace(current => current.page==="schedule" ? view : current),
     changeProjectView: (view: ProjectPlace) => setPlace(current => current.page === "projects" && current.id === view.id ? view : current),
     openRecording: ({id, recording}: PendingRecording) => visit({page: "meeting", id, recording, tab: "text"}),
     page: display(state?.meeting), saveError, flush,

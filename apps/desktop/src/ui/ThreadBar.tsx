@@ -38,7 +38,8 @@ export function ThreadBar({api,target,threads,agentThread,selected,disabled,runn
     } finally { setSaving(false); }
   }
   const direct=agent && (!selected || selected.id===agentThread);
-  if (direct && !standalone) return null;
+  const personalMain=target.scope==="personal" && !standalone && !expand;
+  if ((direct && !standalone) || (personalMain && !selected)) return null;
   if (title !== undefined) return <form className="thread-bar" data-unsaved onSubmit={event => { event.preventDefault(); void save(); }}>
     <input autoFocus aria-label={translate("会話名")} value={title} disabled={active} onChange={event => setTitle(event.target.value)}
       onKeyDown={event => { if (event.key === "Escape" && !event.nativeEvent.isComposing) setTitle(undefined); }}/>
@@ -61,7 +62,7 @@ export function ThreadBar({api,target,threads,agentThread,selected,disabled,runn
       {(!selected.worker || selected.archived) && (!expand || selected.archived) && <button className="quiet" disabled={active || !!selected.activity || selected.archived && running}
         aria-label={action} onClick={save}>{selected.archived ? <ArchiveRestore/> : selected.settled ? <CornerUpLeft/> : <CheckCheck/>}</button>}
     </>}
-    {!agent && <button className="quiet" disabled={active || !drafts.canCreate} aria-label={translate("新しい会話")} aria-description={translate("新しい会話 (⇧⌘N)")} onClick={start}><SquarePen/></button>}
+    {!agent && !personalMain && <button className="quiet" disabled={active || !drafts.canCreate} aria-label={translate("新しい会話")} aria-description={translate("新しい会話 (⇧⌘N)")} onClick={start}><SquarePen/></button>}
     {expand && <button className="quiet expand-chat" type="button" disabled={active} aria-label={translate("チャットをメインに表示")} onClick={expand}><Maximize2/></button>}
     {moveWindow && !expand && (!agent || standalone) && <button className="quiet move-chat" type="button" disabled={active && !standalone} aria-label={destination} onClick={moveWindow}>
       {standalone ? <PanelLeftOpen/> : <SquareArrowOutUpRight/>}</button>}

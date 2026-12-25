@@ -112,7 +112,7 @@ test("an explicit range reaches Google and cancellation prevents fetching subseq
     if (++calls===2) abort.abort();
     return Response.json({items:[event],nextPageToken:calls>1 ? "another" : undefined});
   }};
-  expect(await googleEvents(client,"team",from,to)).toMatchObject([{free:true,response:"tentative"}]);
+  expect(await googleEvents(client,"team",from,to)).toMatchObject([{free:true,response:"tentative",participation:"invitee"}]);
   await expect(googleEvents(client,"team",from,to,abort.signal)).rejects.toThrow();
   expect(calls).toBe(2);
 });

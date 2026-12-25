@@ -1,5 +1,5 @@
 button.agent-panel-backdrop,button.agent-panel-backdrop:hover { position:absolute; inset:0; z-index:1; background:#10101e33; border:0; border-radius:0 }
-.agent-panel-tabs { display:flex; flex:none; align-items:center; height:var(--workspace-bar-height); padding:0 52px 0 12px; gap:4px; box-shadow:inset 0 -1px var(--line) }
+.agent-panel-tabs { display:flex; flex:none; align-items:center; height:var(--workspace-bar-height); padding:0 52px 0 12px; gap:4px }
 .agent-panel-tabs button { flex:none; height:30px; min-width:30px; color:var(--sub); gap:5px; padding:0 7px; border-radius:7px; font-size:var(--control); white-space:nowrap }
 .agent-panel-tabs button[aria-selected=true] { flex:0 1 auto; color:var(--color-primary); background:var(--tint); font-weight:600 }
 .agent-panel-tabs svg,.agent-panel-settings button svg { flex:none; width:16px; height:16px }

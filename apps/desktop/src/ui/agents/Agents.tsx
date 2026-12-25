@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from "react";
+import { useEffect, useRef } from "react";
 import type { Client } from "../../contract/api";
 import type { AgentDestination } from "../../contract/setting-navigation";
 import type { ThreadShelf } from "../chat/thread-shelf";
@@ -8,6 +8,7 @@ import { translate } from "../language";
 import type { AgentPlace } from "../navigation";
 import { useAgentDirectory } from "./AgentDirectory";
 import { AgentDock } from "./AgentDock";
+import { AgentHeading } from "./AgentHeading";
 import { AgentViews } from "./AgentViews";
 import { AgentViewEditor } from "./AgentViewEditor";
 import { useAgentViews } from "./useAgentViews";
@@ -16,10 +17,11 @@ type Props = {
   shelf?:ThreadShelf; api: Client; changes: EventTarget; workspace: string; configureChat?: () => void;
   place: AgentPlace; visit: (place: AgentPlace) => void;
   editAgent?:AgentDestination | {agent:string}; handled:()=>void; dock?:WorkspaceDock;
-  resolveThread: (thread: string) => void; settings:RefObject<(()=>void) | null>;
+  resolveThread: (thread: string) => void;
 };
 
-export function Agents({api,shelf, changes, workspace, configureChat, place, visit, resolveThread,editAgent,handled,dock,settings}: Props) {
+export function Agents({api,shelf, changes, workspace, configureChat, place, visit, resolveThread,editAgent,handled,dock}: Props) {
+  const settings=useRef<()=>void>(null);
   const {agents, error, retry, edit:setEditor} = useAgentDirectory();
   const current = agents?.find(agent => agent.id === place.agent);
   useEffect(()=>{
@@ -37,6 +39,7 @@ export function Agents({api,shelf, changes, workspace, configureChat, place, vis
   const panelOpen=!!current && dock?.kind==="agent" && dock.open;
   const obscured=panelOpen && dock.overlay;
   return <><div className="panel agents" inert={obscured}>
+    <AgentHeading key={place.agent} api={api} place={place} visit={visit} shelf={shelf} settings={()=>settings.current?.()}/>
     {error && <div className="actions" role="alert">{error}<button onClick={retry}>{translate("再試行")}</button></div>}
     {views.failure && <div className="actions" role="alert">{views.failure}<button onClick={views.dismiss}>{translate("閉じる")}</button></div>}
     {views.editing && <AgentViewEditor initial={views.editing.initial} save={views.save} close={views.close}/>}

@@ -74,7 +74,7 @@ export async function exerciseChatFiles(
   await click(`${page} .location-controls button:enabled`);
   await find(`${page} .location-help`, 'ファイルへのアクセスはオフです');
   await close();
-  await click('.thread-bar button[aria-label="新しい会話"]:enabled');
+  await click('aside .thread-create:enabled');
   await find('.new-chat .starter-list button');
 }
 

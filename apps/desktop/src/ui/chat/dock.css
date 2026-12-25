@@ -1,5 +1,5 @@
 .chat-dock .details.chat { flex:1; min-height:0; width:100%; padding:0 14px 12px; gap:8px; overflow:auto; overscroll-behavior:contain }
-.chat-dock .chat .thread-bar { gap:1px; flex:none; height:var(--workspace-bar-height); margin-inline:-14px; padding:0 52px 0 12px; box-shadow:inset 0 -1px var(--line) }
+.chat-dock .chat .thread-bar { gap:1px; flex:none; height:var(--workspace-bar-height); margin-inline:-14px; padding:0 52px 0 12px }
 .chat-dock .chat .thread-bar button { padding:6px; gap:5px }
 .dock-thread-title { display:flex; min-width:0; max-width:100%; margin-right:auto; padding-inline:6px; text-align:left; font-weight:550 }
 .chat-dock .chat .thread-bar .dock-thread-title:disabled { opacity:1 }

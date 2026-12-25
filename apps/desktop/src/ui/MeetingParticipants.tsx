@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { Pencil, Plus, Users, X } from "lucide-react";
 import type { Client } from "../contract/api";
+import { Participants } from "./calendar/EventDetails";
 import { EditorDialog } from "./EditorDialog";
 import { translate } from "./language";
 
@@ -49,7 +50,7 @@ function ParticipantEditor({api,id,value,names,close,notify}:Props & {names:stri
   </EditorDialog>;
 }
 
-export function MeetingParticipants(props:Props) {
+export function MeetingParticipants({linked,...props}:Props & {linked:boolean}) {
   const [editing,setEditing] = useState(false);
   const names = props.value.split(/\r?\n|、/).map(name=>name.trim()).filter(Boolean);
   return <section className="meeting-participants">
@@ -59,7 +60,8 @@ export function MeetingParticipants(props:Props) {
         {names.length ? <><Pencil/>{translate("編集")}</> : <><Plus/>{translate("追加")}</>}
       </button>
     </div>
-    {names.length ? <ul>{names.map((name,index)=><li key={index}><span aria-hidden>{Array.from(name)[0]}</span><bdi>{name}</bdi></li>)}</ul>
+    {linked && names.length ? <Participants names={names.join("、")} icon={false}/>
+      : names.length ? <ul>{names.map((name,index)=><li key={index}><span aria-hidden>{Array.from(name)[0]}</span><bdi>{name}</bdi></li>)}</ul>
       : <p>{translate("参加者はまだ登録されていません。")}</p>}
     {editing && <ParticipantEditor {...props} names={names} close={()=>setEditing(false)}/>}
   </section>;

@@ -9,7 +9,7 @@
 .meeting-info .label-heading small { font-size:var(--secondary); color:var(--sub); font-weight:500; font-variant-numeric:tabular-nums }
 .meeting-info .label-heading button,.meeting-info .project-membership button,.meeting-info footer button,.participant-fields button.quiet { border:0; align-self:center; gap:5px }
 .meeting-info .label-heading button { color:var(--color-primary); padding:5px 8px }
-.meeting-info > section > p,.meeting-participants ul { margin-left:26px; font-size:var(--control) }
+.meeting-info > section > p,.meeting-participants .event-people,.meeting-participants ul { margin-left:26px; font-size:var(--control) }
 .meeting-participants p,.meeting-info .project-membership button,.participant-fields button { color:var(--sub) }
 .meeting-participants ul { display:flex; flex-wrap:wrap; gap:8px; user-select:text }
 .meeting-participants li { display:flex; align-items:center; gap:7px; padding:4px 11px 4px 4px; border-radius:20px; background:var(--color-muted); max-width:100%; overflow-wrap:anywhere }

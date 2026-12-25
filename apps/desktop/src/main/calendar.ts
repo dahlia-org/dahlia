@@ -10,6 +10,8 @@ import { calendarPage } from "../platform/calendar-page";
 import type { Store } from "../storage/store";
 import { calendarJoining, type ConferenceRecorder } from "./calendar-joining";
 import { CalendarReservations } from "./calendar-reservations";
+import { prepareChange } from "./calendar-actions/changes";
+import { busyIntervals, eventDetail } from "./calendar-actions/query";
 import { visible } from "./calendar-visibility";
 import { calendarReminder, type CalendarReminder } from "./calendar-reminder";
 
@@ -80,7 +82,16 @@ export class Calendar {
     return this.events.filter(item => item.end > now && visible(item, filter));
   }
 
-  private async resolve(slot: Occurrence) {
+  async recoverOccurrence(slot:Occurrence) {
+    // A journal entry may outlive the upcoming-events window.
+    const generation=this.generation;
+    const {entries}=await this.read({from:slot.start-60000,to:slot.start+60000});
+    const item=entries.find(entry=>sameOccurrence(entry,slot));
+    if (!item || generation!==this.generation) throw new Error("予定が見つかりません。カレンダーを確認してください。");
+    return item;
+  }
+
+  async resolve(slot: Occurrence) {
     const item = (await this.upcoming()).find(entry => sameOccurrence(entry, slot));
     if (!item) throw new Error("予定が見つかりません。カレンダーを確認してください。");
     return item;
@@ -158,7 +169,7 @@ export class Calendar {
     }
   }
 
-  requests(materializeMeeting:(id:string)=>void, changed?:(id:string)=>void, recorder?: ConferenceRecorder): Handlers<CalendarRequests> {
+  requests(materializeMeeting:(id:string)=>void, changed?:(id:string)=>void, recorder?: ConferenceRecorder, writer?:AppleCalendarWriter): Handlers<CalendarRequests> {
     const {library} = this.store;
     return {
       ...calendarJoining({store:this.store, refresh:()=>this.refreshForJoin(), generation:()=>this.generation,
@@ -166,12 +177,44 @@ export class Calendar {
       upcoming:async({refresh})=>{
         const items = await this.upcoming(refresh === true);
         const reserved = library.reservations();
-        const events=items.map(({event, start, end, title, allDay, response, away, url, provider, calendarPage:page}) => ({
-          event, start, end, title, allDay, response, away, provider, host:conferenceURL(url)?.host,
+        const events=items.map(({event, start, end, title, allDay, response, participation, canRespond, away, url, provider, calendarPage:page}) => ({
+          event, start, end, title, allDay, response, participation, canRespond, away, provider, host:conferenceURL(url)?.host,
           ...(calendarPage({provider,calendarPage:page}) ? {hasCalendarPage:true} : {}),
           autoRecord:reserved.some(slot => sameOccurrence(slot, {event, start})),
         }));
-        return {events,missing:this.missing};
+        if (this.missing.length || this.events.length<2) return {events,missing:this.missing};
+        const busy=busyIntervals(this.events,{from:Date.now(),to:Infinity});
+        const gaps=busy.slice(1).flatMap(({start},index)=>{
+          const end=busy[index]!.end;
+          return start-end>=60_000 && new Date(end).toDateString()===new Date(start).toDateString()
+            ? [{start:end,end:start}] : [];
+        });
+        return {events,missing:this.missing,gaps};
+      },
+      respondEvent:async target=>{
+        const source=this.conversationSource(writer);
+        const item=await this.resolve(target);
+        const unavailable="この招待には返信できません。カレンダーで確認してください。";
+        if (!source?.apple || item.provider!=="mac" || !item.canRespond || item.participation!=="invitee" ||
+            item.response!==target.expected || item.response===target.response || item.title!==target.title || item.end!==target.end) {
+          throw new Error(unavailable);
+        }
+        const validate=()=>{
+          if (!source.current() || item.end<=Date.now()) throw new Error(unavailable);
+        };
+        const detail=eventDetail("mac",item);
+        try {
+          const change=await prepareChange(source,"calendar_event_respond",{
+            provider:"mac",calendar_id:detail.calendarID,event_id:detail.eventID,
+            event_start:new Date(item.start).toISOString(),response:target.response,
+          },AbortSignal.timeout(30000),validate);
+          const {review}=change;
+          if (review.action!=="respond" || review.current.response!==detail.response ||
+              review.current.title!==detail.title || review.current.end!==item.end) throw new Error(unavailable);
+          await change.commit();
+        } catch {
+          throw new Error("出欠の返信を確認できませんでした。予定を更新して確認してください。");
+        }
       },
       eventPreview:async slot => {
         const {participants, location = "", description = "", rooms = []} = await this.resolve(slot);
@@ -183,17 +226,23 @@ export class Calendar {
         const entry="task" in target ? this.store.tasks.calendarSignals.reference(target.agent,target.task) : await this.resolve(target);
         const page=entry && calendarPage(entry);
         if (!page || !await this.open(page,[])) throw new Error("カレンダーで予定を開けませんでした。");
+        this.refreshed=0;
       },
       autoRecord:async({event,start,enabled})=>{
         if (typeof enabled!=="boolean") throw new Error("自動録音の指定を確認してください。");
-        if (enabled) {
+        if (!enabled) {
+          library.reserve({event,start},false);
+          library.cancelPendingReservation({event,start});
+          return;
+        }
+        await library.reserveAfterRefresh({event,start},async()=>{
           const items = await this.upcoming(true);
           const item = items.find(entry=>!entry.allDay && sameOccurrence(entry, {event, start}));
           if (start<=Date.now() || !item) {
             throw new Error("開始前の予定を選択してください。");
           }
-          library.reserve(item,true);
-        } else library.reserve({event,start},false);
+          return item;
+        });
       },
       eventMeeting:async({id,event,start})=>{
         const item = await this.resolve({event, start});

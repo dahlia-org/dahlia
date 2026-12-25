@@ -54,7 +54,7 @@ export function ThreadSection({agentThread,group,rows,selected,marked,disabled,h
   if (!rows.length && !unsent.length && (hideEmpty || !sidebar || group==="archived")) return null;
   return <section className="thread-section" data-group={group} onKeyDown={onKeyDown}>
     <h3><button ref={button} className="quiet" aria-expanded={expanded} onClick={toggle}>
-      <ChevronRight aria-hidden/>{heading}{hiddenUnread && <i className="reply-dot" role="img" aria-label={translate("未読")}/>}
+      {sidebar && heading}<ChevronRight aria-hidden/>{!sidebar && heading}{hiddenUnread && <i className="reply-dot" role="img" aria-label={translate("未読")}/>}
       {sidebar && !expanded && !!unsent.length && <small className="thread-draft" aria-description={translate("未送信の下書き：{0} 件",unsent.length)}>{translate("未送信")}</small>}
       {showCount && <span className="thread-count">{sidebar ? rows.length : rows.length+unsent.length}</span>}
     </button>

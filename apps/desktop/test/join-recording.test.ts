@@ -259,3 +259,14 @@ for (const outcome of ["missing","failure","cancel","stop"] as const) {
     await app.shutdown();
   });
 }
+
+test("joining from a calendar draft records into that same meeting",async()=>{
+  using fixture = new LibraryFixture();
+  const {app,api,event,slot}=setup(fixture);
+  const id=app.newDraft(undefined,event).meeting!.id;
+  try {
+    expect(await api.joinAndRecord(slot)).toBe(id);
+    expect(app.active?.meeting).toBe(id);
+    expect(app.detail(id).metadata?.event?.event).toBe(event.event);
+  } finally {await app.shutdown();}
+});

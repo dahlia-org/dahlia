@@ -95,7 +95,8 @@ export async function googleEvents(client:GoogleClient,calendar:string,now=Date.
   for await (const item of pages<GoogleEvent>(client,`calendars/${encodeURIComponent(calendar)}/events`,params,signal)) {
     const start=eventTime(item.start),end=eventTime(item.end);
     if (!item.id || item.status==="cancelled" || !!item.start?.date !== !!item.end?.date || !(end>now && start<until && end>start)) continue;
-    const response = item.attendees?.find(person => person.self)?.responseStatus;
+    const self = item.attendees?.find(person => person.self);
+    const response = self?.responseStatus;
     const confirmed = !item.attendees?.length || item.organizer?.self || response === "accepted";
     const attendees=item.attendees?.filter(person=>person.responseStatus!=="declined") ?? [];
     const participantNames=attendees.flatMap(person=>person.resource ? [] : person.displayName || person.email || []);
@@ -104,6 +105,7 @@ export async function googleEvents(client:GoogleClient,calendar:string,now=Date.
     const invited = calendarAttendees([...(item.organizer ? [item.organizer] : []),...item.attendees ?? []]);
     events.push({start,end,participants,participantNames,rooms,attendees:invited,event:key(item.id),series:item.recurringEventId?key(item.recurringEventId):"",
       allDay:!!item.start?.date, away:item.eventType === "outOfOffice", hasGuests:!!item.attendees?.some(person => !person.self && !person.resource),
+      participation:!item.attendees?.length ? "personal" : item.organizer?.self ? "organizer" : self ? "invitee" : "unknown",
       response:response === "declined" ? "declined" : confirmed ? "accepted" : response === "tentative" ? "tentative" : "unconfirmed",
       free:item.transparency==="transparent",calendarID:key(""),
       shortened:(item.location?.length ?? 0)>1024 || (item.description?.length ?? 0)>8192 || undefined,
