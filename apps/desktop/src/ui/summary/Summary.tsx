@@ -56,6 +56,7 @@ export function Summary({api,changes,id,current,draft,trashed,generating,recordi
 
   async function generate(request:Generation) {
     if (!page || working || generating || revision || page.current!==request.base) return;
+    setComposing(false);
     setReview(undefined);
     setBusy(true); setError("");
     try {
@@ -131,7 +132,7 @@ export function Summary({api,changes,id,current,draft,trashed,generating,recordi
         <SummaryOrigin key={revision || page.current} source={page.source} recordings={recordings}/>
         <div className="summary-output" aria-busy={exporting}>
           <SummaryMenu label={translate("コピー")} icon={Copy} actions={copies} disabled={exporting || !page.body.trim()}/>
-          <SummaryExport api={api} target={{id,current:page.current,revision:revision || undefined}} disabled={busy || !!generating || exporting || !!original}
+          <SummaryExport key={`${id}:${page.current}:${revision}`} api={api} target={{id,current:page.current,revision:revision || undefined}} disabled={busy || !!generating || exporting || !!original}
             notify={notify} report={setError} share={revision ? undefined : share}/>
           {message && <span role="status"><Check aria-hidden/>{message}</span>}
           {revision ? <>
@@ -141,11 +142,10 @@ export function Summary({api,changes,id,current,draft,trashed,generating,recordi
             <Sparkles/>{generating==="summary" ? translate("生成中…") : translate("再生成")}</button>}
         </div>
       </div>
-      {composing && !revision && request && <SummaryRegenerate api={api} changes={changes} generation={generation} draft={inputs} change={setInputs}
+      {composing && !revision && request && <SummaryRegenerate api={api} changes={changes} generation={generation} draft={inputs} change={setInputs} disabled={busy || !!generating}
         close={()=>setComposing(false)} submit={async()=>{
-          setComposing(false);
           if (generation.summaryConfigured || request.model) await generate(request);
-          else openAISettings();
+          else { setComposing(false); openAISettings(); }
         }}/>}
       {alert}
       {original && !revision && <ShareSummary api={api} id={id} summary={page.current} original={original} disabled={busy || !!generating}

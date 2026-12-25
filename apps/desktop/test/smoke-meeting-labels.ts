@@ -62,15 +62,22 @@ export async function exerciseMeetingLabels(
   await waitFor(()=>!document.querySelector(viewer));
   await click('button[aria-label="戻る"]:enabled');
   await find(`${strip} img`);
+  const exportControl=()=>find('.summary-output > button', '書き出し');
+  let previousExport=await exportControl();
   await trace({step:"revise-references", reviseReference:"# 別の本文"});
   await find(".summary h1", "別の本文");
+  if (previousExport.isConnected) throw new Error("Summary export state survived a current-version change");
   if (document.querySelector(strip)) throw new Error("Stale summary images");
   const history = await find(".summary-history select:enabled") as HTMLSelectElement;
+  previousExport=await exportControl();
   history.selectedIndex = 1;
   history.dispatchEvent(new Event("change", {bubbles:true}));
   await find(`${strip} img`);
+  if (previousExport.isConnected) throw new Error("Summary export state survived selecting a historical version");
+  previousExport=await exportControl();
   await click(".summary-output .adopt:enabled");
   await waitFor(() => !document.querySelector(".summary-output .adopt"));
+  if (previousExport.isConnected) throw new Error("Summary export state survived restoring a historical version");
   await tab("メモ");
   const writeNote = async (text:string) => {
     const editor = await find('.dahlia-document[contenteditable="true"]');
