@@ -1,7 +1,6 @@
 import { readCanvasTool, writeCanvasTool } from "./canvas-tools";
 import type { Store } from "../storage/store";
 import type { ToolAccess } from "../contract/provider";
-import { imageFormat, screenshotFormats } from "../contract/screenshot-format";
 import { allowsMeetingTool, type AgentToolPolicy } from "../contract/agent-tools";
 import { chatMeetings, mcpMeetingReadTool, meetingReadTool } from "./meeting-read";
 import { summaryWriteTool } from "./mcp-summary";
@@ -26,7 +25,7 @@ export const readTools = [
     {meeting_id:text,workspace_id:text,revision:text,ordinal:index,offset:index,after:text,cursor:text,wait:{type:"boolean"},
       ...elapsedFilters,limit:{type:"integer",minimum:1,maximum:500}},["meeting_id"]),
   readCanvasTool,
-  tool("get_screenshot","Read one visible screenshot as WebP, JPEG or PNG.",{meeting_id:text,screenshot_id:text}),
+  tool("get_screenshot","Read one visible screenshot as WebP, JPEG or PNG. Large images return a JPEG preview with explicit metadata.",{meeting_id:text,screenshot_id:text}),
 ];
 export const writeTools = [
   summaryWriteTool,
@@ -34,7 +33,7 @@ export const writeTools = [
 ];
 
 type MeetingQueryStore = Pick<Store,"workspace"|"searchIndex"|"library"|"published">;
-type MeetingToolStore = Pick<Store,"workspace"|"library"|"published"|"feed"|"summaryDocuments"|"documents"|"lines"|"imageBytes">;
+type MeetingToolStore = Pick<Store,"workspace"|"library"|"published"|"feed"|"summaryDocuments"|"documents"|"lines">;
 export type MeetingSearchStore = MeetingQueryStore & MeetingToolStore;
 
 export async function queryMeetings(store:MeetingQueryStore, args:Args, signal:AbortSignal) {
@@ -62,12 +61,6 @@ export function meetingTools(store:MeetingToolStore) {
         const revision = string(args.revision);
         if (!store.feed.snapshot(id)?.sessions.some(row=>row.revision===revision)) throw new Error();
         return content(store.lines(id,revision,{ordinal:position(args.ordinal),offset:position(args.offset)}));
-      }
-      case "get_screenshot": {
-        const shot=string(args.screenshot_id);
-        if (!shot || !store.published.images({meeting:id,shot,limit:1,offset:0}).length) throw new Error();
-        const bytes=store.imageBytes(id,shot);
-        return {content:[{type:"image",mimeType:screenshotFormats[imageFormat(bytes)].mime,data:Buffer.from(bytes).toString("base64")}]};
       }
       default: throw new Error();
     }

@@ -383,6 +383,74 @@ test("meeting and screenshot pages bind filters, exclude hidden content and retu
   expect((await read("get_screenshots",args)).screenshots).toHaveLength(0);
 });
 
+test("large screenshot reads return explicit JPEG previews without replacing stored PNG bytes",async()=>{
+  store.preferences.save({...store.preferences.read(),mcp:"read"});
+  const png=new Uint8Array(5_750_001);
+  png.set(testImage("png"));
+  const shot=store.addShot(meeting_id,png,200);
+  const preview=testImage("jpeg",1,2,3);
+  const inputs:Uint8Array[]=[];
+  const call=caller(localMCP(store,()=>{},undefined,async(image,signal)=>{
+    signal.throwIfAborted();
+    inputs.push(image);
+    return Buffer.from(preview).toString("base64");
+  }));
+  const args={screenshot_ids:[shot]};
+  expect((await call("get_screenshots",{...args,include_images:false})).result.content).toHaveLength(1);
+  expect(inputs).toHaveLength(0);
+  const {result}=await call("get_screenshots",args);
+  expect(JSON.parse(result.content[0].text).screenshots[0]).toMatchObject({screenshot_id:shot,mime_type:"image/jpeg",original_mime_type:"image/png",is_preview:true});
+  expect(result.content[1]).toEqual({type:"image",mimeType:"image/jpeg",data:Buffer.from(preview).toString("base64")});
+  expect((await call("get_screenshot",{meeting_id,screenshot_id:shot})).result.content[0]).toEqual(result.content[1]);
+  expect(store.imageBytes(meeting_id,shot)).toEqual(png);
+  store.materialize({id:"other",created:2,title:"Other",note:""});
+  expect((await call("get_screenshot",{meeting_id:"other",screenshot_id:shot})).result.isError).toBeTrue();
+  expect(inputs).toHaveLength(2);
+});
+
+test.each(["hidden","edited","disabled","cancelled"])("large screenshot preview rejects %s while encoding",async(change)=>{
+  store.preferences.save({...store.preferences.read(),mcp:"read"});
+  const png=new Uint8Array(5_750_001);
+  png.set(testImage("png"));
+  const shot=store.addShot(meeting_id,png,200);
+  const controller=new AbortController();
+  const respond=localMCP(store,()=>{},undefined,async()=>{
+    if (change==="hidden") store.documents.annotate({id:meeting_id,shot,caption:"",hidden:true});
+    if (change==="edited") store.editImage(meeting_id,shot,0,{left:0,top:0,right:.5,bottom:1},testImage("webp"),"");
+    if (change==="disabled") store.preferences.save({...store.preferences.read(),mcp:"off"});
+    if (change==="cancelled") controller.abort();
+    return Buffer.from(testImage("jpeg")).toString("base64");
+  });
+  const response=await respond(JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",
+    params:{name:"get_screenshots",arguments:{screenshot_ids:[shot]}}}),true,{signal:controller.signal,send(){}});
+  if (change==="cancelled") expect(response).toBeUndefined();
+  else {
+    expect(response).not.toContain('"type":"image"');
+    const parsed=JSON.parse(response!);
+    expect(parsed.error!==undefined || parsed.result?.isError===true).toBeTrue();
+  }
+});
+
+test("screenshot response budgets still bound batches and recheck earlier images after a preview",async()=>{
+  store.preferences.save({...store.preferences.read(),mcp:"read"});
+  const medium=new Uint8Array(3_000_000);
+  medium.set(testImage("png"));
+  const first=store.addShot(meeting_id,medium,200);
+  const second=store.addShot(meeting_id,medium,201);
+  const plain=caller(localMCP(store,()=>{}));
+  expect((await plain("get_screenshots",{screenshot_ids:[first,second]})).result.isError).toBeTrue();
+  const large=new Uint8Array(5_750_001);
+  large.set(testImage("png"));
+  const last=store.addShot(meeting_id,large,202);
+  const call=caller(localMCP(store,()=>{},undefined,async()=>{
+    store.documents.annotate({id:meeting_id,shot:first,caption:"",hidden:true});
+    return Buffer.from(testImage("jpeg")).toString("base64");
+  }));
+  const {result}=await call("get_screenshots",{screenshot_ids:[first,last]});
+  expect(result.isError).toBeTrue();
+  expect(result.content.every((item:{type:string})=>item.type!=="image")).toBeTrue();
+});
+
 test("registration retains spaces and quotes in app paths, and only adds write on request",()=>{
   const command="/Local O'Neil/Dahlia Bun";
   expect(JSON.parse(registration("mcp.json",false,command,["run"])).mcpServers.dahliaBun).toEqual({command,args:["run"]});

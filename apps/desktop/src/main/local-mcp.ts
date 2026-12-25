@@ -12,12 +12,13 @@ import { updateSummary } from "./mcp-summary";
 import { MCPRequests } from "./mcp-requests";
 import { projectReads, projectTool, projectWrites } from "./project-tools";
 import { getScreenshots, imageReads, queryScreenshots } from "./mcp-images";
+import type { Media } from "../platform/media";
 import { content, text, validCall } from "./tool-input";
 import { canvasTool, readCanvasTool, writeCanvasTool } from "./canvas-tools";
 
 type LocalMcpStore = MeetingSearchStore & Pick<Store,"preferences"|"requireMeeting"|"imageBytes">;
 
-export function localMCP(store:LocalMcpStore, changed:(id:string,kind:"meeting"|"projects"|"canvas"|"content")=>void, snapshot?:ReturnType<typeof canvasImages>) {
+export function localMCP(store:LocalMcpStore, changed:(id:string,kind:"meeting"|"projects"|"canvas"|"content")=>void, snapshot?:ReturnType<typeof canvasImages>,preview?:Media["preview"]) {
   const call=meetingTools(store);
   const readable=[...readTools,...projectReads,...imageReads,...(snapshot ? [canvasImageTool] : [])];
   const projectNames=new Set([...projectReads,...projectWrites].map(item=>item.name));
@@ -88,7 +89,19 @@ export function localMCP(store:LocalMcpStore, changed:(id:string,kind:"meeting"|
           if (projectNames.has(name)) return result(projectTool(store,changed,name,args,organize));
           if (name==="get_meetings") return result(mcpMeetings(store,args));
           if (name==="update_meeting_summary") return result(updateSummary(store,args,changed));
-          if (name==="get_screenshots") return result(getScreenshots(store,args));
+          if (name==="get_screenshots" || name==="get_screenshot") {
+            const request=requests.begin(connection,input.id);
+            if (!request) return error(-32602,"Request already exists");
+            try {
+              const images=await getScreenshots(store,args,request.signal,preview);
+              request.signal.throwIfAborted();
+              if (store.preferences.read().mcp==="off") return error(-32000,"Local MCP disabled");
+              return result(images);
+            } catch (reason) {
+              if (!request.signal.aborted) throw reason;
+              return;
+            } finally { request.close(); }
+          }
           if (name===readCanvasTool.name || name===writeCanvasTool.name) {
             const request=requests.begin(connection,input.id);
             if (!request) return error(-32602,"Request already exists");
