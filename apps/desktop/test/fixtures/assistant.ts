@@ -10,7 +10,7 @@ import type { Store } from "../../src/storage/store";
 export const automaticModel = {unattended:{expected:null,choice:{provider:"fixture",model:"mock"}}};
 
 export function configureModel(store: Store) {
-  store.preferences.save({...store.preferences.read(), provider: "fixture", model: "mock", summaryProvider: "fixture", summaryModel: "mock"});
+  store.preferences.save({...store.preferences.read(), provider: "fixture", model: "mock", taskProvider: "fixture", taskModel: "mock", summaryProvider: "fixture", summaryModel: "mock"});
 }
 
 export function assistantService(store: Store, complete: AssistantProvider["complete"], settings?:SettingServices, calendar?:CalendarSourceFactory,workerChannel?:WorkerChannel) {

@@ -1,3 +1,4 @@
+import { processingStages, workspaceStep, workspaceSteps } from "./meeting-processing";
 import { settingPages, type SettingsPage } from "../../contract/setting-navigation";
 
 const meetingNotifications = "会議検知 会議の開始を通知 通話 マイク使用時の通知 会議の通知方法 ポップアップ 予定の通知 リマインダー meeting detection microphone notifications reminders meeting notification style interactive popup pop-up";
@@ -7,7 +8,7 @@ const keywords = {
   workspace: "回答言語 出力言語 output language",
   connectors: "外部 MCP サービス 接続を管理 一覧を更新 直接追加 external services connectors manage connections",
   runtime: "Pi 内蔵 Bun インストール npm レジストリ 取得先 環境変数 キーチェーン registry environment variables managed runtime",
-  chat: "AI チャット 実行中の追加送信 待機列 追加指示 Queue Steer chat follow-up クラッシュのあとにチャットを続ける 再起動 復帰 再開 crash restart resume AI 審査モデル 承認 auto review approval OpenJev 事前審査 トリアージ triage カスタム指示 instructions ファイルアクセス 作業フォルダ 追加の許可 アクセス権 読み取りのみ 読み書き セキュリティ 文書 file access working folder directory read write security",
+  chat: "チャットのファイル Chat files 手動タスクのモデル Manual task model AI チャット 実行中の追加送信 待機列 追加指示 Queue Steer chat follow-up クラッシュのあとにチャットを続ける 再起動 復帰 再開 crash restart resume AI 審査モデル 承認 auto review approval OpenJev 事前審査 トリアージ triage カスタム指示 instructions ファイルアクセス 作業フォルダ 追加の許可 アクセス権 読み取りのみ 読み書き セキュリティ 文書 file access working folder directory read write security",
   vision: "画像解析 スクリーンショット 文字認識 Apple Vision OCR screenshots ライブ Canvas vision fallback model",
   recording: `録音元 内蔵マイク 入力音量 サウンド設定 入力機器 Mac の音声 エコー 音声解析 待機時間 初版 確定 発話 自動停止 認識言語の候補 範囲 地域 自動判定 処理場所 端末内 ローカル Apple Speech WhisperKit recording transcription input volume sound settings recognition languages region scope processing location local`,
   subtitles: "録音 認識言語 対象 マイク Mac の音声 発話数 翻訳先 インストール captions subtitles source microphone language translation translate installed",
@@ -87,7 +88,8 @@ export function matchesSetupGuide(query: string) {
 export function matchingCategories(query: string) {
   const words = searchWords(query);
   return categories.filter(({ id, title, terms }) => {
-    const text = `${title} ${settingPages[id].en} ${terms}`.toLowerCase();
+    const label = [...processingStages,workspaceStep,...workspaceSteps].find(step=>step.page===id)?.label;
+    const text = `${title} ${settingPages[id].en} ${terms} ${label?.ja ?? ""} ${label?.en ?? ""}`.normalize("NFKC").toLowerCase();
     return words.every(word => text.includes(word)) ||
       id==="providers" && words.every(word => "use dahlia-managed pi".includes(word));
   });

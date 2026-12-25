@@ -390,7 +390,7 @@ test("worktrees open independent stores and reset only their own data", () => {
   }
 });
 
-test("v90 copies the chat default into every empty model choice once and keeps explicit choices", () => {
+test("v90 leaves model choices empty and keeps explicit choices", () => {
   const root = temporaryDirectory();
   const store = new Store(root);
   const chat = {provider:"chat-host",model:"chat"};
@@ -398,26 +398,25 @@ test("v90 copies the chat default into every empty model choice once and keeps e
   const empty = store.assistant.saveAgent({...initial,name:"Empty"});
   const chosen = store.assistant.saveAgent({...initial,name:"Chosen",unattended:{expected:null,choice:explicit}});
   const intakeOnly = store.assistant.saveAgent({...initial,name:"Intake",intake:{expected:null,choice:explicit}});
-  store.preferences.save({...store.preferences.read(),...chat,chatThinking:"high",reviewProvider:"own-host",reviewModel:"review",dreamThinking:"low"});
+  store.preferences.save({...store.preferences.read(),...chat,autoSummary:true,chatThinking:"high",reviewProvider:"own-host",reviewModel:"review",dreamThinking:"low"});
   store.close();
   const db = new Database(join(root,"dahlia-electrobun.sqlite"));
-  db.exec("PRAGMA user_version=90");
+  db.exec(`UPDATE preferences SET value=json_set(value,'$.summaryThinking','high',
+    '$.summaryFallbackProvider','backup','$.summaryFallbackModel','other'); PRAGMA user_version=90`);
   db.close();
   const reopened = new Store(root);
   try {
     const {preferences} = reopened;
-    expect(preferences.read()).toMatchObject({...chat,chatThinking:"high",summaryProvider:"chat-host",summaryModel:"chat",summaryThinking:"",
-      dreamProvider:"chat-host",dreamModel:"chat",dreamThinking:"low",reviewProvider:"own-host",reviewModel:"review"});
-    expect(preferences.agentModels(empty)).toMatchObject({unattended:chat,intake:null});
-    expect(preferences.agentModels(empty).unattended?.thinking).toBeUndefined();
+    expect(preferences.read()).toMatchObject({...chat,chatThinking:"high",autoSummary:false,summaryProvider:"",summaryModel:"",summaryThinking:"",summaryFallbackModel:"",summaryFallbackProvider:"",
+      dreamProvider:"",dreamModel:"",dreamThinking:"low",reviewProvider:"own-host",reviewModel:"review"});
+    expect(preferences.agentModels(empty)).toMatchObject({unattended:null,intake:null});
     expect(preferences.agentModels(chosen)).toMatchObject({unattended:explicit,intake:null});
-    expect(preferences.agentModels(intakeOnly)).toMatchObject({unattended:chat,intake:explicit});
+    expect(preferences.agentModels(intakeOnly)).toMatchObject({unattended:null,intake:explicit});
     preferences.save({...preferences.read(),provider:"later-host",model:"later"});
-    reopened.assistant.saveModels(empty,{unattended:{expected:{...chat,thinking:undefined},choice:null}});
   } finally { reopened.close(); }
   const again = new Store(root);
   try {
-    expect(again.preferences.read()).toMatchObject({provider:"later-host",summaryModel:"chat",dreamModel:"chat",reviewModel:"review"});
+    expect(again.preferences.read()).toMatchObject({provider:"later-host",summaryModel:"",dreamModel:"",reviewModel:"review"});
     expect(again.preferences.agentModels(empty).unattended).toBeNull();
   } finally { again.close(); }
 });
@@ -434,8 +433,8 @@ test("v90 leaves AI review unselected when the chat default cannot review", () =
   db.close();
   const reopened = new Store(root);
   try {
-    expect(reopened.preferences.read()).toMatchObject({summaryModel:"gpt",dreamModel:"gpt",reviewProvider:"",reviewModel:""});
-    expect(reopened.preferences.agentModels(id).unattended).toMatchObject(codex);
+    expect(reopened.preferences.read()).toMatchObject({summaryModel:"",dreamModel:"",reviewProvider:"",reviewModel:""});
+    expect(reopened.preferences.agentModels(id).unattended).toBeNull();
   } finally { reopened.close(); }
 });
 

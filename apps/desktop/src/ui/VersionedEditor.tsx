@@ -27,10 +27,11 @@ type Props = DocumentKey & Pick<State,"generating" | "recordings" | "generation"
   live?:boolean;
   openChat: (thread: string) => void;
   visitShot: (shot:string) => void;
+  openSummarySettings: () => void;
   openAISettings: () => void;
 };
 
-export function VersionedEditor({api,id,meetingTitle,kind,draft,trashed,generating,current,recordings,shots,visitShot,openChat,generation,openAISettings,creatingCanvasThread,live}: Props) {
+export function VersionedEditor({api,id,meetingTitle,kind,draft,trashed,generating,current,recordings,shots,visitShot,openChat,generation,openSummarySettings,openAISettings,creatingCanvasThread,live}: Props) {
   const [page,setPage] = useState<DocumentPage>();
   const [body,setBody] = useState("");
   const [revision,setRevision] = useState("");
@@ -129,7 +130,7 @@ export function VersionedEditor({api,id,meetingTitle,kind,draft,trashed,generati
     {kind === "summary" && <SummaryStyleSelect value={style} change={setStyle} defaultStyle={generation.summaryStyle}/>}
     {configured ? <button disabled={stale || page.body!==body} onClick={()=>generate({id,operation:kind,prompt,base:page.current,
       detail:kind==="summary" ? style || generation.summaryStyle : undefined})}><Sparkles/>{generating===kind ? translate("生成中…") : translate("AI で生成")}</button>
-      : <button onClick={openAISettings}><Sparkles/>{translate("AI を設定")}</button>}
+      : <button onClick={kind==="summary" ? openSummarySettings : openAISettings}><Sparkles/>{translate("AI を設定")}</button>}
   </fieldset>;
   const template = kind==="canvas" && !revision && !body && !busy && !stale && !drawing &&
     <button onClick={()=>{edit(JSON.stringify(exampleCanvas,null,2)); setPreview(true);}}><LayoutTemplate/>{translate("図のひな形")}</button>;

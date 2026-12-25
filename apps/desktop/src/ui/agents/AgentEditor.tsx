@@ -69,7 +69,7 @@ export function AgentEditor({api, changes, initial, focus, close, saved, remove,
         {panel ? translate("タスクに合うモデルを提案") : translate("モデルのスマートルーティング")}</label>
       <small hidden={canRoute && !showHelp}>{!canRoute ? translate("ツールの制限により、会話から新しいタスクを依頼できません。")
         : agent.smartRouting!==false ? translate("新しいタスクを任せるとき、会話中の接続からモデルと推論強度を提案します。送信前に確認できます。")
-        : translate("新しいタスクにはチャットの既定モデルを使います。")}</small>
+        : translate("新しいタスクには手動タスクのモデルを使います。")}</small>
     </div>
   </>;
   const soul=<AgentInstructions text={agent.soul} startEditing={focus==="agent.soul"} update={soul => edit({soul})}/>;

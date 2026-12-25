@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import type { Preferences, PreferenceRequests } from "../../contract/preferences";
 import type { RequestClient } from "../../contract/request";
 import { requestError, translate } from "../language";
@@ -18,16 +18,19 @@ function describe(field:HTMLInputElement | HTMLTextAreaElement | HTMLSelectEleme
   return label ? translate("{0}：{1}",label,field.validationMessage) : field.validationMessage;
 }
 
-export function useAutosave(api:Pick<RequestClient<PreferenceRequests>,"configure">) {
-  const [{draft,status},dispatch] = useReducer(autosave,{status:{kind:"idle"}});
+export function useAutosave(api:Pick<RequestClient<PreferenceRequests>,"configure"|"settings">, busy:boolean) {
+  const [{draft,status,exit},dispatch] = useReducer(autosave,{status:{kind:"idle"}});
+  const paused = useRef(busy);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const saves = useRef(0);
-  const [exit,setExit] = useState<{then:()=>void; blocked:boolean}>();
+  const destination = useRef<(()=>void) | undefined>(undefined);
+  const [failure,setFailure] = useState("");
   const [slow,setSlow] = useState(false);
 
   function flush() {
     clearTimeout(timer.current);
     timer.current = undefined;
+    if (paused.current) return;
     const field = invalidSetting();
     dispatch({type:"send",invalid:field ? describe(field) : undefined});
   }
@@ -35,6 +38,12 @@ export function useAutosave(api:Pick<RequestClient<PreferenceRequests>,"configur
     clearTimeout(timer.current);
     timer.current = setTimeout(flush,delay);
   }
+
+  // Disabled fieldsets are excluded from form validation until the operation finishes.
+  useLayoutEffect(()=>{
+    paused.current=busy;
+    if (!busy && draft && (unsaved(draft) || exit==="waiting")) schedule(0);
+  },[busy]);
 
   useEffect(()=>{
     function commit(event:Event) {
@@ -55,10 +64,25 @@ export function useAutosave(api:Pick<RequestClient<PreferenceRequests>,"configur
     if (status.kind!=="saving") return;
     api.configure({preferences:status.snapshot,baseline:status.baseline}).then(()=>{
       saves.current++;
+      setFailure("");
       dispatch({type:"saved"});
       if (!timer.current) schedule(0);
-    },reason=>dispatch({type:"failed",error:requestError(reason)}));
+    },async reason=>{
+      // A stale write can be rejected before its workspace notification arrives.
+      const current=await api.settings({}).catch(()=>undefined);
+      if (current) {
+        saves.current++;
+        dispatch({type:"received",preferences:current.preferences});
+      }
+      const error=requestError(reason);
+      setFailure(error);
+      dispatch({type:"failed",error});
+    });
   },[status]);
+
+  useEffect(()=>{
+    if (!exit && status.kind==="failed" && unsaved(draft) && !timer.current) schedule(0);
+  },[status,draft,exit]);
 
   useEffect(()=>{
     setSlow(false);
@@ -68,21 +92,20 @@ export function useAutosave(api:Pick<RequestClient<PreferenceRequests>,"configur
   },[status.kind]);
 
   useEffect(()=>{
-    if (!exit || exit.blocked) return;
-    if (draft?.conflicts.length || status.kind==="failed" || status.kind==="pending" && status.invalid) setExit({...exit,blocked:true});
-    else if (status.kind==="idle") {
-      setExit(undefined);
-      exit.then();
+    if (exit==="waiting" && status.kind==="idle") {
+      dispatch({type:"stay"});
+      destination.current?.();
     }
-  },[exit,status,draft]);
+  },[exit,status]);
 
   return {
-    draft, status, slow, dirty:unsaved(draft), blocked:!!exit?.blocked,
-    notice:status.kind==="failed" ? status.error : status.kind==="pending" ? status.invalid : undefined,
+    draft, status, slow, dirty:unsaved(draft), blocked:exit==="blocked",
+    notice:status.kind==="pending" && status.invalid || failure,
     saves:()=>saves.current,
     received:(preferences:Preferences)=>dispatch({type:"received",preferences}),
     applied:(change:(saved:Preferences)=>Preferences)=>dispatch({type:"applied",change}),
     update(patch:Partial<Preferences>) {
+      setFailure("");
       dispatch({type:"edit",change:value=>updateDraft(value,patch)});
       schedule(typingDelay);
     },
@@ -92,14 +115,16 @@ export function useAutosave(api:Pick<RequestClient<PreferenceRequests>,"configur
     },
     flush,
     leave(then:()=>void) {
+      if (exit) return;
+      destination.current=then;
+      dispatch({type:"leave"});
       flush();
-      setExit({then,blocked:false});
     },
-    stay:()=>setExit(undefined),
+    stay:()=>{dispatch({type:"stay"}); schedule(0);},
     abandon() {
-      setExit(undefined);
+      if (exit!=="blocked") return;
       dispatch({type:"discard"});
-      exit?.then();
+      destination.current?.();
     },
   };
 }

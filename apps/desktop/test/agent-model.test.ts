@@ -48,7 +48,7 @@ for (const change of ["model","connection","beforeSend","restart"] as const) {
     await service.tick();
     expect(store.tasks.inbox(agent).tasks[0]).toMatchObject({id,executionModel:defaults,status:"pending"});
     if (change==="connection") revision++;
-    if (change==="model") store.preferences.save({...store.preferences.read(),model:"next"});
+    if (change==="model") store.preferences.save({...store.preferences.read(),taskModel:"next"});
     if (change==="restart") {
       store=fixture.reopen();
       service=launch();
@@ -163,7 +163,7 @@ test("the editor validates the current catalog and saves agent, schedules and mo
   expect(fixture.reopen().preferences.agentModels(id)).toEqual({unattended:null,intake:null,defaultModel:defaults});
 });
 
-test("a scheduled task keeps its destination across restart, while manual replies and assignments use chat defaults",async()=>{
+test("a scheduled task keeps its destination across restart, while manual replies and assignments use their own model",async()=>{
   using fixture = new LibraryFixture();
   const {store} = fixture;
   const {api} = settings(store);
@@ -187,6 +187,7 @@ test("a scheduled task keeps its destination across restart, while manual replie
   const {id,revision} = reopened.tasks.inbox(agent).tasks[0]!;
   expect(reopened.tasks.inbox(agent,"unread").tasks[0]?.executionModel).toEqual(choice);
   reopened.assistant.saveModels(agent,{unattended:{expected:null,choice}});
+  reopened.preferences.save({...reopened.preferences.read(),model:"another-chat"});
   reopened.tasks.reply({id,revision,agent,action:"answer",prompt:"Tomorrow"});
   expect(reopened.tasks.inbox(agent).tasks[0]).toMatchObject({executionModel:defaults,origin:"automatic",runMode:"manual"});
   await service.tick(due);
@@ -197,6 +198,18 @@ test("a scheduled task keeps its destination across restart, while manual replie
     expect(input).toMatchObject(defaults);
     expect(input.thinking).toBeUndefined();
   }
+});
+
+test("a chat model alone cannot send a manual assignment",async()=>{
+  using fixture = new LibraryFixture();
+  const {store} = fixture;
+  store.preferences.save({...store.preferences.read(),...defaults});
+  const agent = store.assistant.saveAgent(active);
+  store.tasks.assign({agent,prompt:"Manual"});
+  const sent:Completion[]=[];
+  await runner(store,input=>{sent.push(input);return "Done";}).tick(due);
+  expect(sent).toHaveLength(0);
+  expect(store.tasks.inbox(agent).tasks[0]?.status).toBe("failed");
 });
 
 test("automatic tasks never use the chat default, and explicit retry picks up the newly selected model",async()=>{
@@ -235,7 +248,8 @@ test("v42 pending tasks follow the Agent's automatic-run model, and new preparat
   db.exec("DROP TABLE task_models; DROP TABLE agent_models; PRAGMA user_version=42");
   db.close();
   const reopened = fixture.store = new Store(root);
-  expect(reopened.preferences.agentModels(agent).unattended).toEqual(defaults);
+  expect(reopened.preferences.agentModels(agent).unattended).toBeNull();
+  reopened.assistant.saveModels(agent,{unattended:{expected:null,choice:defaults}});
   reopened.tasks.schedule({...timer,trigger:"preparation",agent},due);
   expect(reopened.tasks.preparations.dispatch([{event:"next",start:due+1000,series:"series"}],due)).toBe(1);
   reopened.assistant.saveModels(agent,{unattended:{expected:defaults,choice}});

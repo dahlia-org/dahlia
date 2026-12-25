@@ -1,3 +1,4 @@
+import { processingStages, workspaceStep, workspaceSteps } from "../src/ui/settings/meeting-processing";
 import {expect, test} from "bun:test";
 import {settingPages} from "../src/contract/setting-navigation";
 import {categories, detailPages, matchesSetupGuide, matchingCategories, parentPage, restoredCategory, settingsGroups} from "../src/ui/settings/categories";
@@ -15,6 +16,7 @@ test("settings navigation covers each page once and opens the parent before its 
   for (const root of roots) expect(categories.find(item => parentPage(item.id) === root)?.id).toBe(root);
   expect(parentPage(matchingCategories("OCR")[0]!.id)).toBe("recording");
   expect(parentPage(matchingCategories("chat file access")[0]!.id)).toBe("chat");
+  for (const term of ["手動タスク","Manual task","チャットのファイル","Chat files"]) expect(matchingCategories(term)[0]?.id).toBe("chat");
   expect(parentPage("workspace")).toBe("recording");
   expect(parentPage("plugins")).toBe("plugins");
 });
@@ -101,4 +103,10 @@ test("settings search matches all words, localized aliases and width variants", 
   expect(ids("バックアップ 書き出し")).toEqual(["backup"]);
   expect(ids("import tar.gz")).toEqual(["backup"]);
   expect(ids("字幕 バックアップ")).toEqual([]);
+});
+
+test("every processing diagram label finds its settings in both languages",()=>{
+  for (const {page,label} of [...processingStages,workspaceStep,...workspaceSteps]) {
+    for (const query of Object.values(label)) expect(matchingCategories(query).map(item=>item.id)).toContain(page);
+  }
 });

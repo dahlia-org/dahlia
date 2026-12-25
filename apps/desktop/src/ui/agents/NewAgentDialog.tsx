@@ -3,7 +3,6 @@ import { BookOpen, Clock, LayoutGrid, MessageCircle } from "lucide-react";
 import type { Client } from "../../contract/api";
 import { skills } from "../../contract/agents";
 import type { ChatDestination } from "../../contract/assistant";
-import { sameModel } from "../../contract/generation-models";
 import type { ModelOption } from "../../contract/model-visibility";
 import type { ModelChoice } from "../../contract/provider";
 import type { ScheduleDraft } from "../../contract/tasks";
@@ -24,12 +23,10 @@ export function NewAgentDialog({api,changes,draft,browse,close,saved}:Props) {
   const [initialSchedules,select]=useState<ScheduleDraft[]>([]);
   const [greeting,requestGreeting]=useState<ChatDestination>();
   const [catalog,receive]=useState<ModelOption[]>();
-  const [automatic,chooseAutomatic]=useState<ModelChoice|null>();
+  const [unattended,chooseAutomatic]=useState<ModelChoice>();
   const model=useAgentModels(api,changes);
   const destination=model.failed ? null : model.current?.defaultModel;
   const accountRevision=model.current?.accountRevision;
-  const unattended=automatic!==undefined ? automatic
-    : destination && catalog?.some(item=>!item.hidden && sameModel(item,destination)) ? {provider:destination.provider,model:destination.model} : null;
   useEffect(()=>requestGreeting(undefined),[destination?.provider,destination?.model,accountRevision]);
   useEffect(()=>{
     let cancelled=false;
@@ -44,7 +41,7 @@ export function NewAgentDialog({api,changes,draft,browse,close,saved}:Props) {
     }
   }
   return <EditorDialog title={translate("新しい Agent")} focus="agent.name" submit={translate("Agent を作成")} commandEnter
-    disabled={!agent.name.trim()} dirty={agent!==draft.agent || !!initialSchedules.length || !!greeting || automatic!==undefined} save={save} close={close}
+    disabled={!agent.name.trim()} dirty={agent!==draft.agent || !!initialSchedules.length || !!greeting || !!unattended} save={save} close={close}
     actions={browse ? <button type="button" className="quiet browse-templates" onClick={browse}><LayoutGrid/>{translate("テンプレート")}</button> : null}>
     <div className="new-agent">
       <div className="agent-identity" data-setting="agent.name">
@@ -57,8 +54,8 @@ export function NewAgentDialog({api,changes,draft,browse,close,saved}:Props) {
           value={agent.soul} onChange={event=>update({...agent,soul:event.target.value})}/>
       </div>
       {catalog && <div data-setting="agent.unattendedModel">
-        <ModelField label={translate("自動実行のモデル")} choices={catalog} value={unattended ?? undefined} empty={translate("未選択")}
-          onChange={item=>chooseAutomatic(item ? {provider:item.provider,model:item.model} : null)}/>
+        <ModelField label={translate("自動実行のモデル")} choices={catalog} value={unattended} empty={translate("未選択")}
+          onChange={item=>chooseAutomatic(item ? {provider:item.provider,model:item.model} : undefined)}/>
         <small>{translate("予定・録音イベント・リマインダーで使います。あとから Agent の設定で変更できます。")}</small>
       </div>}
       <div className="new-agent-options">

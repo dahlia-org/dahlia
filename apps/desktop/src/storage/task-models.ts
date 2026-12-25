@@ -20,7 +20,7 @@ export class TaskModels {
   }
 
   manual():ManualDestination {
-    const {provider,model}=this.preferences.read();
+    const {taskProvider:provider,taskModel:model}=this.preferences.read();
     return {provider,model,connection:`${this.session}:${this.revision() ?? 0}`};
   }
 

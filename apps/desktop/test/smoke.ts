@@ -310,7 +310,7 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
         style.value = 'eventSummary';
         style.dispatchEvent(new Event('change', {bubbles:true}));
         (await find('.generate button', 'AI を設定')).click();
-        await find('.settings-pages [data-category="providers"]:not([hidden]) .harness-nav button[aria-label="Pi"]');
+        await find('.settings-pages [data-category="generation"]:not([hidden]) [data-setting="summary.model"]');
         (await find('.settings-dialog button', '閉じる')).click();
         await waitFor(() => !document.querySelector('dialog[open]'));
         const draft = await find(instructions) as HTMLInputElement;
@@ -825,7 +825,7 @@ if (${audio}) {
   const beginCanvas = liveCanvas.begin.bind(liveCanvas);
   liveCanvas.enable = () => { throw new Error('simulated Canvas startup failure'); };
   liveCanvas.begin = job => beginCanvas(job, true);
-  store.preferences.save({...store.preferences.read(),source:'mic',live:true,liveDraft:true,autoTranscribe:true,screenshotInterval:0,provider:'test',model:'test'});
+  store.preferences.save({...store.preferences.read(),source:'mic',live:true,liveDraft:true,autoTranscribe:true,screenshotInterval:0,taskProvider:'test',taskModel:'test',provider:'test',model:'test'});
   const retryTranscription = media.transcribe.bind(media);
   media.transcribe = async () => {
     media.transcribe = retryTranscription;

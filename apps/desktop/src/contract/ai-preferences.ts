@@ -19,6 +19,7 @@ export type AIPreferences = SummaryAutomation & SummaryModels & ChatDefaults & M
   instructions: string; summaryPrompt: string; language: string;
   profile: string; profilePath: string; applyToSummary: boolean; detail: SummaryStyle;
   dreamProvider: string; dreamModel: string;
+  taskProvider: string; taskModel: string;
   reviewProvider: string; reviewModel: string; triageHost: string;
   dreamThinking: "low" | "medium"; followUp: FollowUpMode; continueAfterRestart:boolean;
 };
@@ -26,7 +27,7 @@ export type AIPreferences = SummaryAutomation & SummaryModels & ChatDefaults & M
 export const defaultAI: AIPreferences = {
   memoryReview:true,
   provider: "", model: "", chatThinking: "", dreamProvider: "", dreamModel: "", instructions: "", language: "日本語", autoSummary: false,
-  dreamThinking: "medium", reviewProvider:"", reviewModel:"", triageHost:"", followUp: "queue", continueAfterRestart:true,
+  taskProvider:"", taskModel:"", dreamThinking: "medium", reviewProvider:"", reviewModel:"", triageHost:"", followUp: "queue", continueAfterRestart:true,
   profile: "", profilePath: "", applyToSummary: false, detail: "standard",
   summaryProvider: "", summaryModel: "", imageProvider: "", imageModel: "", summaryImages: false, analyzeCaptures: false,
   summaryThinking: "", summaryFallbackProvider: "", summaryFallbackModel: "", imageFallbackProvider: "", imageFallbackModel: "",
@@ -48,5 +49,5 @@ export function validateAI(input: AIPreferences) {
   if (input.summaryImages && !input.imageModel) throw new Error("要約用の画像認識モデルを選択してください。");
   if (input.analyzeCaptures && !input.imageModel) throw new Error("画像に対応したモデルを選択してください。");
   validateGenerationModels(input);
-  if (!!input.dreamProvider !== !!input.dreamModel || !!input.provider !== !!input.model || !!input.reviewProvider !== !!input.reviewModel) throw new Error("モデルを選択してください。");
+  if (!!input.taskProvider !== !!input.taskModel || !!input.dreamProvider !== !!input.dreamModel || !!input.provider !== !!input.model || !!input.reviewProvider !== !!input.reviewModel) throw new Error("モデルを選択してください。");
 }

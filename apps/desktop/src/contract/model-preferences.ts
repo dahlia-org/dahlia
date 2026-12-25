@@ -22,7 +22,7 @@ export function disconnectModels(current:Preferences, host:string) {
   const patch:Partial<Preferences> = {};
   if (current.dreamProvider===host) patch.memoryReview=false;
   if (current.provider===host) patch.provider=patch.model="";
-  for (const key of ["summary","summaryFallback","image","imageFallback","dream"] as const) {
+  for (const key of ["summary","summaryFallback","image","imageFallback","dream","task"] as const) {
     if (current[`${key}Provider`]===host) patch[`${key}Provider`]=patch[`${key}Model`]="";
   }
   return Object.keys(patch).length ? updateModelPreferences(current,patch) : current;

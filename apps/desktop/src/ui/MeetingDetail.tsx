@@ -24,6 +24,7 @@ type Props = {
   detail: WorkspaceNavigation["detail"];
   act: (request: Promise<void>) => Promise<void>;
   notify: (message: string) => void;
+  openSummarySettings: () => void;
   openAISettings: () => void;
   capture?: (id: string) => void;
   open: (id: string) => void;
@@ -64,7 +65,7 @@ function MeetingHeader({api, state, page, detail, act, capture, open}: Pick<Prop
   </header>;
 }
 
-function MeetingTabs({api, state, page, changes, detail, act, notify, capture, openAISettings}: Props) {
+function MeetingTabs({api, state, page, changes, detail, act, notify, capture, openSummarySettings, openAISettings}: Props) {
   const {id} = page;
   const {switching, edit, tab, selectTab, shareThread, jump} = detail;
   const {recordings, shots, job, documents, generating} = state;
@@ -84,7 +85,7 @@ function MeetingTabs({api, state, page, changes, detail, act, notify, capture, o
       <VersionedEditor api={api} id={id} kind={kind} current={documents?.[kind]} draft={!state.metadata} trashed={state.metadata?.trashed}
         meetingTitle={page.title} creatingCanvasThread={state.creatingCanvasThread} live={!!(state.canvasRecording || state.canvasRunning)}
         generating={generating} recordings={recordings} shots={shots} visitShot={detail.visitShot} openChat={next => selectTab("chat", next)}
-        generation={state.generation} openAISettings={openAISettings}/>
+        generation={state.generation} openSummarySettings={openSummarySettings} openAISettings={openAISettings}/>
     </TabsContent>)}
     {tab === "chat" && <section className="meeting-chat" aria-label={translate("会議チャット")}><Chat key={`${thread ?? id}:${detail.position ?? ""}:${detail.threadVisit}`} initialThread={thread} position={detail.position} api={api} id={id} changes={changes}
       visitThread={detail.visitThread} resolveThread={detail.resolveThread}

@@ -59,7 +59,10 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
   const [selected,select]=useState<Harness>();
   const [destination,setDestination]=useState(initial);
   useEffect(()=>{setDestination(initial);select(undefined);},[initial]);
-  const autosave = useAutosave(api);
+  const [operation, setBusy] = useState("");
+  const [launchBusy, setLaunchBusy] = useState("");
+  const busy = launchBusy || operation;
+  const autosave = useAutosave(api,!!busy);
   const {draft, update} = autosave;
   const settings = draft?.value;
   const [version, setVersion] = useState("");
@@ -69,9 +72,6 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
   const [installed,setInstalled] = useState(false);
   const catalog = useMemo(()=>modelCatalog(models ?? [],settings?.modelVisibility ?? {}),[models,settings?.modelVisibility]);
   const [accounts,setAccounts]=useState<Gateway[]>([]);
-  const [operation, setBusy] = useState("");
-  const [launchBusy, setLaunchBusy] = useState("");
-  const busy = launchBusy || operation;
   const [providerConnecting, setProviderConnecting] = useState(false);
   const [googleConnecting, setGoogleConnecting] = useState(false);
   const [drive, setDrive] = useState<string>();
@@ -162,7 +162,7 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
   const status = pending || (autosave.slow ? translate("保存中…") : "");
   const edit = settings && {settings, update, disabled: !!busy};
   const microphoneTest = settings && <MicrophoneTest key={settings.locale} api={api} settings={settings} blocked={audioBusy}/>;
-  const resolve = draft?.conflicts.length ? autosave.resolve : undefined;
+  const resolve = autosave.status.kind!=="saving" && draft?.conflicts.length ? autosave.resolve : undefined;
   const gateway = useGatewaySettings({api,installed,dreamHost:draft && allowsMemoryReview(draft.base) ? draft.base.dreamProvider : undefined,accounts,setAccounts,disabled:!!pending,lock:setProviderConnecting,reload,disconnected});
   const focus=destination.focus;
   const harness=selected ?? (focus==="providers.claude" ? "Claude" : focus==="providers.codex" ? "Codex" :
@@ -183,7 +183,7 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
     subtitles: <SubtitleSettings api={api} locales={speech.catalog?.locales ?? []} {...edit}/>,
     screenshots: <ScreenshotSettings {...edit}/>,
     appearance: <AppearanceSettings {...edit}/>,
-    search: <SearchSettings api={api} {...edit}/>,
+    search: <SearchSettings api={api} saved={draft!.base} {...edit}/>,
     permissions: <Permissions api={api} source={edit.settings.source} microphoneTest={microphoneTest}/>,
     meetingLinks: <MeetingLinkSettings api={api} {...edit}/>,
     calendar: <GoogleSettings api={api} {...edit} disabled={!!pending} lock={setGoogleConnecting} onDrive={setDrive}
@@ -242,11 +242,11 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
     </>,
     generation: <SummarySettings {...edit} catalog={catalog}/>,
     vision: <VisionSettings {...edit} catalog={catalog}/>,
-    profile: <ProfileSettings {...edit} switchProfile={switchProfile}/>,
+    profile: <ProfileSettings {...edit} switchProfile={autosave.status.kind==="saving" ? undefined : switchProfile}/>,
     memory: <MemorySettings {...edit} api={api} changes={changes} catalog={catalog}/>,
     skills: <Skills api={api}/>,
     plugins: <PluginSettings api={api} disabled={!!pending} open={setDestination}/>,
-    mcp: <LocalMcpSettings api={api} access={edit.settings.mcp} update={mcp => update({mcp})} disabled={!!busy}/>,
+    mcp: <LocalMcpSettings savedAccess={draft!.base.mcp} api={api} access={edit.settings.mcp} update={mcp => update({mcp})} disabled={!!busy}/>,
     storage: <StorageSettings api={api} drive={drive} disabled={!!pending} lock={setProviderConnecting}
       changed={key=>{if (key===edit.settings.backupLocation) update({backupLocation:"mac"});}}
       open={page=>{if (page==="providers") select("Pi");setDestination({page,focus:page==="providers" ? "providers.gateway" : undefined});}}/>,
@@ -267,6 +267,6 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
       </fieldset> : pages[step])}
     </SetupGuide>;
   }
-  return <SettingsDialog launchBusy={!!launchBusy} workspace={workspace} initial={destination} close={close} pending={pending} status={status}
+  return <SettingsDialog operationBusy={!!busy} workspace={workspace} initial={destination} close={close} pending={pending} status={status}
     error={error} resolve={resolve} saving={autosave} pages={pages} resume={!!setup.resume} guide={()=>autosave.leave(()=>setGuiding(true))}/>;
 }

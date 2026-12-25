@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
 import { join } from "node:path";
 import { initialRule } from "../src/contract/intake";
-import { workerTools } from "../src/main/agent-actions/workers";
+import { prepareWorker, workerTools } from "../src/main/agent-actions/workers";
 import { taskDispatch } from "../src/main/task-dispatch";
 import { databaseName, Store } from "../src/storage/store";
 import { conversation, initial } from "./fixtures/agent-conversation";
@@ -157,4 +157,16 @@ test("forwarding requires both inbox access and the right to close events",()=>{
       expect(schema.required).not.toContain("event_ids");
     }
   }
+});
+
+test("forwarding without a task model leaves the event available",()=>{
+  using fixture=new LibraryFixture();
+  const {store}=fixture;
+  const agent=store.assistant.saveAgent(active);
+  const event=reply(store,agent);
+  const context={tasks:store.tasks,agent,origin:"chat",attempt:"one",includeTasks:true};
+  for (const action of ["thread_launch","thread_send"]) {
+    expect(()=>prepareWorker(context,action,{...launch,event_ids:[event.id]})).toThrow("手動タスクのモデル");
+  }
+  expect(store.tasks.signals.list(agent,0,20)).toEqual([event]);
 });

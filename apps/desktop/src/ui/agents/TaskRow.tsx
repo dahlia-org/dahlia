@@ -91,12 +91,12 @@ export function TaskRow({task, agent, api, visit, compact}: Props) {
     {!active && task.hold === "revoked" && <small>{translate("予定が変更または削除されたため、このタスクは再試行できません。")}</small>}
     {!active && task.hold === "paused" && <small>{translate("再試行するには予定を再開してください。")}</small>}
     {!active && !complete && !task.hold && task.runMode==="automatic" && <small>{translate("再試行には、現在の自動実行のモデルを使います。")}</small>}
-    {retry && !retry.model && <small>{translate("チャット入力欄で既定モデルを選択してください。")}</small>}
+    {retry && !retry.model && <small>{translate("「設定」→「チャット」で手動タスクのモデルを選択してください。")}</small>}
     {(decision || expanded) && <div className="task-response">
       {!suggestion && <ReplyEditor question={question} prompt={prompt} edit={edit} disabled={blocked} cancel={() => { edit(""); setExpanded(false); }}
         send={prompt => reply({...target, revision, action: question ? "answer" : "followUp", prompt})}/>}
       <small>{agent?.paused ? translate("自動実行は停止中です。Agent の設定から有効にできます。")
-        : translate("続けると、このタスクの直近40件と返信をチャットの既定モデルに送ります。外部操作は行いません。")}</small>
+        : translate("続けると、このタスクの直近40件と返信を手動タスクのモデルに送ります。外部操作は行いません。")}</small>
     </div>}
     <div className="actions">
       {task.hasIntakeLink && <button disabled={busy} onClick={()=>run(()=>api.openIntakeItem({agent:task.agent,task:task.id}))}>

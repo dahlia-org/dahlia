@@ -1,6 +1,6 @@
 import type { Database } from "bun:sqlite";
 import { agentModelKinds, sameChoice, type AgentModelEdit, type AgentModelEdits, type AgentModelKind } from "../contract/agent-model";
-import { harnessName, type ModelChoice, type Thinking } from "../contract/provider";
+import type { ModelChoice, Thinking } from "../contract/provider";
 
 export function migrateAgentModels(db:Database) {
   db.transaction(()=>{
@@ -26,16 +26,10 @@ export function migrateModelChoices(db:Database) {
     for (const {workspace,value} of rows) {
       let stored:Record<string,unknown>;
       try { stored=JSON.parse(value); } catch { continue; }
-      const {provider,model}=stored ?? {};
-      if (typeof provider!=="string" || typeof model!=="string" || !provider || !model) continue;
-      // Earlier versions sent these to the chat default while they were empty, without its reasoning level.
-      // An empty review model reviewed with the Pi chat's own model, so only a Pi default can stand in for it.
-      for (const kind of harnessName({provider})==="Pi" ? ["summary","dream","review"] : ["summary","dream"]) {
-        if (!stored[`${kind}Model`]) Object.assign(stored,{[`${kind}Provider`]:provider,[`${kind}Model`]:model});
+      if (stored && !stored.summaryModel && (stored.autoSummary || stored.summaryThinking || stored.summaryFallbackModel)) {
+        Object.assign(stored,{autoSummary:false,summaryThinking:"",summaryFallbackProvider:"",summaryFallbackModel:""});
+        db.run("UPDATE preferences SET value=? WHERE workspace=?",[JSON.stringify(stored),workspace]);
       }
-      db.run("UPDATE preferences SET value=? WHERE workspace=?",[JSON.stringify(stored),workspace]);
-      db.run(`INSERT INTO agent_models(agent,kind,provider,model,thinking) SELECT id,'unattended',?,?,NULL FROM agents
-        WHERE workspace=? AND id NOT IN (SELECT agent FROM agent_models WHERE kind='unattended')`,[provider,model,workspace]);
     }
     db.exec("PRAGMA user_version=91");
   })();

@@ -21,7 +21,14 @@ export function MeetingProcessingFlow({active, select, focus}: Props) {
   useLayoutEffect(()=>{
     const element = grid.current;
     if (!element) return;
-    if (focus.current) element.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({preventScroll:true});
+    const selected = element.querySelector<HTMLElement>('[aria-pressed="true"]');
+    const flow = element.parentElement;
+    if (selected && flow) {
+      if (focus.current) selected.focus({preventScroll:true});
+      const bounds = flow.getBoundingClientRect();
+      const button = selected.getBoundingClientRect();
+      if (button.right > bounds.right) flow.scrollLeft += button.right - bounds.right;
+    }
     focus.current = false;
     function measure() {
       const origin = element!.getBoundingClientRect();

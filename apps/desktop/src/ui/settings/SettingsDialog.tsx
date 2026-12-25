@@ -17,7 +17,7 @@ type Props = {
   close: () => void;
   pending: string;
   status: string;
-  launchBusy: boolean;
+  operationBusy: boolean;
   error: string;
   resolve?: (keepEdits:boolean)=>void;
   saving: Saving;
@@ -38,7 +38,7 @@ function outside(panel:HTMLDialogElement, event:React.MouseEvent) {
   return event.target===panel && (event.clientX<rect.left || event.clientX>=rect.right || event.clientY<rect.top || event.clientY>=rect.bottom);
 }
 
-export function SettingsDialog({workspace, initial, pages, close, pending, status, launchBusy, error, resolve, saving, guide, resume}: Props) {
+export function SettingsDialog({workspace, initial, pages, close, pending, status, operationBusy, error, resolve, saving, guide, resume}: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const backdrop=useRef(false);
@@ -105,7 +105,7 @@ export function SettingsDialog({workspace, initial, pages, close, pending, statu
     saving.stay();
     reveal(form.current);
   }
-  const leave = () => saving.leave(close);
+  const leave = () => { if (!operationBusy) saving.leave(close); };
 
   return <dialog className="settings settings-dialog" aria-label={translate("設定")} ref={dialog}
     onPointerDown={event=>{backdrop.current=event.button===0 && outside(event.currentTarget,event);}}
@@ -117,7 +117,7 @@ export function SettingsDialog({workspace, initial, pages, close, pending, statu
     onCancel={event=>{
       if (event.target!==event.currentTarget) return;
       event.preventDefault();
-      if (!launchBusy) leave();
+      leave();
     }}
     onClose={event => { if (event.target === event.currentTarget) close(); }}
     onKeyDown={event => {
@@ -158,7 +158,7 @@ export function SettingsDialog({workspace, initial, pages, close, pending, statu
         }}/>
       {!query && <kbd aria-hidden="true">⌘F</kbd>}</div>
       <h2><span>{translate("設定")}　/　</span>{active ? settingPages[active.id][language()] : showGuide ? guideTitle : translate("検索")}</h2>
-      <button type="button" aria-description={translate("閉じる")} disabled={launchBusy} onClick={leave}><X aria-hidden/><span className="sr-only">{translate("閉じる")}</span></button>
+      <button type="button" aria-description={translate("閉じる")} disabled={operationBusy} onClick={leave}><X aria-hidden/><span className="sr-only">{translate("閉じる")}</span></button>
     </div>
     {pages && <div className="settings-pages">
       <SettingsNavigation navigation={navigation} search={search} matches={matches} active={active?.id} select={choose}

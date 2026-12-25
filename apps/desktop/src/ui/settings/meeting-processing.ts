@@ -1,8 +1,7 @@
-import type { SettingLabel } from "../../contract/setting-navigation";
-import type { Category } from "./categories";
+import type { SettingLabel, SettingsPage } from "../../contract/setting-navigation";
 
 export type ProcessingSource = "audio" | "video";
-export type ProcessingPage = Extract<Category,"subtitles" | "recording" | "screenshots" | "generation" | "vision" | "workspace">;
+export type ProcessingPage = Extract<SettingsPage,"subtitles" | "recording" | "screenshots" | "generation" | "vision" | "workspace">;
 
 const duringRecording = {ja:"録音中", en:"During recording"};
 
@@ -26,8 +25,8 @@ export const workspaceSteps = [
 
 export const processingPages:ProcessingPage[] = [...processingStages.map(stage=>stage.page),workspaceStep.page,...workspaceSteps.map(step=>step.page)];
 
-export function isProcessingPage(page:Category): page is ProcessingPage {
-  return (processingPages as Category[]).includes(page);
+export function isProcessingPage(page:SettingsPage): page is ProcessingPage {
+  return (processingPages as SettingsPage[]).includes(page);
 }
 
 export const processingEdges:[ProcessingSource | ProcessingPage, ProcessingPage][] = [

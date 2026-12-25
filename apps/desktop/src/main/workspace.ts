@@ -21,7 +21,7 @@ export function workspaceRequests(store: Pick<Store,"workspace"|"preferences"|"l
       const {calendar, detail, model, summaryModel} = settings;
       return {
         projects: store.library.projects(), calendarEnabled: calendar, calendarSource:settings.calendarSource, joinPlan: joinPlan(settings),
-        generation: {summaryStyle: detail, chatConfigured: !!model, summaryConfigured: !!(summaryModel || model), summaryImages: settings.summaryImages},
+        generation: {summaryStyle: detail, chatConfigured: !!model, summaryConfigured: !!summaryModel, summaryImages: settings.summaryImages},
       };
     },
     activity: () => {

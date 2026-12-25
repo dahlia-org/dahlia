@@ -56,6 +56,7 @@ export function prepareWorker({tasks,agent,origin,attempt,stopped,routing,includ
   }
   const expected=tasks.models.manual();
   const destination=selection ?? {provider:expected.provider,model:expected.model};
+  if (events && !destination.model) throw new Error("「設定」→「チャット」で手動タスクのモデルを選択してください。");
   const enqueue=(create:()=>string)=>tasks.deliveries.dispatch(dispatch,()=>{
     tasks.models.verifyManual(expected);
     const task=create();

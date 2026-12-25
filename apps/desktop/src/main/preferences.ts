@@ -41,6 +41,9 @@ async function validateModels(runtime: Services["runtime"], previous: Preference
   if (settings.dreamModel && (settings.dreamModel!==previous.dreamModel || settings.dreamProvider!==previous.dreamProvider)) {
     await requireModel(settings.dreamProvider,settings.dreamModel);
   }
+  if (settings.taskModel && (settings.taskModel!==previous.taskModel || settings.taskProvider!==previous.taskProvider)) {
+    await requireModel(settings.taskProvider,settings.taskModel);
+  }
   if (settings.reviewModel && (settings.reviewModel!==previous.reviewModel || settings.reviewProvider!==previous.reviewProvider)) {
     await requireModel(settings.reviewProvider,settings.reviewModel);
   }

@@ -68,6 +68,7 @@ export function protectedSettings(settings:Preferences):Setting[] {
     field("agents.profilePath","profile","プロフィールファイルを指定","Profile file selected",access,"chat",prefs=>!!prefs.profilePath),
     field("agents.deliveryMode","chat","実行中の追加送信","Chat follow-up behavior",process,"chat",prefs=>prefs.followUp,["steer","queue"]),
     field("agents.continueAfterRestart","chat","クラッシュのあとにチャットを続ける","Continue chats after a crash",data,"chat",prefs=>prefs.continueAfterRestart),
+    field("agents.taskModel","chat","手動タスクのモデル","Manual task model",access,"now",prefs=>prefs.taskModel),
     field("agents.autoReviewModel","chat","AI 審査モデル","Auto review model",access,"now",prefs=>prefs.reviewModel),
     field("agents.autoReviewTriage","chat","OpenJev 事前審査","OpenJev triage",access,"now",prefs=>!!prefs.triageHost),
     field("agents.memoryReview","memory","メモリーの自動整理（Dreaming）","Organize memory automatically (Dreaming)",data,"now",allowsMemoryReview),

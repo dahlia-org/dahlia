@@ -56,7 +56,7 @@ function ReviewTriage({accounts,host,change,connecting}:TriageOptions & {host:st
       </select>
     </label>
     <small id="triage-scope">{!host && !accounts.length ? translate("「プロバイダー」で Databricks に接続すると選択できます。") :
-      translate("選択するとすぐに反映されます。メッセージと予定操作を選んだ接続先に送り、日常的な操作では通常の審査を省略します。")}</small>
+      translate("AI 審査モデルの選択が必要です。メッセージと予定操作を選んだ接続先に送り、日常的な操作では通常の審査を省略します。")}</small>
     <details><summary><Info size={14} aria-hidden/>{translate("送信内容と判定方法")}</summary>
       <small>{translate("OpenJev に送るのは、入力したメッセージ、作業フォルダの場所、予定操作です。確信度 0.85 未満や判定失敗時は通常の AI 審査に戻ります。操作を拒否した後は、その実行が終わるまで事前審査を使いません。")}</small>
     </details>
@@ -67,6 +67,13 @@ export function ChatSettings(props: ModelProps & {triage:TriageOptions}) {
   const {settings, update, disabled} = props;
   return <fieldset disabled={disabled} className="details">
     <legend>{translate("チャット")}</legend>
+    <SettingsSection title={translate("手動タスクのモデル")}>
+      <div data-setting="agents.taskModel">
+        <ModelField label={translate("手動タスクのモデル")} empty={translate("未選択")} choices={props.catalog}
+          value={settings.taskModel ? {provider:settings.taskProvider,model:settings.taskModel} : undefined}
+          onChange={item=>update({taskProvider:item?.provider ?? "",taskModel:item?.model ?? ""})}/>
+      </div>
+    </SettingsSection>
     <SettingsSection title={translate("AI 審査")}>
       <div data-setting="agents.autoReviewModel">
         <ModelField label={translate("AI 審査モデル")} empty={translate("使わない（毎回手動で確認）")} choices={props.catalog.filter(item=>harnessName(item)==="Pi")}
@@ -149,7 +156,7 @@ export function WorkspaceSettings({settings,update,disabled}:Props) {
   </fieldset>;
 }
 
-export function ProfileSettings({settings, update, disabled, switchProfile}: Props & {switchProfile: (source: "file" | "managed") => void}) {
+export function ProfileSettings({settings, update, disabled, switchProfile}: Props & {switchProfile?: (source: "file" | "managed") => void}) {
   return <fieldset disabled={disabled} className="details">
     <legend>{translate("プロフィール")}</legend>
     <SettingsSection description={translate("切り替えはすぐに保存されます。ファイルを選ぶと、編集中の自己紹介を保存してから切り替えます。生成ごとに UTF-8 の全文を参照し、読めない場合は自己紹介なしで続けます。")}>
@@ -159,8 +166,8 @@ export function ProfileSettings({settings, update, disabled, switchProfile}: Pro
           <textarea value={settings.profile} onChange={event => update({profile: event.target.value})}/>
         </SettingRow>}
       <div className="actions">
-        {settings.profilePath && <button type="button" onClick={() => switchProfile("managed")}>{translate("アプリに保存したプロフィールに戻す")}</button>}
-        <button type="button" onClick={() => switchProfile("file")}>{settings.profilePath ? translate("参照ファイルを変更") : translate("外部テキストファイルを使う")}…</button>
+        {settings.profilePath && <button type="button" disabled={!switchProfile} onClick={() => switchProfile?.("managed")}>{translate("アプリに保存したプロフィールに戻す")}</button>}
+        <button type="button" disabled={!switchProfile} onClick={() => switchProfile?.("file")}>{settings.profilePath ? translate("参照ファイルを変更") : translate("外部テキストファイルを使う")}…</button>
       </div>
     </SettingsSection>
   </fieldset>;

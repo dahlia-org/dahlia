@@ -33,7 +33,7 @@ export function taskAvailability(phase:RecordingJob["phase"]|undefined,occupied:
 }
 
 function missingModel(task:Task) {
-  return task.runMode==="manual" ? "チャット入力欄で既定モデルを選択してください。" : unattendedModelMissing;
+  return task.runMode==="manual" ? "「設定」→「チャット」で手動タスクのモデルを選択してください。" : unattendedModelMissing;
 }
 
 export class Automation {

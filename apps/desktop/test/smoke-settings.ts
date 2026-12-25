@@ -32,6 +32,11 @@ export async function exerciseSettings(
     (await find(node ? ".settings-pages nav button[data-page=recording]" : ".settings-pages nav button", node ? undefined : title)).click();
     if (node) (await find(`${page} .processing-grid button[data-page=${node}]`)).click();
     const section = await find(`${page}[aria-label="${title}"]`);
+    if (node) {
+      const flow = section.querySelector(".processing-flow")!.getBoundingClientRect();
+      const selected = section.querySelector('.processing-grid [aria-pressed="true"]')!.getBoundingClientRect();
+      if (selected.left < flow.left-1 || selected.right > flow.right+1) throw new Error("Selected processing step is clipped");
+    }
     if (!section.clientHeight || section.scrollWidth > section.clientWidth || document.querySelectorAll(page).length !== 1) {
       throw new Error(`Invalid settings page: ${title}`);
     }
@@ -476,6 +481,7 @@ export async function exerciseSettings(
     throw new Error("Expected selected, standard and suggested ranking scores to fit");
   }
   apply.click();
+  await find(`${page} .ranking-undo span`, "推奨値を適用しました。");
   (await find(`${page} .ranking-undo button`, "元に戻す")).click();
   await waitFor(() => document.querySelector<HTMLInputElement>(weight)?.value === "0");
   (await find(`${benchmark} button:enabled`, "検索例を消去")).click();

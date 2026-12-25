@@ -68,3 +68,82 @@ test("a save lands on top of changes received or applied while it was in flight"
   expect(done.draft!.value).toEqual(done.draft!.base);
   expect(done.status).toEqual({kind:"idle"});
 });
+
+test("an early save notification preserves later edits, including a return to the original value",()=>{
+  const saving=run(loaded,edit({theme:"dark"}),{type:"send"});
+  for (const theme of ["light",defaultPreferences.theme] as const) {
+    const next=run(saving,edit({theme}),{type:"received",preferences:{...sent(saving),textSize:17}},{type:"saved"},{type:"send"});
+    expect(sent(next)).toMatchObject({theme,textSize:17});
+  }
+  const external=run(saving,{type:"received",preferences:{...defaultPreferences,theme:"light"}});
+  expect(external.draft!.conflicts).toContain("theme");
+});
+
+test("failed saves never combine an earlier provider with a later model",()=>{
+  const saving=run(loaded,edit({taskProvider:"B",taskModel:"y"}),{type:"send"});
+  const failed=run(saving,edit({taskModel:"z"}),{type:"failed",error:"offline"});
+  expect(sent(run(failed,{type:"send"}))).toMatchObject({taskProvider:"B",taskModel:"z"});
+});
+
+test("a peer change during a save remains resolvable after rejection or acknowledgement",()=>{
+  const saving=run(loaded,edit({taskProvider:"B",taskModel:"y"}),{type:"send"});
+  const peer={...defaultPreferences,taskProvider:"B",taskModel:"peer"};
+  for (const result of [{type:"failed",error:"stale"},{type:"saved"}] as const) {
+    const received=run(saving,{type:"received",preferences:peer});
+    expect(run(received,{type:"resolve",keepEdits:true})).toBe(received);
+    const conflict=run(received,result);
+    expect(conflict.draft!.conflicts).toContain("taskModel");
+    expect(run(conflict,{type:"resolve",keepEdits:false}).draft!.value).toEqual(peer);
+    expect(sent(run(conflict,{type:"resolve",keepEdits:true},{type:"send"}))).toMatchObject({taskProvider:"B",taskModel:"y"});
+  }
+});
+
+test("an identical peer write advances the baseline even when configure rejects our save",()=>{
+  const saving=run(loaded,edit({theme:"dark"}),{type:"send"});
+  const rejected=run(saving,{type:"received",preferences:sent(saving)},{type:"failed",error:"stale"});
+  expect(rejected.draft!.value.theme).toBe("dark");
+  const next=run(rejected,edit({textSize:17}),{type:"send"});
+  if (next.status.kind!=="saving") throw new Error("expected next save");
+  expect(next.status.baseline.theme).toBe("dark");
+});
+
+test("leaving waits for the write and pauses every send until the discard decision",()=>{
+  const saving=run(loaded,edit({theme:"dark"}),{type:"send"});
+  const leaving=autosave(saving,{type:"leave"});
+  const failure={type:"failed",error:"offline"} as const;
+  expect(autosave(leaving,failure).exit).toBeUndefined();
+  const blocked=run(leaving,edit({textSize:17}),failure,{type:"send"});
+  expect(blocked.exit).toBe("blocked");
+  expect(blocked.status.kind).toBe("failed");
+  expect(run(blocked,{type:"discard"},{type:"send"}).status.kind).toBe("idle");
+  expect(sent(run(autosave(blocked,{type:"stay"}),{type:"send"})).textSize).toBe(17);
+});
+
+test("zero search weights use the durable defaults before an early echo and preserve subsequent edits",()=>{
+  const weights=defaultPreferences.searchWeights;
+  const zero={...weights};
+  for (const key of Object.keys(zero) as (keyof typeof zero)[]) zero[key]=0;
+  const initial=autosave(loaded,{type:"received",preferences:{...defaultPreferences,customRanking:true,searchWeights:{...weights,title:3}}});
+  const saving=run(initial,edit({searchWeights:zero}),{type:"send"});
+  expect(sent(saving).searchWeights).toEqual(weights);
+  const echo={type:"received",preferences:sent(saving)} as const;
+  expect(run(saving,echo,{type:"saved"}).status.kind).toBe("idle");
+  const next=run(saving,edit({searchWeights:{...weights,title:7}}),echo,{type:"saved"},{type:"send"});
+  expect(sent(next).searchWeights.title).toBe(7);
+});
+
+test("an older acknowledgement cannot undo a peer save matching a later edit",()=>{
+  const saving=run(loaded,edit({theme:"dark"}),{type:"send"});
+  const peer={...defaultPreferences,theme:"light" as const};
+  const done=run(saving,edit({theme:"light"}),{type:"received",preferences:peer},{type:"saved"});
+  expect(done.status.kind).toBe("idle");
+  expect(done.draft!.base).toEqual(peer);
+});
+
+test("whitespace-only required fields hold the whole draft until corrected",()=>{
+  for (const key of ["summaryPrompt","language"] as const) {
+    const blocked=run(loaded,edit({[key]:" 　\n",theme:"dark"}),{type:"send"});
+    expect(blocked.status).toMatchObject({kind:"pending",invalid:expect.any(String)});
+    expect(sent(run(blocked,edit({[key]:"日本語"}),{type:"send"})).theme).toBe("dark");
+  }
+});
