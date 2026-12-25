@@ -125,7 +125,7 @@ package struct ProjectEditorSheet: View {
         }
         .padding(24)
         .frame(width: 560, height: 500)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(.dahliaWindowBackground)
         .defaultFocus($isProjectNameFocused, initiallyFocusesName)
         .onChange(of: parentProjectId) { previousParentProjectId, parentProjectId in
             if let parentProjectId {

@@ -4,8 +4,15 @@ import SwiftUI
 
 @MainActor
 enum PermissionGuidePanel {
-    static func makePanel(_ permission: AppPermission, width: CGFloat = 410, dismiss: @escaping () -> Void) -> NSPanel {
-        let content = NSHostingView(rootView: PermissionGuideContent(permission: permission, dismiss: dismiss).frame(width: width))
+    static func makePanel(
+        _ permission: AppPermission,
+        width: CGFloat = 410,
+        theme: AppColorTheme = .dahlia,
+        dismiss: @escaping () -> Void
+    ) -> NSPanel {
+        let content = NSHostingView(rootView: PermissionGuideContent(permission: permission, dismiss: dismiss)
+            .frame(width: width)
+            .environment(\.dahliaColorTheme, theme))
         let panel = NSPanel(
             contentRect: CGRect(origin: .zero, size: content.fittingSize),
             styleMask: [.borderless, .nonactivatingPanel],
@@ -22,9 +29,9 @@ enum PermissionGuidePanel {
         return panel
     }
 
-    static func present(_ permission: AppPermission, from source: CGPoint?, model: PermissionGuideModel) async {
+    static func present(_ permission: AppPermission, from source: CGPoint?, theme: AppColorTheme, model: PermissionGuideModel) async {
         let dismiss = { model.guidedPermission = nil }
-        var panel = makePanel(permission, dismiss: dismiss)
+        var panel = makePanel(permission, theme: theme, dismiss: dismiss)
         defer {
             panel.orderOut(nil)
             if model.visibleGuide == permission { model.visibleGuide = nil }
@@ -42,7 +49,7 @@ enum PermissionGuidePanel {
                 let window = CGRect(x: bounds.minX, y: primary.frame.maxY - bounds.maxY, width: bounds.width, height: bounds.height)
                 let screen = NSScreen.screens.first { $0.frame.contains(CGPoint(x: window.midX, y: window.midY)) } ?? primary
                 let placement = fit(&panel, window: window, visible: screen.visibleFrame) { width in
-                    makePanel(permission, width: width, dismiss: dismiss)
+                    makePanel(permission, width: width, theme: theme, dismiss: dismiss)
                 }
                 guard let origin = placement else { return }
                 if !panel.isVisible {
@@ -130,6 +137,7 @@ enum PermissionGuidePanel {
 private struct PermissionGuideContent: View {
     let permission: AppPermission
     let dismiss: () -> Void
+    @Environment(\.dahliaColorTheme) private var theme
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -137,7 +145,7 @@ private struct PermissionGuideContent: View {
                 Image(systemName: supportsDrag ? "arrowshape.up.fill" : permission.systemImage)
                     .font(.dahliaTitle.bold())
                     .frame(width: 32)
-                    .foregroundStyle(Color(nsColor: DahliaDesign.Accent.fill))
+                    .foregroundStyle(Color(nsColor: DahliaDesign.Accent.fill(theme)))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title).font(.dahliaHeadline)
@@ -174,7 +182,7 @@ private struct PermissionGuideContent: View {
         }
         .padding(14)
         .foregroundStyle(DahliaDesign.primaryTextColor)
-        .background(Color(nsColor: .windowBackgroundColor), in: .rect(cornerRadius: DahliaDesign.Card.regularCornerRadius))
+        .background(.dahliaWindowBackground, in: .rect(cornerRadius: DahliaDesign.Card.regularCornerRadius))
         .overlay {
             RoundedRectangle(cornerRadius: DahliaDesign.Card.regularCornerRadius)
                 .strokeBorder(DahliaDesign.primaryTextColor.opacity(0.2))

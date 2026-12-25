@@ -44,10 +44,7 @@ package struct MainChatSplitView<Content: View, Sidebar: View>: View {
                 if isVisible {
                     sidebar
                         .frame(width: sidebarWidth, height: geometry.size.height)
-                        .background {
-                            Color(nsColor: .windowBackgroundColor)
-                                .ignoresSafeArea()
-                        }
+                        .background(.dahliaWindowBackground)
                         .overlay(alignment: .leading) {
                             Rectangle()
                                 .fill(Color(nsColor: .separatorColor))

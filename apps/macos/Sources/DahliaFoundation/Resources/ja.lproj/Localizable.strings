@@ -32,7 +32,6 @@
 "settings.preferences.macTranscriptionPreferences" = "このMacの文字起こし設定";
 "settings.preferences.localModelPreferencesDescription" = "ローカルアカウントのAIプロバイダーと認証情報をこのMacに設定します。生成モデルはアカウントごとに設定します。";
 "settings.preferences.summaryProcessingLocation" = "要約の処理場所";
-"settings.preferences.serverSummaryProcessingDescription" = "Dahlia for Macで作成した文字起こしも、原文を同期してからサーバーで要約します。";
 "settings.preferences.processingWorkflow" = "要約方法";
 "settings.preferences.transcribeThenSummarize" = "文字起こしから生成";
 "settings.preferences.combinedTranscriptionSummary" = "音声から直接生成";
@@ -1469,10 +1468,7 @@
 
 "search.server.kind" = "結果の種類";
 "search.server.allKinds" = "すべての種類";
-"serverSummaryMethod" = "要約方法";
 
-"serverSummaryAudio" = "音声と画像";
-"serverSummaryTranscript" = "文字起こしと画像";
 
 "settings.processing.title" = "文字起こしと要約";
 "settings.processing.location" = "処理する場所";
@@ -1490,11 +1486,7 @@
 
 "recordingProcessingFailed" = "録音の処理に失敗しました。保存済みの録音と文字起こしは保持されています。";
 
-"serverSummaryChooseModel" = "利用可能なモデルを選択";
-"serverSummaryNoModels" = "利用可能なモデルがありません";
-"serverSummaryReloadModels" = "モデル一覧を再取得";
 
-"serverSummaryAccountDefault" = "ワークスペース設定";
 
 "transcript.fullTranscriptionUnavailable" = "前の文字起こしとモデルが異なります。全文の再文字起こしには、すべての元音声と保存音声を処理できるモデルが必要です。";
 
@@ -1817,6 +1809,13 @@
 
 "appearance.light" = "ライトモード";
 "appearance.dark" = "ダークモード";
+"appearance.colorTheme" = "テーマ";
+"appearance.colorTheme.dahlia" = "Dahlia";
+"appearance.colorTheme.chat" = "Rose";
+"appearance.colorTheme.grove" = "Grove";
+"appearance.colorTheme.ocean" = "Ocean";
+"appearance.colorTheme.ember" = "Ember";
+"appearance.colorTheme.iris" = "Iris";
 
 
 "Local Recovery Copies" = "ローカルの復元用コピー";

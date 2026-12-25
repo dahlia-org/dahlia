@@ -3,20 +3,21 @@ import SwiftUI
 package struct DahliaWindowHeader<Content: View>: View {
     package let reservesWindowControls: Bool
     package let allowsWindowDragging: Bool
-    package let backgroundColor: Color
+    package let background: AnyShapeStyle
     @ViewBuilder let content: Content
 
     @State private var helpController = DahliaWindowHeaderHelpController()
 
+    /// A nil `backgroundColor` paints the theme's window background.
     package init(
         reservesWindowControls: Bool = false,
         allowsWindowDragging: Bool = true,
-        backgroundColor: Color = Color(nsColor: .windowBackgroundColor),
+        backgroundColor: Color? = nil,
         @ViewBuilder content: () -> Content
     ) {
         self.reservesWindowControls = reservesWindowControls
         self.allowsWindowDragging = allowsWindowDragging
-        self.backgroundColor = backgroundColor
+        background = backgroundColor.map(AnyShapeStyle.init) ?? AnyShapeStyle(.dahliaWindowBackground)
         self.content = content()
     }
 
@@ -34,12 +35,12 @@ package struct DahliaWindowHeader<Content: View>: View {
         .frame(height: DahliaDesign.windowHeaderHeight)
         .background {
             if allowsWindowDragging {
-                backgroundColor
+                Rectangle().fill(background)
                     .contentShape(.rect)
                     .gesture(WindowDragGesture())
                     .allowsWindowActivationEvents(true)
             } else {
-                backgroundColor
+                Rectangle().fill(background)
                     .allowsHitTesting(false)
             }
         }

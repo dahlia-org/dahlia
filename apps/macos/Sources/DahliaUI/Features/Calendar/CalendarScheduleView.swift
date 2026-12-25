@@ -48,7 +48,7 @@ package struct CalendarScheduleView: View {
             .frame(maxWidth: mainContentWidth.maxWidth, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .top)
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(.dahliaWindowBackground)
         .task {
             await refreshEnabledSources()
         }

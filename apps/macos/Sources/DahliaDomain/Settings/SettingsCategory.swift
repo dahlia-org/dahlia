@@ -250,6 +250,8 @@ package enum SettingsCategory: String, CaseIterable, Identifiable {
                 L10n.display,
                 L10n.lightMode,
                 L10n.darkMode,
+                L10n.colorTheme, L10n.colorThemeDahlia, L10n.colorThemeChat, L10n.colorThemeGrove,
+                L10n.colorThemeOcean, L10n.colorThemeEmber, L10n.colorThemeIris,
                 L10n.appLanguage,
                 L10n.textSize,
                 L10n.sidebarDisplayStyle,

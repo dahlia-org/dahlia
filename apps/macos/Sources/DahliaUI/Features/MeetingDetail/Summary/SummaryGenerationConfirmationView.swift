@@ -154,7 +154,7 @@ package struct SummaryGenerationConfirmationView: View {
             .padding(20)
         }
         .frame(width: 560, height: 650)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(.dahliaWindowBackground)
         .task {
             await loadSources()
             await loadModels()

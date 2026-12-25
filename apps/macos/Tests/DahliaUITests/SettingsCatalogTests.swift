@@ -70,6 +70,30 @@ import DahliaStorage
             #expect(!other.settings.includesAllDayCalendarEvents)
         }
 
+        @Test func themeNamesFindAppearanceAndItsCatalogEntry() async throws {
+            let runtime = TestPiRuntime { _ in TestPiTransport() }.service
+            let service = SettingsToolService(
+                runtime: runtime, chat: ChatSessionEngine(runtime: runtime), catalog: catalog.entries,
+                models: { [] }, agents: { [] }, show: { _, _ in }
+            )
+            for term in [L10n.colorTheme] + AppColorTheme.allCases.map(\.displayName) {
+                #expect(SettingsCategory.appearance.matches(term))
+                let result = await service.search(.object(["query": .string(term)]))
+                let entries = try #require(result.objectValue?["settings"]?.arrayValue)
+                #expect(entries.contains { $0.objectValue?["id"] == .string("appearance.colorTheme") })
+            }
+        }
+
+        @Test func colorThemeEntryWritesTheThemeTheAppearanceModifierReads() throws {
+            let entry = try #require(catalog.entries.first { $0.id == "appearance.colorTheme" })
+            guard case let .main(read, write?) = entry.access else { throw SettingsToolError("Expected a writer") }
+            #expect(read() == .string(AppColorTheme.dahlia.rawValue))
+            try write(.string(AppColorTheme.iris.rawValue))
+            #expect(fixture.settings.appColorTheme == .iris)
+            #expect(fixture.settings.preferences.value(for: UIPreferenceKeys.colorTheme, default: .dahlia) == .iris)
+            #expect(read() == .string(AppColorTheme.iris.rawValue))
+        }
+
         @Test func catalogReadsAndWritesTheInjectedSummaryOwner() throws {
             let entry = try #require(catalog.entries.first { $0.id == "summary.model" })
             guard case let .main(read, write?) = entry.access else { throw SettingsToolError("Expected a writer") }
@@ -85,6 +109,7 @@ import DahliaStorage
         private var destinations: [(SettingsCategory, [String])] { [
             (.appearance, [
                 "appearance.theme",
+                "appearance.colorTheme",
                 "appearance.language",
                 "appearance.textSize",
                 "appearance.chatWidth",
@@ -283,8 +308,8 @@ import DahliaStorage
         @Test func aiChangesOnlyTheReviewedSettings() {
             let changeable = catalog.entries.filter(\.isChangeable).map(\.id)
             #expect(changeable == [
-                "appearance.theme", "appearance.language", "appearance.textSize", "appearance.chatWidth", "appearance.mainWidth",
-                "appearance.menuBar.todayEvents", "appearance.menuBar.eventTitle", "appearance.menuBar.countdown",
+                "appearance.theme", "appearance.colorTheme", "appearance.language", "appearance.textSize", "appearance.chatWidth",
+                "appearance.mainWidth", "appearance.menuBar.todayEvents", "appearance.menuBar.eventTitle", "appearance.menuBar.countdown",
                 "calendar.allDay", "calendar.withoutOtherAttendees", "calendar.withoutMeetingURL", "calendar.unconfirmed",
                 "calendar.declined", "calendar.outOfOffice",
                 "meetingLinks.default", "meetingLinks.googleMeet", "meetingLinks.zoom", "meetingLinks.teams", "meetingLinks.slack",

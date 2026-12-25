@@ -225,10 +225,6 @@ public extension L10n {
         bundle: bundle
     ) }
     static var summaryProcessingLocation: String { String(localized: "settings.preferences.summaryProcessingLocation", bundle: bundle) }
-    static var serverSummaryProcessingDescription: String { String(
-        localized: "settings.preferences.serverSummaryProcessingDescription",
-        bundle: bundle
-    ) }
     static var processingWorkflow: String { String(localized: "settings.preferences.processingWorkflow", bundle: bundle) }
     static var transcribeThenSummarize: String { String(localized: "settings.preferences.transcribeThenSummarize", bundle: bundle) }
     static var combinedTranscriptionSummary: String { String(localized: "settings.preferences.combinedTranscriptionSummary", bundle: bundle) }
@@ -266,13 +262,6 @@ public extension L10n {
     static var transcriptFullTranscriptionUnavailable: String { String(localized: "transcript.fullTranscriptionUnavailable", bundle: bundle) }
     static var serverSearchKind: String { String(localized: "search.server.kind", bundle: bundle) }
     static var serverSearchAllKinds: String { String(localized: "search.server.allKinds", bundle: bundle) }
-    static var serverSummaryMethod: String { String(localized: "serverSummaryMethod", bundle: bundle) }
-    static var serverSummaryAudio: String { String(localized: "serverSummaryAudio", bundle: bundle) }
-    static var serverSummaryTranscript: String { String(localized: "serverSummaryTranscript", bundle: bundle) }
-    static var serverSummaryAccountDefault: String { String(localized: "serverSummaryAccountDefault", bundle: bundle) }
-    static var serverSummaryChooseModel: String { String(localized: "serverSummaryChooseModel", bundle: bundle) }
-    static var serverSummaryNoModels: String { String(localized: "serverSummaryNoModels", bundle: bundle) }
-    static var serverSummaryReloadModels: String { String(localized: "serverSummaryReloadModels", bundle: bundle) }
     static var recordingProcessingFailed: String { String(localized: "recordingProcessingFailed", bundle: bundle) }
     static var retranscription: String { String(localized: "transcription.retranscription", bundle: bundle) }
     static var retranscriptionAppleSpeech: String { String(localized: "transcription.retranscription.appleSpeech", bundle: bundle) }

@@ -3,10 +3,7 @@ import SwiftUI
 package extension View {
     func mainDetailPane() -> some View {
         frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background {
-                Color(nsColor: .windowBackgroundColor)
-                    .ignoresSafeArea()
-            }
+            .background(.dahliaWindowBackground)
             .layoutPriority(1)
     }
 }

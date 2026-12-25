@@ -10,6 +10,7 @@ package enum DahliaButtonVariant {
 
 package struct DahliaButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.dahliaColorTheme) private var theme
     @State private var isHovered = false
 
     package let variant: DahliaButtonVariant
@@ -42,7 +43,7 @@ package struct DahliaButtonStyle: ButtonStyle {
     private func foregroundColor(_ variant: DahliaButtonVariant) -> Color {
         switch variant {
         case .primary:
-            DahliaDesign.primaryButtonForegroundColor
+            DahliaDesign.primaryButtonForegroundColor(theme)
         case .secondary, .borderless:
             DahliaDesign.primaryTextColor
         case .destructive:
@@ -53,7 +54,7 @@ package struct DahliaButtonStyle: ButtonStyle {
     private func backgroundColor(_ variant: DahliaButtonVariant, isPressed: Bool) -> Color {
         switch variant {
         case .primary:
-            DahliaDesign.primaryButtonBackgroundColor(for: interactionState(isPressed: isPressed))
+            DahliaDesign.primaryButtonBackgroundColor(for: interactionState(isPressed: isPressed), theme: theme)
         case .secondary:
             DahliaDesign.secondaryButtonBackgroundColor(for: interactionState(isPressed: isPressed))
         case .destructive:

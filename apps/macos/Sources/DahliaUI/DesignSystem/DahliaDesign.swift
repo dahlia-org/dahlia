@@ -46,25 +46,54 @@ package enum DahliaDesign {
     package static let sidebarHighlightColor = Color.primary.opacity(0.10)
     package static let contentHighlightColor = Color.primary.opacity(0.05)
     package static let chipHoverColor = Color.primary.opacity(0.10)
-    /// The app's accent: the fill of primary buttons and switches, and the text on primary buttons. Orca's monochrome for now (near black in light
-    /// mode, near white in dark); a choice of accent replaces these two values.
+    /// The app's accent: the fill of primary buttons and switches, and the text on primary buttons, from the theme's palette for
+    /// the drawing appearance.
     package enum Accent {
-        package static let fill = NSColor(name: nil) { appearance in
-            isDark(appearance)
-                ? NSColor(srgbRed: 236 / 255, green: 236 / 255, blue: 236 / 255, alpha: 1)
-                : NSColor(srgbRed: 24 / 255, green: 24 / 255, blue: 27 / 255, alpha: 1)
-        }
+        package static func fill(_ theme: AppColorTheme) -> NSColor { fills[theme]! }
+        package static func onFill(_ theme: AppColorTheme) -> NSColor { onFills[theme]! }
 
-        package static let onFill = NSColor(name: nil) { appearance in
-            isDark(appearance) ? NSColor(srgbRed: 24 / 255, green: 24 / 255, blue: 27 / 255, alpha: 1) : .white
+        private static let fills = themed { NSColor(rgb: $0.accent) }
+        private static let onFills = themed { NSColor(rgb: $0.onAccent) }
+    }
+
+    /// The SwiftUI accent (`Color.accentColor` and `.tint`). Dahlia keeps the system's accent for selection, links, and progress;
+    /// its monochrome fill is only for buttons and switches.
+    package static func accentColor(for theme: AppColorTheme) -> Color? {
+        theme == .dahlia ? nil : accentColors[theme]
+    }
+
+    private static let accentColors = AppColorTheme.allCases.reduce(into: [AppColorTheme: Color]()) {
+        $0[$1] = Color(nsColor: Accent.fill($1))
+    }
+
+    package static func windowBackgroundColor(for theme: AppColorTheme) -> Color { windowBackgroundColors[theme]! }
+
+    private static let windowBackgroundColors = AppColorTheme.allCases.reduce(into: [AppColorTheme: Color]()) { colors, theme in
+        guard theme.light.surfaceTint > 0 || theme.dark.surfaceTint > 0 else {
+            colors[theme] = Color(nsColor: .windowBackgroundColor)
+            return
+        }
+        colors[theme] = Color(nsColor: NSColor(name: nil) { appearance in
+            let palette = theme.palette(isDark: isDark(appearance))
+            var base = NSColor.windowBackgroundColor
+            appearance.performAsCurrentDrawingAppearance { base = NSColor.windowBackgroundColor.usingColorSpace(.sRGB) ?? base }
+            return base.blended(withFraction: palette.surfaceTint, of: NSColor(rgb: palette.accent)) ?? base
+        })
+    }
+
+    /// One dynamic color per theme, for the identity reason given at `primaryButtonBackgroundColor`.
+    private static func themed(_ color: @escaping @Sendable (AppColorTheme.Palette) -> NSColor) -> [AppColorTheme: NSColor] {
+        AppColorTheme.allCases.reduce(into: [AppColorTheme: NSColor]()) { colors, theme in
+            colors[theme] = NSColor(name: nil) { color(theme.palette(isDark: isDark($0))) }
         }
     }
 
     /// Hover and press move the accent toward the window's background, so any accent keeps its feedback.
-    package static func primaryButtonBackgroundNSColor(for state: Button.InteractionState) -> NSColor {
+    package static func primaryButtonBackgroundNSColor(for state: Button.InteractionState, theme: AppColorTheme) -> NSColor {
         NSColor(name: nil) { appearance in
-            var fill = Accent.fill
-            appearance.performAsCurrentDrawingAppearance { fill = Accent.fill.usingColorSpace(.sRGB) ?? Accent.fill }
+            let accent = Accent.fill(theme)
+            var fill = accent
+            appearance.performAsCurrentDrawingAppearance { fill = accent.usingColorSpace(.sRGB) ?? accent }
             let fraction: CGFloat = switch state {
             case .normal: 0
             case .hovered: 0.12
@@ -80,18 +109,27 @@ package enum DahliaDesign {
         )
     }
 
-    /// One instance per state. A dynamic `NSColor` compares by identity, so a new one on every body evaluation never equals the
-    /// last; every button and switch then reported a changed style on each pass, and a settings page could stop converging and
-    /// hang the main thread.
-    package static func primaryButtonBackgroundColor(for state: Button.InteractionState) -> Color {
-        primaryButtonBackgroundColors[state]!
+    /// One instance per theme and state. A dynamic `NSColor` compares by identity, so a new one on every body evaluation never
+    /// equals the last; every button and switch then reported a changed style on each pass, and a settings page could stop
+    /// converging and hang the main thread.
+    package static func primaryButtonBackgroundColor(for state: Button.InteractionState, theme: AppColorTheme) -> Color {
+        primaryButtonBackgroundColors[theme]![state]!
     }
 
-    private static let primaryButtonBackgroundColors = Dictionary(uniqueKeysWithValues: Button.InteractionState.allCases.map {
-        ($0, Color(nsColor: primaryButtonBackgroundNSColor(for: $0)))
-    })
+    private static let primaryButtonBackgroundColors = AppColorTheme.allCases.reduce(
+        into: [AppColorTheme: [Button.InteractionState: Color]]()
+    ) { colors, theme in
+        colors[theme] = Dictionary(uniqueKeysWithValues: Button.InteractionState.allCases.map {
+            ($0, Color(nsColor: primaryButtonBackgroundNSColor(for: $0, theme: theme)))
+        })
+    }
 
-    package static let primaryButtonForegroundColor = Color(nsColor: Accent.onFill)
+    package static func primaryButtonForegroundColor(_ theme: AppColorTheme) -> Color { primaryButtonForegroundColors[theme]! }
+
+    private static let primaryButtonForegroundColors = AppColorTheme.allCases.reduce(into: [AppColorTheme: Color]()) {
+        $0[$1] = Color(nsColor: Accent.onFill($1))
+    }
+
     /// Orca's secondary button: the content background (white in light mode), set off by its border. Hover and press
     /// move it toward the text color. One instance per state, as for the primary button.
     package static func secondaryButtonBackgroundColor(for state: Button.InteractionState) -> Color {
@@ -272,7 +310,7 @@ private struct DahliaSidebarHoverCardModifier: ViewModifier {
             .foregroundStyle(DahliaDesign.primaryTextColor)
             .padding(12)
             .frame(width: width, alignment: .leading)
-            .background(Color(nsColor: .windowBackgroundColor), in: .rect(cornerRadius: DahliaDesign.HoverCard.cornerRadius))
+            .background(.dahliaWindowBackground, in: .rect(cornerRadius: DahliaDesign.HoverCard.cornerRadius))
             .overlay {
                 RoundedRectangle(cornerRadius: DahliaDesign.HoverCard.cornerRadius)
                     .strokeBorder(.primary.opacity(0.2), lineWidth: 1)

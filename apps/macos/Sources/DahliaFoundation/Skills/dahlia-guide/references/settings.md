@@ -16,6 +16,7 @@ exposed to Pi to identify current capabilities; their presence does not prove si
 | ID | Setting | Where | Values | Default | AI may change | Applies |
 | --- | --- | --- | --- | --- | --- | --- |
 | `appearance.theme` | Appearance | Settings → Appearance → General | system, light, dark | system | yes | Now. |
+| `appearance.colorTheme` | Theme (Rose = chat) | Settings → Appearance → General | dahlia, chat, grove, ocean, ember, iris | dahlia | yes | Now. |
 | `appearance.language` | App language | Settings → Appearance → General | system, ja, en | system | yes | Now. |
 | `appearance.textSize` | Text size | Settings → Appearance → General | 12, 13, 14, 15, 16, 17, 18 | 14 | yes | Now. |
 | `appearance.chatWidth` | Chat width | Settings → Appearance → General | comfortable, wide, full | comfortable | yes | Now. |

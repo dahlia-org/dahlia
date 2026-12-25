@@ -58,6 +58,12 @@ package final class AppSettings {
         NSApplication.shared.appearance = appAppearance.appearance
     }
 
+    /// In the store `dahliaAppearance()` reads, which recolors open windows in place.
+    package var appColorTheme: AppColorTheme {
+        get { values.preferences.value(for: UIPreferenceKeys.colorTheme, default: .dahlia) }
+        set { values.preferences.set(newValue, for: UIPreferenceKeys.colorTheme) }
+    }
+
     // MARK: - ワークスペース（ランタイム状態）
 
     /// 現在開いているワークスペース。DB の `workspaces` テーブルから選択される。

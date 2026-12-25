@@ -45,9 +45,13 @@ package extension NSFont {
 private struct DahliaAppearanceModifier: ViewModifier {
     /// Re-applies the inherited body font when the text size changes.
     @Preference(UIPreferenceKeys.interfaceTextSize) private var baseSize = Int(DahliaTypography.defaultBaseSize)
+    @Preference(UIPreferenceKeys.colorTheme) private var colorTheme = AppColorTheme.dahlia
 
     package func body(content: Content) -> some View {
         content
+            .environment(\.dahliaColorTheme, colorTheme)
+            // `tint` does not reach `Color.accentColor`; this does, and also sets `.tint`.
+            .accentColor(DahliaDesign.accentColor(for: colorTheme))
             .font(.system(size: DahliaTypography.resolvedBaseSize(baseSize)))
             .foregroundStyle(DahliaDesign.primaryTextColor)
             .labelStyle(DahliaFixedSymbolLabelStyle())

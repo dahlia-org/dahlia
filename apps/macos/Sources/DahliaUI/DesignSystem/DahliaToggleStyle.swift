@@ -21,6 +21,7 @@ private struct DahliaSwitch: View {
     @Binding var isOn: Bool
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.controlSize) private var controlSize
+    @Environment(\.dahliaColorTheme) private var theme
     @State private var isHovered = false
 
     package var body: some View {
@@ -33,12 +34,12 @@ private struct DahliaSwitch: View {
         } label: {
             Capsule()
                 .fill(isOn
-                    ? DahliaDesign.primaryButtonBackgroundColor(for: showsHover ? .hovered : .normal)
-                    : DahliaDesign.primaryButtonBackgroundColor(for: .normal).opacity(showsHover ? 0.66 : 0.6))
+                    ? DahliaDesign.primaryButtonBackgroundColor(for: showsHover ? .hovered : .normal, theme: theme)
+                    : DahliaDesign.primaryButtonBackgroundColor(for: .normal, theme: theme).opacity(showsHover ? 0.66 : 0.6))
                 .frame(width: width, height: height)
                 .overlay(alignment: .leading) {
                     Circle()
-                        .fill(DahliaDesign.primaryButtonForegroundColor)
+                        .fill(DahliaDesign.primaryButtonForegroundColor(theme))
                         .padding(inset)
                         .offset(x: isOn ? width - height : 0)
                 }
@@ -72,6 +73,7 @@ private struct DahliaCheckbox: View {
     package let configuration: ToggleStyleConfiguration
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.controlSize) private var controlSize
+    @Environment(\.dahliaColorTheme) private var theme
     @State private var isHovered = false
 
     package var body: some View {
@@ -83,13 +85,13 @@ private struct DahliaCheckbox: View {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 RoundedRectangle(cornerRadius: 4)
                     .fill(configuration.isOn
-                        ? DahliaDesign.primaryButtonBackgroundColor(for: state)
+                        ? DahliaDesign.primaryButtonBackgroundColor(for: state, theme: theme)
                         : DahliaDesign.secondaryButtonBackgroundColor(for: state))
                     .overlay {
                         if configuration.isOn {
                             DahliaCheckmark()
                                 .stroke(
-                                    DahliaDesign.primaryButtonForegroundColor,
+                                    DahliaDesign.primaryButtonForegroundColor(theme),
                                     style: StrokeStyle(lineWidth: 1.75, lineCap: .round, lineJoin: .round)
                                 )
                                 .padding(size * 0.22)

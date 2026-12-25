@@ -46,7 +46,7 @@ package struct DocumentRecoveryHistoryView: View {
             .padding(20)
         }
         .frame(width: 560, height: 520)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(.dahliaWindowBackground)
         .onAppear { model.setRecoveryOpen(true) }
         .onDisappear { model.setRecoveryOpen(false) }
     }

@@ -214,7 +214,7 @@ package struct DahliaBotEventRow: View {
                             if event.handledAt != nil {
                                 Circle().fill(.green)
                                     .frame(width: 6, height: 6)
-                                    .overlay { Circle().strokeBorder(Color(nsColor: .windowBackgroundColor), lineWidth: 1) }
+                                    .overlay { Circle().strokeBorder(.dahliaWindowBackground, lineWidth: 1) }
                                     .offset(x: 2, y: 2)
                             }
                         }

@@ -93,6 +93,14 @@ package struct SettingsCatalog {
                 write: { settings.appAppearance = try AppAppearance(rawValue: Self.string($0))! }
             ),
             Self.main(
+                "appearance.colorTheme", .app, "Theme (Rose = chat)",
+                "Accent and window tint: " + AppColorTheme.allCases.map(\.displayName).joined(separator: ", "),
+                "Settings → Appearance → General", .appearance, .choice(AppColorTheme.allCases.map(\.rawValue)), AppColorTheme.dahlia.rawValue,
+                title: { L10n.colorTheme },
+                read: { .string(settings.appColorTheme.rawValue) },
+                write: { settings.appColorTheme = try AppColorTheme(rawValue: Self.string($0))! }
+            ),
+            Self.main(
                 "appearance.language", .app, "App language", "The language of Dahlia's own screens; system follows macOS.",
                 "Settings → Appearance → General", .appearance, .choice(AppLanguage.allCases.map(\.rawValue)), "system",
                 title: { L10n.appLanguage },

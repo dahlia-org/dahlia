@@ -29,8 +29,8 @@ extension ControlPanelView {
         return nil
     }
 
-    var tabContentBackgroundColor: Color {
-        selectedTab == .notes ? Color(nsColor: .textBackgroundColor) : Color(nsColor: .windowBackgroundColor)
+    var tabContentBackgroundColor: AnyShapeStyle {
+        selectedTab == .notes ? AnyShapeStyle(Color(nsColor: .textBackgroundColor)) : AnyShapeStyle(.dahliaWindowBackground)
     }
 
     var meetingMetadataText: String {

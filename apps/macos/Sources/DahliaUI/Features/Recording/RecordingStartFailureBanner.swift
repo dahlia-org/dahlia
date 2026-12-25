@@ -9,7 +9,7 @@ package struct RecordingStartFailureBanner: View {
         if let message {
             DetailErrorBanner(message: message, tint: .red, onDismiss: onDismiss)
                 .textSelection(.enabled)
-                .background(Color(nsColor: .windowBackgroundColor))
+                .background(.dahliaWindowBackground)
         }
     }
 

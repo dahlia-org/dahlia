@@ -107,11 +107,13 @@ import SwiftUI
             ].map { try #require(NSAppearance(named: $0)) }
             let states: [DahliaDesign.Button.InteractionState] = [.normal, .hovered, .pressed]
 
-            for appearance in appearances {
-                let foreground = resolved(DahliaDesign.Accent.onFill, with: appearance)
-                for state in states {
-                    let color = resolved(DahliaDesign.primaryButtonBackgroundNSColor(for: state), with: appearance)
-                    #expect(contrast(color, against: foreground) >= 4.5)
+            for theme in AppColorTheme.allCases {
+                for appearance in appearances {
+                    let foreground = resolved(DahliaDesign.Accent.onFill(theme), with: appearance)
+                    for state in states {
+                        let color = resolved(DahliaDesign.primaryButtonBackgroundNSColor(for: state, theme: theme), with: appearance)
+                        #expect(contrast(color, against: foreground) >= 4.5, "\(theme) \(appearance.name.rawValue) \(state)")
+                    }
                 }
             }
         }

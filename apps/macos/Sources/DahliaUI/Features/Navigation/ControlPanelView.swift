@@ -99,7 +99,7 @@ package struct ControlPanelView: View {
             }
             .frame(maxWidth: mainContentWidth.maxWidth)
             .frame(maxWidth: .infinity)
-            .background(Color(nsColor: .windowBackgroundColor))
+            .background(.dahliaWindowBackground)
         }
         .simultaneousGesture(
             TapGesture().onEnded {
