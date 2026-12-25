@@ -6,7 +6,6 @@ import type { CaptureTarget, ConfirmedCursor, RecordingControls } from "../contr
 import type { Store } from "../storage/store";
 import type { Media } from "../platform/media";
 import { MeetingDrafts } from "./meeting-drafts";
-import { MeetingPlayback } from "./meeting-playback";
 import { MeetingErrors } from "./meeting-errors";
 import { notifyObserver } from "./notify-observer";
 
@@ -17,21 +16,19 @@ export class Meetings {
   private readonly store: Pick<Store,"recordings"|"preferences"|"details"|"documents"|"library">;
   private readonly changed: MeetingChange;
   private readonly drafts: MeetingDrafts;
-  private readonly playback: MeetingPlayback;
   private readonly jobs: RecordingJobs;
   private readonly screenshots: ManualCapture;
 
   constructor(
     store: MeetingStore,
-    media: Pick<Media, "record" | "transcribe" | "screenshot" | "play" | "watch" | "captureWindows">,
+    media: Pick<Media, "record" | "transcribe" | "screenshot" | "watch" | "captureWindows">,
     changed: MeetingChange,
     private services: RecordingServices = {errors: new MeetingErrors(id => this.changed(id, "status"))},
   ) {
     this.store = store;
     this.changed = (id,kind)=>notifyObserver(kind,()=>changed(id,kind));
     this.drafts = new MeetingDrafts(store);
-    this.playback = new MeetingPlayback(store.recordings,media,services.errors,id=>this.changed(id,"playback"));
-    this.jobs = new RecordingJobs(store,media,this.drafts,this.changed,services,()=>!!this.playback.state);
+    this.jobs = new RecordingJobs(store,media,this.drafts,this.changed,services);
     this.screenshots = new ManualCapture(store,media,this.drafts,this.changed,services.imageConnection);
   }
 
@@ -42,10 +39,10 @@ export class Meetings {
   }
 
   get active() { return this.jobs.active; }
-  get busy() { return !!(this.active || this.playback.state || this.screenshots.busy); }
+  get busy() { return !!(this.active || this.screenshots.busy); }
 
   expireAudio(now=Date.now()) {
-    if (!this.jobs.isClosing && !this.active && !this.playback.state) this.store.recordings.retention.expire(this.store.preferences.read().retentionDays,now);
+    if (!this.jobs.isClosing && !this.active) this.store.recordings.retention.expire(this.store.preferences.read().retentionDays,now);
   }
 
   state(id?: string) {
@@ -53,7 +50,7 @@ export class Meetings {
   }
 
   activity(): RecordingActivity {
-    return {job: this.active, playback: this.playback.state, transcriptionNotice: this.store.recordings.transcriptions.notice()};
+    return {job: this.active, transcriptionNotice: this.store.recordings.transcriptions.notice()};
   }
 
   detail(selected?: string): MeetingDetail {
@@ -69,17 +66,9 @@ export class Meetings {
 
   edit(edit:MeetingEdit) { this.drafts.edit(edit); }
 
-  play(id:string, recording:string, offset:number) {
-    if (this.jobs.isClosing || this.active || !Number.isSafeInteger(offset) || offset < 0) throw new Error("再生を開始できません。");
-    this.playback.play(id,recording,offset);
-  }
-
-  stopPlayback() { this.playback.stop(); }
-
   capture(id:string) { return this.screenshots.capture(id,this.jobs.isClosing); }
 
   shutdown() {
-    this.stopPlayback();
     const recording = this.jobs.shutdown();
     const capture = this.screenshots.shutdown();
     return capture ? Promise.allSettled([recording,capture]) : recording;

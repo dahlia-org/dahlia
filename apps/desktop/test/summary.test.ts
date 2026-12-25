@@ -22,9 +22,9 @@ test("chat cannot clear a failed automatic summary; a saved summary clears only 
   const api = service.requests(key => store.requireMeeting(key));
   await api.generate({id, operation: "chat", prompt: "確認"});
   expect(errors.list(id)).toEqual([failure]);
-  errors.report(id, "playback", "再生エラー");
+  errors.report(id, "transcription", "文字起こしエラー");
   await api.generate({id, operation: "summary", prompt: "", base: null});
-  expect(errors.list(id).map(error => error.message)).toEqual(["再生エラー"]);
+  expect(errors.list(id).map(error => error.message)).toEqual(["文字起こしエラー"]);
 });
 
 test("a batch cannot start if image sharing changed since the confirmation", () => {

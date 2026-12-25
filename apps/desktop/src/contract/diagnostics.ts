@@ -5,7 +5,7 @@ export const diagnosticEvents = [
   "updateAvailable", "updateReady",
   "issue:start", "issue:recording", "issue:mic", "issue:system", "issue:inputChange", "issue:liveTranscript",
   "issue:captionOverlay", "issue:captionChange", "issue:automaticCapture", "issue:conference", "issue:transcription",
-  "issue:playback", "issue:summary", "issue:liveCanvas", "issue:recordingEvents",
+  "issue:summary", "issue:liveCanvas", "issue:recordingEvents",
 ] as const;
 
 export type DiagnosticEvent = typeof diagnosticEvents[number];

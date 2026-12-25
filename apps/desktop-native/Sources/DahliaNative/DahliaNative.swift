@@ -61,7 +61,6 @@ enum DahliaNative {
             case "set-input-volume":
                 let data = FileHandle.standardInput.readDataToEndOfFile()
                 try InputVolume.write(JSONDecoder().decode(InputVolumeChange.self, from: data))
-            case "play": try await play(offset: Double(option ?? "0") ?? -1)
             case "calendar-list":
                 try await FileHandle.standardOutput.write(JSONEncoder().encode(availableCalendars()))
             case "calendar-preview", "calendar-commit":

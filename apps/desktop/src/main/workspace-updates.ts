@@ -11,8 +11,8 @@ export function recordingUpdates(change:WorkspaceChange) {
   const {kind}=change;
   return {
     phase:kind==="recordings" || kind==="recordingStatus",
-    notices:kind==="recordingStatus" || kind==="preferences" || kind==="playback" || kind==="calendar",
-    activity:kind==="recordingStatus" || kind==="recordings" || kind==="playback" || kind==="status" ? change.id : undefined,
+    notices:kind==="recordingStatus" || kind==="preferences" || kind==="calendar",
+    activity:kind==="recordingStatus" || kind==="recordings" || kind==="status" ? change.id : undefined,
   };
 }
 
