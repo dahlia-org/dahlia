@@ -160,7 +160,7 @@ export class AgentTurns {
       if (turn.kind==="greeting") turn.validate();
       else if (!this.services.available() || !sameChoice(model,this.model(id))) throw new Error("自動実行の設定が変わりました。");
       if (account!==revision() || display!==this.services.language() ||
-          !assistant.turns.matches(destination,agent.revision)) throw new Error("Agent の設定または会話が変わりました。");
+          !assistant.turns.matches(destination,agent.revision)) throw new Error("Bot の設定または会話が変わりました。");
     };
     this.active.set(controller,validate);
     const changed=()=>this.services.changed({kind:"conversation",target,thread});

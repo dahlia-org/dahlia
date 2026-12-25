@@ -58,7 +58,7 @@ export class SkillStore {
       const current=this.db.query<{revision:number},[string,string]>("SELECT max(revision) AS revision FROM skill_versions WHERE workspace=? AND name=?").get(this.workspace,name);
       if ((current?.revision ?? 0)!==revision) throw new Error("同名のスキルがあります。最新版を開き直してください。");
       if (this.db.query("SELECT 1 FROM skill_state WHERE workspace=? AND name=? AND (locked OR (pinned AND ?))").get(this.workspace,name,+archived)) throw new Error("先にロックまたは固定を解除してください。");
-      if (archived && (!revision || this.usedByAgent(name))) throw new Error("先に Agent のスキル指定を解除してください。");
+      if (archived && (!revision || this.usedByAgent(name))) throw new Error("先に Bot のスキル指定を解除してください。");
       this.db.run("INSERT INTO skill_versions VALUES (?,?,?,?,?,?,?)",[this.workspace,name,revision+1,description,instructions,Number(archived),Date.now()]);
     })();
   }

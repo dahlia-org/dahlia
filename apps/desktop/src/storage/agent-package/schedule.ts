@@ -1,4 +1,4 @@
-import { isMeetingSignal, weekdays, type ScheduleDraft } from "../../contract/tasks";
+import { isMeetingSignal, validateScheduleName, weekdays, type ScheduleDraft } from "../../contract/tasks";
 import type { DisplayLanguage } from "../../contract/appearance";
 import { calendarRule } from "../../contract/calendar-signals";
 import type { Definition, Source, Timer } from "./definition";
@@ -56,6 +56,7 @@ export function packageSchedules(definition: Definition, language: DisplayLangua
     const name = timer.name[language] ?? timer.name.en;
     schedules.push({...parsed,...(name === timer.schedule ? {} : {name}), prompt:timer.prompt[language] ?? timer.prompt.en});
   }
+  for (const schedule of schedules) validateScheduleName(schedule.name);
   return {schedules, inactive, retained};
 }
 

@@ -74,6 +74,8 @@ import { parseAgentLink } from "../contract/agent-link";
 import { agentLinks } from "./agent-links";
 import { agentPackages } from "./agent-packages";
 import { trashAgentHome } from "../platform/agent-trash";
+import { decodePackage } from "../platform/agent-archive";
+import { downloadBot } from "../platform/bot-download";
 import { canvasImages } from "./canvas-image";
 import { ActivityMonitor } from "./activity";
 import { appUpdates } from "./updates";
@@ -165,7 +167,7 @@ Electrobun.events.on("open-url", async event=>{
   const target=parseAgentLink(event.data.url);
   if (target) {
     try { await links.open(target); }
-    catch { void Utils.showMessageBox({type:"warning",title:"Dahlia Bun",message:text("Agent のリンクを開けませんでした。")}); }
+    catch { void Utils.showMessageBox({type:"warning",title:"Dahlia Bun",message:text("Bot のリンクを開けませんでした。")}); }
     return;
   }
   const id=canvasMeeting(event.data.url);
@@ -196,7 +198,7 @@ const assistant: Assistant = new Assistant(store, provider, changed, {
   pendingThreads:target=>outboxes.pendingThreads(target),
   openRelated:address=>chats.requests.openChatWindow(address),
   agentTurnAvailable:()=>!meetings.active && updates.status!=="restarting",
-  agentReviewRequested:()=>Utils.showNotification({title:"Dahlia Bun",body:text("Agent の会話に確認待ちの操作があります。")}),
+  agentReviewRequested:()=>Utils.showNotification({title:"Dahlia Bun",body:text("Bot の会話に確認待ちの操作があります。")}),
   workerStopped: id => automation.interruptWorker(id),
   startWorker: (origin,agent,runId)=>automation.runRequested(origin,agent,runId),
   workerBlocked: (agent,item)=>automation.waitBlocked(agent,item),
@@ -204,8 +206,8 @@ const assistant: Assistant = new Assistant(store, provider, changed, {
   delegationAvailability:()=>taskAvailability(meetings.active?.phase,updates.status==="restarting"),
   beforeRemoval: id => {
     requireIdle();
-    if (views.hasOpen(id) || chats.hasAgent(id)) throw new Error("この Agent の別ウィンドウを閉じてください。");
-    if (outboxes.pendingThreads({id,scope:"agent"}).size) throw new Error("この Agent の送信待ちとスキルの提案を確認してください。");
+    if (views.hasOpen(id) || chats.hasAgent(id)) throw new Error("この Bot の別ウィンドウを閉じてください。");
+    if (outboxes.pendingThreads({id,scope:"agent"}).size) throw new Error("この Bot の送信待ちとスキルの提案を確認してください。");
   },
   trashHome: (path, device, inode) => trashAgentHome(nativeHelper, path, device, inode),
 });
@@ -256,14 +258,14 @@ const calendar = new Calendar(store,calendarReader(nativeHelper,()=>store.prefer
   });
 const calendarRequests = calendar.requests(id=>meetings.materializeMeeting(id),meetingChanged,conferenceRecorder,calendarWriter);
 const automation = new Automation(store,provider,requested=>taskAvailability(meetings.active?.phase,!requested && assistant.busy || updates.status === "restarting"),id => changed({kind:"agents", id}),
-  (body=text("Agent の受信箱に更新があります。"))=>Utils.showNotification({title:"Dahlia Bun",body}),
+  (body=text("Bot の受信箱に更新があります。"))=>Utils.showNotification({title:"Dahlia Bun",body}),
   (agent, result) => changed({kind:"tasks", agent, result}), calendar,shell.language);
 const intake=new IntakeCoordinator(store,provider,{
   language:shell.language,
   available:()=>!meetings.active && !assistant.busy && !automation.processing && updates.status!=="restarting",
   changed:(agent,result)=>{
     changed({kind:"tasks",agent,result});
-    if (result) Utils.showNotification({title:"Dahlia Bun",body:text("Agent の受信箱に更新があります。")});
+    if (result) Utils.showNotification({title:"Dahlia Bun",body:text("Bot の受信箱に更新があります。")});
   },
   open:Utils.openExternal,
 });
@@ -303,6 +305,7 @@ function requireIdle() {
 
 const packages = agentPackages({root, helper:nativeHelper, assistant:store.assistant, idle:requireIdle,
   changed:id => changed({kind:"agents", id}), show:Utils.showItemInFolder,
+  readUrl:async (url,signal) => decodePackage(nativeHelper, await downloadBot(url,fetch,signal)),
   chooseSource:async () => (await Utils.openFileDialog({canChooseFiles:true, canChooseDirectory:true, allowsMultipleSelection:false}))[0],
   chooseDirectory:async () => (await Utils.openFileDialog({canChooseFiles:false, canChooseDirectory:true, allowsMultipleSelection:false}))[0]});
 const backups=backupRequests({root,helper:nativeHelper,local:store.backups,idle:requireIdle,

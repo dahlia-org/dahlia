@@ -22,13 +22,13 @@ export function AgentSidebar({place,visit,dialogue,otherSelected}:Props) {
       onClick={()=>visit({page:"ai",section:"inbox"})}>
       <Inbox/>{translate("受信箱")}<Unread count={counts.total}/>
     </button>;
-  return <section className="agent-sidebar" aria-label={translate("すべての Agent")}>
+  return <section className="agent-sidebar" aria-label={translate("すべての Bot")}>
     {inboxButton}
     <div className="agent-sidebar-heading">
       <button type="button" aria-expanded={expanded} aria-controls="sidebar-agents" onClick={()=>setExpanded(!expanded)}>
-        {translate("エージェント")}<ChevronDown/>
+        {translate("Bots")}<ChevronDown/>
       </button>
-      {!!roster?.length && <button type="button" className="icon" aria-label={translate("Agent を作成")}
+      {!!roster?.length && <button type="button" className="icon" aria-label={translate("Bot を作成")}
         onClick={()=>create("blank")}><Plus/></button>}
     </div>
     <div id="sidebar-agents" hidden={!expanded}>

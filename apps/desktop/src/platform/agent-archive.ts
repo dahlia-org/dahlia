@@ -1,9 +1,10 @@
 import { constants, link, lstat, mkdtemp, open, opendir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { packagePath, type PackageFiles } from "../contract/agent-packages";
+import { basename, dirname, join } from "node:path";
+import { botManifests, packagePath, type BotInput, type PackageFiles } from "../contract/agent-packages";
 
-const invalid = () => new Error("Agent パッケージの形式、容量、アクセス権を確認してください。");
+const invalid = () => new Error("Bot パッケージの形式、容量、アクセス権を確認してください。");
+export const archiveLimit = 25_165_824;
 
 async function readRegular(path: string, limit: number) {
   const before = await lstat(path, {bigint:true});
@@ -82,13 +83,22 @@ async function withArchive<Result>(helper: string, run: (path: string, invoke: (
   } finally { await rm(cwd, {recursive:true, force:true}); }
 }
 
-export async function readAgentPackage(helper: string, source: string): Promise<PackageFiles> {
+export async function readAgentPackage(helper: string, source: string): Promise<BotInput> {
   if ((await lstat(source)).isDirectory()) {
-    if (!(await lstat(join(source, "agent.json"))).isFile()) throw invalid();
+    const found = await Promise.all(botManifests.map(name => lstat(join(source, name)).then(info => info.isFile(), () => false)));
+    if (!found.includes(true)) throw invalid();
     return collectPackageFiles(source, [""]);
   }
-  const data = await readRegular(source, 25_165_824);
-  if (data[0] !== 0x1f || data[1] !== 0x8b) throw invalid();
+  if (basename(source).toLowerCase() === "agent.json") throw invalid();
+  return decodePackage(helper, await readRegular(source, archiveLimit));
+}
+
+/** A `.tar.gz` package, or a standalone definition JSON read as `bot.json`. */
+export async function decodePackage(helper: string, data: Uint8Array): Promise<BotInput> {
+  if (data[0] !== 0x1f || data[1] !== 0x8b) {
+    if (data.length > 262144 || !new TextDecoder().decode(data.subarray(0, 64)).trimStart().startsWith("{")) throw invalid();
+    return {json:data};
+  }
   return withArchive(helper, async (path, invoke) => {
     await writeFile(path, data, {flag:"wx", mode:0o600});
     const entries: Record<string, string> = JSON.parse(await invoke());
@@ -100,7 +110,7 @@ export async function writeAgentPackage(helper: string, destination: string, fil
   await withArchive(helper, async (path, invoke) => {
     const entries = Array.from(files, ([name, body]) => [name, Buffer.from(body).toString("base64")]);
     await invoke(JSON.stringify(Object.fromEntries(entries)));
-    const data = await readRegular(path, 25_165_824);
+    const data = await readRegular(path, archiveLimit);
     const staging = await mkdtemp(join(dirname(destination), ".dahlia-export-"));
     try {
       const complete = join(staging, "agent.tar.gz");

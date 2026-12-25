@@ -48,7 +48,7 @@ function scopeOf(setting:Setting) {
 
 function location(setting:Setting,language:DisplayLanguage) {
   if (setting.page==="conversation") return language==="ja" ? "この会話 → 入力欄の承認方法" : "This chat → Approval selector in the composer";
-  if (setting.page==="agent") return language==="ja" ? "Agent の設定" : "Agent settings";
+  if (setting.page==="agent") return language==="ja" ? "Bot の設定" : "Bot settings";
   return `${language==="ja" ? "設定" : "Settings"} → ${settingPages[setting.page][language]}`;
 }
 

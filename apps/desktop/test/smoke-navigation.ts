@@ -107,7 +107,7 @@ export async function exerciseNavigation(
   (await find('#sidebar-meetings')).click();
   await find('aside .new');
   (await find('aside .dashboard-button')).click();
-  await find('.home .dashboard-summary button','エージェントの受信箱');
+  await find('.home .dashboard-summary button','Bot の受信箱');
   back.click();
   await find('.library h2','プロジェクト');
   if (navigationPositions()!==positions) throw new Error('Navigation moved when sidebar opened');

@@ -39,7 +39,7 @@ export function agentModel(db:Database, workspace:string, id:string, kind:AgentM
   const row = db.query<{provider:string|null;model:string|null;thinking:Thinking|null},[string,string,string]>(`
     SELECT provider,model,thinking FROM agents LEFT JOIN agent_models ON agent=id AND kind=?
     WHERE workspace=? AND id=?`).get(kind,workspace,id);
-  if (!row) throw new Error("Agent が見つかりません。");
+  if (!row) throw new Error("Bot が見つかりません。");
   return row.provider && row.model ? {provider:row.provider,model:row.model,thinking:row.thinking ?? undefined} : null;
 }
 

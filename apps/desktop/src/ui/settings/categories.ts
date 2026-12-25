@@ -34,7 +34,7 @@ export type Category = SettingsPage;
 export const settingsGroups = [
   {title:"アプリ", hidden:true, pages:["general","appearance","permissions"]},
   {title:"ミーティング", pages:["recording","calendar","meetingLinks"]},
-  {title:"エージェント", pages:["providers","chat","profile","memory","skills","plugins","connectors","runtime"]},
+  {title:"Bots", pages:["providers","chat","profile","memory","skills","plugins","connectors","runtime"]},
   {title:"データと接続", pages:["backup","storage","search","mcp"]},
   {title:"サポート", hidden:true, pages:["diagnostics"]},
 ] as const satisfies readonly {title:string;hidden?:boolean;pages:readonly Category[]}[];

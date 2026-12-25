@@ -25,7 +25,7 @@ function languageSetting(agent:AgentPreference | undefined, language:string):Set
   const value = codeFor(options, language);
   return {
     id:agent ? "agent.language" : "workspace.outputLanguage", page:agent ? "agent" : "workspace", agent,
-    label:agent ? {ja:"応答言語",en:"Agent response language"} : {ja:"回答言語",en:"Response and summary language"},
+    label:agent ? {ja:"応答言語",en:"Bot response language"} : {ja:"回答言語",en:"Response and summary language"},
     scope:agent ? undefined : "workspace", applies:agent ? "agent" : "generation",
     value, defaultValue:agent ? "" : codeFor(outputLanguages,defaultPreferences.language), options:Object.keys(options),
     terms:Object.values(options).join(" ") + (agent ? " 自動 言語" : " 要約 言語"),

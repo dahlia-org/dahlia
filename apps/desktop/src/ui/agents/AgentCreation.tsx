@@ -13,15 +13,16 @@ export function AgentCreation({api,changes,start,close,saved}:Props) {
   const [gallery,browse]=useState(!blank);
   const [draft,select]=useState<AgentDraft>();
   const [error,fail]=useState("");
-  const {review,prepare,discard,loading}=usePackageReview(api,fail);
+  const {review,prepare,discard,loading,canDismiss}=usePackageReview(api,fail);
   function dismiss() {
+    discard();
     if (!blank) return close();
     fail("");
     browse(false);
   }
   return <>
     {blank && <NewAgentDialog api={api} changes={changes} draft={blank} browse={()=>browse(true)} close={close} saved={saved}/>}
-    {gallery && <AgentGallery close={dismiss} loading={loading} error={error} prepare={prepare}
+    {gallery && <AgentGallery close={canDismiss ? dismiss : undefined} loading={loading} error={error} prepare={prepare}
       choose={template=>select(newAgentDraft(template))}/>}
     {draft && <NewAgentDialog api={api} changes={changes} draft={draft} close={()=>select(undefined)} saved={saved}/>}
     {review && <PackageReview api={api} review={review} exporting={false} close={discard} saved={saved}/>}

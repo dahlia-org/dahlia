@@ -54,7 +54,7 @@ function InboxRow({api,visit,item,sender}:RowProps) {
         send={answer=>decide({...target,action:"answer",answer})}/>
     </div>}
     {(error || draftError) && <p role="alert">{error || draftError}</p>}
-    {open && kind!=="report" && <small>{translate(kind==="question" ? "回答はこの Agent に届きます。タスクは自動で実行しません。" : "採用するとこの Agent に伝わります。タスクは自動で実行しません。")}</small>}
+    {open && kind!=="report" && <small>{translate(kind==="question" ? "回答はこの Bot に届きます。タスクは自動で実行しません。" : "採用するとこの Bot に伝わります。タスクは自動で実行しません。")}</small>}
     {(thread || open) && <div className="actions">
       {thread && <button className="quiet" onClick={()=>visit({page:"ai",agent,thread})}>{translate("関連するタスクを開く")}<ArrowUpRight/></button>}
       {open && kind!=="report" && (prompt ? <ConfirmButton label={translate("見送る")} disabled={busy} accept={dismiss}

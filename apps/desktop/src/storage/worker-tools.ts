@@ -6,7 +6,7 @@ import { toolPolicy } from "./agent-package/definition";
 export function workerRestrictions(patterns: string[]) {
   try {
     return toolPolicy({denied:[], workers:{denied:patterns}}).workers.denied;
-  } catch { throw new Error("エージェントの禁止設定を確認してください。"); }
+  } catch { throw new Error("Bot の禁止設定を確認してください。"); }
 }
 
 export function readRestrictions(value: string) {
@@ -15,7 +15,7 @@ export function readRestrictions(value: string) {
 }
 
 export function agentToolPolicy(agent: Agent) {
-  if (agent.workerDenied === null) throw new Error("エージェントの禁止設定を確認してください。");
+  if (agent.workerDenied === null) throw new Error("Bot の禁止設定を確認してください。");
   return chatToolPolicy(agent) ?? {denied:[],workers:{denied:[]}};
 }
 

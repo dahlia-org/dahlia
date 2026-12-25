@@ -14,7 +14,7 @@ type Props = {
 };
 
 export function AgentSwitcher({agents,current,counts,allInbox,visit,children}:Props) {
-  const label=current?.name ?? (allInbox ? translate("すべての Agent") : translate("チャット"));
+  const label=current?.name ?? (allInbox ? translate("すべての Bot") : translate("チャット"));
   return <AgentCrumb icon={current && <AgentAvatar profile={current}/>} label={label} title={translate("対話相手")}>
     {close=><>
       <button onClick={()=>{close();visit({page:"ai"});}}><MessageCircle/>{translate("チャット")}{!current && !allInbox && <Check/>}</button>

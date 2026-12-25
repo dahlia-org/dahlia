@@ -35,7 +35,7 @@ export function DockDivider({kind,width,maximum,resize}:Props) {
     }
     event.preventDefault();
   }
-  return <div role="separator" className="dock-divider" aria-label={kind==="chat" ? translate("チャットの幅") : translate("Agent パネルの幅")} aria-orientation="vertical"
+  return <div role="separator" className="dock-divider" aria-label={kind==="chat" ? translate("チャットの幅") : translate("Bot パネルの幅")} aria-orientation="vertical"
     aria-valuemin={dockWidth.minimum} aria-valuemax={maximum} aria-valuenow={width} aria-controls={`${kind}-dock`} tabIndex={0}
     aria-description={translate("ドラッグで幅を変更、ダブルクリックで標準に戻す")} onKeyDown={keyDown} onDoubleClick={reset}
     onPointerDown={event=>{

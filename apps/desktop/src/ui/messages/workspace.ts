@@ -45,7 +45,7 @@ export const workspace = {
   "ローカルストレージ使用量": "Local storage used",
   "取得できません": "Unavailable",
   "今日これからの予定はありません": "No more events today",
-  "エージェントの受信箱": "Agent inbox",
+  "Bot の受信箱": "Bot inbox",
   "プロジェクト": "Project",
   "プロジェクト (⌃2)": "Projects (⌃2)",
   "サイドバー": "Sidebar",

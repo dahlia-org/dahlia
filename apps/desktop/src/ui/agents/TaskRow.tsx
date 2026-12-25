@@ -95,7 +95,7 @@ export function TaskRow({task, agent, api, visit, compact}: Props) {
     {(decision || expanded) && <div className="task-response">
       {!suggestion && <ReplyEditor question={question} prompt={prompt} edit={edit} disabled={blocked} cancel={() => { edit(""); setExpanded(false); }}
         send={prompt => reply({...target, revision, action: question ? "answer" : "followUp", prompt})}/>}
-      <small>{agent?.paused ? translate("自動実行は停止中です。Agent の設定から有効にできます。")
+      <small>{agent?.paused ? translate("自動実行は停止中です。Bot の設定から有効にできます。")
         : translate("続けると、このタスクの直近40件と返信を手動タスクのモデルに送ります。外部操作は行いません。")}</small>
     </div>}
     <div className="actions">

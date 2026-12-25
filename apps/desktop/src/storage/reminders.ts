@@ -36,7 +36,7 @@ export class Reminders {
       if (prior) return prior.id;
       const id = crypto.randomUUID();
       if (!this.db.run(`INSERT INTO agent_reminders(id,agent,due,note)
-        SELECT ?,id,?,? FROM agents WHERE id=? AND workspace=?`,[id,at,note,agent,this.workspace]).changes) throw new Error("Agent が見つかりません。");
+        SELECT ?,id,?,? FROM agents WHERE id=? AND workspace=?`,[id,at,note,agent,this.workspace]).changes) throw new Error("Bot が見つかりません。");
       return id;
     })();
   }

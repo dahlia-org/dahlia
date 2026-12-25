@@ -5,9 +5,9 @@ import {categories, detailPages, matchesSetupGuide, matchingCategories, parentPa
 
 test("settings navigation covers each page once and opens the parent before its details", () => {
   expect(settingsGroups.map(group=>[group.title,"hidden" in group])).toEqual([
-    ["アプリ",true],["ミーティング",false],["エージェント",false],["データと接続",false],["サポート",true],
+    ["アプリ",true],["ミーティング",false],["Bots",false],["データと接続",false],["サポート",true],
   ]);
-  expect(settingsGroups.find(group=>group.title==="エージェント")?.pages[0]).toBe("providers");
+  expect(settingsGroups.find(group=>group.title==="Bots")?.pages[0]).toBe("providers");
   const roots = settingsGroups.flatMap(group => group.pages);
   expect(roots).toHaveLength(19);
   expect(roots).not.toContain("models");

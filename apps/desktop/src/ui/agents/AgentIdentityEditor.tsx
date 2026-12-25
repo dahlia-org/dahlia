@@ -11,8 +11,8 @@ type Fields=Partial<Omit<AgentIdentity,"id">>;
 export function AgentIdentityFields({agent,change}:{agent:AgentIdentity;change:(fields:Fields)=>void}) {
   return <>
     <AvatarPicker agent={agent} change={change}/>
-    <label data-setting="agent.name">{translate("Agent 名")}
-      <input required maxLength={80} aria-label={translate("Agent 名")} value={agent.name} onChange={event=>change({name:event.target.value})}/>
+    <label data-setting="agent.name">{translate("Bot 名")}
+      <input required maxLength={80} aria-label={translate("Bot 名")} value={agent.name} onChange={event=>change({name:event.target.value})}/>
     </label>
   </>;
 }

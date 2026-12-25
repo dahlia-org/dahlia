@@ -62,8 +62,8 @@ export function AgentRowActions({agent,children}:Props) {
       }}><Ellipsis/></button>
     <div ref={menu} id={id} popover="auto" className="agent-row-menu" role="menu" aria-label={label} onKeyDown={navigate}>
       <button type="button" role="menuitem" tabIndex={-1} onClick={()=>choose("identity")}><Pencil/>{translate("名前とアイコンを変更")}</button>
-      <button type="button" role="menuitem" tabIndex={-1} onClick={()=>{close();showAgentSettings(agent.id);}}><Settings2/>{translate("Agent の設定")}</button>
-      <button type="button" role="menuitem" tabIndex={-1} onClick={()=>choose("remove")}><Trash2/>{translate("Agent を削除…")}</button>
+      <button type="button" role="menuitem" tabIndex={-1} onClick={()=>{close();showAgentSettings(agent.id);}}><Settings2/>{translate("Bot の設定")}</button>
+      <button type="button" role="menuitem" tabIndex={-1} onClick={()=>choose("remove")}><Trash2/>{translate("Bot を削除…")}</button>
     </div>
   </div>;
 }

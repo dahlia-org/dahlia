@@ -77,7 +77,7 @@ export async function exerciseAgents(
   await chooseTemplate('Meeting Follow-up');
   await find('.template-schedules label', '確定した文字起こし');
   await find('.template-schedules input:not(:checked)');
-  await type(`${dialog} input[aria-label="Agent 名"]`, '記録係');
+  await type(`${dialog} input[aria-label="Bot 名"]`, '記録係');
   await type(`${dialog} [data-setting="agent.soul"] textarea`, '## 確認事項\n\n- 宿題を整理');
   const automaticField = `${dialog} [data-setting="agent.unattendedModel"]`;
   await find(`${automaticField} button`, '未選択');
@@ -162,7 +162,7 @@ export async function exerciseAgents(
     label.click();
     await waitFor(()=>!!label.querySelector('input:checked'));
   }
-  await click(`${dialog} .primary:enabled`, 'Agent を保存');
+  await click(`${dialog} .primary:enabled`, 'Bot を保存');
   await close();
   const heading=await find('.agents > .agent-heading', '記録係');
   if (document.querySelector('.workspace-bar .agent-heading') ||
@@ -200,7 +200,7 @@ export async function exerciseAgents(
     window.dispatchEvent(new KeyboardEvent('keydown',{key:'0',ctrlKey:true,cancelable:true}));
     await find('.home');
     await click('.agent-sidebar-row [aria-label="記録係 の操作"]');
-    await click('.agent-row-menu:popover-open button','Agent の設定');
+    await click('.agent-row-menu:popover-open button','Bot の設定');
     await focused('#agent-panel-settings[aria-selected=true]');
     await find('.chat-elsewhere','この会話は別ウィンドウで開いています。');
     await click('#agent-panel-tasks');
@@ -216,7 +216,7 @@ export async function exerciseAgents(
     localStorage.removeItem('smoke-review-open');
     await waitFor(()=>!document.querySelector('.workspace-bar .review-shortcut'));
     await find('.chat article[data-role=assistant]','録音終了の合図を確認しました');
-    const history='.chat .related-chats[aria-label="回答のない Agent の操作履歴"]';
+    const history='.chat .related-chats[aria-label="回答のない Bot の操作履歴"]';
     await click(`${history} .related-toggle[aria-expanded=false]`);
     await click(`${history} .work-toggle[aria-expanded=false]`,'回答に失敗');
     const activity=await find(`${history} .chat-operation[data-state=declined] summary`,'受信箱を確認');
@@ -275,7 +275,7 @@ export async function exerciseAgents(
   await find(`.agent-list:popover-open ${chosen}`);
   const menu=await find('.agent-list:popover-open');
   const chatIcon=menu.querySelector('button:first-child svg');
-  if (menu.innerText.includes('受信箱') || menu.innerText.includes('Agent を作成') || !chatIcon) throw new Error('Unexpected Agent switcher layout');
+  if (menu.innerText.includes('受信箱') || menu.innerText.includes('Bot を作成') || !chatIcon) throw new Error('Unexpected Agent switcher layout');
   switcher.click();
   await waitFor(()=>!document.querySelector('.agent-list:popover-open'));
   await click('.sidebar-inbox');
@@ -298,7 +298,7 @@ export async function exerciseAgents(
     if (document.querySelector('.agents .approval-trigger')) throw new Error('Unexpected task approval picker');
     await editAgent();
     await click('.worker-meetings input[value=get_meeting_transcript]:enabled:checked');
-    await click(`${dialog} .primary:enabled`,'Agent を保存');
+    await click(`${dialog} .primary:enabled`,'Bot を保存');
     await close();
     await waitFor(()=>!document.querySelector('.agents .approval-trigger'));
     await find('.worker-status[data-settled=true]');
@@ -401,7 +401,7 @@ export async function exerciseAgents(
     await find(`${field} .automation-summary bdi`,destination);
     const fields = await find(`${dialog} .editor-fields`);
     if (fields.scrollWidth>fields.clientWidth+1) throw new Error('Automation settings overflow');
-    await click(`${dialog} .primary:enabled`, 'Agent を保存');
+    await click(`${dialog} .primary:enabled`, 'Bot を保存');
     await close();
     await find(`${status} bdi`,destination);
     await find('.intake-default','fixture / reasoning · 低');
@@ -468,7 +468,7 @@ export async function exerciseAgents(
   await close();
   await find('.agent-task', '変更済み');
   await find('.agent-task button', '再開');
-  await click('.agent-sidebar-heading button[aria-label="Agent を作成"]');
+  await click('.agent-sidebar-heading button[aria-label="Bot を作成"]');
   await chooseTemplate('Account Analyst');
   await find('.template-schedules label', '08:00');
   await find('.template-schedules label', '直近20件');
@@ -481,9 +481,9 @@ export async function exerciseAgents(
   await close();
   await chooseTemplate('Meeting Prep');
   await click('.template-schedules label', '直近3件');
-  await type(`${dialog} input[aria-label="Agent 名"]`, '一時テスト');
+  await type(`${dialog} input[aria-label="Bot 名"]`, '一時テスト');
   if (withModel) await holdIntroduction();
-  await click(`${dialog} .primary:enabled`, 'Agent を作成');
+  await click(`${dialog} .primary:enabled`, 'Bot を作成');
   await close();
   await find('.agent-crumb', '一時テスト');
   if (withModel) await releaseIntroduction(true);
@@ -549,7 +549,7 @@ export async function exerciseAgents(
   await click('.package-tabs button', 'ファイル · 4');
   await find('.package-preview pre', '確認事項');
   const files = await find('.package-preview select') as HTMLSelectElement;
-  files.value = 'agent.json';
+  files.value = 'bot.json';
   files.dispatchEvent(new Event('change', {bubbles:true}));
   await find('.package-preview pre', '変更済み');
   if (withModel) {
@@ -561,7 +561,7 @@ export async function exerciseAgents(
   await click(`${dialog} button`, 'キャンセル');
   await close();
   if (withModel) await packageIntake(find,type,waitFor,'exported');
-  await click('.agent-sidebar-heading button[aria-label="Agent を作成"]');
+  await click('.agent-sidebar-heading button[aria-label="Bot を作成"]');
   await click('.browse-templates');
   await click('.gallery-heading button', 'パッケージを読み込む');
   await find('.package-identity', '記録係');
@@ -572,7 +572,7 @@ export async function exerciseAgents(
   await click('.package-policy summary');
   await find('.package-policy dd', 'action-items');
   await click('.template-schedules input:not(:checked)');
-  await type(`${dialog} input[aria-label="Agent 名"]`, '取り込みの確認');
+  await type(`${dialog} input[aria-label="Bot 名"]`, '取り込みの確認');
   await click(`${dialog} .primary:enabled`, '停止状態で追加');
   await close();
   await find('.agent-crumb', '取り込みの確認');

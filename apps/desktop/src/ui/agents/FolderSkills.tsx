@@ -22,7 +22,7 @@ export function FolderSkills({api,id,name,open,detail}:Props) {
   },[api,id,name,version]);
   const count=catalog ? catalog.items.length || translate("なし") : error ? "!" : "…";
   if (!detail) return <button type="button" className="quiet" data-detail="skills" onClick={open}>
-    <BookOpen aria-hidden/>{translate("エージェント固有のスキル")}<small>{count}</small><ChevronRight aria-hidden/>
+    <BookOpen aria-hidden/>{translate("Bot 固有のスキル")}<small>{count}</small><ChevronRight aria-hidden/>
   </button>;
   return <>
     <section className="folder-skills">
