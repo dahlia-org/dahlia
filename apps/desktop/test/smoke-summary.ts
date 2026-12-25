@@ -63,14 +63,16 @@ export async function exerciseSummaryImages(
     return canvas.toDataURL("image/jpeg").split(",")[1];
   });
   await trace({step:"summary-images",summaryImages});
+  const submit=async()=>(await find(".generate button:enabled,dialog[open] .editor-dialog-actions .primary:enabled","AI で生成")).click();
   const generate=async()=>{
-    (await find(".generate button:enabled","AI で生成")).click();
+    await submit();
     await find('.summary-activity-trigger[aria-label="要約を作成中"]');
     if (document.querySelector("dialog.summary-review")) throw new Error("Unexpected image upload review");
   };
   const compose=async(prompt:string)=>{
-    if (!document.querySelector(".generate input")) (await find(".summary-tools .regenerate:enabled","再生成")).click();
-    await type(".generate input",prompt);
+    if (document.querySelector(".generate input")) return type(".generate input",prompt);
+    (await find(".summary-tools .regenerate:enabled","再生成")).click();
+    await type('dialog[open][aria-label="要約を再生成"] textarea',prompt);
   };
   await compose("画像を確認");
   await generate();
@@ -98,7 +100,7 @@ export async function exerciseSummaryImages(
   await waitFor(()=>!document.querySelector('.summary-activity-trigger'));
   await find(".summary h1","選択を確認");
   await compose("画像を送らない");
-  (await find(".generate button:enabled","AI で生成")).click();
+  await submit();
   await find(".summary h1","要約");
   const selectVersion=async(number:number,heading:string)=>{
     const history=await find(".summary-history select:enabled") as HTMLSelectElement;

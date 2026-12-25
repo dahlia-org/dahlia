@@ -6,6 +6,7 @@ import type { SummaryStyle } from "../../contract/ai-preferences";
 import type { Generation, ReferencePreview } from "../../contract/assistant";
 import type { DocumentPage } from "../../contract/library";
 import type { SummaryImageReview } from "../../contract/summary-images";
+import { EditorDialog } from "../EditorDialog";
 import { SummaryStyleSelect } from "../GenerationOptions";
 import { requestError, translate } from "../language";
 import { richText } from "./rich-text";
@@ -108,10 +109,11 @@ export function Summary({api,id,current,draft,trashed,generating,recordings,shot
     {label:translate("Google Docs 用にコピー"),icon:FileText,run:()=>copy("docs")},
     {label:translate("Slack 用にコピー"),icon:MessageSquare,run:()=>copy("slack")},
   ];
-  const actions=page && <fieldset className="actions generate" disabled={busy || !!generating}>
+  const request=page && {id,operation:"summary",prompt,base:page.current,detail:style || generation.summaryStyle} satisfies Generation;
+  const actions=request && <fieldset className="actions generate" disabled={busy || !!generating}>
     <input aria-label={translate("生成の追加指示")} placeholder={translate("追加の指示（任意）")} value={prompt} onChange={event=>setPrompt(event.target.value)}/>
     <SummaryStyleSelect value={style} change={setStyle} defaultStyle={generation.summaryStyle}/>
-    {generation.summaryConfigured ? <button onClick={()=>generate({id,operation:"summary",prompt,base:page.current,detail:style || generation.summaryStyle})}>
+    {generation.summaryConfigured ? <button onClick={()=>generate(request)}>
       <Sparkles/>{generating==="summary" ? translate("生成中…") : translate("AI で生成")}</button>
       : <button onClick={openAISettings}><Sparkles/>{translate("AI を設定")}</button>}
   </fieldset>;
@@ -136,11 +138,19 @@ export function Summary({api,id,current,draft,trashed,generating,recordings,shot
           {revision ? <>
             <button disabled={busy} onClick={()=>select("")}>{translate("現在の版に戻る")}</button>
             <button className="adopt" disabled={busy || !!generating} onClick={adopt}>{translate("この版を現在の版にする")}</button>
-          </> : <button className="regenerate" aria-expanded={composing} disabled={busy || generating==="summary"} onClick={()=>setComposing(!composing)}>
+          </> : <button className="regenerate" aria-haspopup="dialog" disabled={busy || !!generating} onClick={()=>setComposing(true)}>
             <Sparkles/>{generating==="summary" ? translate("生成中…") : translate("再生成")}</button>}
         </div>
       </div>
-      {composing && !revision && actions}
+      {composing && !revision && request && <EditorDialog title={translate("要約を再生成")} focus="summary.prompt" dirty={false} commandEnter close={()=>setComposing(false)}
+        submit={generation.summaryConfigured ? translate("AI で生成") : translate("AI を設定")} save={async()=>{
+          setComposing(false);
+          if (generation.summaryConfigured) await generate(request);
+          else openAISettings();
+        }}>
+        <label data-setting="summary.prompt">{translate("追加の指示（任意）")}<textarea value={prompt} onChange={event=>setPrompt(event.target.value)}/></label>
+        <label>{translate("要約スタイル")}<SummaryStyleSelect value={style} change={setStyle} defaultStyle={generation.summaryStyle}/></label>
+      </EditorDialog>}
       {alert}
       {original && !revision && <ShareSummary api={api} id={id} summary={page.current} original={original} disabled={busy || !!generating}
         openChat={openChat} configureChat={generation.chatConfigured ? undefined : openAISettings} cancel={()=>setOriginal(undefined)}/>}

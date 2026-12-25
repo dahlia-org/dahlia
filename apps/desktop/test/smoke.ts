@@ -461,7 +461,10 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
   if (note.querySelector('strong')?.textContent!=="確認完了") throw new Error('Bold failed: '+note.innerHTML);
   await tab("要約");
   (await find('.summary-tools .regenerate:enabled')).click();
-  await waitFor(() => !!document.querySelector('.generate option:checked')?.textContent?.includes('イベント時系列'));
+  const regenerate = 'dialog[open][aria-label="要約を再生成"]';
+  await waitFor(() => !!document.querySelector(`${regenerate} option:checked`)?.textContent?.includes('イベント時系列'));
+  (await find(`${regenerate} button`, 'キャンセル')).click();
+  await waitFor(() => !document.querySelector(regenerate));
   await tab("メモ");
   await find('.dahlia-document strong', '確認完了');
   if (audio) {

@@ -19,4 +19,4 @@
 .summary-origin-model small { flex:none; font-size:var(--secondary) }
 :is(.summary-model,.summary-origin-model) .harness-icon.harness-icon { width:15px; height:15px }
 .summary-warning { order:1; flex-basis:100%; flex-wrap:wrap; color:light-dark(#8d5004,#f8c478); padding:2px 7px; font-size:var(--secondary) }
-.summary-tools .adopt,.summary-tools .regenerate[aria-expanded=true] { background:var(--tint); color:var(--color-primary) }
+.summary-tools .adopt { background:var(--tint); color:var(--color-primary) }
