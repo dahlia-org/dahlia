@@ -248,8 +248,11 @@ const calendar = new Calendar(store,calendarReader(nativeHelper,()=>store.prefer
     changed({kind:"meeting",id});
     meetings.record(id);
     Utils.showNotification({title:"Dahlia Bun",body:text("予定の自動録音を開始しています。メニューバーで停止できます。")});
-  },()=>Utils.showNotification({title:"Dahlia Bun",body:text("予定の自動録音を見送りました。会議の状態を確認してください。")}));
-const calendarRequests = calendar.requests(id=>meetings.materializeMeeting(id),meetingChanged,conferenceRecorder);
+  },()=>{
+    changed({kind:"calendar"});
+    Utils.showNotification({title:"Dahlia Bun",body:text("予定の自動録音を見送りました。会議の状態を確認してください。")});
+  });
+const calendarRequests = calendar.requests(id=>meetings.materializeMeeting(id),meetingChanged,conferenceRecorder,calendarWriter);
 const automation = new Automation(store,provider,requested=>taskAvailability(meetings.active?.phase,!requested && assistant.busy || updates.status === "restarting"),id => changed({kind:"agents", id}),
   (body=text("Agent の受信箱に更新があります。"))=>Utils.showNotification({title:"Dahlia Bun",body}),
   (agent, result) => changed({kind:"tasks", agent, result}), calendar,shell.language);
@@ -475,6 +478,10 @@ const rpc = BrowserView.defineRPC<API>({
       },
       ...automation.requests(),
       ...calendarRequests,
+      respondEvent:async target=>{
+        await calendarRequests.respondEvent(target);
+        void tray.updateAgenda(store.preferences.read(),true);
+      },
       googleStatus:()=>google.status(),
       connectGoogle:async({access})=>{
         backups.cancelBackup({});
@@ -498,10 +505,10 @@ const rpc = BrowserView.defineRPC<API>({
         notices.sync();
         void tray.updateAgenda(store.preferences.read(), true);
       }); },
-      ...workspaceRequests(store, meetings, assistant, liveCanvas),
+      ...workspaceRequests(store, meetings, assistant, liveCanvas, calendar),
       dismissMeetingError: meetingErrors.dismiss,
       edit: edit => { meetings.edit(edit); canvases.changed(edit.id); },
-      recover: ({ workspace, page }) => store.recover(workspace, page),
+      recover: ({ workspace, page }) => store.recover(workspace, page, slot=>calendar.recoverOccurrence(slot)),
       ...recordingRequests(meetings, store, () => changed({kind:"pending"})),
       ...deviceRequests(media, Utils.openExternal),
       ...recordingSetupControls,

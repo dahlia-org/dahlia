@@ -1,3 +1,4 @@
+import { Calendar } from "../src/main/calendar";
 import { expect, test } from "bun:test";
 import { Meetings } from "../src/main/meetings";
 import { Media } from "../src/platform/media";
@@ -180,5 +181,82 @@ test("moving a meeting updates both recent projects and clearing updates the for
     library.organize({id:"meeting",projectId:first});
     library.removeProject(first);
     expect(recent()).toEqual(["Second","Fourth","Third"]);
+  } finally { store.close(); }
+});
+
+test.each([false,true])("reopening an occurrence during a capture preserves its identity, joined=%s", async joined=>{
+  const store=new Store(temporaryDirectory());
+  try {
+    const media=new Media("unused");
+    const pending=Promise.withResolvers<Uint8Array<ArrayBuffer>>();
+    media.screenshot=async()=>({jpeg:await pending.promise,created:Date.now()});
+    const app=new Meetings(store,media,()=>{});
+    const item={event:"weekly",start:1000,end:2000,title:"定例",series:"",participants:"",url:""};
+    const page=app.newDraft(undefined,item).meeting!;
+    const capture=app.capture(page.id);
+    const next=app.newDraft(undefined,{...item,start:3000,end:4000}).meeting!;
+    expect(next.id).not.toBe(page.id);
+    if (joined) expect(store.library.link(item)).toBe(page.id);
+    else expect(app.newDraft(undefined,{...item,title:"変更後"}).meeting).toMatchObject({id:page.id,title:"変更後"});
+    pending.resolve(new Uint8Array([255,216,255,217]));
+    await capture;
+    app.edit({...page,note:"撮影後"});
+    expect(store.library.linkedMeeting(item)).toBe(page.id);
+    expect(app.state(page.id).meeting?.note).toBe("撮影後");
+    expect(app.state(page.id).shots).toHaveLength(1);
+    if (joined) expect(app.state(next.id).meeting).toEqual(next);
+  } finally {store.close();}
+});
+
+const invitation={event:"weekly",start:1000,end:2000,title:"定例",series:"",participants:"A、B",url:""};
+
+test.each(["定例","長".repeat(121)])("replaying a calendar edit restores its occurrence, participants and title %s",async title=>{
+  const event={...invitation,title};
+  const root=temporaryDirectory();
+  const store=new Store(root);
+  const app=new Meetings(store,new Media("unused"),()=>{});
+  const {workspace,meeting}=app.newDraft(undefined,event);
+  const page=JSON.parse(JSON.stringify({...meeting,note:"準備",only:"note"}));
+  store.close();
+  const reopened=new Store(root);
+  try {
+    await expect(reopened.recover(workspace,page,async()=>({...invitation,start:2000}))).rejects.toThrow();
+    expect(reopened.details(page.id).meeting).toBeNull();
+    const calendar=new Calendar(reopened,async range=>{
+      expect(range!.from).toBeLessThan(invitation.start);
+      expect(range!.to).toBeGreaterThan(invitation.start);
+      return {entries:[event],missing:[]};
+    },()=>{},()=>true);
+    await reopened.recover(workspace,page,slot=>calendar.recoverOccurrence(slot));
+    expect(reopened.library.linkedMeeting(invitation)).toBe(page.id);
+    expect(reopened.details(page.id).metadata?.participants).toBe("A\nB");
+    expect(reopened.details(page.id).meeting).toMatchObject({note:"準備",title});
+  } finally {reopened.close();}
+});
+
+test("clearing the calendar title stays transient and survives the first memo",()=>{
+  const store=new Store(temporaryDirectory());
+  try {
+    const app=new Meetings(store,new Media("unused"),()=>{});
+    const page=app.newDraft(undefined,invitation).meeting!;
+    app.edit({...page,title:"",only:"title"});
+    expect(app.detail(page.id).meeting?.title).toBe("");
+    expect(app.newDraft(undefined,invitation).meeting?.title).toBe("");
+    expect(store.details(page.id).meeting).toBeNull();
+    app.edit({...app.detail(page.id).meeting!,note:"準備",only:"note"});
+    expect(store.details(page.id).meeting?.title).toBe("新しいミーティング");
+    expect(store.library.linkedMeeting(invitation)).toBe(page.id);
+  } finally {store.close();}
+});
+
+test("saving a calendar draft preserves its project, occurrence and participants together", () => {
+  const store = new Store(temporaryDirectory());
+  try {
+    const app = new Meetings(store,new Media("unused"),()=>{});
+    const projectId = store.library.project({name:"Planning",instructions:""});
+    const page = app.newDraft(projectId,invitation).meeting!;
+    app.edit({...page,note:"準備",only:"note"});
+    expect(store.library.linkedMeeting(invitation)).toBe(page.id);
+    expect(store.library.metadata(page.id)).toMatchObject({projectId,participants:"A\nB"});
   } finally { store.close(); }
 });

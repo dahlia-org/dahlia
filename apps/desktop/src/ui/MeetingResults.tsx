@@ -47,7 +47,7 @@ export function MeetingResults({sections,fold,job,selection,selected,toggle,acti
   return sections.map(({label,collapsed,items})=>!label ? items.map((item,index)=>row(item,index,label)) :
     <section className="meeting-section" key={label}>
       <h3><button aria-expanded={!collapsed} disabled={!!selection} onClick={()=>fold(label)}>
-        <ChevronDown aria-hidden/>{label}{collapsed && <span>{items.length}</span>}
+        {label}<ChevronDown aria-hidden/>{collapsed && <span>{items.length}</span>}
       </button></h3>
       {!collapsed && items.map((item,index)=>row(item,index,label))}
     </section>);

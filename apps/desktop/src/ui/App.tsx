@@ -5,6 +5,7 @@ import type { Client } from "../contract/api";
 import { ActiveJobs } from "./ActiveJobs";
 import { RecordingDock } from "./RecordingDock";
 import { SummaryActivity } from "./summary/SummaryActivity";
+import { Schedule } from "./calendar/Schedule";
 import { AgendaProvider } from "./calendar/AgendaProvider";
 import { ShelfPublisher, type ThreadShelf } from "./chat/thread-shelf";
 import { ChatPlacement } from "./chat/window-placement";
@@ -13,7 +14,6 @@ import { NewChatCommands } from "./chat/NewChatCommands";
 import { DockToggle } from "./dock/SideDock";
 import { ReviewShortcuts } from "./chat/ReviewShortcuts";
 import type { MainDestination } from "../contract/chat-window";
-import { AgentHeading } from "./agents/AgentHeading";
 import { Agents } from "./agents/Agents";
 import { AgentDirectory } from "./agents/AgentDirectory";
 import { useAgentLink } from "./agents/useAgentLink";
@@ -41,7 +41,6 @@ export function App({api, changes, workspace}: Props) {
   useDisplayLanguage();
   const [notice, setNotice] = useState("");
   const [shelf,publish]=useState<ThreadShelf>();
-  const agentSettings=useRef<()=>void>(null);
   const searchSession = useRef<SearchLocation>({filter: {}});
   const errors = useWindowErrors();
   const [shooting, setShooting] = useState(false);
@@ -110,12 +109,13 @@ export function App({api, changes, workspace}: Props) {
     if (!state) return <div className="empty"><CalendarDays/><b>{translate("読み込み中…")}</b></div>;
     const links = {api, state, act, projects, select: (id: string) => navigate(id)};
     switch (place.page) {
+      case "schedule": return <Schedule api={api} enabled={state.calendarEnabled} place={place} change={navigation.changeSchedule} select={links.select}/>;
       case "home": return <Home {...links} openRecording={openRecording} openNote={id => visit({page:"meeting",id,tab:"note"})}
         openSettings={()=>showSettings("recording")} checkAccess={checkAccess}
         guide={setup.completed ? undefined : showSetup} resume={!!setup.resume}/>;
       case "projects": return <Projects key={place.id} place={place} change={navigation.changeProjectView} {...links}
         create={project => visit({page: "meeting", project})}/>;
-      case "ai": return <Agents settings={agentSettings} shelf={shelf} workspace={state.workspace} api={api} changes={changes} place={place} visit={visit}
+      case "ai": return <Agents shelf={shelf} workspace={state.workspace} api={api} changes={changes} place={place} visit={visit}
         editAgent={editAgent} handled={handled} dock={navigation.dock}
         resolveThread={navigation.resolveThread}
         configureChat={state.generation.chatConfigured ? undefined : openAISettings}/>;
@@ -128,7 +128,8 @@ export function App({api, changes, workspace}: Props) {
     }
   }
 
-  return <AgendaProvider api={api} changes={changes} active={!!state?.calendarEnabled && !settings}
+  return <AgendaProvider openMeeting={occurrence=>visit({page:"meeting",occurrence,tab:"note"})}
+    openSchedule={()=>visit({page:"schedule",day:Date.now()})} api={api} changes={changes} active={!!state?.calendarEnabled && !settings}
     plan={state?.joinPlan} blocked={!!(state?.job || state?.playback)}>
     <AgentDirectory showAgentSettings={showAgentSettings} api={api} changes={changes} mode={!state ? "hidden" : place.page==="ai" ? "full" : sidebar && (navigation.sidebarTab==="chat" || navigation.sidebarTab==="home") ? "sidebar" : "hidden"}
       created={agent=>visit({page:"ai",agent})} removed={navigation.agentRemoved}>
@@ -145,8 +146,6 @@ export function App({api, changes, workspace}: Props) {
       select={(id, tab, query, shot) => visit({page: "meeting", id, tab, query, shot})} create={() => navigate()}/>
     <ChatPlacement.Provider value={navigation.placement}><main>
       <div className="toolbar workspace-bar electrobun-webkit-app-region-drag">
-        {state && place.page==="ai" && <AgentHeading key={`heading:${place.agent ?? "personal"}`} api={api} place={place} visit={visit} shelf={shelf} settings={()=>agentSettings.current?.()}
-          overlay={navigation.dock?.kind==="agent" && navigation.dock.open && navigation.dock.overlay}/>}
         {state && <SummaryActivity api={api} act={act} state={state} open={id=>visit({page:"meeting",id,tab:"summary"})}/>}
         <ReviewShortcuts api={api} changes={changes} visit={chat=>visit(chatPlace(chat))} report={errors.report}/>
         <UpdateButton api={api} changes={changes} report={errors.report}/>

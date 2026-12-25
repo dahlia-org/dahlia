@@ -1,3 +1,4 @@
+import type { CalendarEntry } from "../contract/calendar";
 import type { MeetingEdit, MeetingPage } from "../contract/library";
 import type { Store } from "../storage/store";
 
@@ -6,11 +7,17 @@ export class MeetingDrafts {
 
   constructor(private store:Pick<Store,"library"|"materialize"|"requireMeeting"|"edit">) {}
 
-  create(project?:string) {
+  create(project?:string, item?:CalendarEntry) {
     if (project !== undefined && !this.store.library.projects().some(item => item.id === project)) {
       throw new Error("プロジェクトが見つかりません。");
     }
-    this.current = {id:crypto.randomUUID(), title:"", note:"", created:Date.now()};
+    const staged = item && this.store.library.stagedMeeting(item);
+    this.current = staged ?? {id:crypto.randomUUID(), title:"", note:"", created:item?.start ?? Date.now()};
+    if (item) {
+      this.current.initialOccurrence = {event:item.event,start:item.start};
+      if (!staged || staged.title) this.current.title = item.title || "予定";
+    }
+    this.store.library.stageEvent(this.current,item);
     if (project) this.current.initialProject = project;
     return this.current.id;
   }
@@ -18,7 +25,10 @@ export class MeetingDrafts {
   find(id?:string) { return this.current?.id === id ? this.current : undefined; }
 
   saved(draft:MeetingPage) {
-    if (this.current === draft) this.current = undefined;
+    if (this.current === draft) {
+      this.current = undefined;
+      this.store.library.stageEvent(draft);
+    }
   }
 
   materialize(id:string) {

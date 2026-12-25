@@ -1,3 +1,4 @@
+import type { Calendar } from "./calendar";
 import type { Handlers } from "../contract/request";
 import { joinPlan } from "../contract/recording-preferences";
 import type { WorkspaceRequests } from "../contract/workspace";
@@ -7,7 +8,12 @@ import type { LiveCanvas } from "./live-canvas";
 import type { Meetings } from "./meetings";
 
 export function workspaceRequests(store: Pick<Store,"workspace"|"preferences"|"library"|"meetingTitle">, meetings: Meetings, assistant: Pick<Assistant, "state" | "summaryActivity">,
-  canvas: Pick<LiveCanvas, "state">): Handlers<WorkspaceRequests> {
+  canvas: Pick<LiveCanvas, "state">, calendar: Pick<Calendar,"resolve">): Handlers<WorkspaceRequests> {
+  function meeting({id}:{id:string}) {
+    if (!id) throw new Error("会議が見つかりません。");
+    const {generating,generationRunId,creatingCanvasThread}=assistant.state(id);
+    return {...meetings.detail(id), generating, generationRunId, creatingCanvasThread, ...canvas.state(id)};
+  }
   return {
     workspaceId: () => store.workspace,
     overview: () => {
@@ -30,11 +36,12 @@ export function workspaceRequests(store: Pick<Store,"workspace"|"preferences"|"l
       }));
       return {...activity, batch, summaries, titles};
     },
-    meeting: ({id}) => {
-      if (!id) throw new Error("会議が見つかりません。");
-      const {generating,generationRunId,creatingCanvasThread}=assistant.state(id);
-      return {...meetings.detail(id), generating, generationRunId, creatingCanvasThread, ...canvas.state(id)};
+    meeting,
+    draft: async ({project,occurrence}) => {
+      if (!occurrence) return meetings.newDraft(project);
+      const item = await calendar.resolve(occurrence);
+      const id = store.library.linkedMeeting(item);
+      return id ? meeting({id}) : meetings.newDraft(undefined,item);
     },
-    draft: ({project}) => meetings.newDraft(project),
   };
 }

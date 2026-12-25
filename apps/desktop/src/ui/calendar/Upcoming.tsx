@@ -7,13 +7,13 @@ import { useAgenda } from "./AgendaProvider";
 import { AgendaHeading } from "./AgendaHeading";
 import { AgendaRow } from "./AgendaRow";
 import { incompleteCalendar } from "./coverage";
+import { occurrenceKey } from "./event-time";
 import { EventDetails } from "./EventDetails";
 
-type Props = {api: RequestClient<CalendarRequests & CalendarDirectoryRequests>; compact?: boolean; source?:CalendarSource} &
-  ({id: string; select?: never} | {id?: never; select: (id: string) => void});
+type Props = {api: RequestClient<CalendarRequests & CalendarDirectoryRequests>; compact?: boolean; source?:CalendarSource; id?:string};
 
-export function Upcoming({api, id, select, compact, source}: Props) {
-  const {events, missing = [], error, settings} = useAgenda();
+export function Upcoming({api, id, compact, source}: Props) {
+  const {events, missing = [], error, settings, openSchedule, openMeeting} = useAgenda();
   const [expanded, expand] = useState(!id);
   const [selected, choose] = useState<Occurrence>();
   const current = selected && events?.find(item => sameOccurrence(item, selected));
@@ -31,13 +31,14 @@ export function Upcoming({api, id, select, compact, source}: Props) {
         <button className="quiet" onClick={settings}>{translate("カレンダー設定を開く")}</button>
       </div>
         : !events?.length && <p>{translate(events ? "今後7日間に表示する予定はありません" : "読み込み中…")}</p>}
-      {shown?.map(item => <AgendaRow key={`${item.event}:${item.start}`} item={item} api={api} compact={compact}
-        previewEnabled={!current} choose={()=>choose(item)}/>)}
-      {events && shown && events.length > limit && <div className="agenda-more">
-        {shown.length < events.length && <button onClick={() => setCount(shown.length + 20)}>{translate("ほかの予定を表示（残り{0}件）", events.length - shown.length)}</button>}
+      {shown?.map(item => <AgendaRow key={occurrenceKey(item)} item={item} api={api} compact={compact}
+        linking={!!id} previewEnabled={!current} choose={()=>id ? choose(item) : openMeeting({event:item.event,start:item.start})}/>)}
+      {events && shown && (!id || events.length > limit) && <div className="agenda-more">
+        {!id && shown.length===events.length && <button onClick={openSchedule}>{translate("スケジュールを表示")}</button>}
+        {shown.length < events.length && <button onClick={() => id ? setCount(shown.length + 20) : openSchedule()}>{translate("ほかの予定を表示（残り{0}件）", events.length - shown.length)}</button>}
         {count > limit && <button onClick={() => setCount(limit)}>{translate("表示を減らす")}</button>}
       </div>}
     </div>}
-    {current && <EventDetails api={api} item={current} id={id} select={select} close={() => choose(undefined)}/>}
+    {id && current && <EventDetails api={api} item={current} id={id} close={() => choose(undefined)}/>}
   </div>;
 }

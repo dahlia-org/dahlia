@@ -25,6 +25,7 @@ export async function exerciseAgentDock(
     }
     const toggle=(await find('.dock-toggle[aria-expanded=true]')).getBoundingClientRect();
     const center=toggle.top+toggle.height/2;
+    if (getComputedStyle(await find('.agent-panel-tabs')).boxShadow!=='none') throw new Error('Unexpected Agent panel header divider');
     const tabs=panel.querySelectorAll<HTMLElement>('.agent-panel-tabs [role=tab]');
     if (panel.getBoundingClientRect().top!==0 || tabs.length!==3) throw new Error('Missing full-height Agent panel');
     for (const tab of tabs) {

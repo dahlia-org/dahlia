@@ -1,7 +1,7 @@
 import type { CalendarEditReview, CalendarFields, InvitationResponse } from "../../contract/calendar-review";
-import type { AppleMutation } from "../../platform/calendar-writer";
+import type { CalendarLoad, CalendarRange } from "../../contract/calendar";
+import type { AppleCalendarWriter, AppleMutation } from "../../platform/calendar-writer";
 import { conferenceIn } from "../../platform/conference";
-import type { Calendar } from "../calendar";
 import { instant, string, term, text, tool, type Args } from "../tool-input";
 import { calendarMatch, calendarQuery, eventDetail, macCalendarID } from "./query";
 
@@ -21,8 +21,8 @@ export const mutationSchemas=[
     {...existing,response:{...text,enum:["accepted","tentative","declined"]}}),
 ];
 
-type Source=NonNullable<ReturnType<Calendar["conversationSource"]>>;
-type Apple=NonNullable<Source["apple"]>;
+type Apple={writer:AppleCalendarWriter;selected:string[]|null;invalidate:()=>void};
+type Source={apple?:Apple;read:(range:CalendarRange,signal:AbortSignal,provider:"mac")=>Promise<CalendarLoad>};
 
 function field(value:unknown,limit:number) {
   if (value===undefined) return;

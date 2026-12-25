@@ -10,7 +10,7 @@ function Value({value}:{value:ProjectReview["after"]}) {
   if (typeof value==="string" || value===null) return <div className="project-value"><bdi>{projectLabel(value)}</bdi></div>;
   return <div className="project-value">
     <strong><bdi>{value.name}</bdi></strong>
-    <small>{translate("AI への指示")}</small><bdi>{value.instructions || translate("未設定")}</bdi>
+    <small>{translate("プロジェクトの説明")}</small><bdi>{value.instructions || translate("未設定")}</bdi>
   </div>;
 }
 

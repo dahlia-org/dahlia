@@ -3,17 +3,17 @@ import type { SummaryStyle } from "./ai-preferences";
 import type { SummaryImageCoverage } from "./summary-images";
 import type { ModelChoice } from "./provider";
 import type { Request } from "./request";
-import type { LinkedEventInfo } from "./calendar";
+import type { LinkedEventInfo, Occurrence } from "./calendar";
 import type { ProjectFilter, SearchField, TagLookup } from "./search";
 import type { MeetingSelectionRequests } from "./meeting-selection";
 import type { LabelEdit, SavedLabels } from "./meeting-labels";
 import type { ProjectAppearance } from "./project-appearance";
 
 export type Meeting = { id: string; title: string; created: number };
-export type MeetingPage = Meeting & { note: string; checkpoint?: string; initialProject?: string };
+export type MeetingPage = Meeting & { note: string; checkpoint?: string; initialProject?: string; initialOccurrence?: Occurrence };
 export type MeetingField = "title" | "note";
 export type PendingMeetingEdit = MeetingPage & {only?: MeetingField};
-export type MeetingEdit = Omit<PendingMeetingEdit, "created" | "initialProject">;
+export type MeetingEdit = Omit<PendingMeetingEdit, "created" | "initialProject" | "initialOccurrence">;
 export type NoteCopy = { workspace: string; copy: MeetingEdit };
 export type NoteCopyResult = { status: "saved"; id: string } | { status: "invalidFormat" } | { status: "conflict" };
 export type MeetingError = { id: string; message: string; checkAccess?: boolean };
@@ -42,6 +42,7 @@ export type Metadata = {
 export type MeetingDetail = {
   workspace: string;
   meeting: MeetingPage | null;
+  draftEvent?: Occurrence & {participants:string};
   metadata?: Metadata;
   documents?: Record<DocumentKind, string | null>;
   shots: Shot[];

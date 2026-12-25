@@ -48,6 +48,8 @@ struct CalendarEntry: Encodable {
     let allDay: Bool
     let hasGuests: Bool
     let response: String
+    let participation: String
+    let canRespond: Bool
     let away: Bool
     let free: Bool
     let calendarID: String
@@ -56,7 +58,16 @@ struct CalendarEntry: Encodable {
     init(_ item: EKEvent) {
         let attendees = item.attendees ?? []
         let status = attendees.first(where: \.isCurrentUser)?.participantStatus
-        let confirmed = attendees.isEmpty || item.organizer?.isCurrentUser == true || status == .accepted
+        let organizer = item.organizer?.isCurrentUser == true
+        let confirmed = attendees.isEmpty || organizer || status == .accepted
+        if attendees.isEmpty {
+            participation = "personal"
+        } else if organizer {
+            participation = "organizer"
+        } else {
+            participation = status == nil ? "unknown" : "invitee"
+        }
+        canRespond = participation == "invitee" && item.calendar.allowsContentModifications && CalendarInvitation(item) == .allowed
         event = item.calendarItemIdentifier
         eventIdentifier = item.eventIdentifier
         calendarID = item.calendar.calendarIdentifier

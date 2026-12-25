@@ -43,6 +43,21 @@ function scenario(fixture: LibraryFixture) {
   return { store, start, meeting, sources, calls, started, skipped, calendar, api, reserve };
 }
 
+test.each(["record","cancel"])("a delayed enable cannot restore a reservation after %s", async action=>{
+  using fixture = new LibraryFixture();
+  const {store,meeting,api,sources,reserve}=scenario(fixture);
+  const pending=Promise.withResolvers<CalendarEntry[]>();
+  sources.mac=()=>pending.promise;
+  const request=reserve();
+  if (action==="record") store.beginRecording(store.library.link(meeting));
+  else await api.autoRecord({...meeting,enabled:false});
+  pending.resolve([meeting]);
+  await request;
+  expect(store.library.reservations()).toHaveLength(0);
+  await reserve();
+  expect(store.library.reservations()).toHaveLength(1);
+});
+
 test("a pre-start agenda still loading Google cannot authorize a deleted Mac occurrence", async () => {
   using fixture = new LibraryFixture();
   const { start, calendar, api, reserve, sources, calls, started, skipped, store } = scenario(fixture);

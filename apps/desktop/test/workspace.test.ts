@@ -21,7 +21,7 @@ test("workspace, execution state and one meeting never fetch the sidebar list or
       summaryActivity: () => ({summaries:[{id,runId:"single",batch:false,stage:"writing"}], batch:{
         runId:"batch", total:1, saved:0, status:"finished", failures:[{id:other,message:"test"}],
       }}),
-    }, {state: () => ({})});
+    }, {state: () => ({})}, {resolve:async()=>{throw new Error("unexpected event")}});
     const reads: (string | undefined)[] = [];
     const details = store.details.bind(store);
     store.details = key => { reads.push(key); return details(key); };
@@ -85,4 +85,35 @@ test("library mutations notify only after a successful save and identify the aff
     expect(() => api.saveDocument({id,kind:"summary",base:null,body:"stale"})).toThrow();
     expect(events).toEqual([{kind:"projects"},{kind:"meeting",id},{kind:"content",id}]);
   } finally { store.close(); }
+});
+
+test("opening a calendar occurrence stays transient until edited and reopens the linked meeting", async()=>{
+  const store = new Store(temporaryDirectory());
+  try {
+    const meetings = new Meetings(store,new Media("unused"),()=>{});
+    const occurrence = {event:"weekly",start:Date.now()+60000};
+    const item = {...occurrence,series:"series",end:occurrence.start+3600000,title:"定例",participants:"A、B",url:""};
+    const api = workspaceRequests(store,meetings,{
+      state:()=>({generating:undefined,generationRunId:undefined,creatingCanvasThread:undefined}),
+      summaryActivity:()=>({summaries:[],batch:undefined}),
+    },{state:()=>({})},{resolve:async()=>item});
+    const draft = await api.draft({occurrence});
+    expect(draft.draftEvent).toEqual({...occurrence,participants:"A\nB"});
+    expect(draft.meeting).toMatchObject({title:"定例",created:occurrence.start,note:""});
+    expect(store.details(draft.meeting!.id).meeting).toBeNull();
+    expect(store.library.linkedMeeting(item)).toBeUndefined();
+    const id = draft.meeting!.id;
+    meetings.edit({id,title:"定例",note:"準備",only:"note"});
+    const reopened = await api.draft({occurrence});
+    expect(reopened.meeting).toMatchObject({id,note:"準備"});
+    expect(reopened.metadata?.event).toMatchObject(occurrence);
+    expect(reopened.metadata?.participants).toBe("A\nB");
+    expect(reopened.draftEvent).toBeUndefined();
+    const sibling={...occurrence,start:occurrence.start+86400000};
+    store.library.reserve(occurrence,true);
+    store.library.reserve(sibling,true);
+    store.beginRecording(id);
+    expect(store.library.reservations()).toEqual([{...sibling,provider:"mac"}]);
+    expect(store.library.search({query:"定例"}).items).toHaveLength(1);
+  } finally {store.close();}
 });

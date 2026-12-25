@@ -1,3 +1,4 @@
+import { EventStatus } from "./EventStatus";
 import { CalendarClock, DoorOpen, MapPin, Video } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
 import type { AgendaItem, CalendarRequests } from "../../contract/calendar";
@@ -43,7 +44,7 @@ export function EventHint({api, id, anchor, item, service, dismiss}: Props) {
   const location = preview?.location.trim();
   return <div id={id} ref={ref} popover="manual" role="tooltip" className="event-hint">
     <div><strong dir="auto">{item.title}</strong>{!item.allDay && <small>{eventDuration(item)}</small>}</div>
-    <div><CalendarClock/><time>{eventTime(item)}</time></div>
+    <div><CalendarClock/><time>{eventTime(item)}</time><EventStatus item={item} mode="detail"/></div>
     {service && <div><Video/><bdi>{service}</bdi></div>}
     {location && !/^https?:/i.test(location) && <div><MapPin aria-label={translate("場所")}/><bdi>{location}</bdi></div>}
     {!!preview?.rooms?.length && <div><DoorOpen aria-label={translate("会議室")}/><bdi>{preview.rooms.join(" · ")}</bdi></div>}

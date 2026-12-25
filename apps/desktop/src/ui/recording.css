@@ -27,15 +27,15 @@
 .input-picker label { border-top:1px solid var(--line); white-space:nowrap }
 .input-picker label svg { color:var(--sub) }
 .input-picker label select { min-width:0; max-width:65%; font-size:var(--control); margin-left:auto; padding:4px 5px; text-align-last:right; text-overflow:ellipsis }
-.input-picker input[role=switch] { appearance:none; flex:none; cursor:pointer; width:31px; height:19px; padding:2px; margin-left:auto; border-radius:20px; background:color-mix(in srgb,var(--sub) 50%,transparent) }
-.input-picker input[role=switch]::before { content:""; display:block; width:15px; height:15px; border-radius:50%; background:white; box-shadow:0 1px 2px #0002 }
-.input-picker input[role=switch]:checked { background:var(--color-primary) }
-.input-picker input[role=switch]:checked::before { transform:translateX(12px) }
+:is(.input-picker,.event-reservation) input[role=switch] { appearance:none; flex:none; cursor:pointer; width:31px; height:19px; padding:2px; margin-left:auto; border-radius:20px; background:color-mix(in srgb,var(--sub) 50%,transparent) }
+:is(.input-picker,.event-reservation) input[role=switch]::before { content:""; display:block; width:15px; height:15px; border-radius:50%; background:white; box-shadow:0 1px 2px #0002 }
+:is(.input-picker,.event-reservation) input[role=switch]:checked { background:var(--color-primary) }
+:is(.input-picker,.event-reservation) input[role=switch]:checked::before { transform:translateX(12px) }
 .input-picker :is(input,select):disabled { opacity:.6; cursor:default }
 .input-picker [role=alert] { font-size:var(--secondary); color:var(--red) }
 .audio-dock { flex:none; margin:4px 0 7px }
 @media (prefers-reduced-motion:no-preference) {
-  .input-picker input[role=switch]::before { transition:transform .15s ease-out }
+  :is(.input-picker,.event-reservation) input[role=switch]::before { transition:transform .15s ease-out }
 }
 .capture-target { display:flex; align-items:center; gap:5px; white-space:nowrap; min-width:0 }
 .capture-target svg,.capture-menu svg { width:15px; height:15px; flex:none }

@@ -108,6 +108,7 @@ main,.panel,.tabs { flex:1 }
 .panel:has(.details.chat) { --panel-width:max(var(--main-width,1000px),var(--chat-width,736px)) }
 header { display:flex; gap:12px; flex-wrap:wrap; justify-content:space-between; margin:22px 0 18px }
 .title { flex:1; min-width:160px }
+.meeting-header { margin-top:0 }
 .meeting-title { font-size:1.6rem; font-weight:650; line-height:1.4; letter-spacing:-.4px; width:100%; border-radius:4px; outline:none }
 .meeting-title::placeholder { color:var(--color-foreground) }
 .meeting-title:not(:focus) { text-overflow:ellipsis }
@@ -143,7 +144,7 @@ header .actions button:not(.record,.icon) { padding:5px 9px; border:1px solid va
   .tabs [role=tab] svg { display:none }
 }
 @container (max-width:35rem) {
-  .meeting-header { margin-block:12px 8px; gap:9px }
+  .meeting-header { margin-bottom:8px; gap:9px }
   .meeting-header .title { flex-basis:100% }
   .meeting-header .meeting-title { font-size:1.35rem }
   .meeting-header .meta { row-gap:4px }
@@ -178,7 +179,7 @@ select { padding:4px; border-radius:5px; background:var(--color-muted); max-widt
 :is(.filters,.details,.generate) select { appearance:none; min-height:32px; padding-right:28px; text-overflow:ellipsis; background-image:linear-gradient(45deg,transparent 47%,var(--sub) 49% 67%,transparent 69%),linear-gradient(-45deg,transparent 47%,var(--sub) 49% 67%,transparent 69%); background-size:5px 6px; background-position:right 14px center,right 9px center; background-repeat:no-repeat }
 :is(.filters,.details,.generate) select:enabled:hover { border-color:var(--color-ring) }
 .details textarea { display:block; min-height:68px; resize:vertical }
-.filters input[type=checkbox],.details input[type=checkbox] { width:auto; margin-right:7px }
+.filters input[type=checkbox],.details input[type=checkbox]:not([role=switch]) { width:auto; margin-right:7px }
 .details button { padding:6px 10px; border:1px solid var(--line); align-self:flex-start; font-size:var(--control) }
 .details .actions,.session { flex-wrap:wrap }
 .editor { height:100% }

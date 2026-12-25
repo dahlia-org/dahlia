@@ -28,7 +28,7 @@ export async function exerciseCalendarChat(
     const route=await find('.tool-review .calendar-route','Mac のカレンダー');
     if (!route.innerText.includes('test / test')) throw new Error('Missing calendar destination');
   }
-  const fresh='.thread-bar button[aria-label="新しい会話"]:enabled';
+  const fresh='aside .thread-create:enabled';
   await click(fresh);
   await find(question);
   if (document.querySelector(starter)) throw new Error('Unexpected disabled calendar entry');
