@@ -242,7 +242,7 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
     </>,
     generation: <SummarySettings {...edit} catalog={catalog}/>,
     vision: <VisionSettings {...edit} catalog={catalog}/>,
-    profile: <ProfileSettings {...edit} switchProfile={autosave.status.kind==="saving" ? undefined : switchProfile}/>,
+    profile: <ProfileSettings {...edit} switchProfile={autosave.status.kind==="saving" || draft?.conflicts.includes("profile") ? undefined : switchProfile}/>,
     memory: <MemorySettings {...edit} api={api} changes={changes} catalog={catalog}/>,
     skills: <Skills api={api}/>,
     plugins: <PluginSettings api={api} disabled={!!pending} open={setDestination}/>,

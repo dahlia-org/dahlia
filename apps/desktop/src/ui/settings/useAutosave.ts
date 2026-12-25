@@ -92,11 +92,14 @@ export function useAutosave(api:Pick<RequestClient<PreferenceRequests>,"configur
   },[status.kind]);
 
   useEffect(()=>{
-    if (exit==="waiting" && status.kind==="idle") {
+    if (exit!=="waiting") return;
+    if (busy) {
+      dispatch({type:"stay"});
+    } else if (status.kind==="idle") {
       dispatch({type:"stay"});
       destination.current?.();
     }
-  },[exit,status]);
+  },[exit,status,busy]);
 
   return {
     draft, status, slow, dirty:unsaved(draft), blocked:exit==="blocked",

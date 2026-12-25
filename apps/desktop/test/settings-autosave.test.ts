@@ -147,3 +147,9 @@ test("whitespace-only required fields hold the whole draft until corrected",()=>
     expect(sent(run(blocked,edit({[key]:"日本語"}),{type:"send"})).theme).toBe("dark");
   }
 });
+
+test("a new operation cancels pending navigation even if the previous save succeeds",()=>{
+  const saving=run(loaded,edit({theme:"dark"}),{type:"send"});
+  const waiting=autosave(saving,{type:"leave"});
+  expect(autosave(autosave(waiting,{type:"stay"}),{type:"saved"}).exit).toBeUndefined();
+});
