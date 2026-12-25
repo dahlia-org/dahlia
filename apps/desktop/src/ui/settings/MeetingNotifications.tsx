@@ -1,25 +1,29 @@
 import { Bell, PanelBottomOpen } from "lucide-react";
 import type { MeetingNotificationSettings } from "../../contract/meeting-notification";
 import { translate } from "../language";
+import { SettingRow, SettingsSection } from "./SettingRow";
 
 type Props = {settings:MeetingNotificationSettings; update:(change:Partial<MeetingNotificationSettings>)=>void};
 
 export function MeetingNotifications({settings,update}: Props) {
   const {meetingDetection,notifyCall,calendar,reminders} = settings;
-  return <div className="meeting-notifications" role="group" aria-label={translate("会議の開始を通知")}>
-    <label data-setting="meetings.meetingDetection"><input type="checkbox" checked={meetingDetection}
-      onChange={event=>update({meetingDetection:event.target.checked})}/>{translate("会議の開始を通知")}</label>
+  return <SettingsSection title={translate("会議の通知")}>
+    <SettingRow title={translate("会議の開始を通知")} setting="meetings.meetingDetection">
+      <input type="checkbox" role="switch" checked={meetingDetection} onChange={event=>update({meetingDetection:event.target.checked})}/>
+    </SettingRow>
     <div className="notice-sources">
-      <label data-setting="meetings.microphoneNotifications"><input type="checkbox" disabled={!meetingDetection} checked={notifyCall}
-        onChange={event=>update({notifyCall:event.target.checked})}/>{translate("通話アプリやブラウザがマイクを使い始めたら通知")}</label>
-      <label data-setting="meetings.calendarNotifications"><input type="checkbox" disabled={!meetingDetection || !calendar} checked={reminders}
-        onChange={event=>update({reminders:event.target.checked})}/>{translate("カレンダーの予定の開始 1 分前に通知")}</label>
+      <SettingRow title={translate("通話アプリやブラウザがマイクを使い始めたら通知")} setting="meetings.microphoneNotifications">
+        <input type="checkbox" role="switch" disabled={!meetingDetection} checked={notifyCall} onChange={event=>update({notifyCall:event.target.checked})}/>
+      </SettingRow>
+      <SettingRow title={translate("カレンダーの予定の開始 1 分前に通知")} setting="meetings.calendarNotifications">
+        <input type="checkbox" role="switch" disabled={!meetingDetection || !calendar} checked={reminders} onChange={event=>update({reminders:event.target.checked})}/>
+      </SettingRow>
       {!meetingDetection ? <small role="status">{translate("通知を一時停止中です。録音の予約と自動停止には影響しません。")}</small>
         : !calendar ? <small>{translate("予定の通知には「カレンダー」で予定の表示をオンにしてください。")}</small>
         : !notifyCall && !reminders && <small role="status">{translate("通知を受け取るには、通知元を選んでください。")}</small>}
     </div>
     <NotificationStyle settings={settings} update={update}/>
-  </div>;
+  </SettingsSection>;
 }
 
 function NotificationStyle({settings,update}: Props) {

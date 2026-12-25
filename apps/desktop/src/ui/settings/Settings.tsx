@@ -36,6 +36,7 @@ import { PiLaunchControls } from "./PiLaunchControls";
 import { HarnessLaunch } from "./HarnessLaunch";
 import { PluginSettings } from "./PluginSettings";
 import { GeneralSettings } from "./GeneralSettings";
+import { SettingsSection } from "./SettingRow";
 import { RecordingSettings, ScreenshotSettings } from "./RecordingSettings";
 import { RecognitionLanguage } from "./RecognitionLanguage";
 import { useSpeechCatalog } from "../SpeechOptions";
@@ -258,9 +259,11 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
     return <SetupGuide progress={setup} close={close} pending={pending} status={status} error={error} resolve={resolve}
       settings={settings} saving={autosave}>
       {edit && pages && step !== "review" && (step === "recording" ? <fieldset className="details" disabled={!!busy}>
-        <DisplayLanguage {...edit}/>
-        <RecordingInputs api={api} {...edit}/>
-        <RecognitionLanguage speech={speech} {...edit}/>
+        <SettingsSection>
+          <DisplayLanguage {...edit}/>
+          <RecordingInputs api={api} {...edit}/>
+        </SettingsSection>
+        <SettingsSection><RecognitionLanguage speech={speech} {...edit}/></SettingsSection>
       </fieldset> : pages[step])}
     </SetupGuide>;
   }

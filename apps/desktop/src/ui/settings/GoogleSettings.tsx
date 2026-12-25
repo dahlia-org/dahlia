@@ -85,7 +85,7 @@ export function GoogleSettings({api,settings,update,disabled,lock,onDrive,onDisc
           selected={settings.calendarSelection.google} change={google=>update({calendarSelection:{...settings.calendarSelection,google}})}/>
           : <small>{translate("Google カレンダーを接続すると予定表を選べます。")}</small>)}
       </div>
-      <label><input type="checkbox" checked={settings.calendar} disabled={google && !status?.calendar} onChange={event=>update({calendar:event.target.checked})}/>{translate("今後 7 日の予定を表示")}</label>
+      <label><input type="checkbox" role="switch" checked={settings.calendar} disabled={google && !status?.calendar} onChange={event=>update({calendar:event.target.checked})}/>{translate("今後 7 日の予定を表示")}</label>
       <small>{translate("会議に紐付けた予定の招待者の名前とメールアドレスは、この Mac に保存します。会議情報から紐付けを解除できます。")}</small>
       <small>{translate("予定をオフにするかカレンダーを変更すると、自動録音の予約を解除します。")}</small>
       <MeetingNotifications settings={settings} update={update}/>
