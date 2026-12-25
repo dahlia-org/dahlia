@@ -199,6 +199,7 @@ export function Chat({api,id,scope,changes,initialThread,position,workspace,wind
         stop={stop}
         approval={data.agentTurn || worker || selected?.settled ? undefined : data.approval}
         workerLimit={data.workerLimit} changeApproval={changeApproval}
+        previousModel={override !== undefined ? data.choice ?? data.defaultModel : undefined}
         defaultModel={data.defaultModel} choice={choice ?? undefined} materials={materials} atCapacity={data.atCapacity} calendarEnabled={data.calendarEnabled}
         pending={pending || outbox.loading || materials.loading || !data.approval || !!thread && !selected} running={running} working={working} waiting={waiting}
         canCompact={!!data.canCompact} responding={responding} steering={outbox.steeringAvailable} mode={data.followUp ?? "queue"}/>}

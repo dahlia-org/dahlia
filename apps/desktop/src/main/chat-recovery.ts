@@ -7,6 +7,7 @@ import type { RestartBinding, RestartCandidate } from "../storage/chat-restarts"
 import type { Store } from "../storage/store";
 import type { AssistantRuns } from "./assistant-runs";
 import { chatModel } from "./chat-model";
+import { chatDelta } from "./chat-operations";
 import { generationContext } from "./generation-context";
 import { generationLimit } from "./generation-slots";
 
@@ -114,7 +115,7 @@ export class ChatRecovery {
       signal.throwIfAborted();
       request.beforeSend?.();
       const body=await this.provider.complete({...request,onWaiting:this.runs.waitingStatus(run,notify)},signal,
-        text=>{ if (!signal.aborted) partial.text+=text; });
+        chatDelta(assistant.work,thread,partial,signal));
       signal.throwIfAborted();
       if (!body.trim()) throw new Error("Empty response");
       assistant.finishQuestion(target,question!,body);

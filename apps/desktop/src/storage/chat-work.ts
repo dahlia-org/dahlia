@@ -80,15 +80,16 @@ export class ChatWorkStore {
   }
 
   startOperation({thread,attempt}:ChatAttempt,name:string,input?:OperationSummary["input"]) {
+    const started=Date.now();
     const saved=this.db.run(`INSERT INTO chat_operations(attempt,name,summary,status)
       SELECT attempt,?,?,'running' FROM chat_work WHERE thread=? AND attempt=? AND status='running'`,
-      [name,input ? JSON.stringify({input}) : null,thread,attempt]);
+      [name,JSON.stringify({input,started}),thread,attempt]);
     if (!saved.changes) return;
     const position=Number(saved.lastInsertRowid);
     return (status:Exclude<OperationStatus,"running">,summary?:OperationSummary)=>{
       return !!this.db.run(`UPDATE chat_operations SET status=?,summary=? WHERE position=? AND status='running'
         AND attempt IN (SELECT attempt FROM chat_work WHERE thread=? AND attempt=? AND status='running')`,
-        [status,JSON.stringify({input,...summary}),position,thread,attempt]).changes;
+        [status,JSON.stringify({input,...summary,started}),position,thread,attempt]).changes;
     };
   }
 

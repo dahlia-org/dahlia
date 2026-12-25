@@ -44,6 +44,10 @@ export async function codex(command:string, signal:AbortSignal, turn?:Turn,env?:
       }
     }
     if (method==="item/agentMessage/delta") turn?.delta?.(params.delta);
+    if ((method==="item/started" || method==="item/completed") && params.item.type==="reasoning") {
+      const {summary}=params.item;
+      turn?.delta?.thinking?.(method==="item/started",Array.isArray(summary) ? summary.filter(line=>typeof line==="string").join("\n") : undefined);
+    }
     if (method==="item/completed" && params.item.type==="agentMessage") answer=params.item.text;
     if (method==="turn/completed" && params.turn.status!=="completed") {
       const code=params.turn.error?.codexErrorInfo;

@@ -37,9 +37,14 @@ for await (const line of console) {
 }`);
     await chmod(path,0o700);
     let output="";
+    const steps:string[]=[];
+    const delta=Object.assign((text:string)=>{output+=text;},{
+      thinking(active:boolean,summary?:string) { steps.push(active ? "start" : summary ?? ""); },
+    });
     const answer=await run(path,AbortSignal.timeout(4000),{input:{...input,thinking:"high",
       tools:{definitions:[{name:"lookup",description:"test",inputSchema:{type:"object"}}],execute:()=>""}},
-      images:[],check(){},delta:text=>{output+=text;},execute:async name=>name==="lookup" ? "found" : undefined});
+      images:[],check(){},delta,execute:async name=>name==="lookup" ? "found" : undefined});
+    expect(steps).toEqual(["start","Step preview"]);
     expect(answer).toBe("done");
     expect(output).toBe("done");
   } finally { await rm(dir,{recursive:true,force:true}); }
@@ -54,6 +59,8 @@ test("Codex isolated turn forwards only supplied tools and streams the final ans
     send({id:42,method:"item/tool/call",params:{tool:"lookup",arguments:{}}});
   }
   if(id===42 && result.contentItems[0].text==="found") {
+    send({method:"item/started",params:{item:{type:"reasoning"}}});
+    send({method:"item/completed",params:{item:{type:"reasoning",summary:["Step preview"]}}});
     send({method:"item/agentMessage/delta",params:{delta:"done"}});
     send({method:"item/completed",params:{item:{type:"agentMessage",text:"done"}}});
     send({method:"turn/completed",params:{turn:{status:"completed"}}});
@@ -63,6 +70,9 @@ test("Codex isolated turn forwards only supplied tools and streams the final ans
 test("Claude SDK streams and completes through an external executable",()=>fixture(`
   if(type==="control_request") send({type:"control_response",response:{subtype:"success",request_id,response:{}}});
   if(type==="user" && message.content[0].text==="hello") {
+    send({type:"stream_event",event:{type:"content_block_start",index:0,content_block:{type:"thinking",thinking:""}}});
+    send({type:"stream_event",event:{type:"content_block_delta",index:0,delta:{type:"thinking_delta",thinking:"Step preview"}}});
+    send({type:"stream_event",event:{type:"content_block_stop",index:0}});
     send({type:"stream_event",event:{type:"content_block_delta",delta:{type:"text_delta",text:"done"}}});
     send({type:"result",subtype:"success",is_error:false,result:"done"});
   }

@@ -697,9 +697,9 @@ function seedRecordingSignals() {
   const agent=store.assistant.agents().find(row=>row.name==='記録係').id;
   const destination=store.assistant.turns.open(agent);
   const attempt=crypto.randomUUID();
-  store.assistant.turns.beginNotice(destination,attempt,Date.now());
+  store.assistant.turns.beginWork(destination,attempt,Date.now());
   store.assistant.work.startOperation({thread:destination.thread,attempt},'inbox_read')('declined');
-  store.assistant.turns.endNotice(destination,attempt,'failed');
+  store.assistant.turns.endWork(destination,attempt,'failed');
   const subscribe=trigger=>store.tasks.schedule({agent,trigger,minutes:0,prompt:'録音の範囲を確認'});
   const schedules=[subscribe('meetingStarted')];
   const id=crypto.randomUUID(),now=Date.now();

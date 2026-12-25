@@ -12,7 +12,7 @@ import { NoticeAccess } from "./agent-actions/notice";
 import { agentActions } from "./agent-actions/tools";
 import { agentLanguageRule } from "./agent-language";
 import type { AssistantRuns } from "./assistant-runs";
-import { trackChatTools } from "./chat-operations";
+import { chatDelta, trackChatTools } from "./chat-operations";
 import { ToolReviews } from "./tool-reviews";
 import type { WorkerWaits } from "./worker-waits";
 
@@ -166,7 +166,7 @@ export class AgentTurns {
     };
     this.active.set(controller,validate);
     const changed=()=>this.services.changed({kind:"conversation",target,thread});
-    let noticePending=false;
+    let workPending=false;
     try {
       run.agentTurn=turn.kind;
       run.agentTurnModel=model;
@@ -187,19 +187,19 @@ export class AgentTurns {
         };
         input.tools=this.noticeTools(agent,thread,run,turn.now,changed,validate);
         if (!input.tools) return;
-        assistant.turns.beginNotice(destination,runId,run.started);
-        noticePending=true;
         input.tools=trackChatTools(assistant.work,thread,partial,input.tools,signal);
         input.background=true;
         input.cwd=assistant.home(id).path;
       }
+      assistant.turns.beginWork(destination,runId,run.started);
+      workPending=true;
       changed();
       validate();
-      const body=await this.provider.complete(input,signal,text=>{ if (!signal.aborted) partial.text+=text; });
+      const body=await this.provider.complete(input,signal,chatDelta(assistant.work,thread,partial,signal));
       validate();
       if (body.trim()) {
         assistant.turns.finish(destination,turn.kind,runId,body);
-        noticePending=false;
+        workPending=false;
       }
       else if (turn.kind==="greeting") throw new Error("Empty greeting");
     } catch (error) {
@@ -210,7 +210,7 @@ export class AgentTurns {
       const cancelled=signal.aborted;
       this.active.delete(controller);
       this.runs.finish(run);
-      if (noticePending) assistant.turns.endNotice(destination,runId,cancelled ? "cancelled" : "failed");
+      if (workPending) assistant.turns.endWork(destination,runId,cancelled ? "cancelled" : "failed");
       changed();
     }
   }

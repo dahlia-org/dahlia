@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { Completion } from "../src/contract/provider";
+import type { Completion, Delta } from "../src/contract/provider";
 import { ChatOutboxes } from "../src/main/chat-outboxes";
 import { initial } from "./fixtures/agent-conversation";
 import { assistantService } from "./fixtures/assistant";
@@ -7,6 +7,53 @@ import { LibraryFixture } from "./fixtures/library";
 import { choice, pendingTurn } from "./fixtures/agent-turns";
 
 const greeting={provider:"fixture",model:"mock",accountRevision:1};
+
+test.each(["answered","failed","cancelled","changed","restart"] as const)("greeting thinking survives %s without inventing user messages",async outcome=>{
+  using fixture=new LibraryFixture();
+  const reply=Promise.withResolvers<string>();
+  let delta:Delta|undefined;
+  const {service}=assistantService(fixture.store,async(input,signal,progress)=>{
+    input.beforeSend?.();
+    delta=progress;
+    signal.addEventListener("abort",()=>reply.reject(new Error("Aborted")),{once:true});
+    return reply.promise;
+  });
+  const api=service.requests(()=>{});
+  const id=await api.saveAgent({...initial,greeting:{provider:"fixture",model:"mock"}});
+  const target={id,scope:"agent"} as const;
+  const state=await api.conversations(target);
+  const address={...target,thread:state.activeThread!};
+  const attempt=state.runId!;
+  delta?.thinking?.(true);
+  expect((await api.chatProgress(address))?.work).toEqual({count:1,revision:1});
+  const query={...address,attempt};
+  expect((await api.chatOperations(query)).items).toMatchObject([{name:":thinking",status:"running"}]);
+  if (outcome==="answered") {
+    delta?.thinking?.(false,"Greeting preview");
+    reply.resolve("Hello");
+  } else if (outcome==="failed") reply.reject(new Error("Offline"));
+  else if (outcome==="cancelled") await api.interrupt({...address,runId:attempt});
+  else if (outcome==="changed") {
+    fixture.store.assistant.saveAgent({...fixture.store.assistant.agent(id),soul:"Changed"});
+    service.agentTurns.recheck();
+  } else {
+    fixture.reopen();
+    reply.resolve("Late greeting");
+  }
+  await Bun.sleep(0);
+  delta?.thinking?.(false,"Stale preview");
+  delta?.thinking?.(true);
+  const reopened=fixture.reopen();
+  const operations=reopened.assistant.work.page(address.thread,attempt).items;
+  expect(operations).toHaveLength(1);
+  expect(operations[0]).toMatchObject({name:":thinking",status:outcome==="answered" ? "completed" : "interrupted"});
+  if (outcome==="answered") expect(operations[0]?.excerpt).toBe("Greeting preview");
+  else expect(operations[0]?.excerpt).toBeUndefined();
+  const detail=reopened.assistant.conversations(target,address.thread);
+  expect(detail.messages.map(message=>message.role)).toEqual(outcome==="answered" ? ["assistant"] : []);
+  const work=outcome==="answered" ? detail.messages[0]?.work : detail.noticeWork?.items;
+  expect(work).toMatchObject([{attempt,status:outcome==="answered" ? "answered" : outcome==="failed" ? "failed" : outcome==="restart" ? "interrupted" : "cancelled",count:1}]);
+});
 
 async function reserve(fixture:LibraryFixture) {
   const turn=pendingTurn(fixture.store);
