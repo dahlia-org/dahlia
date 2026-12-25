@@ -93,7 +93,6 @@ package struct AppearanceSelectionView: View {
 /// Each theme as its light and dark swatch, three to a row; rings mark the selected pair.
 package struct ColorThemeSelectionView: View {
     @Binding var selection: AppColorTheme
-    @State private var hovered: AppColorTheme?
 
     package var body: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: 3), spacing: 12) {
@@ -112,10 +111,8 @@ package struct ColorThemeSelectionView: View {
                         Text(theme.displayName)
                             .font(.dahliaBody)
                     }
-                    .selectionCard(isSelected: selection == theme, isHovered: hovered == theme)
                 }
-                .buttonStyle(.plain)
-                .onHover { hovered = $0 ? theme : nil }
+                .buttonStyle(.dahlia())
                 .accessibilityLabel(theme.displayName)
                 .accessibilityAddTraits(selection == theme ? .isSelected : [])
             }
