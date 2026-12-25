@@ -32,7 +32,7 @@ case "$3" in
   *) exit 1;;
 esac
 echo "$name" >> calls
-/bin/mkdir -p "$3/.build/debug"
+/bin/mkdir -p "$3/.build/release"
 if [ -f edit ] && [ "$name" = DahliaNative ]; then
   live=apps/desktop-native/Sources/Main.swift
   /bin/cp "$live" original
@@ -45,8 +45,8 @@ if [ -f edit ] && [ "$name" = DahliaNative ]; then
   if [ -f undo ]; then /bin/cp original "$live"; fi
   if [ ! -f repeat ]; then /bin/rm edit; fi
 fi
-echo native > "$3/.build/debug/$name"
-/bin/chmod +x "$3/.build/debug/$name"
+echo native > "$3/.build/release/$name"
+/bin/chmod +x "$3/.build/release/$name"
 `);
     chmodSync(join(root, "swift"), 0o755);
     const other = join(root, "other");
