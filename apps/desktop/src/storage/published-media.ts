@@ -13,7 +13,6 @@ type ImageFilter = {
 };
 type ImageRow = {
   id:string; meeting:string; title:string; created:number; elapsed:number|null; caption:string; recognized:string; crop:string|null; position:number;
-  header:Uint8Array|null;
 };
 type MeetingRow = {
   id:string; title:string; created:number; active:number; processing:number; segments:number; summary:number; series:string|null; calendar:string|null;
@@ -48,11 +47,10 @@ export class PublishedMedia {
       ical_uid:row.series ?? undefined,calendar_title:row.calendar ?? undefined};
   }
 
-  private rows(filter: ImageFilter, full: boolean, after?: ImageRow, scan=false) {
+  private rows(filter: ImageFilter, full: boolean, after?: ImageRow) {
     const {project="",meeting="",shot="",from=null,until=null,elapsedFrom=null,elapsedUntil=null,limit,offset}=filter;
     return this.db.query<ImageRow,(string|number|null)[]>(`
       SELECT s.rowid position,s.id,s.meeting,m.title,s.created,coalesce(a.caption,'') caption,e.crop,
-        CASE WHEN ?14 THEN NULL ELSE substr(coalesce(e.jpeg,s.jpeg),1,12) END header,
         CASE WHEN ?9 THEN coalesce(e.recognized_text,'') ELSE substr(coalesce(e.recognized_text,''),1,320) END recognized,
         CASE WHEN s.offset_ms IS NOT NULL THEN s.offset_ms/1000.0+
           (coalesce(r.started,r.created)-(SELECT min(coalesce(started,created)) FROM recordings WHERE meeting=s.meeting))/1000.0 END elapsed
@@ -65,7 +63,7 @@ export class PublishedMedia {
         AND (?7 IS NULL OR elapsed>=?7) AND (?8 IS NULL OR elapsed<?8)
         AND (s.created,s.rowid)<(?10,?11)
       ORDER BY s.created DESC,s.rowid DESC LIMIT ?12 OFFSET ?13`).all(this.workspace,shot,meeting,project,from,until,elapsedFrom,elapsedUntil,
-        Number(full), after?.created ?? Number.MAX_SAFE_INTEGER, after?.position ?? Number.MAX_SAFE_INTEGER, limit, offset, Number(scan));
+        Number(full), after?.created ?? Number.MAX_SAFE_INTEGER, after?.position ?? Number.MAX_SAFE_INTEGER, limit, offset);
   }
 
   async searchImages(filter: ImageFilter, query: string | undefined, signal: AbortSignal) {
@@ -77,7 +75,7 @@ export class PublishedMedia {
     let after: ImageRow | undefined;
     while (true) {
       signal.throwIfAborted();
-      const rows = this.rows({...filter, limit: 32, offset: 0}, true, after, true);
+      const rows = this.rows({...filter, limit: 32, offset: 0}, true, after);
       for (const row of rows) {
         const match = matchImage({...row, offsetMs: null}, terms, words);
         if (match) page.add({score: match.score, hit: row.id});
@@ -86,17 +84,20 @@ export class PublishedMedia {
       after = rows.at(-1);
       await Bun.sleep(0);
     }
-    return page.page().items.flatMap(shot => this.rows({...filter, shot, limit: 1, offset: 0}, false).map(publicImage));
+    return page.page().items.flatMap(shot => this.rows({...filter, shot, limit: 1, offset: 0}, false).map(row => this.publicImage(row)));
   }
 
   images(filter: ImageFilter) {
-    return this.rows(filter, !!filter.shot).map(publicImage);
+    return this.rows(filter, !!filter.shot).map(row => this.publicImage(row));
   }
-}
 
-function publicImage(row: ImageRow) {
-  return {id:row.id,screenshot_id:row.id,meeting_id:row.meeting,meeting_name:row.title,
+  private publicImage(row: ImageRow) {
+    const {header} = this.db.query<{header:Uint8Array},[string]>(`
+      SELECT substr(coalesce(e.jpeg,s.jpeg),1,12) header FROM screenshots s
+      LEFT JOIN shot_edits e ON e.shot=s.id WHERE s.id=?`).get(row.id)!;
+    return {id:row.id,screenshot_id:row.id,meeting_id:row.meeting,meeting_name:row.title,
       created:row.created,captured_at:new Date(row.created).toISOString(),elapsed_seconds:row.elapsed,caption:row.caption,
       detected_text:row.recognized,crop_rect:row.crop ? JSON.parse(row.crop) as Crop : undefined,
-      mime_type:screenshotFormats[imageFormat(row.header!)].mime};
+      mime_type:screenshotFormats[imageFormat(header)].mime};
+  }
 }

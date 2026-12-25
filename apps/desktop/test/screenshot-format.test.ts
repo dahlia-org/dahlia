@@ -1,5 +1,10 @@
 import { expect, test } from "bun:test";
+import { Database } from "bun:sqlite";
+import { join } from "node:path";
 import { imageFormat } from "../src/contract/screenshot-format";
+import { PublishedMedia } from "../src/storage/published-media";
+import { SearchIndex } from "../src/storage/search-index";
+import { databaseName } from "../src/storage/store";
 import { LibraryFixture, testImage } from "./fixtures/library";
 
 const ascii = (text: string) => Uint8Array.from(text, char => char.charCodeAt(0));
@@ -12,6 +17,32 @@ test("screenshot bytes identify their own format", () => {
   expect(() => imageFormat(ascii("RIFF\0\0\0\0WEB"))).toThrow();
   expect(() => imageFormat(Uint8Array.of(0xff, 0xd8))).toThrow();
   expect(() => imageFormat(new Uint8Array())).toThrow();
+});
+
+test("screenshot metadata reads image bytes only for the returned page", async () => {
+  using fixture = new LibraryFixture();
+  const {store, id} = fixture;
+  for (let created = 0; created < 40; created++) {
+    const shot = store.addShot(id, testImage("png"), created);
+    store.editImage(id, shot, 0, null, null, "朝会");
+  }
+  const workspace = store.workspace;
+  store.close();
+  using database = new Database(join(fixture.root, databaseName));
+  let reads = 0;
+  database.function("count_image", (image: Uint8Array) => { reads++; return image; });
+  database.exec(`CREATE TEMP VIEW screenshots AS SELECT rowid,id,meeting,created,
+    count_image(jpeg) jpeg,recording,offset_ms FROM main.screenshots`);
+  const media = new PublishedMedia(database, workspace, new SearchIndex(database, () => false));
+  const filter = {meeting: id, limit: 2, offset: 3};
+  expect(media.images(filter).map(image => image.created)).toEqual([36, 35]);
+  expect(reads).toBe(2);
+  reads = 0;
+  expect(await media.searchImages(filter, "朝会", new AbortController().signal)).toHaveLength(2);
+  expect(reads).toBe(2);
+  reads = 0;
+  await expect(media.searchImages(filter, "朝会", AbortSignal.abort())).rejects.toThrow();
+  expect(reads).toBe(0);
 });
 
 test("stored screenshots and their crops are served with their own media type", () => {
