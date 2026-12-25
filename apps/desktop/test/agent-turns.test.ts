@@ -194,6 +194,7 @@ test("repeated notices preserve dialogue for sending, learning and compaction wi
   const target={id,scope:"agent"} as const;
   const start=assistant.turns.open(id);
   const {thread}=start;
+  assistant.turns.beginWork(start,"intro",Date.now());
   assistant.turns.finish(start,"greeting","intro","Welcome");
   const now=Date.now();
   answer(store,id,now);

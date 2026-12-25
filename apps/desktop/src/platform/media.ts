@@ -2,15 +2,16 @@ import type { CaptionLanguages, CaptionLanguageStatus, CaptureTarget, CaptureWin
 import { validLine } from "../contract/media";
 import { captionProcessSnapshot } from "./floating-captions";
 import { sampleHelper } from "./sampling";
-import type { ScreenshotPreferences } from "../contract/recording-preferences";
+import { screenshotEncoding, type ScreenshotPreferences } from "../contract/recording-preferences";
+import type { ImageEncoding } from "../contract/screenshot-format";
 import type { LanguageDetection, SpeechCatalog } from "../contract/recognition";
 import { captureAudio, type CaptureEvents, type CaptureSettings } from "./audio-capture";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-type Sample = {excluded?:number[];created?:number;jpeg?:string;crop?:Crop;cropped?:string};
-type Frame = {created:number;jpeg:Uint8Array;edit?:{crop:Crop;jpeg:Uint8Array}};
+type Sample = {excluded?:number[];created?:number;image?:string;crop?:Crop;cropped?:string};
+type Frame = {created:number;image:Uint8Array;edit?:{crop:Crop;image:Uint8Array}};
 export class SpeechStalled extends Error {}
 
 export class Media {
@@ -46,12 +47,6 @@ export class Media {
     return captureAudio(this.helper,cwd,settings,events);
   }
 
-  async play(cwd:string, offset:number, signal:AbortSignal) {
-    const child = Bun.spawn([this.helper,"play",String(offset)],{cwd,signal,stdout:"ignore",stderr:"pipe"});
-    const [code,error] = await Promise.all([child.exited,new Response(child.stderr).text()]);
-    if (code) throw new Error(error.trim() || "再生できません。");
-  }
-
   async transcribe(cwd: string, signal: AbortSignal, locale = "ja-JP", stallMinutes = 1,
     detection: LanguageDetection = "off", onFallback?: (count: number) => void) {
     const command = [this.helper, "transcribe", locale, String(stallMinutes)];
@@ -70,58 +65,61 @@ export class Media {
     return lines;
   }
 
-  private async processImage(jpeg:Uint8Array,mode:string,signal:AbortSignal) {
-    const child = Bun.spawn([this.helper,"screenshot",mode],{stdin:jpeg,stdout:"pipe",stderr:"pipe",signal});
+  private async processImage(image:Uint8Array,mode:string[],signal:AbortSignal) {
+    const child = Bun.spawn([this.helper,"screenshot",...mode],{stdin:image,stdout:"pipe",stderr:"pipe",signal});
     const [code,output,error] = await Promise.all([child.exited,new Response(child.stdout).text(),new Response(child.stderr).text()]);
     if (code) throw new Error(error.trim() || "画像を処理できませんでした。");
-    return JSON.parse(output) as {text?:string;jpeg?:string;png?:string};
+    return JSON.parse(output) as {text?:string;image?:string};
   }
 
-  async preview(jpeg:Uint8Array,signal:AbortSignal) {
-    const result = await this.processImage(jpeg,"preview",AbortSignal.any([signal,AbortSignal.timeout(10000)]));
-    if (!result.jpeg) throw new Error("画像を縮小できません。");
-    return result.jpeg;
+  async preview(image:Uint8Array,signal:AbortSignal) {
+    const result = await this.processImage(image,["preview"],AbortSignal.any([signal,AbortSignal.timeout(10000)]));
+    if (!result.image) throw new Error("画像を縮小できません。");
+    return result.image;
   }
 
-  async png(jpeg:Uint8Array) {
-    const {png} = await this.processImage(jpeg,"png",AbortSignal.timeout(10000));
-    if (!png) throw new Error("画像を変換できません。");
-    return Buffer.from(png,"base64");
+  async png(image:Uint8Array) {
+    const result = await this.processImage(image,["png"],AbortSignal.timeout(10000));
+    if (!result.image) throw new Error("画像を変換できません。");
+    return Buffer.from(result.image,"base64");
   }
 
-  async analyze(jpeg:Uint8Array,crop:Crop|null,signal:AbortSignal) {
-    const result = await this.processImage(jpeg,crop ? JSON.stringify(crop) : "original",signal);
-    if (typeof result.text!=="string" || !!result.jpeg!==!!crop) throw new Error("画像の認識に失敗しました。");
-    return {text:result.text,jpeg:result.jpeg ? Buffer.from(result.jpeg,"base64") : null};
+  async analyze(image:Uint8Array,edit:{crop:Crop;encoding:ImageEncoding}|null,signal:AbortSignal) {
+    const mode = edit ? [JSON.stringify(edit.crop),JSON.stringify(edit.encoding)] : ["original"];
+    const result = await this.processImage(image,mode,signal);
+    if (typeof result.text!=="string" || !!result.image!==!!edit) throw new Error("画像の認識に失敗しました。");
+    return {text:result.text,image:result.image ? Buffer.from(result.image,"base64") : null};
   }
 
   watch(settings:ScreenshotPreferences, target:CaptureTarget, signal:AbortSignal, receive:(frame:Frame)=>void) {
     const window = target === "display" ? undefined : {id:target.id,pid:target.pid};
     const options = { window, seconds:settings.screenshotInterval || 20,
-      adaptive:settings.screenshotAdaptive, threshold:settings.screenshotChange, shared:settings.screenshotShared, crop:settings.screenshotCrop };
+      adaptive:settings.screenshotAdaptive, threshold:settings.screenshotChange, shared:settings.screenshotShared, crop:settings.screenshotCrop,
+      encoding:screenshotEncoding(settings) };
     return sampleHelper<Sample>([this.helper,"watch-screen",JSON.stringify(options)],options.adaptive ? 500 : options.seconds*1000,signal,sample=>{
       if (target === "display" && captionProcessSnapshot().some((pid,index)=>sample.excluded?.[index] !== pid)) {
         throw new Error("字幕ウィンドウを撮影対象から除外できませんでした。");
       }
-      if (!sample.jpeg) return;
+      if (!sample.image) return;
       if (!sample.created || !Number.isSafeInteger(sample.created) || !!sample.crop!==!!sample.cropped) throw new Error("画像を確認できません。");
-      const edit = sample.crop && sample.cropped ? {crop:sample.crop,jpeg:Buffer.from(sample.cropped,"base64")} : undefined;
-      receive({jpeg:Buffer.from(sample.jpeg,"base64"),created:sample.created,edit});
+      const edit = sample.crop && sample.cropped ? {crop:sample.crop,image:Buffer.from(sample.cropped,"base64")} : undefined;
+      receive({image:Buffer.from(sample.image,"base64"),created:sample.created,edit});
     }, target === "display" ? captionProcessSnapshot : undefined);
   }
 
-  async screenshot(signal: AbortSignal):Promise<{jpeg:Uint8Array;created:number}> {
+  async screenshot(signal: AbortSignal, encoding: ImageEncoding):Promise<{image:Uint8Array;created:number}> {
     const dir = await mkdtemp(join(tmpdir(), "dahlia-shot-"));
     try {
       signal.throwIfAborted();
-      const path = join(dir, "capture.jpg");
-      const child = Bun.spawn(["/usr/sbin/screencapture", "-i", "-x", "-t", "jpg", path], { stderr: "ignore", signal });
+      const path = join(dir, "capture.png");
+      const child = Bun.spawn(["/usr/sbin/screencapture", "-i", "-x", "-t", "png", path], { stderr: "ignore", signal });
       const file = Bun.file(path);
       if (await child.exited || !file.size) {
         throw new Error("撮影をキャンセルしたか、画面収録が許可されていません。システム設定の「プライバシーとセキュリティ」を確認してください。");
       }
-      const jpeg = await file.bytes();
-      return {jpeg,created:file.lastModified};
+      const result = await this.processImage(await file.bytes(),["encode",JSON.stringify(encoding)],AbortSignal.any([signal,AbortSignal.timeout(24_000)]));
+      if (!result.image) throw new Error("画像を保存できません。");
+      return {image:Buffer.from(result.image,"base64"),created:file.lastModified};
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

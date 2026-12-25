@@ -5,13 +5,14 @@ import type { CalendarSource } from "./calendar-selection";
 import type { MeetingDetail, Project, RecordingActivity } from "./library";
 import type { Request } from "./request";
 import type { JoinPlan } from "./recording-preferences";
+import type { ModelChoice } from "./provider";
 
 export type WorkspaceOverview = {
   projects: Project[];
   calendarEnabled: boolean;
   calendarSource: CalendarSource;
   joinPlan: JoinPlan;
-  generation: {summaryStyle: SummaryStyle; chatConfigured: boolean; summaryConfigured: boolean; summaryImages: boolean};
+  generation: {summaryStyle: SummaryStyle; chatConfigured: boolean; summaryConfigured: boolean; summaryImages: boolean; summaryModel?: ModelChoice};
 };
 
 export type MeetingSnapshot = MeetingDetail & {
@@ -47,4 +48,4 @@ export type WorkspaceChange =
   | {kind: "chatRead"; target: ChatTarget; thread:string}
   | {kind: "outbox"; target: ChatTarget; thread:string; activityChanged:boolean}
   | {kind: "chatDraft"; target: ChatTarget; thread:string}
-  | {kind: "meeting" | "content" | "status" | "recordingStatus" | "recordings" | "playback" | "canvas"; id: string};
+  | {kind: "meeting" | "content" | "status" | "recordingStatus" | "recordings" | "canvas"; id: string};

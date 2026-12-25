@@ -7,6 +7,7 @@ let package = Package(
     dependencies: [
         .package(path: "../../Vendor"),
         .package(url: "https://github.com/argmaxinc/argmax-oss-swift.git", exact: "1.0.0"),
+        .package(url: "https://github.com/SDWebImage/libwebp-Xcode.git", exact: "1.6.0"),
     ],
     targets: [
         .target(name: "DahliaFoundation"),
@@ -15,6 +16,7 @@ let package = Package(
             dependencies: [
                 "DahliaFoundation", .product(name: "DahliaAEC3", package: "Vendor"),
                 .product(name: "WhisperKit", package: "argmax-oss-swift"),
+                .product(name: "libwebp", package: "libwebp-Xcode"),
             ],
             linkerSettings: [.linkedLibrary("c++")]
         ),

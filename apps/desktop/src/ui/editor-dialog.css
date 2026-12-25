@@ -11,4 +11,5 @@
 .editor-fields input[type=checkbox] { width:15px; height:15px; vertical-align:-2px }
 .editor-fields small { font-size:var(--secondary); color:var(--sub); line-height:1.6 }
 .editor-fields small[role=alert] { color:var(--red) }
-.editor-fields [data-setting][tabindex="-1"]:focus { outline:2px solid var(--color-ring); outline-offset:2px; border-radius:6px }
+.editor-fields [data-setting][tabindex="-1"]:focus { outline:none }
+.editor-fields .setting-target { background:var(--tint); box-shadow:0 0 0 6px var(--tint); border-radius:5px }

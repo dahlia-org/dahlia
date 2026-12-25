@@ -12,12 +12,12 @@ export async function exerciseSetup(
     control.dispatchEvent(new Event("change", {bubbles:true}));
     await waitFor(()=>control.value === value);
   };
-  const check = async (step: string) => {
+  const check = async (step: string, focus = "#setup-title") => {
     const page = await find(`${current}[data-category=${step}]`);
     const dialog = await find(guide);
     const advance = await find(next);
     if (!page.clientHeight || page.scrollWidth > page.clientWidth || dialog.scrollWidth > dialog.clientWidth ||
-      dialog.scrollHeight > dialog.clientHeight || document.activeElement !== page.querySelector("#setup-title")) {
+      dialog.scrollHeight > dialog.clientHeight || document.activeElement !== page.querySelector(focus)) {
       throw new Error(`Guide layout or focus: ${step} ${page.scrollWidth}/${page.clientWidth} ${dialog.scrollHeight}/${dialog.clientHeight} ${document.activeElement?.id}`);
     }
     dialog.style.width = "360px";
@@ -55,7 +55,7 @@ export async function exerciseSetup(
   await find(`${current} #harness-title`, "Pi");
   await find(`${current} .harness-managed input[role=switch]:enabled`);
   await find(`${current} #harness-binary[placeholder=pi]:enabled`);
-  await check("providers");
+  await check("providers", '.harness-nav button[aria-label="Pi"]');
   (await find(next)).click();
   await check("calendar");
   (await find(next, "Set up later")).click();

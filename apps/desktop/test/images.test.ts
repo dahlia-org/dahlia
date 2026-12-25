@@ -6,7 +6,7 @@ import { assistantRequests } from "./fixtures/assistant";
 test("batch deletion rejects foreign, duplicate or changed images and removes only selected image data",()=>{
   using fixture=new LibraryFixture();
   const {store,id,other}=fixture;
-  const first=store.saveCapture(id,{jpeg:Uint8Array.of(1),created:1000});
+  const first=store.saveCapture(id,{image:Uint8Array.of(1),created:1000});
   const second=store.addShot(id,Uint8Array.of(2),2000);
   const keep=store.addShot(id,Uint8Array.of(3),3000);
   const foreign=store.addShot(other,Uint8Array.of(4),4000);
@@ -30,15 +30,15 @@ test("batch deletion rejects foreign, duplicate or changed images and removes on
 test("automatic OCR runs serially and resumes uncommitted work after shutdown",async()=>{
   using fixture = new LibraryFixture();
   const {store, id} = fixture;
-  const first = store.saveCapture(id,{jpeg:Uint8Array.of(1),created:1000});
-  const second = store.saveCapture(id,{jpeg:Uint8Array.of(2),created:2000});
+  const first = store.saveCapture(id,{image:Uint8Array.of(1),created:1000});
+  const second = store.saveCapture(id,{image:Uint8Array.of(2),created:2000});
   const started:number[] = [];
   const entered=Promise.withResolvers<void>(), release = Promise.withResolvers<void>(), next = Promise.withResolvers<void>();
   const images = new Images(store,{analyze:async(bytes)=>{
     started.push(bytes[0]!);
     if (bytes[0] === 1) { entered.resolve(); await release.promise; }
     else next.resolve();
-    return {jpeg:null,text:"認識済み"};
+    return {image:null,text:"認識済み"};
   }},()=>{});
   images.refresh(true);
   await entered.promise;
@@ -58,12 +58,16 @@ test("edits retain the original, expose only current OCR and refuse stale cross-
   using fixture = new LibraryFixture();
   const {store, id, other} = fixture;
   const shot=store.addShot(id,new Uint8Array([1,2]),2000);
+  store.preferences.save({...store.preferences.read(),screenshotFormat:"png",screenshotQuality:60});
+  const requests:unknown[]=[];
   const images=new Images(store,{analyze:async(original,crop)=>{
     expect([...original]).toEqual([1,2]);
-    return crop ? {jpeg:Buffer.from([3]),text:"切抜"} : {jpeg:null,text:"原画"};
+    requests.push(crop);
+    return crop ? {image:Buffer.from([3]),text:"切抜"} : {image:null,text:"原画"};
   }},()=>{});
   const edit = {id,shot,version:0,crop:{left:0,right:0.5,top:0,bottom:1}};
   await images.edit(edit);
+  expect(requests).toEqual([{crop:edit.crop,encoding:{format:"png",quality:60}}]);
   expect([...store.imageBytes(id,shot)]).toEqual([3]);
   expect(store.library.search({query:"切抜"}).items[0]?.matched).toBe("image");
   expect(store.library.search({query:"切抜"},"published").items).toHaveLength(0);

@@ -6,6 +6,8 @@ import { chatCommand, type Agent, type ChatTarget, type ManualQuestion } from ".
 import { allowsMeetingTool, allowsUnboundServices, availableMeetingTools, chatToolPolicy } from "../../contract/agent-tools";
 import { meetingAccessDescription } from "../meeting-access";
 import type { ModelChoice } from "../../contract/provider";
+import { sameModel } from "../../contract/generation-models";
+import { modelName } from "../reasoning";
 import { ChatModel } from "./ChatModel";
 import { ApprovalPicker } from "./ApprovalPicker";
 import { ComposerAdd } from "./ComposerAdd";
@@ -31,6 +33,7 @@ type Props = {
   field:RefObject<HTMLTextAreaElement | null>; prompt:string; edit:(value:string)=>void; fail:(reason:string)=>void;
   pending:boolean; running:boolean; working:boolean; atCapacity?:boolean; configure?:()=>void;
   defaultModel?:ModelChoice; choice?:ModelChoice; materials:DraftController; calendarEnabled?:boolean; newChat:boolean;
+  previousModel?:ModelChoice;
   fresh:boolean; newSession:(value:boolean)=>void; canCompact:boolean;
   waiting:boolean; responding:boolean; steering:boolean; mode:FollowUpMode;
   approval?:ApprovalMode; workerLimit?:ApprovalMode; changeApproval:(mode:ApprovalMode)=>Promise<void>;
@@ -39,7 +42,7 @@ type Props = {
 };
 
 export function ChatComposer({api,changes,target,agent,thread,field,prompt,edit,fail,pending,running,working,configure,send,defaultModel,choice,materials,fresh,newSession,calendarEnabled,newChat,
-  waiting,responding,steering,mode,canCompact,atCapacity,approval,workerLimit,changeApproval,stop}:Props) {
+  previousModel,waiting,responding,steering,mode,canCompact,atCapacity,approval,workerLimit,changeApproval,stop}:Props) {
   const [stopping,setStopping]=useState(false);
   const attached=materials.value.references;
   const [picking,setPicking] = useState(false);
@@ -132,6 +135,10 @@ export function ChatComposer({api,changes,target,agent,thread,field,prompt,edit,
       }}/>}
     <form className="composer" {...pictures.events} data-dragging={pictures.dragging || undefined}
     data-unsaved={!!attached.length || hasImages || pictures.preparing || undefined} onSubmit={event=>{event.preventDefault();void submit();}}>
+    {!learning && previousModel && destination && !sameModel(previousModel,destination) &&
+      <div className="model-switch" role="status">
+        <bdi>{modelName(previousModel)}</bdi> → <strong><bdi>{modelName(destination)}</bdi></strong>
+      </div>}
     {fresh && <div className="fresh-session" role="status"><RefreshCw/><span>{textOnly ? translate("このコマンドを使うにはセッションの切り替えを取り消してください。")
       : translate("次の質問から新しいセッションを開始します。これまでの発言は送りません。")}</span>
       <button className="quiet" type="button" disabled={pending} onClick={()=>newSession(false)} aria-label={translate("新しいセッションを取り消す")}><X/></button></div>}
@@ -177,7 +184,8 @@ export function ChatComposer({api,changes,target,agent,thread,field,prompt,edit,
     {destination && !textOnly && !organizing && approval && !workerLimit &&
       <ApprovalPicker mode={approval} disabled={inputDisabled} change={changeApproval}/>}
     {learning && defaultModel ? <small>{translate("/learn の送信先：{0}",`${defaultModel.provider} / ${defaultModel.model}`)}</small>
-      : <ChatModel api={api} changes={changes} current={defaultModel} custom={choice} disabled={disabled || running || waiting} change={choice=>materials.change({action:"model",choice})}/>}
+      : <ChatModel api={api} changes={changes} label={translate("この会話のモデル")} current={defaultModel} custom={choice} disabled={disabled || running || waiting}
+        change={choice=>materials.change({action:"model",choice})} setDefault={(choice,previous)=>api.setChatDefault({choice,previous})}/>}
     {stop && (inputDisabled || (!prompt.trim() && !attached.length && !hasImages)) ? <button className="primary composer-send" type="button" disabled={stopping}
         onClick={()=>{setStopping(true);void stop().finally(()=>setStopping(false));}}><Square aria-hidden fill="currentColor"/><span>{translate("中止")}</span></button>
       : !destination ? <button className="primary" disabled={disabled || !configure}><SlidersHorizontal/>{translate("AI を設定")}</button>

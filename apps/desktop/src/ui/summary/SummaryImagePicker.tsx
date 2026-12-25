@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, ImageOff, Images, Sparkles } from "lucide-react";
 import type { Client } from "../../contract/api";
 import type { GenerationPlan } from "../../contract/generation-models";
+import type { ModelChoice } from "../../contract/provider";
 import type { SummaryImageReview, SummaryImageSelection } from "../../contract/summary-images";
 import { translate } from "../language";
 import { clock, date, elapsed } from "../time";
 import { useSummaryPreviews } from "./useSummaryPreviews";
 
 type Props={
-  api:Pick<Client,"previewSummaryImage">; id:string; review:SummaryImageReview;
+  api:Pick<Client,"previewSummaryImage">; id:string; review:SummaryImageReview; model?:ModelChoice;
   stale:boolean; busy:boolean; cancel:()=>void; confirm:(selection:SummaryImageSelection)=>void;
 };
 
@@ -19,13 +20,13 @@ function Destination({label,plan}:{label:string;plan:GenerationPlan}) {
   </dd></div>;
 }
 
-export function SummaryImagePicker({api,id,review,stale,busy,cancel,confirm}:Props) {
+export function SummaryImagePicker({api,id,review,model,stale,busy,cancel,confirm}:Props) {
   const dialog=useRef<HTMLDialogElement>(null);
   const strip=useRef<HTMLDivElement>(null);
   const [index,setIndex]=useState(0);
   const [excluded,setExcluded]=useState<string[]>([]);
   const {candidates,revision,eligible,captions}=review;
-  const previews=useSummaryPreviews(api,id,review);
+  const previews=useSummaryPreviews(api,id,review,model);
   const current=candidates[index];
   const source=previews[current.id];
   const included=candidates.filter(shot=>previews[shot.id] && !excluded.includes(shot.id)).map(shot=>shot.id);

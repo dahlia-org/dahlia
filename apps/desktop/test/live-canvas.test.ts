@@ -38,7 +38,7 @@ function fixture(complete?:AssistantProvider["complete"],hold?: (signal:AbortSig
   }},media,()=>{},errors);
   const append=(text:string)=>store.live.append(recording,{source:"mic",text,startMs:0,endMs:100});
   const snap=()=>store.addShot(id,Buffer.from("original"),Date.now(),undefined,
-    {jpeg:Buffer.from("edited"),crop:{left:0,top:0,right:0.5,bottom:1}});
+    {image:Buffer.from("edited"),crop:{left:0,top:0,right:0.5,bottom:1}});
   return {store,id,job,recording,canvas,runtime,requests,media,append,snap,errors};
 }
 

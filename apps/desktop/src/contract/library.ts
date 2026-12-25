@@ -51,7 +51,6 @@ export type MeetingDetail = {
 };
 export type RecordingActivity = {
   job?: RecordingJob;
-  playback?: {id: string; recording: string; offset: number; started: number};
   transcriptionNotice?: PendingRecording;
 };
 export type Filter = ProjectFilter & {

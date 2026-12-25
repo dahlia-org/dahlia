@@ -4,7 +4,10 @@ import { createRoot } from "react-dom/client";
 import type { CanvasAPI } from "../contract/api";
 import { CanvasWindow } from "../ui/canvas/CanvasWindow";
 import { appearanceChanged, loadAppearance } from "../ui/appearance";
+import { focusClickedControls } from "../ui/control-focus";
 import "../ui/style.css";
+
+focusClickedControls();
 
 const root = createRoot(document.getElementById("root")!);
 const rpc = Electroview.defineRPC<CanvasAPI>({handlers:{messages:{refresh, appearanceChanged}}});

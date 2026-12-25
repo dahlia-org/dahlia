@@ -5,9 +5,12 @@ import type { API } from "../contract/api";
 import { App } from "../ui/App";
 import { requestSetting } from "../ui/setting-route";
 import { appearanceChanged, loadAppearance } from "../ui/appearance";
+import { focusClickedControls } from "../ui/control-focus";
 import { meetingEditKey, readEdit, removeEdit } from "../ui/recovery/edit-journal";
 import { StartupRecovery } from "../ui/recovery/StartupRecovery";
 import { renderCanvas } from "./canvas-image";
+
+focusClickedControls();
 
 const root = createRoot(document.getElementById("root")!);
 const changes = new EventTarget();

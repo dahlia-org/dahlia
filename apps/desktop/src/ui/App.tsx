@@ -51,7 +51,7 @@ export function App({api, changes, workspace}: Props) {
   const {state, page, place, sidebar, navigate, visit, projects, openRecording, saveError, flush} = navigation;
   const viewing = place.page === "meeting";
   const job = state?.job;
-  const recordable = state && !job && !state.playback && !navigation.detail.switching;
+  const recordable = state && !job && !navigation.detail.switching;
   const startQuickRecording = recordable ? () => navigate(undefined,true) : undefined;
   const quickRecord = viewing ? undefined : startQuickRecording;
   const recordingControls = state && job && job.phase !== "transcribing" &&
@@ -131,7 +131,7 @@ export function App({api, changes, workspace}: Props) {
 
   return <AgendaProvider openMeeting={occurrence=>visit({page:"meeting",occurrence,tab:"note"})}
     openSchedule={()=>visit({page:"schedule",day:Date.now()})} api={api} changes={changes} active={!!state?.calendarEnabled && !settings}
-    plan={state?.joinPlan} blocked={!!(state?.job || state?.playback)}>
+    plan={state?.joinPlan} blocked={!!state?.job}>
     <AgentDirectory showAgentSettings={showAgentSettings} api={api} changes={changes} mode={!state ? "hidden" : place.page==="ai" ? "full" : sidebar && (navigation.sidebarTab==="chat" || navigation.sidebarTab==="home") ? "sidebar" : "hidden"}
       created={agent=>visit({page:"ai",agent})} removed={navigation.agentRemoved}>
     <NewChatCommands changes={changes} personal={state && !navigation.detail.switching ? thread=>visit({page:"ai",thread}) : undefined}>

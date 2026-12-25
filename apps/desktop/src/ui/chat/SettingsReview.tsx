@@ -12,6 +12,7 @@ const timing = {
   now:"保存後すぐに反映", generation:"次の生成から", agent:"Agent の次の応答から", recording:"次の録音から", chat:"次の回答から",
   automation:"次に追加・再試行する自動タスクから",
   intake:"新しい取り込み元の初期値。既存の送信先は変わりません",
+  "manual-now-automatic-next-recording":"手動撮影と切り抜きにはすぐ、自動撮影には次の録音から",
 } as const satisfies Record<SettingTiming,Message>;
 
 const names = new Map<string,Message>(Object.entries({

@@ -4,11 +4,12 @@ import { helperLabel } from "../agents/task-label";
 import { language, translate } from "../language";
 import { threadOriginLabel } from "./thread-origin";
 
-export function Timestamp({value}:{value:number}) {
+export function Timestamp({value,clock=false}:{value:number;clock?:boolean}) {
   const time=new Date(value);
   const locale=language();
-  return <time dateTime={time.toISOString()} aria-description={time.toLocaleString(locale)}>
-    {time.toLocaleString(locale,{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})}
+  return <time className={clock ? "work-clock" : undefined} dateTime={time.toISOString()} aria-description={time.toLocaleString(locale)}>
+    {clock ? time.toLocaleTimeString(locale,{hour:"2-digit",minute:"2-digit",hourCycle:"h23"})
+      : time.toLocaleString(locale,{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})}
   </time>;
 }
 

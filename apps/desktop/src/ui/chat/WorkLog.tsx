@@ -21,7 +21,7 @@ type Props=Context & (
 const unfinished={cancelled:"生成を中止",interrupted:"実行を中断",failed:"回答に失敗"} as const;
 
 export function NoticeHistory({latest,...context}:Context & {latest:NoticeWorkPage}) {
-  return <RequestGroup title={translate("回答のないイベント通知の操作履歴")} icon={History} direction="history"
+  return <RequestGroup title={translate("回答のない Agent の操作履歴")} icon={History} direction="history"
     address={context.address} latest={latest} active={()=>false} read={context.api.noticeWorkPage}>
     {item=><WorkLog key={item.attempt} {...context} work={item} noticeStarted={item.started}/>}
   </RequestGroup>;
@@ -33,6 +33,7 @@ export function WorkLog({api,address,agent,live,message,work,noticeStarted}:Prop
   const attempt=live?.runId ?? work?.attempt;
   const count=live?.work?.count ?? work?.count ?? 0;
   const duration=work?.duration;
+  const time=message?.created ?? live?.started;
   const timedAnswer=work?.status==="answered" && duration!==undefined;
   const content=<>
     {agent && <span role="img" aria-label={agent.name}><AgentAvatar profile={agent}/></span>}
@@ -45,12 +46,14 @@ export function WorkLog({api,address,agent,live,message,work,noticeStarted}:Prop
   </>;
   return <div className="work-log" data-state={live ? "running" : work?.status ?? "answered"}>
     <div className="work-heading">
-      {count ? <button className="quiet work-toggle" aria-description={translate("操作 {0} 件",count)} aria-expanded={open} aria-controls={region} onClick={()=>expand(!open)}>{content}</button>
+      {count ? <button className="quiet work-toggle" aria-description={translate("操作 {0} 件",count)} aria-expanded={open} aria-controls={region}
+        onMouseDown={event=>event.preventDefault()} onClick={()=>expand(!open)}>{content}</button>
         : <div className="work-label">{content}</div>}
       {noticeStarted!==undefined && <Timestamp value={noticeStarted}/>}
+      {time!==undefined && <Timestamp value={time} clock/>}
     </div>
     {count>0 && attempt && <div id={region} hidden={!open}>
-      {open && <OperationList api={api} address={address} attempt={attempt} revision={live?.work?.revision}/>}
+      {open && <OperationList api={api} address={address} attempt={attempt} revision={live?.work?.revision} answer={message}/>}
     </div>}
   </div>;
 }

@@ -89,7 +89,7 @@ export function chatWindows({store,appearance,services,changed,showMain,openGate
 
   const requests:Handlers<ChatWindowRequests>={chatWindows:()=>windows.list(),openChatWindow,copyChatText,reclaimChat:address=>windows.reclaim(address)};
   function notify(change:WorkspaceChange) {
-    if (change.kind==="chatWindows" || change.kind==="playback" || change.kind==="recordingStatus" || change.kind==="recordings") return;
+    if (change.kind==="chatWindows" || change.kind==="recordingStatus" || change.kind==="recordings") return;
     for (const [handle,location] of windows.entries()) {
       if ("target" in change && (change.target.id!==location.id || change.target.scope!==location.scope)) continue;
       if (change.kind==="meeting" && (location.scope || change.id!==location.id)) continue;

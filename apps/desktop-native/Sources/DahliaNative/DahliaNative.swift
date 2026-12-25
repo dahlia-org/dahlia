@@ -48,7 +48,8 @@ enum DahliaNative {
             case "windows": try await FileHandle.standardOutput.write(JSONEncoder().encode(captureWindows()))
             case "watch-screen": try await watchScreen(option ?? "")
             case "screenshot":
-                let result = try Screenshot.process(FileHandle.standardInput.readDataToEndOfFile(), mode: option ?? "original")
+                let mode = try Screenshot.Mode(Array(arguments.dropFirst()))
+                let result = try Screenshot.process(FileHandle.standardInput.readDataToEndOfFile(), mode: mode)
                 try FileHandle.standardOutput.write(JSONEncoder().encode(result))
             case "test-microphone":
                 let request = try JSONDecoder().decode(MicrophoneTest.self, from: Data((option ?? "").utf8))
@@ -60,7 +61,6 @@ enum DahliaNative {
             case "set-input-volume":
                 let data = FileHandle.standardInput.readDataToEndOfFile()
                 try InputVolume.write(JSONDecoder().decode(InputVolumeChange.self, from: data))
-            case "play": try await play(offset: Double(option ?? "0") ?? -1)
             case "calendar-list":
                 try await FileHandle.standardOutput.write(JSONEncoder().encode(availableCalendars()))
             case "calendar-preview", "calendar-commit":

@@ -289,7 +289,7 @@ async function syncMCP() {
   if (store.preferences.read().mcp==="off") {
     closeMCP?.(); closeMCP=undefined;
   } else if (!closeMCP) {
-    try { closeMCP=await listenLocal(root,localMCP(store,(id,kind)=>changed({kind,id}),snapshotCanvas),store.workspace); }
+    try { closeMCP=await listenLocal(root,localMCP(store,(id,kind)=>changed({kind,id}),snapshotCanvas,(image,signal)=>media.preview(image,signal)),store.workspace); }
     catch { mcpError="Local MCP を起動できません。保存先の長さとアクセス権を確認してください。"; }
   }
 }

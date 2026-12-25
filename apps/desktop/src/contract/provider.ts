@@ -19,7 +19,8 @@ export async function waitForModels(signal:AbortSignal,load:()=>Promise<Model[]>
 export class RuntimeUnavailable extends Error {}
 export class ModelFailure extends Error {}
 export class ModelUnavailable extends ModelFailure {}
-export type Delta = (text:string)=>void;
+export type Delta = ((text:string)=>void) & {thinking?:(active:boolean,summary?:string)=>void};
+export const thinkingPreviewLimit=4000;
 export type Steer = (input:{prompt:string; images?:string[]}, consumed:()=>void)=>Promise<boolean>;
 export type RegisterSteering = (send:Steer)=>void;
 export type ReviewSettings = {model:ModelChoice; triageHost?:string};

@@ -63,12 +63,18 @@ export async function exerciseSummaryImages(
     return canvas.toDataURL("image/jpeg").split(",")[1];
   });
   await trace({step:"summary-images",summaryImages});
+  const submit=async()=>(await find(".generate button:enabled,dialog[open] .editor-dialog-actions .primary:enabled","AI で生成")).click();
   const generate=async()=>{
-    (await find(".generate button:enabled","AI で生成")).click();
+    await submit();
     await find('.summary-activity-trigger[aria-label="要約を作成中"]');
     if (document.querySelector("dialog.summary-review")) throw new Error("Unexpected image upload review");
   };
-  await type(".generate input","画像を確認");
+  const compose=async(prompt:string)=>{
+    if (document.querySelector(".generate input")) return type(".generate input",prompt);
+    (await find(".summary-tools .regenerate:enabled","再生成")).click();
+    await type('dialog[open][aria-label="要約を再生成"] textarea',prompt);
+  };
+  await compose("画像を確認");
   await generate();
   window.dispatchEvent(new KeyboardEvent('keydown',{key:'0',ctrlKey:true,cancelable:true}));
   await find(".home");
@@ -85,7 +91,7 @@ export async function exerciseSummaryImages(
   await trace({step:"summary-saving",releaseSummary:"writing"});
   await find(".summary h1","選択を確認");
   await waitFor(()=>!document.querySelector('.summary-activity-trigger'));
-  await type(".generate input","要約の中止を確認");
+  await compose("要約の中止を確認");
   await generate();
   (await find('.summary-activity-trigger[aria-label="要約を作成中"]')).click();
   (await find('.summary-activity:popover-open [aria-label="要約を中止"]:enabled')).click();
@@ -93,8 +99,8 @@ export async function exerciseSummaryImages(
   (await find('.summary-task [aria-label="閉じる"]')).click();
   await waitFor(()=>!document.querySelector('.summary-activity-trigger'));
   await find(".summary h1","選択を確認");
-  await type(".generate input","画像を送らない");
-  (await find(".generate button:enabled","AI で生成")).click();
+  await compose("画像を送らない");
+  await submit();
   await find(".summary h1","要約");
   const selectVersion=async(number:number,heading:string)=>{
     const history=await find(".summary-history select:enabled") as HTMLSelectElement;
@@ -102,15 +108,15 @@ export async function exerciseSummaryImages(
     history.selectedIndex=3-number;
     history.dispatchEvent(new Event("change",{bubbles:true}));
     await find(".summary h1",heading);
-    await find(".summary-edits","閲覧専用");
-    if (document.querySelector(".editor .generate")) throw new Error("Past summaries must not generate");
+    await find(".summary-output .adopt");
+    if (document.querySelector(".editor .generate,.summary-tools .regenerate")) throw new Error("Past summaries must not generate");
   };
   const adopt=async(number:number)=>{
-    (await find(".summary-edits button:enabled","この版を現在の版にする")).click();
+    (await find(".summary-output .adopt:enabled","この版を現在の版にする")).click();
     await waitFor(()=>{
       const history=document.querySelector<HTMLSelectElement>(".summary-history select:enabled");
       return history?.options.length===3 && history.selectedIndex===3-number && !history.value &&
-        !!history.selectedOptions[0]?.text.includes(`第${number}版 · 現在`) && !document.querySelector(".summary-edits .adopt");
+        !!history.selectedOptions[0]?.text.includes(`第${number}版 · 現在`) && !document.querySelector(".summary-output .adopt");
     });
   };
   await selectVersion(2,"選択を確認");

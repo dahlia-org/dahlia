@@ -9,7 +9,7 @@ import { LibraryFixture } from "./fixtures/library";
 const vision={imageProvider:"fixture",imageModel:"vision"};
 const fallback={imageFallbackProvider:"fixture",imageFallbackModel:"backup"};
 const crop={left:0,top:0,right:0.5,bottom:1};
-const frame=()=>({created:Date.now(),jpeg:Uint8Array.of(1),edit:{crop,jpeg:Uint8Array.of(2)}});
+const frame=()=>({created:Date.now(),image:Uint8Array.of(1),edit:{crop,image:Uint8Array.of(2)}});
 const result=JSON.stringify({ocr:"端末\n追加の文字\n追加の文字",caption:"自動の説明"});
 const catalog:Model[]=["vision","backup"].map(model=>({provider:"fixture",model,vision:true,levels:["low"]}));
 
@@ -28,7 +28,7 @@ function runner({store,id}:LibraryFixture,reply:(input:Completion,signal:AbortSi
   const analysis=new CaptureAnalysis(store,runtime,{preview:async bytes=>Buffer.from(bytes).toString("base64")});
   const images=new Images(store,{analyze:async bytes=>{
     device.push(bytes[0]!);
-    return {jpeg:null,text:"端末"};
+    return {image:null,text:"端末"};
   }},()=>{},analysis);
   const shot=()=>store.shots(id)[0]!;
   images.refresh(true);

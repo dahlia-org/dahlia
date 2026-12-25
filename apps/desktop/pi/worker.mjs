@@ -141,6 +141,12 @@ try {
     if (event.type !== "message_update") return;
     const update = event.assistantMessageEvent;
     if (update.type === "text_delta") console.log(JSON.stringify({delta:update.delta}));
+    if (request.thinkingLimit && update.type === "thinking_start") console.log(JSON.stringify({thinking:true}));
+    if (request.thinkingLimit && update.type === "thinking_end") {
+      const block=update.partial?.content?.[update.contentIndex];
+      const summary=!block?.redacted && typeof update.content==="string" ? update.content.slice(0,request.thinkingLimit) : undefined;
+      console.log(JSON.stringify({thinking:false,summary}));
+    }
   });
   const images = (request.image ? [request.image] : request.images)?.map(data=>({type:"image",mimeType:"image/jpeg",data}));
   const result = await completePrompt(session,request,images);

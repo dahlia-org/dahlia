@@ -1,5 +1,5 @@
 import { projectLabel, translate } from "./language";
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 import { AudioLines, CalendarDays, Camera, FileText, Info, LayoutDashboard, NotebookPen } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../../../packages/ui/src/components/ui/tabs";
 import type { Client, State } from "../contract/api";
@@ -11,6 +11,7 @@ import { MeetingInfo } from "./MeetingInfo";
 import { ProjectMark } from "./projects/ProjectMark";
 import { Notes } from "./Notes";
 import { Screenshots } from "./Screenshots";
+import { Summary } from "./summary/Summary";
 import { Transcript } from "./Transcript";
 import { VersionedEditor } from "./VersionedEditor";
 import { date, phases } from "./time";
@@ -54,7 +55,7 @@ function MeetingHeader({api, state, page, detail, act, capture, open}: Pick<Prop
       </div>
     </div>
     <div className="actions">
-      <StartRecording meeting={id} job={job} disabled={!!state.playback || switching || !!metadata?.trashed}
+      <StartRecording meeting={id} job={job} disabled={switching || !!metadata?.trashed}
         start={()=>detail.startRecording(id)} stop={recording=>act(api.stop({recording}))} open={open}/>
       <button id="capture" className="icon" aria-label={translate("スクリーンショットを撮る")}
         aria-description={state.joinPlan.analyzeCaptures ? translate("撮影画像を AI に送信") : undefined}
@@ -63,6 +64,11 @@ function MeetingHeader({api, state, page, detail, act, capture, open}: Pick<Prop
       {job?.meeting === id && <RecordingActions api={api} act={act} job={job}/>}
     </div>
   </header>;
+}
+
+// Every panel holds its own controls, so the panel itself stays out of the focus order.
+function TabPanel(props: ComponentProps<typeof TabsContent>) {
+  return <TabsContent {...props} tabIndex={undefined}/>;
 }
 
 function MeetingTabs({api, state, page, changes, detail, act, notify, capture, openSummarySettings, openAISettings}: Props) {
@@ -81,25 +87,29 @@ function MeetingTabs({api, state, page, changes, detail, act, notify, capture, o
       <TabsTrigger value="canvas" aria-keyshortcuts="Meta+5"><LayoutDashboard/><span>Canvas</span></TabsTrigger>
       <TabsTrigger value="info" aria-keyshortcuts="Meta+6"><Info/><span>{translate("会議情報")}</span></TabsTrigger>
     </TabsList>
-    {(["summary", "canvas"] as const).map(kind => <TabsContent key={kind} value={kind}>
-      <VersionedEditor api={api} id={id} kind={kind} current={documents?.[kind]} draft={!state.metadata} trashed={state.metadata?.trashed}
-        meetingTitle={page.title} creatingCanvasThread={state.creatingCanvasThread} live={!!(state.canvasRecording || state.canvasRunning)}
+    <TabPanel value="summary">
+      <Summary api={api} changes={changes} id={id} current={documents?.summary} draft={!state.metadata} trashed={state.metadata?.trashed}
         generating={generating} recordings={recordings} shots={shots} visitShot={detail.visitShot} openChat={next => selectTab("chat", next)}
         generation={state.generation} openSummarySettings={openSummarySettings} openAISettings={openAISettings}/>
-    </TabsContent>)}
+    </TabPanel>
+    <TabPanel value="canvas">
+      <VersionedEditor api={api} id={id} current={documents?.canvas} draft={!state.metadata} trashed={state.metadata?.trashed}
+        meetingTitle={page.title} creatingCanvasThread={state.creatingCanvasThread} live={!!(state.canvasRecording || state.canvasRunning)}
+        generating={generating} openChat={next => selectTab("chat", next)} generation={state.generation} openAISettings={openAISettings}/>
+    </TabPanel>
     {tab === "chat" && <section className="meeting-chat" aria-label={translate("会議チャット")}><Chat key={`${thread ?? id}:${detail.position ?? ""}:${detail.threadVisit}`} initialThread={thread} position={detail.position} api={api} id={id} changes={changes}
       visitThread={detail.visitThread} resolveThread={detail.resolveThread}
       configureChat={state.generation.chatConfigured ? undefined : openAISettings}/></section>}
-    <TabsContent value="info"><MeetingInfo api={api} id={id} state={state} act={act} notify={notify} openChat={()=>selectTab("chat")}/></TabsContent>
-    <TabsContent value="text">
+    <TabPanel value="info"><MeetingInfo api={api} id={id} state={state} act={act} notify={notify} openChat={()=>selectTab("chat")}/></TabPanel>
+    <TabPanel value="text">
       <Transcript key={`${id}:${latest}:${destination?.visit}`} initialRecording={destination?.recording} hit={destination?.hit}
         switching={switching} correctionInput={detail.correctionInput}
-        api={api} id={id} recordings={recordings} job={job} canRecord={!job && !state.playback && !state.metadata?.trashed}
+        api={api} id={id} recordings={recordings} job={job} canRecord={!job && !state.metadata?.trashed}
         retry={params => act(api.transcribe(params))}/>
-    </TabsContent>
-    <TabsContent value="note"><Notes page={page} readOnly={switching} autoFocus={!state.metadata} save={next => edit(next, "note")}/></TabsContent>
-    <TabsContent value="images"><Screenshots key={id} api={api} id={id} shots={shots} jump={jump} locked={job?.meeting===id || !!state.metadata?.trashed}
-      shortcut={!!capture && (job?.phase !== "recording" || job.meeting === id)}/></TabsContent>
+    </TabPanel>
+    <TabPanel value="note"><Notes page={page} readOnly={switching} autoFocus={!state.metadata} save={next => edit(next, "note")}/></TabPanel>
+    <TabPanel value="images"><Screenshots key={id} api={api} id={id} shots={shots} jump={jump} locked={job?.meeting===id || !!state.metadata?.trashed}
+      shortcut={!!capture && (job?.phase !== "recording" || job.meeting === id)}/></TabPanel>
   </Tabs>;
 }
 

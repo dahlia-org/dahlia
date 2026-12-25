@@ -1,6 +1,6 @@
 import { createSdkMcpServer, query, type Options, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
-import { ModelFailure } from "../contract/provider";
+import { ModelFailure, thinkingPreviewLimit } from "../contract/provider";
 import type { Turn } from "../contract/provider";
 
 export async function claude(command:string,signal:AbortSignal,turn?:Turn,env?:NodeJS.ProcessEnv) {
@@ -42,8 +42,23 @@ export async function claude(command:string,signal:AbortSignal,turn?:Turn,env?:N
       provider:"Claude",model:row.value,name:row.displayName,levels:row.supportedEffortLevels,vision:true,
     }));
     let modelError=false;
+    let thinkingBlock:number|undefined;
+    let summary="";
     for await (const event of session) {
       if (event.type==="assistant" && event.error && event.error!=="unknown") modelError=true;
+      if (event.type==="stream_event" && event.event.type==="content_block_start" && event.event.content_block.type==="thinking") {
+        thinkingBlock=event.event.index;
+        summary=event.event.content_block.thinking?.slice(0,thinkingPreviewLimit+1) ?? "";
+        turn.delta?.thinking?.(true);
+      }
+      if (event.type==="stream_event" && event.event.type==="content_block_delta" && event.event.index===thinkingBlock &&
+          event.event.delta.type==="thinking_delta" && summary.length<=thinkingPreviewLimit)
+        summary+=event.event.delta.thinking.slice(0,thinkingPreviewLimit+1-summary.length);
+      if (event.type==="stream_event" && event.event.type==="content_block_stop" && event.event.index===thinkingBlock) {
+        thinkingBlock=undefined;
+        turn.delta?.thinking?.(false,summary);
+        summary="";
+      }
       if (event.type==="stream_event" && event.event.type==="content_block_delta" && event.event.delta.type==="text_delta")
         turn.delta?.(event.event.delta.text);
       if (event.type==="result") {

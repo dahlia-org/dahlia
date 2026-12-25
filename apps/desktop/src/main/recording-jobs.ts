@@ -17,7 +17,7 @@ import type { SpeechDirectory } from "./speech-directory";
 import type { SummaryAutomation } from "../contract/ai-preferences";
 
 type RecordingStoreAccess = Pick<Store,"library"|"preferences"|"recordings"|"live"|"beginRecording"|"saveCapture">;
-export type MeetingChange = (id:string, kind:"recordingStatus"|"recordings"|"playback"|"content"|"status"|"meeting")=>void;
+export type MeetingChange = (id:string, kind:"recordingStatus"|"recordings"|"content"|"status"|"meeting")=>void;
 type RecordingInput = {directory:string; conference?:MeetingLaunch};
 export type MeetingLaunch = {occurrence: Occurrence; open: () => Promise<void>; follow: MeetingWindowSearch};
 
@@ -42,8 +42,7 @@ export class RecordingJobs {
   private monitor?: RecordingMonitor;
 
   constructor(private store:RecordingStoreAccess,private media:Pick<Media,"record"|"transcribe"|"watch"|"captureWindows">,
-    private drafts:Pick<MeetingDrafts,"find"|"saved">,private changed:MeetingChange,private services:RecordingServices,
-    private playing:()=>boolean) {}
+    private drafts:Pick<MeetingDrafts,"find"|"saved">,private changed:MeetingChange,private services:RecordingServices) {}
 
   get isClosing() { return this.closing; }
   get active() { return this.job; }
@@ -57,7 +56,6 @@ export class RecordingJobs {
 
   requireRecordable() {
     if (this.closing || this.job) throw new Error("録音または文字起こしが進行中です。");
-    if (this.playing()) throw new Error("再生を停止してから録音してください。");
   }
 
   record(id: string, launch?: MeetingLaunch | Pick<MeetingLaunch,"occurrence">) {

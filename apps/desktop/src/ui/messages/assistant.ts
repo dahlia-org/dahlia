@@ -365,7 +365,6 @@ export const assistant = {
   "次の質問から新しいセッションを開始します。これまでの発言は送りません。": "Your next question starts a new session. Earlier messages won’t be sent.",
   "/learn を使うにはセッションの切り替えを取り消してください。": "Cancel the new session to use /learn.",
   "この会話のモデル": "Model for this chat",
-  "この会話のモデル：{0}": "Model for this chat: {0}",
   "モデルを選択": "Choose a model",
   "デフォルト": "Default",
   "利用できるモデルがありません。": "No models are available.",

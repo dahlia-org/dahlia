@@ -42,7 +42,7 @@ function toolchain() {
 
 function nativeInputs(packageDir: string, vendor: string) {
   const hash = new Bun.CryptoHasher("sha256");
-  hash.update(JSON.stringify(["snapshot-v1", toolchain(), process.arch, process.env.DEVELOPER_DIR, process.env.SDKROOT, process.env.TOOLCHAINS]));
+  hash.update(JSON.stringify(["release-snapshot-v1", toolchain(), process.arch, process.env.DEVELOPER_DIR, process.env.SDKROOT, process.env.TOOLCHAINS]));
   for (const [directory, pattern] of [[packageDir, "Sources/**/*"], [resolve(packageDir, "../../Vendor"), `${vendor}.xcframework/**/*`]]) {
     const files = new Bun.Glob(pattern).scanSync({ cwd: directory, followSymlinks: true, throwErrorOnBrokenSymlink: true });
     const manifest = ["Package.swift"];
@@ -77,9 +77,9 @@ async function buildSnapshot(helper: typeof media, packageDir: string, inputs: s
       return nativeInputs(snapshot, helper.vendor);
     }, retry);
     if (copied !== inputs) return false;
-    await $`swift build --package-path ${snapshot}`;
+    await $`swift build --package-path ${snapshot} -c release`;
     if (readInputs(() => nativeInputs(packageDir, helper.vendor), retry) !== inputs) return false;
-    copyFileSync(join(snapshot, ".build/debug", helper.name), temporary);
+    copyFileSync(join(snapshot, ".build/release", helper.name), temporary);
     return true;
   } finally {
     rmSync(root, { recursive: true, force: true });

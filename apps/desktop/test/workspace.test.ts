@@ -56,7 +56,6 @@ test("changes identify only the owning meeting, agent or conversation, including
   expect(changes.map(affectedMeeting)).toEqual([undefined,undefined,undefined,"two","one",undefined]);
   expect(changes.map(change => affectsConversation(change,{id:"one"}))).toEqual([false,false,false,false,true,true]);
   expect(changes.map(change => affectsConversation(change,{id:"one",scope:"agent"}))).toEqual([true,true,false,false,false,false]);
-  expect(affectedMeeting({kind:"playback",id:"one"})).toBeUndefined();
 });
 
 test("stale successes and errors cannot overwrite another selection or a newer read", async () => {

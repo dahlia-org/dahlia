@@ -48,7 +48,7 @@ export function useWorkspaceData(api: WorkspaceClient, changes: EventTarget, wor
       if (meetingsChanged || kind === "projects" || kind === "recordings") updateLibrary(value => value + 1);
       if (kind === "content" || kind === "ranking" || kind === "canvas" || kind === "recordings") updateSearch(value => value + 1);
       if (kind === "recordings" || kind === "pending" || meetingsChanged) updatePending(value => value + 1);
-      if (kind === "recordingStatus" || kind === "recordings" || kind === "playback" || kind === "summaries" ||
+      if (kind === "recordingStatus" || kind === "recordings" || kind === "summaries" ||
           kind === "pending" || meetingsChanged || kind === "canvas") {
         void requests.activity.run(() => api.activity({}), setActivity, refreshFailed);
       }

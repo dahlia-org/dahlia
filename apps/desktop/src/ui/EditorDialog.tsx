@@ -29,6 +29,10 @@ export function EditorDialog({title, submit, close, save, children, disabled, di
     const control = target.querySelector<HTMLElement>("input:enabled,textarea:enabled,select:enabled,summary") ?? target;
     control.focus({preventScroll:true});
     target.scrollIntoView({block:"center"});
+    if (control !== target) return;
+    target.classList.add("setting-target");
+    const timer = setTimeout(()=>target.classList.remove("setting-target"),3000);
+    return ()=>{clearTimeout(timer);target.classList.remove("setting-target");};
   },[focus]);
   function cancel() {
     if (saving) return;
@@ -51,7 +55,7 @@ export function EditorDialog({title, submit, close, save, children, disabled, di
     }}>
     <form className="details" data-unsaved={dirty || saving || undefined} onSubmit={event => { event.preventDefault(); void commit(); }}
       onKeyDown={event=>{
-        if (!commandEnter || !event.metaKey || event.key!=="Enter" || event.nativeEvent.isComposing || event.repeat) return;
+        if (event.defaultPrevented || !commandEnter || !event.metaKey || event.key!=="Enter" || event.nativeEvent.isComposing || event.repeat) return;
         event.preventDefault();
         event.currentTarget.requestSubmit();
       }}>

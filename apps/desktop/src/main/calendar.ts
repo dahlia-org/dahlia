@@ -4,7 +4,7 @@ import { sameOccurrence } from "../contract/calendar";
 import { calendarNotificationsEnabled } from "../contract/meeting-notification";
 import { beforeMeeting, type PendingOccurrence, type SignalSnapshot } from "../contract/calendar-signals";
 import { includesCalendar, sameCalendarScope, type CalendarProvider } from "../contract/calendar-selection";
-import type { AppleCalendarWriter } from "../platform/calendar-writer";
+import { CalendarChangedError, type AppleCalendarWriter } from "../platform/calendar-writer";
 import { conferenceURL } from "../platform/conference";
 import { calendarPage } from "../platform/calendar-page";
 import type { Store } from "../storage/store";
@@ -203,6 +203,7 @@ export class Calendar {
           if (!source.current() || item.end<=Date.now()) throw new Error(unavailable);
         };
         const detail=eventDetail("mac",item);
+        let committing=false;
         try {
           const change=await prepareChange(source,"calendar_event_respond",{
             provider:"mac",calendar_id:detail.calendarID,event_id:detail.eventID,
@@ -211,8 +212,15 @@ export class Calendar {
           const {review}=change;
           if (review.action!=="respond" || review.current.response!==detail.response ||
               review.current.title!==detail.title || review.current.end!==item.end) throw new Error(unavailable);
+          committing=true;
           await change.commit();
-        } catch {
+        } catch (error) {
+          console.error("calendar-response",committing ? "commit" : "prepare",
+            error instanceof CalendarChangedError ? "changed" : error instanceof DOMException ? error.code : "failed");
+          if (error instanceof CalendarChangedError) {
+            throw new Error("予定が変更されたため返信しませんでした。更新して再度お試しください。");
+          }
+          if (!committing) throw new Error(unavailable);
           throw new Error("出欠の返信を確認できませんでした。予定を更新して確認してください。");
         }
       },

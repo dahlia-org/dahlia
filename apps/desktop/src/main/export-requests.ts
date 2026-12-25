@@ -1,5 +1,6 @@
 import type { ExportRequests } from "../contract/library";
 import type { Handlers } from "../contract/request";
+import { imageFormat } from "../contract/screenshot-format";
 import type { Store } from "../storage/store";
 import { writeExport, type ExportFile } from "../platform/export";
 import type { canvasImages } from "./canvas-image";
@@ -43,7 +44,10 @@ export function exportRequests(services: Services): Handlers<ExportRequests> {
         store.requireImageVersion(input);
         return store.imageBytes(input.id,input.shot);
       };
-      if (!input.copy) return save(() => ({title: `Dahlia-${input.shot}`, format: "jpeg", data: bytes()}));
+      if (!input.copy) return save(() => {
+        const data = bytes();
+        return {title: `Dahlia-${input.shot}`, format: imageFormat(data), data};
+      });
       const image=await png(bytes());
       store.requireImageVersion(input);
       services.clipboardWriteImage(image);

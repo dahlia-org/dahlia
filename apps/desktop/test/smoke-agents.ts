@@ -216,7 +216,7 @@ export async function exerciseAgents(
     localStorage.removeItem('smoke-review-open');
     await waitFor(()=>!document.querySelector('.workspace-bar .review-shortcut'));
     await find('.chat article[data-role=assistant]','録音終了の合図を確認しました');
-    const history='.chat .related-chats[aria-label="回答のないイベント通知の操作履歴"]';
+    const history='.chat .related-chats[aria-label="回答のない Agent の操作履歴"]';
     await click(`${history} .related-toggle[aria-expanded=false]`);
     await click(`${history} .work-toggle[aria-expanded=false]`,'回答に失敗');
     const activity=await find(`${history} .chat-operation[data-state=declined] summary`,'受信箱を確認');

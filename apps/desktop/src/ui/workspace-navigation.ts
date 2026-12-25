@@ -75,12 +75,11 @@ export function useWorkspaceNavigation(api: NavigationClient, changes: EventTarg
   }, [api, changes]);
 
   async function selectMeeting(target: Extract<Place, {page: "meeting"}>) {
-    const previous = selection.current;
     const {id, query, recording, shot} = target;
     const {next, hit} = await open(id, query, target.project, target.occurrence);
     revision.current++;
     setJump(hit || recording || shot ? {visit: revision.current, latest: next.recordings.at(-1)?.id, recording, hit, shot} : undefined);
-    if (target.tab || previous !== next.meeting?.id) setTab(target.tab ?? "text");
+    if (target.tab) setTab(target.tab);
     setShareThread(target.thread);
     return {...target, id: next.meeting?.id};
   }

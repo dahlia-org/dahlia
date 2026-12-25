@@ -1,7 +1,7 @@
 import type { AIPreferences } from "../contract/ai-preferences";
 import type { AssistantRequests } from "../contract/assistant";
-import { imagePlan, summaryPlan } from "../contract/generation-models";
-import type { AssistantProvider } from "../contract/provider";
+import { imagePlan, summaryPlan, validSummaryChoice, withSummaryModel } from "../contract/generation-models";
+import type { AssistantProvider, ModelChoice } from "../contract/provider";
 import type { Handlers } from "../contract/request";
 import type { SummaryImageReview, SummaryImageSelection } from "../contract/summary-images";
 import type { Media } from "../platform/media";
@@ -11,14 +11,17 @@ const candidateLimit=8;
 type ReviewRequests=Pick<AssistantRequests,"reviewSummaryImages"|"previewSummaryImage">;
 
 export function summaryImageRequests(store: Pick<Store,"preferences"|"imageBytes"|"library"|"shots">, provider:Pick<AssistantProvider,"accountRevision">, media:Pick<Media,"preview">, materializeMeeting:(id:string)=>void):Handlers<ReviewRequests> {
-  const review=(id:string)=>reviewSummaryImages(store,id,store.preferences.read(),provider.accountRevision);
+  const review=(id:string,model?:ModelChoice)=>{
+    if (model!==undefined && !validSummaryChoice(model)) throw new Error("要約のモデルを選び直してください。");
+    return reviewSummaryImages(store,id,withSummaryModel(store.preferences.read(),model),provider.accountRevision);
+  };
   return {
-    reviewSummaryImages:({id})=>{
+    reviewSummaryImages:({id,model})=>{
       materializeMeeting(id);
-      return review(id);
+      return review(id,model);
     },
-    previewSummaryImage:async({id,shot,revision})=>{
-      const validate=()=>selectedSummaryImages(review(id),{revision,included:[shot]});
+    previewSummaryImage:async({id,shot,revision,model})=>{
+      const validate=()=>selectedSummaryImages(review(id,model),{revision,included:[shot]});
       validate();
       const jpeg=await media.preview(store.imageBytes(id,shot),AbortSignal.timeout(10_000));
       validate();

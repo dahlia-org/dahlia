@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { CalendarEntry } from "../src/contract/calendar";
 import { calendarPreview, calendarQuery, macCalendarID } from "../src/main/calendar-actions/query";
-import type { AppleCalendarWriter, AppleMutation } from "../src/platform/calendar-writer";
+import { CalendarChangedError, type AppleCalendarWriter, type AppleMutation } from "../src/platform/calendar-writer";
 import { initial } from "./fixtures/agent-conversation";
 import { calendarChat, entry } from "./fixtures/calendar-chat";
 import { LibraryFixture } from "./fixtures/library";
@@ -161,7 +161,9 @@ test("agenda replies target one writable Mac invitation and reject stale or Goog
   await api.respondEvent(target);
   expect(session.saved).toEqual([{action:"respond",event:entry.event,eventStart:entry.start,calendarID:entry.calendarID!,response:"tentative"}]);
   const prepare=session.writer.prepare;
+  session.writer.commit=async()=>{ throw new CalendarChangedError(); };
+  await expect(api.respondEvent(target)).rejects.toThrow("予定が変更されたため");
   session.writer.prepare=async(...args)=>({...await prepare(...args),invitation:"series"});
-  await expect(api.respondEvent(target)).rejects.toThrow();
+  await expect(api.respondEvent(target)).rejects.toThrow("この招待には返信できません");
   expect(session.saved).toHaveLength(1);
 });

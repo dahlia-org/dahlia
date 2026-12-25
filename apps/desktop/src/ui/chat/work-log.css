@@ -1,31 +1,35 @@
 .work-log { margin:14px 8px 4px; color:var(--sub); font-size:var(--secondary); container-type:inline-size }
 .work-heading,.work-label,.work-heading .work-toggle,.work-count { display:flex; align-items:center; gap:8px; min-width:0; flex-wrap:wrap }
 .work-heading .work-toggle,.work-label { font-size:inherit; color:inherit; justify-content:start; padding:5px 6px; text-align:start }
-.work-heading button.work-toggle:hover { color:var(--color-foreground); background:var(--tint) }
-.work-log[data-state=answered] .work-heading::after { content:""; flex:1; height:1px; background:var(--line) }
+.work-heading:hover button.work-toggle,.work-heading:hover .work-label { color:var(--color-foreground); background:transparent }
+.work-log:is([data-state=answered],[data-state=running]) .work-heading { margin:0 6px 12px; padding-bottom:5px; border-bottom:1px solid var(--line) }
+.work-heading .work-toggle,.work-label { margin-inline-start:-6px }
 .chat article:has(> .sent-bubble) + .work-log { margin-top:2px }
 .work-heading [role=img] { display:flex }
-.work-heading .work-toggle[aria-expanded=true] { color:var(--color-primary) }
 .work-heading bdi { max-width:min(45cqi,220px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--color-foreground); font-weight:600; font-size:var(--control) }
 .work-heading .agent-avatar { --avatar-size:22px }
 .work-heading time,.work-duration,.work-count { font-variant-numeric:tabular-nums; white-space:nowrap }
-.work-heading > time { margin-left:auto; font-size:max(11px,.8rem); padding-inline:6px }
+.work-heading > time,.work-clock { margin-left:auto; font-size:max(11px,.8rem); font-variant-numeric:tabular-nums; white-space:nowrap }
+.work-clock { order:1; color:var(--sub) }
+@media (hover:hover) {
+  .work-log :is(.work-heading,.chat-operation summary,.thinking-step):not(:hover,:focus-visible,:has(:focus-visible)) > .work-clock { opacity:0 }
+}
 .work-count { gap:3px; font-weight:500 }
-.work-heading svg,.chat-operation summary svg { width:14px; height:14px }
+.work-heading svg,.chat-operation summary svg,.thinking-step svg { width:14px; height:14px; flex:none }
 .work-toggle[aria-expanded=false] .work-count svg,.chat-operation:not([open]) summary svg:last-child { transform:rotate(-90deg) }
-.work-log:is([data-state=answered],[data-state=running]) + article { margin-top:0; padding-top:1px }
+.chat .work-log:is([data-state=answered],[data-state=running]) + article { margin-top:0; padding-top:6px }
 .work-log[data-state=running] [role=timer] { color:var(--color-primary) }
-.operation-list { margin:2px 6px 10px 16px; padding-inline-start:8px; border-inline-start:1px solid var(--line) }
+.operation-list { margin:2px 6px 10px }
 .operation-list nav { display:flex; gap:6px; flex-wrap:wrap }
 .operation-list nav button.quiet { font-size:inherit; color:var(--color-primary) }
-.chat-operation summary { display:flex; gap:7px; align-items:center; padding:6px 7px; cursor:pointer; border-radius:7px; list-style:none; user-select:none }
+.chat-operation summary,.thinking-step { display:flex; gap:7px; align-items:center; padding:6px 0; border-radius:7px; list-style:none; user-select:none }
+.chat-operation summary { cursor:pointer }
+.chat-operation summary:hover,.thinking-step:hover { color:var(--color-foreground) }
 .chat-operation summary::-webkit-details-marker { display:none }
-.chat-operation[open] summary { color:var(--color-foreground) }
-.chat-operation summary span { flex:1; overflow-wrap:anywhere }
+.chat-operation summary span,.thinking-step span { flex:1; overflow-wrap:anywhere }
 .chat-operation summary small { font-size:inherit; flex:none }
-.chat-operation[data-state=completed] summary svg:first-child { color:light-dark(#147649,#65cb98) }
 .chat-operation[data-state=failed] summary { color:var(--red) }
-.chat-operation[data-state=running] summary { color:var(--color-primary) }
+.chat-operation[data-state=running] summary,.thinking-step[data-state=running] { color:var(--color-primary) }
 .operation-info { padding:6px 9px 9px 28px; display:grid; gap:5px; overflow-wrap:anywhere; user-select:text; max-height:min(36vh,20rem); overflow:auto }
 .operation-info:focus-visible { outline:2px solid var(--color-ring); outline-offset:-2px; border-radius:7px }
 .operation-info code { font-size:max(11px,.8rem) }
@@ -33,6 +37,6 @@
 .operation-info .operation-excerpt { white-space:pre-wrap; color:var(--color-foreground); line-height:1.65 }
 @container (max-width:330px) {
   .work-heading { gap:2px }
-  .work-heading > time { margin-inline-start:0 }
+  .work-heading > time:not(.work-clock) { margin-inline-start:0 }
   .operation-list { margin-inline:6px 0 }
 }

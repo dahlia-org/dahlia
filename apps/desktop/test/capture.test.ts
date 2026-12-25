@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Meetings } from "../src/main/meetings";
 import { recordingControls, recordingRequests } from "../src/main/recording-requests";
@@ -40,7 +40,7 @@ test("automatic capture publishes only the crop, ignores late frames and cannot 
   expect(app.active?.automatic?.target).toBe("window");
   const first = app.active!.automatic!.id;
   const crop = {left:0,right:0.5,top:0,bottom:1};
-  const frame = {created:Date.now(),jpeg:Uint8Array.of(1),edit:{crop,jpeg:Uint8Array.of(2)}};
+  const frame = {created:Date.now(),image:Uint8Array.of(1),edit:{crop,image:Uint8Array.of(2)}};
   frames[0]!(frame);
   const shot = store.details(id).shots[0]!;
   expect(shot).toMatchObject({recording,crop,version:0,recognized:false});
@@ -124,7 +124,11 @@ test("screenshot stays with the requested meeting across selection changes and r
   const store = new Store(root);
   const media = new Media("unused");
   const pending = Promise.withResolvers<Uint8Array<ArrayBuffer>>();
-  media.screenshot = async () => ({jpeg: await pending.promise, created: 50});
+  const encodings: unknown[] = [];
+  media.screenshot = async (_signal, encoding) => {
+    encodings.push(encoding);
+    return {image: await pending.promise, created: 50};
+  };
   const app = new Meetings(store, media, () => {});
   const id = createMeeting(store, "A");
   const capturing = app.capture(id);
@@ -132,6 +136,7 @@ test("screenshot stays with the requested meeting across selection changes and r
   expect(app.state(other).meeting?.id).toBe(other);
   pending.resolve(new Uint8Array([255,216,255,217]));
   await capturing;
+  expect(encodings).toEqual([{format:"webp",quality:80}]);
   store.close();
   const reopened = new Store(root);
   const shot = reopened.details(id).shots[0]!;
@@ -148,7 +153,6 @@ test("a failed screenshot cannot cancel an in-flight transcript", async () => {
   const result = Promise.withResolvers<Utterance[]>();
   const app = new Meetings(store, {
     record: async () => { throw new Error("unexpected recording"); },
-    play: async () => { throw new Error("unexpected playback"); },
     transcribe: () => result.promise,
     screenshot: async () => { throw new Error("cancelled"); },
     captureWindows: async () => [],
@@ -215,7 +219,7 @@ for (const acquired of [false,true]) {
       signal.addEventListener("abort",()=>{ aborted = true; });
       await cleanup.promise;
       if (!acquired) signal.throwIfAborted();
-      return {jpeg:new Uint8Array([1]),created:1};
+      return {image:new Uint8Array([1]),created:1};
     };
     const app = new Meetings(store,media,()=>{});
     const capture = app.capture(id).then(()=>true,()=>false);
@@ -242,22 +246,25 @@ if [ "$1" = caption-overlay ]; then
   while read -r line; do :; done
   exit
 fi
+printf '%s' "$2" > "${root}/options"
 read -r first
 touch "${started}"
 while [ ! -f "${release}" ]; do sleep 0.01; done
-echo '{"created":1,"jpeg":"AQ=="}'
+echo '{"created":1,"image":"AQ=="}'
 read -r command
 [ "$command" = discard ] || exit 1
 read -r excluded
-echo '{"created":2,"jpeg":"Ag==","excluded":'\"$excluded\"'}'
+echo '{"created":2,"image":"Ag==","excluded":'\"$excluded\"'}'
 read -r last
-echo '{"created":3,"jpeg":"Aw=="}'
+echo '{"created":3,"image":"Aw=="}'
 read -r end
 `,{mode:0o700});
   const stop=new AbortController(), captions=new AbortController();
   const frames:number[]=[];
-  const capture=new Media(helper).watch(defaultScreenshots,"display",stop.signal,frame=>frames.push(frame.created));
+  const settings={...defaultScreenshots,screenshotFormat:"jpeg" as const,screenshotQuality:70};
+  const capture=new Media(helper).watch(settings,"display",stop.signal,frame=>frames.push(frame.created));
   await waitFor(()=>existsSync(started),true);
+  expect(JSON.parse(readFileSync(join(root,"options"),"utf8")).encoding).toEqual({format:"jpeg",quality:70});
   const ready=Promise.withResolvers<void>();
   const overlay=floatingCaptions(helper,()=>({language:"ja",textSize:14}))(()=>({}),ready.resolve,captions.signal);
   try {

@@ -1,6 +1,10 @@
 import EventKit
 import Foundation
 
+func revisionOrder<T>(_ attendees: [T], key: (T) -> [String]) -> [T] {
+    attendees.map { ($0, key($0)) }.sorted { $0.1.lexicographicallyPrecedes($1.1) }.map(\.0)
+}
+
 private struct EventState: Encodable {
     let entry: CalendarEntry
     let identifier: String?
@@ -13,14 +17,19 @@ private struct EventState: Encodable {
     let timeZone: String?
 
     init(_ event: EKEvent) {
-        entry = CalendarEntry(event)
+        // EventKit can return the same attendees in a different order between reads.
+        let attendees = revisionOrder(event.attendees ?? []) { person in
+            [person.url.absoluteString, person.name ?? "", String(person.participantStatus.rawValue),
+             String(person.isCurrentUser), String(person.participantType.rawValue)]
+        }
+        entry = CalendarEntry(event, attendees: attendees)
         identifier = event.eventIdentifier
         occurrence = event.occurrenceDate
         modified = event.lastModifiedDate
         notes = event.notes
         location = event.location
         organizer = event.organizer?.url.absoluteString
-        participants = (event.attendees ?? []).map { person in
+        participants = attendees.map { person in
             [person.url.absoluteString, person.name ?? "", String(person.participantStatus.rawValue), String(person.isCurrentUser)]
         }
         timeZone = event.timeZone?.identifier
@@ -38,6 +47,13 @@ private struct CalendarPreview: Encodable {
     let current: CalendarEntry?
     let invitation: CalendarInvitation?
     let revision: String
+}
+
+enum CalendarCommitFailure: Error { case changed }
+
+func calendarOccurrence(_ matches: [EKEvent]) throws -> EKEvent {
+    guard matches.count == 1, let event = matches.first else { throw CalendarCommitFailure.changed }
+    return event
 }
 
 private struct CalendarWriter {
@@ -79,13 +95,12 @@ private struct CalendarWriter {
             item.status != .canceled && item.calendar.calendarIdentifier == request.calendarID &&
                 item.calendarItemIdentifier == identifier && Int(item.startDate.timeIntervalSince1970 * 1000) == start
         }
-        guard matches.count == 1, let item = matches.first else { throw NativeError("Calendar occurrence changed") }
-        return item
+        return try calendarOccurrence(matches)
     }
 
     func commit(revision: String) throws {
         let (preview, event) = try resolve()
-        guard preview.revision == revision else { throw NativeError("Calendar changed since approval") }
+        guard preview.revision == revision else { throw CalendarCommitFailure.changed }
         if let fields = request.fields {
             if let title = fields.title { event.title = title }
             if let allDay = fields.allDay { event.isAllDay = allDay }
@@ -118,6 +133,14 @@ func handleCalendarMutation(commit: Bool) throws {
     }
     output.write(Data((preview.revision + "\n").utf8))
     guard readLine() == "commit" else { throw NativeError("Calendar operation cancelled") }
-    try CalendarWriter(request: request).commit(revision: preview.revision)
+    do {
+        try CalendarWriter(request: request).commit(revision: preview.revision)
+    } catch CalendarCommitFailure.changed {
+        output.write(Data("changed\n".utf8))
+        throw CalendarCommitFailure.changed
+    } catch {
+        output.write(Data("failed:\((error as NSError).code)\n".utf8))
+        throw error
+    }
     output.write(Data("saved\n".utf8))
 }

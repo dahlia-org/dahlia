@@ -2,7 +2,7 @@ import { skillCommand } from "../contract/agents";
 import type { DisplayLanguage } from "../contract/appearance";
 import { chatCommand, type Generation } from "../contract/assistant";
 import { exampleCanvas } from "../contract/canvas";
-import { summaryModelMissing, summaryPlan } from "../contract/generation-models";
+import { summaryModelMissing, summaryPlan, validSummaryChoice } from "../contract/generation-models";
 import { defaultAI, validateSummaryStyle, type AIPreferences, type SummaryStyle } from "../contract/ai-preferences";
 import type { Store } from "../storage/store";
 import { exportText } from "./library";
@@ -35,7 +35,8 @@ function meetingInstruction(operation: Generation["operation"], settings: AIPref
   }
 }
 
-function validateScope({scope, operation, imageSelection, searchMeetings, followTranscript, references, freshSession, prompt, thread, external}: Generation) {
+function validateScope({scope, operation, imageSelection, model, searchMeetings, followTranscript, references, freshSession, prompt, thread, external}: Generation) {
+  if (model!==undefined && (operation!=="summary" || !validSummaryChoice(model))) throw new Error("要約のモデルを選び直してください。");
   if (followTranscript !== undefined && (followTranscript !== true || operation !== "chat" || scope !== undefined || external !== undefined || chatCommand(prompt))) {
     throw new Error("確定発話の追加読み取りは会議チャットでのみ許可できます。");
   }

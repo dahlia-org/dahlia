@@ -1,10 +1,10 @@
-.summary-output { display:flex; flex-wrap:wrap; align-items:center; gap:3px; color:var(--sub); font-size:var(--control) }
+.summary-output { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:3px; margin-left:auto }
 .summary-output > button { padding:5px 8px; gap:5px; border-radius:7px }
 .summary-output > button:enabled:is(:hover,:focus-visible) { color:var(--color-foreground) }
 .summary-output > button svg,.summary-output > span svg { width:14px; height:14px }
 .summary-output > button[aria-haspopup] svg:last-child { width:12px; opacity:.8 }
 .summary-output > span { display:flex; align-items:center; gap:4px; padding-inline:5px; color:var(--color-primary); font-size:var(--secondary) }
-.summary-file { min-width:0; max-width:min(100%,20em); margin-left:auto; background:var(--color-muted); font-size:var(--secondary) }
+.summary-file { min-width:0; max-width:min(100%,20em); background:var(--color-muted); font-size:var(--secondary) }
 .summary-file span,.summary-menu small { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
 .summary-menu { position:fixed; inset:auto; margin:0; width:max-content; min-width:min(14rem,100vw - 24px); max-width:min(25rem,100vw - 24px);
   max-height:calc(100dvh - 24px); overflow:auto; padding:5px; border:1px solid var(--line); border-radius:12px;
@@ -22,18 +22,24 @@
 .summary-share summary { cursor:pointer; color:var(--color-primary) }
 .summary-share .actions { align-self:stretch; justify-content:flex-end }
 .summary-share .actions button:last-child:enabled { color:var(--color-primary-foreground); background:var(--color-primary); border-color:transparent }
-.editor .summary { width:100%; max-width:76ch; margin-inline:auto; padding:5px 8px 32px; min-width:0 }
+.editor .summary { width:100%; padding:5px 2px 32px; min-width:0 }
+.summary-draft { padding:12px; border:1px solid var(--line); border-radius:8px }
+.summary-draft summary { cursor:pointer; font-weight:600 }
+.summary-draft p { color:var(--sub); margin-block:10px }
+.summary-draft textarea { width:100%; min-height:8rem; margin-bottom:10px }
 .summary .chat-markdown { line-height:1.8 }
 .summary .chat-markdown h1 { font-size:1.5em; letter-spacing:-.02em; line-height:1.4; margin:0 0 .8em }
 .summary .chat-markdown h2 { font-size:1.2em; margin:1.6em 0 .6em; line-height:1.5 }
 .summary .chat-markdown h3 { font-size:1.06em; margin-top:1.2em }
 .summary .chat-markdown p + p { margin-top:.8em }
 .summary .chat-markdown li + li { margin-top:.25em }
-.summary-edit-hint,.summary-references { color:var(--sub); font-size:var(--secondary); line-height:1.6 }
-.summary-references { display:flex; gap:12px; min-width:0; align-items:center; flex:none }
+.summary-references { display:flex; gap:12px; min-width:0; align-items:center; flex:none; color:var(--sub); font-size:var(--secondary); line-height:1.6 }
 .summary-references h3 { flex:none; font-weight:600 }
 .summary-references > div { display:flex; gap:8px; overflow:auto; padding:4px; scroll-snap-type:x proximity }
 .summary-references button { flex:none; position:relative; width:106px; height:66px; padding:0; overflow:hidden; border-radius:8px; background:var(--color-muted); border:1px solid var(--line); scroll-snap-align:start }
 .summary-references button:is(:enabled:hover,:focus-visible) { border-color:var(--color-primary) }
 .summary-references img { width:100%; height:100%; object-fit:contain }
 .summary-references button span { position:absolute; bottom:3px; left:3px; padding:0 5px; color:white; background:#171824bc; border-radius:4px; font-size:11px; font-variant-numeric:tabular-nums }
+.editor-dialog-actions > fieldset:has(> .chat-model) { display:flex; flex:1; min-width:0; align-items:center; gap:8px }
+.editor-dialog-actions .chat-model { min-width:0; margin-right:auto; padding:6px 10px; gap:6px; border-radius:18px; color:var(--color-foreground); font-weight:500 }
+.editor-dialog-actions .chat-model[aria-expanded=true] { background:var(--hover) }
