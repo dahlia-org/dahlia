@@ -31,10 +31,9 @@ type Props = {
   select: (category: Category) => void;
   guideTitle?: string;
   guide?: () => void;
-  guideHint?: string;
 };
 
-export function SettingsNavigation({navigation, search, matches, active, select, guideTitle, guide, guideHint}: Props) {
+export function SettingsNavigation({navigation, search, matches, active, select, guideTitle, guide}: Props) {
   function move(event: KeyboardEvent<HTMLElement>) {
     if (event.nativeEvent.isComposing || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
     const rows = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("button:enabled")];
@@ -66,7 +65,7 @@ export function SettingsNavigation({navigation, search, matches, active, select,
       </div>;
     })}
     {guideTitle && <button type="button" className="guide-link" disabled={!guide} onClick={guide}
-      aria-description={guideHint} aria-current={!active ? "page" : undefined}>
+      aria-current={!active ? "page" : undefined}>
       <Compass/>{guideTitle}
     </button>}
   </nav>;

@@ -4,20 +4,23 @@ import { categories, matchesSetupGuide, matchingCategories, rememberCategory, sa
 import { Compass, Search, X } from "lucide-react";
 import { SettingsDetails, SettingsNavigation } from "./SettingsNavigation";
 import { settingPages } from "../../contract/setting-navigation";
+import type { Autosaver } from "./useAutosave";
+
+export type Saving = Pick<Autosaver,"leave"|"stay"|"abandon"|"flush"|"blocked"|"notice">;
 
 type Props = {
   workspace:string;
   initial: {page:Category; focus?:string};
   pages?: Record<Category, ReactNode>;
   close: () => void;
-  save: () => void;
   pending: string;
+  status: string;
   launchBusy: boolean;
   error: string;
   resolve?: (keepEdits:boolean)=>void;
-  guide?: () => void;
+  saving: Saving;
+  guide: () => void;
   resume: boolean;
-  dirty: boolean;
 };
 
 export function SettingConflict({resolve}: {resolve: (keepEdits:boolean)=>void}) {
@@ -33,10 +36,10 @@ function outside(panel:HTMLDialogElement, event:React.MouseEvent) {
   return event.target===panel && (event.clientX<rect.left || event.clientX>=rect.right || event.clientY<rect.top || event.clientY>=rect.bottom);
 }
 
-export function SettingsDialog({workspace, initial, pages, close, save, pending, launchBusy, error, resolve, guide, resume, dirty}: Props) {
+export function SettingsDialog({workspace, initial, pages, close, pending, status, launchBusy, error, resolve, saving, guide, resume}: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const form = useRef<HTMLFormElement>(null);
   const backdrop=useRef(false);
-  const [discard,confirmDiscard]=useState(false);
   const search = useRef<HTMLInputElement>(null);
   const navigation = useRef<HTMLElement>(null);
   const activePage = useRef<HTMLElement>(null);
@@ -46,10 +49,8 @@ export function SettingsDialog({workspace, initial, pages, close, save, pending,
   const [selected, select] = useState<Category>(initial.page);
   const matches = matchingCategories(query);
   const active = matches.find(item => item.id === selected) ?? matches[0];
-  const autoSave = active?.id==="providers";
   const showGuide = matchesSetupGuide(query);
   const guideTitle = translate(resume ? "初期設定を再開" : "初期設定ガイド");
-  const saveFirst = translate("変更を保存してからガイドを開いてください。");
 
   useLayoutEffect(() => { dialog.current?.showModal(); }, []);
   useLayoutEffect(()=>{
@@ -84,10 +85,9 @@ export function SettingsDialog({workspace, initial, pages, close, save, pending,
     validation.current = null;
   }, [active]);
 
-  function submit(form: HTMLFormElement) {
-    if (autoSave || pending || !pages || resolve) return;
-    const invalid = form.querySelector("input:invalid, textarea:invalid, select:invalid");
-    if (!invalid) return save();
+  function reveal(form: HTMLFormElement | null) {
+    const invalid = form?.querySelector("input:invalid, textarea:invalid, select:invalid");
+    if (!form || !invalid) return;
     const target = invalid.closest<HTMLElement>("[data-category]")?.dataset.category;
     const page = categories.find(item => item.id === target);
     if (!page || page === active) {
@@ -98,23 +98,30 @@ export function SettingsDialog({workspace, initial, pages, close, save, pending,
     setQuery("");
     select(page.id);
   }
+  function stay() {
+    saving.stay();
+    reveal(form.current);
+  }
+  const leave = () => saving.leave(close);
 
   return <dialog className="settings settings-dialog" aria-label={translate("設定")} ref={dialog}
     onPointerDown={event=>{backdrop.current=event.button===0 && outside(event.currentTarget,event);}}
     onClick={event=>{
       const dismiss=backdrop.current && outside(event.currentTarget,event);
       backdrop.current=false;
-      if (!dismiss || pending) return;
-      if (dirty || resolve) confirmDiscard(true);
-      else close();
+      if (dismiss && !pending) leave();
     }}
-    onCancel={event=>{if (launchBusy && event.target===event.currentTarget) event.preventDefault();}}
+    onCancel={event=>{
+      if (event.target!==event.currentTarget) return;
+      event.preventDefault();
+      if (!launchBusy) leave();
+    }}
     onClose={event => { if (event.target === event.currentTarget) close(); }}
     onKeyDown={event => {
       if (event.nativeEvent.isComposing || (event.target as HTMLElement).closest("dialog") !== dialog.current) return;
-      if (event.key==="Escape" && discard) {
+      if (event.key==="Escape" && saving.blocked) {
         event.preventDefault();
-        confirmDiscard(false);
+        stay();
       } else if (event.metaKey && event.key.toLowerCase() === "f") {
         event.preventDefault();
         search.current?.focus();
@@ -148,17 +155,20 @@ export function SettingsDialog({workspace, initial, pages, close, save, pending,
         }}/>
       {!query && <kbd aria-hidden="true">⌘F</kbd>}</div>
       <h2><span>{translate("設定")}　/　</span>{active ? settingPages[active.id][language()] : showGuide ? guideTitle : translate("検索")}</h2>
-      <button type="button" aria-description={translate("閉じる")} disabled={launchBusy} onClick={close}><X aria-hidden/><span className="sr-only">{translate("閉じる")}</span></button>
+      <button type="button" aria-description={translate("閉じる")} disabled={launchBusy} onClick={leave}><X aria-hidden/><span className="sr-only">{translate("閉じる")}</span></button>
     </div>
     {pages && <div className="settings-pages">
       <SettingsNavigation navigation={navigation} search={search} matches={matches} active={active?.id} select={choose}
-        guideTitle={showGuide ? guideTitle : undefined} guide={pending ? undefined : guide}
-        guideHint={guide ? undefined : saveFirst}/>
-      <form id="preferences" noValidate onSubmit={event => { event.preventDefault(); submit(event.currentTarget); }}>
+        guideTitle={showGuide ? guideTitle : undefined} guide={pending ? undefined : guide}/>
+      <form id="preferences" ref={form} noValidate onSubmit={event => {
+        event.preventDefault();
+        saving.flush();
+        reveal(event.currentTarget);
+      }}>
         {!active && (showGuide ? <div className="guide-result">
           <Compass/><h2>{guideTitle}</h2>
-          <p>{guide ? translate("録音と言語、アクセス権、AI、カレンダーの設定を順に確認できます。") : saveFirst}</p>
-          <button type="button" disabled={!guide || !!pending} onClick={guide}>{guideTitle}</button>
+          <p>{translate("録音と言語、アクセス権、AI、カレンダーの設定を順に確認できます。")}</p>
+          <button type="button" disabled={!!pending} onClick={guide}>{guideTitle}</button>
         </div> : <p role="status">{translate("該当する設定がありません。")}</p>)}
         <SettingsDetails active={active?.id} select={id=>{setQuery("");choose(id);}}/>
         {categories.map(({id}) => <section key={id} data-category={id} aria-label={settingPages[id][language()]} tabIndex={-1}
@@ -167,14 +177,15 @@ export function SettingsDialog({workspace, initial, pages, close, save, pending,
         </section>)}
       </form>
     </div>}
-    {(!autoSave || pending || error || discard || resolve) && <div className="settings-actions">
-      {pending && <p role="status">{pending}</p>}
+    {(status || error || saving.notice || saving.blocked || resolve) && <div className="settings-actions">
+      {status && <p role="status">{status}</p>}
       {error && <p role="alert">{error}</p>}
-      {discard ? <div className="setting-conflict" role="alert">
+      {saving.notice && <p role="alert">{saving.notice}</p>}
+      {saving.blocked ? <div className="setting-conflict" role="alert">
         <span>{translate("変更を破棄しますか？")}</span>
-        <button type="button" autoFocus onClick={()=>confirmDiscard(false)}>{translate("編集を続ける")}</button>
-        <button type="button" disabled={!!pending} onClick={close}>{translate("変更を破棄")}</button>
-      </div> : resolve ? <SettingConflict resolve={resolve}/> : !autoSave && <button type="submit" form="preferences" disabled={!pages || !!pending}>{translate("設定を保存")}</button>}
+        <button type="button" autoFocus onClick={stay}>{translate("編集を続ける")}</button>
+        <button type="button" disabled={!!pending} onClick={saving.abandon}>{translate("変更を破棄")}</button>
+      </div> : resolve && <SettingConflict resolve={resolve}/>}
     </div>}
   </dialog>;
 }

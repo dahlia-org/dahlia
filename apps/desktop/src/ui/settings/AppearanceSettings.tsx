@@ -37,7 +37,7 @@ export function AppearanceSettings({settings,update,disabled}: Props) {
       {themes.map(({value,label,Icon})=><button type="button" key={value} aria-pressed={theme===value}
         onClick={()=>update({theme:value})}><Icon/>{translate(label)}</button>)}
     </div>
-    <small>{translate("自動では Mac の外観に合わせます。保存するとほかのウィンドウにも反映されます。")}</small>
+    <small>{translate("自動では Mac の外観に合わせます。ほかのウィンドウにもすぐに反映されます。")}</small>
     <label data-setting="appearance.textSize">{translate("文字サイズ")} <output>{textSize} pt</output>
       <input type="range" min={12} max={18} step={1} value={textSize} aria-label={translate("文字サイズ")}
         onChange={event=>update({textSize:event.target.valueAsNumber})}/>

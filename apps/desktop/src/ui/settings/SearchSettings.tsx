@@ -53,7 +53,7 @@ function RankingSettings({api, settings, update, disabled}: Props) {
     </div>
     {!Object.values(weights).some(Boolean) && <small role="status">{translate("すべて 0 の場合は標準の値で保存します。")}</small>}
     {undo && <div className="ranking-undo" aria-live="polite">
-      <span>{translate("推奨値を選択しました。保存すると検索に反映されます。")}</span>
+      <span>{translate("推奨値を適用しました。")}</span>
       <button type="button" onClick={() => edit(undo)}>{translate("元に戻す")}</button>
     </div>}
     <RankingBenchmark api={api} weights={weights} apply={recommended => {

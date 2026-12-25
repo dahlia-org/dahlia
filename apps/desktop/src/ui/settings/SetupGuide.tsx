@@ -1,9 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, AudioLines, CalendarDays, Check, ChevronRight, KeyRound, ListChecks, Sparkles, X } from "lucide-react";
 import type { Preferences } from "../../contract/preferences";
 import { calendarName } from "../calendar/coverage";
 import { language, translate } from "../language";
-import { SettingConflict } from "./SettingsDialog";
+import { SettingConflict, type Saving } from "./SettingsDialog";
 import { setupSteps, type SetupProgress, type SetupStep } from "./setup-progress";
 import "./setup-guide.css";
 
@@ -20,12 +20,11 @@ type Props = {
   settings?: Preferences;
   children: ReactNode;
   pending: string;
+  status: string;
   error: string;
-  dirty: boolean;
   resolve?: (keepEdits: boolean) => void;
   close: () => void;
-  save: (done: () => void) => void;
-  discard: () => void;
+  saving: Saving;
 };
 
 function Review({settings, select}: {settings: Preferences; select: (step: SetupStep) => void}) {
@@ -46,11 +45,10 @@ function Review({settings, select}: {settings: Preferences; select: (step: Setup
   })}</div>;
 }
 
-export function SetupGuide({progress, settings, children, pending, error, dirty, resolve, close, save, discard}: Props) {
+export function SetupGuide({progress, settings, children, pending, status, error, resolve, close, saving}: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const confirmation = useRef<HTMLDialogElement>(null);
-  const [destination, setDestination] = useState<SetupStep | "pause" | "done">();
   const step = progress.resume ?? setupSteps[0];
   const index = setupSteps.indexOf(step);
   const previous = setupSteps[index - 1];
@@ -61,6 +59,10 @@ export function SetupGuide({progress, settings, children, pending, error, dirty,
   useLayoutEffect(() => { dialog.current?.showModal(); }, []);
   useLayoutEffect(() => { heading.current?.focus({preventScroll:true}); }, [step]);
   useEffect(() => { if (!progress.resume) progress.remember(step); }, [progress.resume, progress.remember, step]);
+  useEffect(() => {
+    if (saving.blocked) confirmation.current?.showModal();
+    else confirmation.current?.close();
+  }, [saving.blocked]);
 
   function move(target: SetupStep | "pause" | "done") {
     if (target !== "pause") progress.remember(target);
@@ -69,13 +71,7 @@ export function SetupGuide({progress, settings, children, pending, error, dirty,
 
   function leave(target: SetupStep | "pause" | "done") {
     if (pending || target === step) return;
-    if (dirty || resolve) {
-      setDestination(target);
-      confirmation.current?.showModal();
-      return;
-    }
-    discard();
-    move(target);
+    saving.leave(() => move(target));
   }
 
   return <dialog className="settings setup-guide" ref={dialog} aria-label={translate("初期設定ガイド")}
@@ -99,9 +95,7 @@ export function SetupGuide({progress, settings, children, pending, error, dirty,
     </div>
     <form className="settings-pages setup-body" id="setup-step" onSubmit={event => {
       event.preventDefault();
-      if (!settings || resolve || pending) return;
-      const advance = () => move(next ?? "done");
-      if (dirty) save(advance); else advance();
+      if (settings && !resolve && !pending) leave(next ?? "done");
     }}>
       <section key={step} data-category={step} aria-labelledby="setup-title">
         <h2 tabIndex={-1} ref={heading} id="setup-title">{translate(title)}</h2>
@@ -111,23 +105,22 @@ export function SetupGuide({progress, settings, children, pending, error, dirty,
     </form>
     {progress.failed && <small role="alert">{translate("ガイドの位置を記憶できません。保存した設定は残ります。")}</small>}
     {error && <p role="alert">{error}</p>}
-    {pending && <p role="status">{pending}</p>}
+    {saving.notice && <p role="alert">{saving.notice}</p>}
+    {status && <p role="status">{status}</p>}
     {resolve && <SettingConflict resolve={resolve}/>}
     <div className="setup-actions">
       {previous && <button type="button" disabled={!!pending} onClick={()=>leave(previous)}><ArrowLeft/>{translate("戻る")}</button>}
       {next && <button type="button" disabled={!!pending} onClick={()=>leave("done")}>{translate("ガイドを終了")}</button>}
       <button className="setup-next" type="submit" form="setup-step" disabled={!settings || !!pending || !!resolve}>
-        {translate(dirty ? "保存して次へ" : !next ? "完了" : optional ? "あとで設定" : "次へ")}{next ? <ArrowRight/> : <Check/>}
+        {translate(!next ? "完了" : optional ? "あとで設定" : "次へ")}{next ? <ArrowRight/> : <Check/>}
       </button>
     </div>
-    <dialog ref={confirmation} className="settings" aria-label={translate("未保存の変更")} onClose={()=>setDestination(undefined)}>
-      <p>{translate("この手順の未保存の変更を破棄しますか？ すでに保存した設定や接続は残ります。")}</p>
+    <dialog ref={confirmation} className="settings" aria-label={translate("未保存の変更")}
+      onCancel={event => { event.preventDefault(); saving.stay(); }}>
+      <p>{translate("保存できない変更があります。破棄して進みますか？ すでに保存した設定や接続は残ります。")}</p>
       <div className="actions">
-        <button type="button" autoFocus onClick={()=>confirmation.current?.close()}>{translate("キャンセル")}</button>
-        <button type="button" onClick={()=>{
-          confirmation.current?.close();
-          if (destination) { discard(); move(destination); }
-        }}>{translate("変更を破棄")}</button>
+        <button type="button" autoFocus onClick={saving.stay}>{translate("キャンセル")}</button>
+        <button type="button" onClick={saving.abandon}>{translate("変更を破棄")}</button>
       </div>
     </dialog>
   </dialog>;
