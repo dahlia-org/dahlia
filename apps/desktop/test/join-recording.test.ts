@@ -211,7 +211,7 @@ test("selection waits for audio, replaces a closed lobby, and cannot override a 
   expect(job.automatic?.target).toBe("selecting");
   search.select(meeting);
   expect(targets.map(item=>item.target)).toEqual([lobby,meeting]);
-  targets[0].send({created:Date.now(),jpeg:Uint8Array.of(1)});
+  targets[0].send({created:Date.now(),image:Uint8Array.of(1)});
   expect(store.details(id).shots).toHaveLength(0);
   await panel.stopAutomatic({recording,capture});
   expect(search.signal?.aborted).toBe(true);

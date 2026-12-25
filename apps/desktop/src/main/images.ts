@@ -1,5 +1,6 @@
 import type { Crop, ImageJobAction, ShotRevision } from "../contract/media";
 import { ModelUnavailable, RuntimeUnavailable } from "../contract/provider";
+import { screenshotEncoding } from "../contract/recording-preferences";
 import type { Media } from "../platform/media";
 import type { ImageJob } from "../storage/image-jobs";
 import type { Store } from "../storage/store";
@@ -16,7 +17,7 @@ export class Images {
   private started=false;
   private reconcile=false;
 
-  constructor(private store: Pick<Store,"backups"|"imageJobs"|"imageAnalysis"|"imageBytes"|"editImage"|"requireImageVersion">,private media:Pick<Media,"analyze">,private changed:(id:string)=>void,
+  constructor(private store: Pick<Store,"backups"|"imageJobs"|"imageAnalysis"|"imageBytes"|"editImage"|"requireImageVersion"|"preferences">,private media:Pick<Media,"analyze">,private changed:(id:string)=>void,
     private analysis?:CaptureAnalysis) {}
 
   get processing() { return !!this.editor || this.active.size>0; }
@@ -121,10 +122,11 @@ export class Images {
       if (stopped) this.changed(id);
       const original=this.store.imageBytes(id,shot,true);
       const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(24_000)]);
-      const {jpeg,text}=await this.media.analyze(original,crop,signal);
+      const encoding=screenshotEncoding(this.store.preferences.read());
+      const {image,text}=await this.media.analyze(original,crop && {crop,encoding},signal);
       await this.readyToWrite();
       signal.throwIfAborted();
-      this.store.editImage(id,shot,version,crop,jpeg,text);
+      this.store.editImage(id,shot,version,crop,image,text);
       this.changed(id);
       return text;
     } finally { this.editor=undefined; this.schedule(0); }

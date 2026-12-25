@@ -1,4 +1,5 @@
 import { defaultRecognition, speechLocale, type LanguageDetection, type Recognition } from "./recognition";
+import { screenshotFormats, screenshotQualities, type ImageEncoding, type ScreenshotFormat } from "./screenshot-format";
 
 export const speechStallMinutes = [1, 2, 3];
 export type TranscriptionPreferences = {locale: string; languageDetection: LanguageDetection; stallMinutes: number};
@@ -6,9 +7,13 @@ type Source = "both" | "mic" | "system";
 
 export const defaultScreenshots = {
   screenshotChange: 5, screenshotAdaptive: true, screenshotShared: false, screenshotCrop: false, screenshotInterval: 0,
-  screenshotWindow: false,
+  screenshotWindow: false, screenshotFormat: "webp" as ScreenshotFormat, screenshotQuality: 80,
 };
 export type ScreenshotPreferences = typeof defaultScreenshots;
+
+export function screenshotEncoding({screenshotFormat, screenshotQuality}: Pick<ScreenshotPreferences, "screenshotFormat" | "screenshotQuality">): ImageEncoding {
+  return {format: screenshotFormat, quality: screenshotQuality};
+}
 export type RecordingPreferences = ScreenshotPreferences & {
   locale:string; stallMinutes:number; recognition:Recognition;
   source: Source; microphone: string; externalEcho: boolean; autoTranscribe: boolean; retentionDays: number;
@@ -62,6 +67,9 @@ export const defaultRecording: RecordingPreferences = {
 export function validateRecording(input: RecordingPreferences) {
   if (![5, 10, 20, 30, 50].includes(input.screenshotChange)) throw new Error("画像の変化量を選択してください。");
   if (![0, 5, 10, 20, 30, 60, 120, 300].includes(input.screenshotInterval)) throw new Error("撮影間隔を確認してください。");
+  if (!Object.hasOwn(screenshotFormats, input.screenshotFormat) || !screenshotQualities.includes(input.screenshotQuality)) {
+    throw new Error("スクリーンショットの形式と画質を選択してください。");
+  }
   if (![0, 1, 3, 7, 14].includes(input.retentionDays)) throw new Error("音声の保存期間を選択してください。");
   if (!speechStallMinutes.includes(input.stallMinutes)) throw new Error("音声解析の待機時間を確認してください。");
   if (!speechLocale(input.locale)) throw new Error("認識言語を選択してください。");

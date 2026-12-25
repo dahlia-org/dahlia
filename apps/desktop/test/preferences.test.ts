@@ -55,7 +55,11 @@ test("older preferences keep their values and secondary windows receive appearan
   expect(previous.meetingLinkDefault).toBe("system");
   expect(previous.meetingLinkZoom).toBe("inherit");
   expect(previous.notificationPresentation).toBe("systemNotification");
+  expect(previous).toMatchObject({screenshotFormat:"webp",screenshotQuality:80});
   expect(()=>store.preferences.save({...previous,notificationPresentation:"invalid"} as unknown as typeof previous)).toThrow("通知方法");
+  for (const change of [{screenshotFormat:"gif"}, {screenshotFormat:"toString"}, {screenshotQuality:85}, {screenshotQuality:0}]) {
+    expect(() => store.preferences.save({...previous, ...change} as typeof previous)).toThrow("スクリーンショット");
+  }
   expect(appearanceOf(previous)).toEqual(defaultAppearance);
   for (const change of [{appLanguage:"de"}, {theme:"auto"}, {textSize:11}, {textSize:19}, {textSize:13.5}, {mainWidth:"constructor"}, {chatWidth:""}, {sidebarStyle:"tiny"}]) {
     expect(() => store.preferences.save({...previous, ...change} as typeof previous)).toThrow("外観");

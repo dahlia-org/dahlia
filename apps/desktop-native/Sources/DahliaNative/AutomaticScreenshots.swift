@@ -31,12 +31,13 @@ struct ScreenOptions: Decodable {
     let threshold: Int
     let shared: Bool
     let crop: Bool
+    let encoding: ImageEncoding
 }
 
 struct ScreenSample: Encodable {
     var excluded: [pid_t]?
     var created: Int64?
-    var jpeg: Data?
+    var image: Data?
     var crop: Crop?
     var cropped: Data?
 }
@@ -88,13 +89,13 @@ struct ScreenSampler {
         tracker.commit(reference)
         guard !duplicate else { return ScreenSample() }
         tracker.rememberSavedScreen(fingerprint)
-        var result = ScreenSample(created: created, jpeg: try Screenshot.encodeJPEG(image))
+        var result = ScreenSample(created: created, image: try options.encoding.encode(image))
         if options.crop, let rect {
             guard let selected else { throw NativeError("切り抜きに失敗しました。") }
             let size = CGSize(width: image.width, height: image.height)
             result.crop = Crop(left: rect.minX / size.width, top: rect.minY / size.height,
                                right: rect.maxX / size.width, bottom: rect.maxY / size.height)
-            result.cropped = try Screenshot.encodeJPEG(selected)
+            result.cropped = try options.encoding.encode(selected)
         }
         return result
     }
