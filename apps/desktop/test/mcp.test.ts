@@ -10,6 +10,7 @@ import { listenLocal } from "../src/platform/local-socket";
 import { registration } from "../src/contract/mcp-registration";
 import { mcpSkillNames } from "../src/contract/mcp-skills";
 import { guideTool } from "../src/main/guide-tool";
+import { testImage } from "./fixtures/library";
 
 let home:string, root:string, store:Store;
 const meeting_id = crypto.randomUUID();
@@ -360,9 +361,10 @@ test("meeting and screenshot pages bind filters, exclude hidden content and retu
   expect(details[0].attendees).toEqual(contacts);
   expect(details[1]).not.toHaveProperty("attendees");
   expect((await read("get_meetings",{meeting_ids:[meeting_id],summary_format:"structured"})).meetings[0].attendees).toEqual(contacts);
-  const shot=store.addShot(meeting_id,Uint8Array.of(1),200);
-  store.editImage(meeting_id,shot,0,{left:0,top:0,right:.5,bottom:1},Uint8Array.of(3),"OCR".repeat(200));
-  const hidden=store.addShot(meeting_id,Uint8Array.of(2),201);
+  const shot=store.addShot(meeting_id,testImage("jpeg",1),200);
+  const cropped=testImage("webp",3);
+  store.editImage(meeting_id,shot,0,{left:0,top:0,right:.5,bottom:1},cropped,"OCR".repeat(200));
+  const hidden=store.addShot(meeting_id,testImage("jpeg",2),201);
   store.documents.annotate({id:meeting_id,shot:hidden,caption:"Secret OCR",hidden:true});
   const found=await read("query_screenshots",{query:"ocr"});
   expect(found).toMatchObject({search_scope:"device_retained_text",workspace:{id:store.workspace,name:"Personal"}});
@@ -371,7 +373,7 @@ test("meeting and screenshot pages bind filters, exclude hidden content and retu
   expect(found.screenshots[0].detected_text).toHaveLength(320);
   const args={screenshot_ids:[hidden,shot]};
   const {result}=await call("get_screenshots",args);
-  expect(result.content[1].data).toBe("Aw==");
+  expect(result.content[1]).toEqual({type:"image",mimeType:"image/webp",data:Buffer.from(cropped).toString("base64")});
   expect(result.content[0].text).not.toContain("Secret");
   expect(JSON.parse(result.content[0].text).screenshots[0].detected_text).toHaveLength(600);
   expect((await call("get_screenshots",{...args,include_images:false})).result.content).toHaveLength(1);

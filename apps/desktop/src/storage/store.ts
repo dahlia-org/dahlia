@@ -6,6 +6,7 @@ import type { MeetingEdit, MeetingPage, NoteCopy, PendingMeetingEdit } from "../
 import { sameOccurrence, type CalendarEntry, type Occurrence } from "../contract/calendar";
 import { linePageCharacters } from "../contract/media";
 import type { Crop, LineCursor, LineHit, LinePage, ShotRevision, Utterance } from "../contract/media";
+import { imageFormat, screenshotFormats } from "../contract/screenshot-format";
 import { migrate } from "./schema";
 import { Library } from "./library";
 import { SearchBenchmark } from "./search-benchmark";
@@ -307,7 +308,8 @@ export class Store {
   }
 
   image(id:string,shot:string,original=false) {
-    return "data:image/jpeg;base64," + Buffer.from(this.imageBytes(id,shot,original)).toString("base64");
+    const bytes=this.imageBytes(id,shot,original);
+    return `data:${screenshotFormats[imageFormat(bytes)].mime};base64,${Buffer.from(bytes).toString("base64")}`;
   }
 
   imageText(id:string,shot:string) {
