@@ -49,7 +49,12 @@ private struct CalendarPreview: Encodable {
     let revision: String
 }
 
-private enum CommitFailure: Error { case changed }
+enum CalendarCommitFailure: Error { case changed }
+
+func calendarOccurrence(_ matches: [EKEvent]) throws -> EKEvent {
+    guard matches.count == 1, let event = matches.first else { throw CalendarCommitFailure.changed }
+    return event
+}
 
 private struct CalendarWriter {
     let store = EKEventStore()
@@ -90,13 +95,12 @@ private struct CalendarWriter {
             item.status != .canceled && item.calendar.calendarIdentifier == request.calendarID &&
                 item.calendarItemIdentifier == identifier && Int(item.startDate.timeIntervalSince1970 * 1000) == start
         }
-        guard matches.count == 1, let item = matches.first else { throw NativeError("Calendar occurrence changed") }
-        return item
+        return try calendarOccurrence(matches)
     }
 
     func commit(revision: String) throws {
         let (preview, event) = try resolve()
-        guard preview.revision == revision else { throw CommitFailure.changed }
+        guard preview.revision == revision else { throw CalendarCommitFailure.changed }
         if let fields = request.fields {
             if let title = fields.title { event.title = title }
             if let allDay = fields.allDay { event.isAllDay = allDay }
@@ -131,9 +135,9 @@ func handleCalendarMutation(commit: Bool) throws {
     guard readLine() == "commit" else { throw NativeError("Calendar operation cancelled") }
     do {
         try CalendarWriter(request: request).commit(revision: preview.revision)
-    } catch CommitFailure.changed {
+    } catch CalendarCommitFailure.changed {
         output.write(Data("changed\n".utf8))
-        throw CommitFailure.changed
+        throw CalendarCommitFailure.changed
     } catch {
         output.write(Data("failed:\((error as NSError).code)\n".utf8))
         throw error

@@ -1,3 +1,4 @@
+import EventKit
 import Foundation
 import Testing
 @testable import DahliaNative
@@ -55,4 +56,11 @@ private func mutation(_ json: String) throws -> CalendarMutation {
     #expect(try token != revision([a]))
     #expect(try token != revision([a, b, ["C", "accepted"]]))
     #expect(try token != revision([a, ["B", "declined"]]))
+}
+
+@Test func calendarOccurrenceRequiresOneUnchangedMatch() throws {
+    let event = EKEvent(eventStore: EKEventStore())
+    #expect(try calendarOccurrence([event]) === event)
+    #expect(throws: CalendarCommitFailure.self) { try calendarOccurrence([]) }
+    #expect(throws: CalendarCommitFailure.self) { try calendarOccurrence([event, event]) }
 }
