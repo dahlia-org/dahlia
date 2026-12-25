@@ -10,6 +10,7 @@ import { requestError, translate } from "../language";
 import { richText } from "./rich-text";
 import { ShareSummary } from "./ShareSummary";
 import { SummaryExport } from "./SummaryExport";
+import { SummaryDraftRecovery } from "./SummaryDraftRecovery";
 import { SummaryHistory } from "./SummaryHistory";
 import { SummaryImagePicker } from "./SummaryImagePicker";
 import { SummaryMenu, type SummaryAction } from "./SummaryMenu";
@@ -119,6 +120,7 @@ export function Summary({api,changes,id,current,draft,trashed,generating,recordi
   </fieldset>;
   const alert=error && <p role="alert">{error}</p>;
   return <section className="editor" data-kind="summary" aria-busy={busy} data-unsaved={busy || !!error || !!prompt || undefined}>
+    <SummaryDraftRecovery key={id} api={api} id={id}/>
     {review && <SummaryImagePicker api={api} id={id} review={review.images} model={review.request.model} busy={working || !!generating}
       stale={!page || page.current!==review.request.base} cancel={()=>setReview(undefined)}
       confirm={imageSelection=>generate({...review.request,imageSelection})}/>}

@@ -23,6 +23,10 @@
 .summary-share .actions { align-self:stretch; justify-content:flex-end }
 .summary-share .actions button:last-child:enabled { color:var(--color-primary-foreground); background:var(--color-primary); border-color:transparent }
 .editor .summary { width:100%; padding:5px 2px 32px; min-width:0 }
+.summary-draft { padding:12px; border:1px solid var(--line); border-radius:8px }
+.summary-draft summary { cursor:pointer; font-weight:600 }
+.summary-draft p { color:var(--sub); margin-block:10px }
+.summary-draft textarea { width:100%; min-height:8rem; margin-bottom:10px }
 .summary .chat-markdown { line-height:1.8 }
 .summary .chat-markdown h1 { font-size:1.5em; letter-spacing:-.02em; line-height:1.4; margin:0 0 .8em }
 .summary .chat-markdown h2 { font-size:1.2em; margin:1.6em 0 .6em; line-height:1.5 }

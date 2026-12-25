@@ -409,6 +409,7 @@ export const workspace = {
   "新しい版があります。": "A newer version is available.",
   "下書きを次の版として編集": "Edit draft as the next version",
   "下書きを破棄": "Discard draft",
+  "以前の要約の下書きです。内容をコピーしてから破棄できます。": "This draft is from the previous summary editor. Copy its contents before discarding it.",
   "{0}を入力…": "Write {0}…",
   "ダイアログを閉じてから再度お試しください。": "Close the dialog and try again.",
   "ナビゲーション": "Navigation",

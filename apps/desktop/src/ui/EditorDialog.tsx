@@ -55,7 +55,7 @@ export function EditorDialog({title, submit, close, save, children, disabled, di
     }}>
     <form className="details" data-unsaved={dirty || saving || undefined} onSubmit={event => { event.preventDefault(); void commit(); }}
       onKeyDown={event=>{
-        if (!commandEnter || !event.metaKey || event.key!=="Enter" || event.nativeEvent.isComposing || event.repeat) return;
+        if (event.defaultPrevented || !commandEnter || !event.metaKey || event.key!=="Enter" || event.nativeEvent.isComposing || event.repeat) return;
         event.preventDefault();
         event.currentTarget.requestSubmit();
       }}>

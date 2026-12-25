@@ -320,9 +320,35 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
         await type(instructions, '');
       }
       if ([...document.querySelectorAll('.editor button')].some(button=>button.textContent==='自分で書く')) throw new Error('Summary offered manual writing');
-      await renderer.smokeTrace!({step:'seed-summary',seedSummary:'# 要約'});
+      const summaryId=await renderer.smokeTrace!({step:'seed-summary',seedSummary:'# 要約'});
       await find(".summary h1","要約");
       if (document.querySelector('.editor textarea')) throw new Error('Summary is editable');
+      const legacyKey=`document:${summaryId}:summary`;
+      const legacyBody="以前の要約で未保存だった本文";
+      const reopenSummary=async()=>{ await tab("メモ"); await find('.dahlia-document'); await tab("要約"); };
+      localStorage.setItem(legacyKey,JSON.stringify({base:null,body:legacyBody}));
+      await reopenSummary();
+      (await find('.summary-draft summary')).click();
+      const recovered=await find('.summary-draft textarea[readonly]') as HTMLTextAreaElement;
+      if (recovered.value!==legacyBody) throw new Error('Lost legacy summary draft');
+      (await find('.summary-draft button','Markdown をコピー')).click();
+      await find('.summary-draft [role=status]','コピーしました');
+      (await find('.summary-draft button','下書きを破棄')).click();
+      (await find('dialog[open][aria-label="下書きを破棄"] button','キャンセル')).click();
+      if (!localStorage.getItem(legacyKey)) throw new Error('Cancelling discarded the legacy draft');
+      (await find('.summary-draft button','下書きを破棄')).click();
+      const replacement=JSON.stringify({base:null,body:'別のウィンドウで更新した下書き'});
+      localStorage.setItem(legacyKey,replacement);
+      (await find('dialog[open][aria-label="下書きを破棄"] button','下書きを破棄')).click();
+      await find('.editor [role=alert]','別の操作で更新されました');
+      if (localStorage.getItem(legacyKey)!==replacement) throw new Error('Discard removed a newer legacy draft');
+      await reopenSummary();
+      (await find('.summary-draft summary')).click();
+      (await find('.summary-draft button','下書きを破棄')).click();
+      (await find('dialog[open][aria-label="下書きを破棄"] button','下書きを破棄')).click();
+      await waitFor(()=>!document.querySelector('.summary-draft'));
+      if (localStorage.getItem(legacyKey)!==null) throw new Error('Explicit legacy draft discard failed');
+      await find('.summary h1','要約');
       await actions.exerciseSummaryExport(find,waitFor);
       if (audio) {
         await reviewImages(find,type,waitFor);
@@ -463,6 +489,12 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
   (await find('.summary-tools .regenerate:enabled')).click();
   const regenerate = 'dialog[open][aria-label="要約を再生成"]';
   await waitFor(() => !!document.querySelector(`${regenerate} option:checked`)?.textContent?.includes('イベント時系列'));
+  const regenerateDialog=await find(regenerate);
+  const instructions=await find(`${regenerate} textarea`);
+  instructions.addEventListener('keydown',event=>event.preventDefault(),{once:true});
+  instructions.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',metaKey:true,bubbles:true,cancelable:true}));
+  await wait(100);
+  if (!regenerateDialog.isConnected) throw new Error('Consumed Command-Enter submitted the dialog');
   (await find(`${regenerate} button`, 'キャンセル')).click();
   await waitFor(() => !document.querySelector(regenerate));
   if (!document.activeElement?.matches('.summary-tools .regenerate') || document.querySelector('.tabs [role=tabpanel][tabindex]')) {
@@ -791,6 +823,7 @@ function seedSummaryDocument(body) {
   if (!summaryMeeting) throw new Error('Missing synthetic meeting');
   store.documents.save({id:summaryMeeting,kind:'summary',base:null,body});
   smokeChanged({kind:'content',id:summaryMeeting});
+  return summaryMeeting;
 }
 function seedReferenceMeeting(image) {
   const id=crypto.randomUUID();

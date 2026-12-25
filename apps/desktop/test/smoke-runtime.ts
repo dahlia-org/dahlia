@@ -111,7 +111,7 @@ export async function instrumentSmoke(resources: string, home: string) {
           store.preferences.save({...store.preferences.read(),source:'both'});
           showMeeting(undefined,true);
         }
-        if (seedSummary) seedSummaryDocument(seedSummary);
+        if (seedSummary) return seedSummaryDocument(seedSummary);
         if (referenceImage) seedReferenceMeeting(referenceImage);
         if (reviseReference) reviseReferenceSummary(reviseReference);
         if (changeLabels) updateReferenceLabels();
