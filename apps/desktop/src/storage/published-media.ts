@@ -13,7 +13,7 @@ type ImageFilter = {
 };
 type ImageRow = {
   id:string; meeting:string; title:string; created:number; elapsed:number|null; caption:string; recognized:string; crop:string|null; position:number;
-  header:Uint8Array;
+  header:Uint8Array|null;
 };
 type MeetingRow = {
   id:string; title:string; created:number; active:number; processing:number; segments:number; summary:number; series:string|null; calendar:string|null;
@@ -48,11 +48,11 @@ export class PublishedMedia {
       ical_uid:row.series ?? undefined,calendar_title:row.calendar ?? undefined};
   }
 
-  private rows(filter: ImageFilter, full: boolean, after?: ImageRow) {
+  private rows(filter: ImageFilter, full: boolean, after?: ImageRow, scan=false) {
     const {project="",meeting="",shot="",from=null,until=null,elapsedFrom=null,elapsedUntil=null,limit,offset}=filter;
     return this.db.query<ImageRow,(string|number|null)[]>(`
       SELECT s.rowid position,s.id,s.meeting,m.title,s.created,coalesce(a.caption,'') caption,e.crop,
-        substr(coalesce(e.jpeg,s.jpeg),1,12) header,
+        CASE WHEN ?14 THEN NULL ELSE substr(coalesce(e.jpeg,s.jpeg),1,12) END header,
         CASE WHEN ?9 THEN coalesce(e.recognized_text,'') ELSE substr(coalesce(e.recognized_text,''),1,320) END recognized,
         CASE WHEN s.offset_ms IS NOT NULL THEN s.offset_ms/1000.0+
           (coalesce(r.started,r.created)-(SELECT min(coalesce(started,created)) FROM recordings WHERE meeting=s.meeting))/1000.0 END elapsed
@@ -65,7 +65,7 @@ export class PublishedMedia {
         AND (?7 IS NULL OR elapsed>=?7) AND (?8 IS NULL OR elapsed<?8)
         AND (s.created,s.rowid)<(?10,?11)
       ORDER BY s.created DESC,s.rowid DESC LIMIT ?12 OFFSET ?13`).all(this.workspace,shot,meeting,project,from,until,elapsedFrom,elapsedUntil,
-        Number(full), after?.created ?? Number.MAX_SAFE_INTEGER, after?.position ?? Number.MAX_SAFE_INTEGER, limit, offset);
+        Number(full), after?.created ?? Number.MAX_SAFE_INTEGER, after?.position ?? Number.MAX_SAFE_INTEGER, limit, offset, Number(scan));
   }
 
   async searchImages(filter: ImageFilter, query: string | undefined, signal: AbortSignal) {
@@ -77,7 +77,7 @@ export class PublishedMedia {
     let after: ImageRow | undefined;
     while (true) {
       signal.throwIfAborted();
-      const rows = this.rows({...filter, limit: 32, offset: 0}, true, after);
+      const rows = this.rows({...filter, limit: 32, offset: 0}, true, after, true);
       for (const row of rows) {
         const match = matchImage({...row, offsetMs: null}, terms, words);
         if (match) page.add({score: match.score, hit: row.id});
@@ -98,5 +98,5 @@ function publicImage(row: ImageRow) {
   return {id:row.id,screenshot_id:row.id,meeting_id:row.meeting,meeting_name:row.title,
       created:row.created,captured_at:new Date(row.created).toISOString(),elapsed_seconds:row.elapsed,caption:row.caption,
       detected_text:row.recognized,crop_rect:row.crop ? JSON.parse(row.crop) as Crop : undefined,
-      mime_type:screenshotFormats[imageFormat(row.header)].mime};
+      mime_type:screenshotFormats[imageFormat(row.header!)].mime};
 }

@@ -711,7 +711,7 @@ export const settings = {
   "% 以上": "% or more",
   "保存形式": "Format",
   "画質": "Quality",
-  "新しく撮影・切り抜きした画像に適用します。保存済みの画像は変換しません。PNG は画質を落とさず保存します。": "Applies to new screenshots and crops. Saved images aren’t converted. PNG is lossless.",
+  "手動撮影と切り抜きにはすぐ、自動撮影には次の録音から適用します。保存済みの画像は変換しません。PNG は画質を落とさず保存します。": "Applies to manual screenshots and crops right away, and to automatic screenshots from the next recording. Saved images aren’t converted. PNG is lossless.",
   "プロフィールを切り替え中…": "Switching profile…",
   "保存中…": "Saving…",
   "プロバイダーの接続を処理中…": "Updating Providers…",

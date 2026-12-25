@@ -371,6 +371,7 @@ test("meeting and screenshot pages bind filters, exclude hidden content and retu
   expect((await read("query_screenshots",{meeting_id})).search_scope).toBeUndefined();
   expect(found.screenshots).toHaveLength(1);
   expect(found.screenshots[0].detected_text).toHaveLength(320);
+  expect(found.screenshots[0].mime_type).toBe("image/webp");
   const args={screenshot_ids:[hidden,shot]};
   const {result}=await call("get_screenshots",args);
   expect(result.content[1]).toEqual({type:"image",mimeType:"image/webp",data:Buffer.from(cropped).toString("base64")});

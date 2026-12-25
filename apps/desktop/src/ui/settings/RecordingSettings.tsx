@@ -69,6 +69,6 @@ export function ScreenshotSettings({settings, update, disabled}: Props<Recording
       disabled={!screenshotFormats[settings.screenshotFormat].lossy} onChange={event=>update({screenshotQuality:Number(event.target.value)})}>
       {screenshotQualities.map(quality=><option key={quality} value={quality}>{quality}</option>)}
     </select></label>
-    <small>{translate("新しく撮影・切り抜きした画像に適用します。保存済みの画像は変換しません。PNG は画質を落とさず保存します。")}</small>
+    <small>{translate("手動撮影と切り抜きにはすぐ、自動撮影には次の録音から適用します。保存済みの画像は変換しません。PNG は画質を落とさず保存します。")}</small>
   </fieldset>;
 }
