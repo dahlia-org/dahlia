@@ -16,7 +16,7 @@ test.each([["ja","配色","カラーテーマ"],["en","Color scheme","Color them
   expect(radios(theme).map(([,,value])=>value)).toEqual(["dahlia","rose","grove","ocean","ember","iris"]);
   expect(radios(scheme).filter(([,checked])=>checked).map(([,,value])=>value)).toEqual(["dark"]);
   expect(radios(theme).filter(([,checked])=>checked).map(([,,value])=>value)).toEqual(["ocean"]);
-  expect([...group(theme).matchAll(/<\/span>(\w+)<\/label>/g)].map(([,name])=>name)).toEqual(["Dahlia","Rose","Grove","Ocean","Ember","Iris"]);
+  expect([...group(theme).matchAll(/>(\w+)<\/span><\/label>/g)].map(([,name])=>name)).toEqual(["Dahlia","Rose","Grove","Ocean","Ember","Iris"]);
   expect(group(scheme).match(/class="window-preview"/g)).toHaveLength(4);
   expect(group(theme).match(/data-color-theme="rose"/g)).toHaveLength(2);
 });

@@ -42,24 +42,28 @@ export function AppearanceSettings({settings,update,disabled}: Props) {
     <SettingsSection title={translate("配色")} description={translate("自動では Mac の外観に合わせます。ほかのウィンドウにもすぐに反映されます。")}>
       <div data-setting="appearance.theme" role="radiogroup" aria-label={translate("配色")}>
         {themes.map(({value,label})=><label key={value} className="theme-option">
-          <input type="radio" className="sr-only" name="theme" value={value} checked={theme===value} onChange={()=>update({theme:value})}/>
           <span className="window-previews" aria-hidden>
             {value==="system" ? <><WindowPreview scheme="light" theme={colorTheme}/><WindowPreview scheme="dark" theme={colorTheme}/></>
               : <WindowPreview scheme={value} theme={colorTheme}/>}
           </span>
-          {translate(label)}
+          <span className="theme-caption">
+            <input type="radio" name="theme" value={value} checked={theme===value} onChange={()=>update({theme:value})}/>
+            {translate(label)}
+          </span>
         </label>)}
       </div>
     </SettingsSection>
     <SettingsSection title={translate("カラーテーマ")} description={translate("背景、文字、枠線、アクセントの色を、ライトとダークのそれぞれで切り替えます。")}>
       <div className="color-theme-picker" data-setting="appearance.colorTheme" role="radiogroup" aria-label={translate("カラーテーマ")}>
         {(Object.entries(colorThemes) as [ColorTheme,string][]).map(([value,name])=><label key={value} className="theme-option">
-          <input type="radio" className="sr-only" name="colorTheme" value={value} checked={colorTheme===value} onChange={()=>update({colorTheme:value})}/>
           <span className="color-swatches" aria-hidden>
             <span className="color-swatch" data-color-theme={value} data-scheme="light"><Sun/></span>
             <span className="color-swatch" data-color-theme={value} data-scheme="dark"><Moon/></span>
           </span>
-          {name}
+          <span className="theme-caption">
+            <input type="radio" name="colorTheme" value={value} checked={colorTheme===value} onChange={()=>update({colorTheme:value})}/>
+            {name}
+          </span>
         </label>)}
       </div>
     </SettingsSection>

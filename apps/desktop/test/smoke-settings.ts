@@ -308,6 +308,14 @@ export async function exerciseSettings(
   await waitFor(() => document.documentElement.dataset.theme === "light");
   (await find(`${page} [data-setting="appearance.colorTheme"] label`, "Grove")).click();
   await waitFor(() => document.documentElement.dataset.colorTheme === "grove");
+  for (const name of ["theme","colorTheme"]) {
+    const radio = await find(`${page} input[name="${name}"]:checked`);
+    const caption = document.createRange();
+    caption.selectNodeContents(radio.closest("label")!.lastChild!);
+    const text = caption.getBoundingClientRect();
+    const anchor = radio.getBoundingClientRect();
+    if (anchor.top > text.top + 1 || anchor.bottom < text.bottom - 1) throw new Error(`Focus scroll misses ${name} caption`);
+  }
   await category("一般");
   await previewEnglish();
   await category("Runtime Environment");
