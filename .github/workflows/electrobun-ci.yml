@@ -39,3 +39,9 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run check
       - run: bun run vite build
+      - name: Verify bundled Canvas assets
+        run: |
+          test -s .view/canvas/canvas-surface.js
+          for file in viewer.css LICENSE THIRD_PARTY_LICENSES.md; do
+            cmp "node_modules/@mats16/kumu/$file" ".view/canvas/$file"
+          done

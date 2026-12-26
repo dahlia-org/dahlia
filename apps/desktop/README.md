@@ -10,6 +10,8 @@ bun run dev
 
 ### ソースの変更を反映する
 
+Canvas の表示と画像出力は `lib/content-surface/canvas.ts` からビルドします。`apps/desktop` で `bun run vite build` を実行すると、検証用ワーカーと同じ Kumu パッケージからビューアー、CSS、ライセンスを `.view/canvas` に出力します。Kumu の更新時は `bun run build` でワーカーも含めて再ビルドしてください。
+
 ルートの `bun run dev` は試作版の依存を `apps/desktop/bun.lock` に従って準備します。準備後は `apps/desktop` からも `bun run dev` で起動できます。開発版は macOS の Launch Services 経由で起動します。カレンダーやマイクなどのアクセス権は「Dahlia Bun-dev」に付与してください。起動元のターミナルなどに付与した権限は引き継がれません。終了はアプリを終了するか、ターミナルで Ctrl+C を押します。
 
 再ビルド後もアクセス権を維持するには、同じ署名証明書を使います。Swift 開発版の既定の証明書がない場合や同名の証明書が複数ある場合は、`security find-identity -v -p codesigning` で対象の証明書名の左に表示される SHA-1 フィンガープリント（40 桁）を `CODESIGN_IDENTITY` に設定してから起動してください。未指定で既定の証明書もない場合や、`CODESIGN_IDENTITY=-` の場合はアドホック署名になり、再ビルド後に再許可が必要になることがあります。
