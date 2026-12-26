@@ -3,7 +3,7 @@ import ts from "typescript";
 import { relative, resolve, dirname } from "node:path";
 
 const src = resolve(import.meta.dir, "../src");
-const shared = resolve(src, "../../../packages/ui/src/components/ui");
+const shared = resolve(src, "../lib/components/ui");
 const windows = ["main/index.ts", "main/panel.ts", "main/canvas.ts", "main/agent-views.ts", "main/chat-windows.ts"];
 const allowed: Record<string, string[]> = {
   contract: [],
@@ -80,7 +80,7 @@ test("desktop imports respect the dependency graph, including type imports", asy
       }
       if (fileName.startsWith(".")) {
         const path = resolve(src, dirname(file), fileName);
-        if (file==="platform/pi-resources.ts" && path===resolve(src,"../../../packages/pi-shared/databricks-models.json")) continue;
+        if (file==="platform/pi-resources.ts" && path===resolve(src,"../pi/databricks-models.json")) continue;
         const dependency = relative(src, path).replace(/\.tsx?$/, "");
         dependencies.push(dependency);
         if (file.startsWith("ui/settings/") && dependency === "contract/api") expect(file).toBe("ui/settings/Settings.tsx");
@@ -88,7 +88,7 @@ test("desktop imports respect the dependency graph, including type imports", asy
         if (dependency === "contract/api" && layer !== "ui" && layer !== "renderer") expect(windows).toContain(file);
         if (dependency === "platform/pi" && layer !== "platform") expect(file).toBe("main/index.ts");
         target = path === resolve(shared,"../../content-surface/canvas-check") && file==="platform/canvas-worker.ts" ? "canvas-check"
-          : path === resolve(src,"../../../packages/pi-shared/pi-hermes-skills/guard") ? "hermes-guard"
+          : path === resolve(src,"../pi/pi-hermes-skills/guard") ? "hermes-guard"
           : path === resolve(shared,"../../documents/core") ? "document-core"
           : path.startsWith(shared + "/") || ["screens/ChatMarkdown","documents/editor","documents/editor.css"].some(name=>path===resolve(shared,"../..",name))
           ? "shared-ui" : relative(src, path).split("/")[0]!;

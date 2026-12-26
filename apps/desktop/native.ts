@@ -43,7 +43,7 @@ function toolchain() {
 function nativeInputs(packageDir: string, vendor: string) {
   const hash = new Bun.CryptoHasher("sha256");
   hash.update(JSON.stringify(["release-snapshot-v1", toolchain(), process.arch, process.env.DEVELOPER_DIR, process.env.SDKROOT, process.env.TOOLCHAINS]));
-  for (const [directory, pattern] of [[packageDir, "Sources/**/*"], [resolve(packageDir, "../../Vendor"), `${vendor}.xcframework/**/*`]]) {
+  for (const [directory, pattern] of [[packageDir, "Sources/**/*"], [resolve(packageDir, "../desktop/Vendor"), `${vendor}.xcframework/**/*`]]) {
     const files = new Bun.Glob(pattern).scanSync({ cwd: directory, followSymlinks: true, throwErrorOnBrokenSymlink: true });
     const manifest = ["Package.swift"];
     if (directory === packageDir && statSync(join(directory, "Package.resolved"), {throwIfNoEntry: false})) manifest.push("Package.resolved");
@@ -70,7 +70,7 @@ async function buildSnapshot(helper: typeof media, packageDir: string, inputs: s
     const copied = readInputs(() => {
       // SwiftPM resolves both binary targets in the local Vendor package.
       for (const file of ["Package.swift", "Package.resolved", "Sources", "Tests",
-        "../../Vendor/Package.swift", "../../Vendor/DahliaAEC3.xcframework", "../../Vendor/DahliaLindera.xcframework"]) {
+        "../desktop/Vendor/Package.swift", "../desktop/Vendor/DahliaAEC3.xcframework", "../desktop/Vendor/DahliaLindera.xcframework"]) {
         const source = join(packageDir, file);
         if (existsSync(source)) cpSync(source, join(snapshot, file), { recursive: true, dereference: true });
       }

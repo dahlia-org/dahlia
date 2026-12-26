@@ -20,7 +20,7 @@ export async function develop(profile: string) {
     renameSync(`${session}/next`, `${session}/revision`);
     launch();
   }
-  const sources = ["src/main", "src/platform", "src/storage", "src/contract", "pi", "../../packages/pi-shared", "../../packages/ui/src/content-surface"];
+  const sources = ["src/main", "src/platform", "src/storage", "src/contract", "pi", "lib/content-surface"];
   const watchers = sources.map(source => watch(source, { recursive: true }, (_, file) => {
     if (!file || file.includes("node_modules/") || !/\.(ts|m|mjs|json|html|lock|md|sb)$/.test(file)) return;
     clearTimeout(debounce);

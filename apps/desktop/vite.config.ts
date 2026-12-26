@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { mascots } from "./src/contract/agent-avatar.ts";
 
-const assets = join(import.meta.dirname, "../../packages/ui/Resources/Documents");
+const assets = join(import.meta.dirname, "assets/Documents");
 
 export default defineConfig({
   root: "src/renderer",
@@ -13,7 +13,7 @@ export default defineConfig({
     name: "dahlia-agent-mascots",
     generateBundle() {
       for (const file of [...mascots.map(id=>`AgentMascot${id}.webp`),"AgentMascots-LICENSE.txt"]) {
-        const path = join(import.meta.dirname,"../../packages/ui/Resources/AgentMascots",file);
+        const path = join(import.meta.dirname,"assets/AgentMascots",file);
         this.addWatchFile(path);
         this.emitFile({type:"asset",fileName:`mascots/${file}`,source:readFileSync(path)});
       }

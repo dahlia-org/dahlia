@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ChevronRight, Eye, ListChecks, Pencil } from "lucide-react";
-import { ChatMarkdown } from "../../../../../packages/ui/src/screens/ChatMarkdown";
+import { ChatMarkdown } from "../../../lib/screens/ChatMarkdown";
 import type { Client } from "../../contract/api";
 import { reviewPath, type ReviewDocument } from "../../contract/agent-views";
 import { language, translate } from "../language";

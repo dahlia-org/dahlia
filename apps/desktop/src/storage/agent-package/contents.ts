@@ -1,4 +1,4 @@
-import { scanContent } from "../../../../../packages/pi-shared/pi-hermes-skills/guard";
+import { scanContent } from "../../../pi/pi-hermes-skills/guard";
 import { botManifests, orcaManifest, packagePath, type BotInput, type PackageFiles, type UnsupportedPart } from "../../contract/agent-packages";
 import { decodeDefinition, encodeDefinition, invalid } from "./definition";
 import { fromOrca } from "./orca-bot";

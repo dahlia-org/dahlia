@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Eye, Pencil } from "lucide-react";
 import { emptyMemory } from "../../contract/assistant";
-import { ChatMarkdown } from "../../../../../packages/ui/src/screens/ChatMarkdown";
+import { ChatMarkdown } from "../../../lib/screens/ChatMarkdown";
 import { translate } from "../language";
 
 type Props = {memory?: boolean; compact?:boolean; text: string; startEditing?:boolean; update: (value: string) => void};

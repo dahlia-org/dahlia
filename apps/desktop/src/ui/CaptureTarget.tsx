@@ -3,8 +3,8 @@ import { ChevronsUpDown, Info, Monitor } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup,
   DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger,
-} from "../../../../packages/ui/src/components/ui/dropdown-menu";
-import { Popover, PopoverContent, PopoverTrigger } from "../../../../packages/ui/src/components/ui/popover";
+} from "../../lib/components/ui/dropdown-menu";
+import { Popover, PopoverContent, PopoverTrigger } from "../../lib/components/ui/popover";
 import type { Client } from "../contract/api";
 import type { CaptureWindow, RecordingJob, WindowTarget } from "../contract/media";
 import { requestError, translate } from "./language";

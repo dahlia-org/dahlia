@@ -1,6 +1,6 @@
 import type { Database } from "bun:sqlite";
 import type { NoteCopy, NoteCopyResult } from "../contract/library";
-import { DocumentCore, documentStateLimit, documentTextLimit } from "../../../../packages/ui/src/documents/core";
+import { DocumentCore, documentStateLimit, documentTextLimit } from "../../lib/documents/core";
 
 export const meetingId = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 

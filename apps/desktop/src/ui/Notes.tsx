@@ -1,9 +1,9 @@
 import { translate, useDisplayLanguage, type Message } from "./language";
 import {useEffect, useEffectEvent, useRef, useState} from "react";
 import { Bold, Heading2, Italic, List, ListOrdered, Redo2, Undo2, type LucideIcon } from "lucide-react";
-import {DocumentCore, type DocumentBlock} from "../../../../packages/ui/src/documents/core";
-import {mountDocumentEditor} from "../../../../packages/ui/src/documents/editor";
-import "../../../../packages/ui/src/documents/editor.css";
+import {DocumentCore, type DocumentBlock} from "../../lib/documents/core";
+import {mountDocumentEditor} from "../../lib/documents/editor";
+import "../../lib/documents/editor.css";
 import type { MeetingPage } from "../contract/library";
 
 type Editor = ReturnType<typeof mountDocumentEditor>;

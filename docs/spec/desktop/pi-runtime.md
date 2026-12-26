@@ -327,7 +327,8 @@ MCP の tool は Dahlia がその chat に登録した server（Dahlia MCP と�
 それ以外はどの選択でも拒否する。Dahlia MCP の `get`・`query`・`list`・`search` と、gateway MCP の `readOnlyHint` が true の tool は確認・審査なし。
 MCP の読み取り結果も untrusted data として扱う。
 
-`pi-auto-review` は審査済みコミットの `index.ts` を両アプリに同梱する（`packages/pi-shared/pi-auto-review`、固定コミットは同じフォルダーの `UPSTREAM.md`。2026-11-27 ユーザー承認）。
+`pi-auto-review` は審査済みコミットの `index.ts` を両アプリに同梱する（2026-11-27 ユーザー承認）。
+Swift 版は [packages/pi-shared/pi-auto-review](../../../packages/pi-shared/pi-auto-review/UPSTREAM.md)、Electrobun 版は [apps/desktop/pi/pi-auto-review](../../../apps/desktop/pi/pi-auto-review/UPSTREAM.md) で個別に管理する。更新時は対象アプリごとに同梱ファイルを差し替え、各 `UPSTREAM.md` に固定コミットを記録する。
 Pi は `--no-extensions` で起動するためその既定 extension は読み込まれず、Dahlia の MCP gate が同梱ファイル（`DAHLIA_PI_AUTO_REVIEW`）から
 公開された `review` 関数だけを import し、審査モデル・推論強度・トリアージを呼び出しごとの設定で渡す。同梱ファイルはアプリの bundle にあり、チャットから書き換えられない。
 import できない、または設定を受け取らない API の場合は審査せず、手動確認へ戻す。チャットの「AIにより確認する」はどのアカウントでもいつも選べる。

@@ -1,7 +1,7 @@
 .ai-logo { display:block; width:34px; height:34px; flex:none; border-radius:10px; background:center / 22px no-repeat }
-.ai-logo[data-provider="openai-codex"] { background-color:#f1f3f5; background-image:url("../../../macos/Sources/Dahlia/Resources/ProviderOpenAI.svg") }
-.ai-logo[data-provider="anthropic"] { background-color:light-dark(#fff0e9,#442e28); background-image:url("../../../macos/Sources/Dahlia/Resources/ProviderAnthropic.svg") }
-.ai-logo[data-provider="Databricks"] { background-color:light-dark(#fff0ed,#422523); background-image:url("../../../macos/Sources/Dahlia/Resources/ProviderDatabricks.svg") }
+.ai-logo[data-provider="openai-codex"] { background-color:#f1f3f5; background-image:url("../../assets/ProviderOpenAI.svg") }
+.ai-logo[data-provider="anthropic"] { background-color:light-dark(#fff0e9,#442e28); background-image:url("../../assets/ProviderAnthropic.svg") }
+.ai-logo[data-provider="Databricks"] { background-color:light-dark(#fff0ed,#422523); background-image:url("../../assets/ProviderDatabricks.svg") }
 .model-list:has(>.favorite-filter) { grid-template-columns:auto minmax(0,1fr); align-items:center }
 .model-list > .model-results { grid-column:1/-1 }
 .favorite-filter { flex:none }

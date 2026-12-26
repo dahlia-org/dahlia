@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy, FileText, MessageSquare, Sparkles, Text } from "lucide-react";
-import { ChatMarkdown } from "../../../../../packages/ui/src/screens/ChatMarkdown";
+import { ChatMarkdown } from "../../../lib/screens/ChatMarkdown";
 import type { Client, State } from "../../contract/api";
 import type { Generation, ReferencePreview } from "../../contract/assistant";
 import type { DocumentPage } from "../../contract/library";

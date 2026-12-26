@@ -1,5 +1,5 @@
 import type { Database } from "bun:sqlite";
-import { scanContent } from "../../../../packages/pi-shared/pi-hermes-skills/guard";
+import { scanContent } from "../../pi/pi-hermes-skills/guard";
 import { skills, type Skill, type SkillDraft, type SkillEntry, type SkillPolicy, type SkillVersion } from "../contract/agents";
 
 function validate({name,description,instructions,revision}:SkillDraft) {

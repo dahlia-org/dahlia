@@ -4,7 +4,7 @@ import { Database } from "bun:sqlite";
 import { join } from "node:path";
 import { exportText } from "../src/main/library";
 import { exampleCanvas, canvasSource } from "../src/contract/canvas";
-import { DocumentCore } from "../../../packages/ui/src/documents/core";
+import { DocumentCore } from "../lib/documents/core";
 import { savedAudio } from "./fixtures/meetings";
 import { LibraryFixture } from "./fixtures/library";
 

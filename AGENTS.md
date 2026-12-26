@@ -70,10 +70,11 @@ Use these terms in code, docs, and reports.
 
 ## Engineering Constraints
 
+- Never share Dahlia code between the Swift app and Electrobun, including native helpers, UI, and Pi extensions. Keep each app independently buildable. Do not link their implementations through imports, symlinks, common packages, or shared build outputs. Follow the [dependency boundaries](docs/spec/monorepo/dependencies.md).
 - Build the macOS app with Swift 6.2, SwiftUI, macOS 26+, Swift 6 strict concurrency, and SwiftPM only. Do not generate an Xcode project.
 - Check [Package.swift](Package.swift) for runtime dependencies and vendored targets and [BuildTools](apps/macos/BuildTools/Package.swift) for SwiftFormat.
 - Keep Pi external to the app bundle. Follow the [Pi runtime contract](docs/spec/desktop/pi-runtime.md) for PATH discovery and opt-in managed installation with pinned, SHA-256-verified Bun.
-- [Shared UI](packages/ui/AGENTS.md) owns the sources and dependencies for bundled Documents, chat, and Canvas assets. Check the [approved dependencies](docs/spec/shared/documents.md). Regenerate with `bun run --cwd packages/ui documents:build` and include `Resources/Documents/DOCUMENT-LICENSES.txt`.
+- [Shared UI](packages/ui/AGENTS.md) owns the sources and dependencies for the Swift app's bundled Documents, chat, and Canvas assets. Check the [approved dependencies](docs/spec/shared/documents.md). Regenerate with `bun run --cwd packages/ui documents:build` and include `Resources/Documents/DOCUMENT-LICENSES.txt`.
 - Telemetry is allowlist-only and best-effort. Follow [`docs/telemetry.md`](docs/telemetry.md): never send content, identifiers, paths, or free text; never wait for delivery; and never call a telemetry SDK outside its designated adapter.
 - Never destroy a released user's database. Do not modify migrations that have shipped in a release; unshipped migrations may be revised. Follow `apps/macos/Sources/DahliaStorage/AGENTS.md`.
 
@@ -122,7 +123,7 @@ Stop an app only by the PID you captured when launching it; `run-dev.sh` `exec`s
 - Confirm from the test summary—not only exit code 0—that the intended tests actually ran.
 - Changes to public behavior, settings, or schemas include the corresponding tests, localization, and documentation. When a documented contract or decision changes, rewrite or remove the affected text instead of appending a new account. Put the reason for the change in the commit message or pull request, not in the docs. Keep contracts such as allowlists, schemas, and required ordering current, but do not restate implementation details the code already records or add per-PR summaries.
 - A user-reachable behavior change covers every surface it applies to. Decide each item below, and in the final report name the surfaces you changed and those you deliberately left out:
-  - Clients: the Swift and Electrobun apps, including shared assets in `packages/ui`.
+  - Clients: assess the Swift and Electrobun apps separately, including each app's own bundled assets.
   - Accounts: the Desktop app account and its provider accounts.
   - Entry points: menu commands, keyboard shortcuts, Settings, context menus, and other views that expose the same operation.
   - AI access: whether Local MCP (`dahlia-mcp`) needs the same capability. Route every transport through the same service method.
