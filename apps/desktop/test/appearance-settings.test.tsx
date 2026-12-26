@@ -8,15 +8,15 @@ afterEach(()=>setLanguage("ja"));
 
 test.each([["ja","配色","カラーテーマ"],["en","Color scheme","Color theme"]] as const)("color schemes and color themes are separate radio groups in %s",(language,scheme,theme)=>{
   setLanguage(language);
-  const markup=renderToStaticMarkup(<AppearanceSettings settings={{...defaultAppearance,...defaultMenuBar,theme:"dark",colorTheme:"ocean",calendar:false}}
+  const markup=renderToStaticMarkup(<AppearanceSettings settings={{...defaultAppearance,...defaultMenuBar,theme:"dark",lightColorTheme:"ocean",darkColorTheme:"rose",calendar:false}}
     update={()=>{}} disabled={false}/>);
-  const group=(label:string)=>markup.split(`role="radiogroup" aria-label="${label}">`)[1]!.split("</div>")[0]!;
-  const radios=(label:string)=>[...group(label).matchAll(/<input type="radio"[^>]*?( checked="")? value="(\w+)"/g)];
-  expect(radios(scheme).map(([,,value])=>value)).toEqual(["system","light","dark"]);
-  expect(radios(theme).map(([,,value])=>value)).toEqual(["dahlia","rose","grove","ocean","ember","iris"]);
-  expect(radios(scheme).filter(([,checked])=>checked).map(([,,value])=>value)).toEqual(["dark"]);
-  expect(radios(theme).filter(([,checked])=>checked).map(([,,value])=>value)).toEqual(["ocean"]);
-  expect([...group(theme).matchAll(/>(\w+)<\/span><\/label>/g)].map(([,name])=>name)).toEqual(["Dahlia","Rose","Grove","Ocean","Ember","Iris"]);
-  expect(group(scheme).match(/class="window-preview"/g)).toHaveLength(4);
-  expect(group(theme).match(/data-color-theme="rose"/g)).toHaveLength(2);
+  expect(markup).toContain(`aria-label="${scheme}"`);
+  expect(markup).toContain(`>${theme}</h3>`);
+  for (const [name,selected] of [["theme","dark"],["lightColorTheme","ocean"],["darkColorTheme","rose"]]) {
+    const radios=markup.match(new RegExp(`<input type="radio"[^>]*name="${name}"[^>]*>`, "g")) ?? [];
+    expect(radios).toHaveLength(name==="theme" ? 3 : 6);
+    expect(radios.filter(r=>r.includes('checked=""'))).toEqual([expect.stringContaining(`value="${selected}"`)]);
+  }
+  expect(markup.match(/class="window-preview" data-scheme="light" data-color-theme="ocean"/g)).toHaveLength(2);
+  expect(markup.match(/class="window-preview" data-scheme="dark" data-color-theme="rose"/g)).toHaveLength(2);
 });

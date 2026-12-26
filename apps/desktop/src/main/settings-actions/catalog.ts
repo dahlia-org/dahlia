@@ -47,7 +47,8 @@ function meetingLinkSettings(settings:Preferences, applications:MeetingApplicati
 
 export function settingsCatalog(settings:Preferences, catalog:Model[], agent?:AgentPreference, applications:MeetingApplication[]=[]):Setting[] {
   const models = visibleModels(catalog,settings.modelVisibility);
-  function editable<Key extends "appLanguage" | "theme" | "colorTheme" | "textSize" | "mainWidth" | "chatWidth" |
+  const themeTerms = `テーマ 色 アクセント ピンク 緑 青 オレンジ 紫 theme accent pink green blue orange purple ${Object.values(colorThemes).join(" ")}`;
+  function editable<Key extends "appLanguage" | "theme" | "lightColorTheme" | "darkColorTheme" | "textSize" | "mainWidth" | "chatWidth" |
     "menuBarEvents" | "menuBarTitle" | "menuBarCountdown" | "includeSolo" | "includeOffline" |
     "includeAllDay" | "includeUnconfirmed" | "includeDeclined" | "includeAway">(
     id:string,key:Key,ja:string,en:string,options:readonly SettingValue[]=binary,terms?:string,
@@ -57,8 +58,8 @@ export function settingsCatalog(settings:Preferences, catalog:Model[], agent?:Ag
   }
   return [
     editable("appearance.theme","theme","配色","Color scheme",["system","light","dark"],"テーマ ダークモード ライトモード theme dark mode light mode"),
-    editable("appearance.colorTheme","colorTheme","カラーテーマ","Color theme",Object.keys(colorThemes),
-      `テーマ 色 アクセント ピンク 緑 青 オレンジ 紫 theme accent pink green blue orange purple ${Object.values(colorThemes).join(" ")}`),
+    editable("appearance.lightColorTheme","lightColorTheme","ライトのカラーテーマ","Light color theme",Object.keys(colorThemes),themeTerms),
+    editable("appearance.darkColorTheme","darkColorTheme","ダークのカラーテーマ","Dark color theme",Object.keys(colorThemes),themeTerms),
     editable("appearance.language","appLanguage","表示言語","Display language",["system","ja","en"],"日本語 英語 Japanese English"),
     editable("appearance.textSize","textSize","文字サイズ","Text size",[12,13,14,15,16,17,18],"フォント font"),
     editable("appearance.mainWidth","mainWidth","会議とページの幅","Meeting and page width",widths),

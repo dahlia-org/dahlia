@@ -47,6 +47,10 @@ export class PreferenceStore {
       if (stored.agentMemory!==true) stored.memoryReview=false;
       delete stored.agentMemory;
     }
+    if (stored && Object.hasOwn(stored,"colorTheme")) {
+      if (!Object.hasOwn(stored,"lightColorTheme")) stored.lightColorTheme = stored.colorTheme;
+      if (!Object.hasOwn(stored,"darkColorTheme")) stored.darkColorTheme = stored.colorTheme;
+    }
     return validatePreferences({...defaultPreferences,...stored});
   }
 

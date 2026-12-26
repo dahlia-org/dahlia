@@ -19,6 +19,20 @@ afterEach(() => {
   rmSync(root, {recursive:true, force:true});
 });
 
+test("a single saved palette applies to both schemes until they are edited independently", () => {
+  store.preferences.save(store.preferences.read());
+  store.close();
+  const db = new Database(join(root, databaseName));
+  db.run("UPDATE preferences SET value=?", [JSON.stringify({colorTheme:"ocean"})]);
+  db.close();
+  store = new Store(root);
+  expect(store.preferences.read()).toMatchObject({lightColorTheme:"ocean",darkColorTheme:"ocean"});
+  store.preferences.save({...store.preferences.read(),darkColorTheme:"rose"});
+  store.close();
+  store = new Store(root);
+  expect(appearanceOf(store.preferences.read())).toMatchObject({lightColorTheme:"ocean",darkColorTheme:"rose"});
+});
+
 test.each(["", "ko-KR"])("a legacy caption target '%s' retains its state and survives disabling translation", target => {
   store.preferences.save(store.preferences.read());
   store.close();
@@ -61,7 +75,7 @@ test("older preferences keep their values and secondary windows receive appearan
     expect(() => store.preferences.save({...previous, ...change} as typeof previous)).toThrow("スクリーンショット");
   }
   expect(appearanceOf(previous)).toEqual(defaultAppearance);
-  for (const change of [{appLanguage:"de"}, {theme:"auto"}, {colorTheme:"chat"}, {colorTheme:"constructor"},
+  for (const change of [{appLanguage:"de"}, {theme:"auto"}, {lightColorTheme:"chat"}, {darkColorTheme:"constructor"},
     {textSize:11}, {textSize:19}, {textSize:13.5}, {mainWidth:"constructor"}, {chatWidth:""}, {sidebarStyle:"tiny"}]) {
     expect(() => store.preferences.save({...previous, ...change} as typeof previous)).toThrow("外観");
   }

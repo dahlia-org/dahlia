@@ -11,6 +11,11 @@ const themes = [
   {value:"dark", label:"ダーク"},
 ] as const;
 
+const swatches = [
+  {scheme:"light", key:"lightColorTheme", label:"ライト", Icon:Sun},
+  {scheme:"dark", key:"darkColorTheme", label:"ダーク", Icon:Moon},
+] as const;
+
 function WindowPreview({scheme, theme}: {scheme:"light" | "dark"; theme:ColorTheme}) {
   return <span className="window-preview" data-scheme={scheme} data-color-theme={theme}>
     <span className="preview-sidebar"><i/><i/><i/></span>
@@ -31,20 +36,20 @@ export function DisplayLanguage({settings, update}: Pick<Props, "settings" | "up
 }
 
 export function AppearanceSettings({settings,update,disabled}: Props) {
-  const {appLanguage,theme,colorTheme,textSize,mainWidth,chatWidth,sidebarStyle} = settings;
+  const {appLanguage,theme,lightColorTheme,darkColorTheme,textSize,mainWidth,chatWidth,sidebarStyle} = settings;
   useLayoutEffect(()=>{
-    previewAppearance({appLanguage,theme,colorTheme,textSize,mainWidth,chatWidth,sidebarStyle});
-  }, [appLanguage,theme,colorTheme,textSize,mainWidth,chatWidth,sidebarStyle]);
+    previewAppearance({appLanguage,theme,lightColorTheme,darkColorTheme,textSize,mainWidth,chatWidth,sidebarStyle});
+  }, [appLanguage,theme,lightColorTheme,darkColorTheme,textSize,mainWidth,chatWidth,sidebarStyle]);
   useLayoutEffect(()=>()=>previewAppearance(), []);
 
   return <fieldset className="details appearance" disabled={disabled}>
     <legend>{translate("外観")}</legend>
     <SettingsSection title={translate("配色")} description={translate("自動では Mac の外観に合わせます。ほかのウィンドウにもすぐに反映されます。")}>
-      <div data-setting="appearance.theme" role="radiogroup" aria-label={translate("配色")}>
+      <div className="theme-grid" data-setting="appearance.theme" role="radiogroup" aria-label={translate("配色")}>
         {themes.map(({value,label})=><label key={value} className="theme-option">
           <span className="window-previews" aria-hidden>
-            {value==="system" ? <><WindowPreview scheme="light" theme={colorTheme}/><WindowPreview scheme="dark" theme={colorTheme}/></>
-              : <WindowPreview scheme={value} theme={colorTheme}/>}
+            {value!=="dark" && <WindowPreview scheme="light" theme={lightColorTheme}/>}
+            {value!=="light" && <WindowPreview scheme="dark" theme={darkColorTheme}/>}
           </span>
           <span className="theme-caption">
             <input type="radio" name="theme" value={value} checked={theme===value} onChange={()=>update({theme:value})}/>
@@ -53,18 +58,23 @@ export function AppearanceSettings({settings,update,disabled}: Props) {
         </label>)}
       </div>
     </SettingsSection>
-    <SettingsSection title={translate("カラーテーマ")} description={translate("背景、文字、枠線、アクセントの色を、ライトとダークのそれぞれで切り替えます。")}>
-      <div className="color-theme-picker" data-setting="appearance.colorTheme" role="radiogroup" aria-label={translate("カラーテーマ")}>
-        {(Object.entries(colorThemes) as [ColorTheme,string][]).map(([value,name])=><label key={value} className="theme-option">
-          <span className="color-swatches" aria-hidden>
-            <span className="color-swatch" data-color-theme={value} data-scheme="light"><Sun/></span>
-            <span className="color-swatch" data-color-theme={value} data-scheme="dark"><Moon/></span>
-          </span>
-          <span className="theme-caption">
-            <input type="radio" name="colorTheme" value={value} checked={colorTheme===value} onChange={()=>update({colorTheme:value})}/>
-            {name}
-          </span>
-        </label>)}
+    <SettingsSection title={translate("カラーテーマ")} description={translate("左の色見本でライト用、右でダーク用を選びます。テーマ名を押すと両方に適用されます。")}>
+      <div className="theme-grid" data-setting="appearance.colorTheme">
+        {(Object.entries(colorThemes) as [ColorTheme,string][]).map(([value,name])=><div key={value} className="palette-option">
+          <div className="color-swatches">
+            {swatches.map(({scheme,key,label:mode,Icon})=>{
+              const label = `${name} · ${translate(mode)}`;
+              const checked = settings[key]===value;
+              return <label key={scheme} className="color-swatch" data-color-theme={value} data-scheme={scheme}
+                data-setting={checked ? `appearance.${key}` : undefined} aria-description={label}>
+                <input type="radio" name={key} value={value} aria-label={label} checked={checked} onChange={()=>update({[key]:value})}/>
+                <Icon aria-hidden/>
+              </label>;
+            })}
+          </div>
+          <button type="button" aria-description={translate("ライトとダークの両方に適用")}
+            onClick={()=>update({lightColorTheme:value,darkColorTheme:value})}>{name}</button>
+        </div>)}
       </div>
     </SettingsSection>
     <SettingsSection title={translate("表示")}>

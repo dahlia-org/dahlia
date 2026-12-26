@@ -101,7 +101,7 @@ test("the setting catalog is opt-in, localized, and never projects arbitrary use
   const entries = JSON.parse(serialized).settings as {id:string;changeable:boolean}[];
   expect(new Set(entries.map(item=>item.id)).size).toBe(entries.length);
   expect(entries.filter(item=>item.changeable).map(item=>item.id)).toEqual([
-    "appearance.theme","appearance.colorTheme","appearance.language","appearance.textSize","appearance.mainWidth","appearance.chatWidth",
+    "appearance.theme","appearance.lightColorTheme","appearance.darkColorTheme","appearance.language","appearance.textSize","appearance.mainWidth","appearance.chatWidth",
     "appearance.menuBar.todayEvents","appearance.menuBar.eventTitle","appearance.menuBar.countdown",
     "calendar.allDay","calendar.withoutOtherAttendees","calendar.withoutMeetingURL","calendar.unconfirmed",
     "calendar.declined","calendar.outOfOffice","meetingLinks.default","meetingLinks.googleMeet","meetingLinks.zoom","meetingLinks.teams","meetingLinks.slack",

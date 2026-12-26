@@ -77,22 +77,25 @@ dialog.settings-dialog[open] {
 .access-guide .permission-row button { align-self:center; padding:5px 8px; font-size:var(--secondary) }
 .permission-row small { display:block; margin-top:3px }
 @container (width < 25rem) { .permission-row { grid-template-columns:auto minmax(0,1fr) } .permission-row button { grid-column:2; justify-self:start } }
-.appearance .settings-card:has(> [role=radiogroup]) { container-type:inline-size; border:0; background:none; box-shadow:none }
-.appearance .settings-card > [role=radiogroup] { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; padding:0 }
-@container (width < 34rem) { .appearance .settings-card > [role=radiogroup] { grid-template-columns:repeat(2,minmax(0,1fr)) } }
-@container (width < 18rem) { .appearance .settings-card > [role=radiogroup] { grid-template-columns:minmax(0,1fr) } }
+.appearance .settings-card:has(> .theme-grid) { container-type:inline-size; border:0; background:none; box-shadow:none }
+.appearance .theme-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; padding:0 }
+@container (width < 34rem) { .appearance .theme-grid { grid-template-columns:repeat(2,minmax(0,1fr)) } }
+@container (width < 18rem) { .appearance .theme-grid { grid-template-columns:minmax(0,1fr) } }
 .appearance label.theme-option {
   position:relative; display:flex; flex-direction:column; align-items:center; gap:8px; min-width:0; padding:9px 9px 8px;
   border:1px solid var(--line); border-radius:12px; background:var(--surface); font-weight:500; cursor:pointer;
 }
-.appearance .color-theme-picker label.theme-option { align-items:stretch; gap:12px; padding:16px 14px 11px }
+.palette-option { position:relative; min-width:0; border:1px solid var(--line); border-radius:12px; padding:16px 12px 10px }
+.palette-option:hover { border-color:var(--color-primary) }
+.appearance .palette-option button { margin-top:12px; padding:0; border:0; background:none; color:inherit; font-size:var(--control) }
+.palette-option button::after { content:""; position:absolute; inset:0; border-radius:12px }
 /* Native radio navigation scrolls the input into view, so anchor it to the visible name. */
 .theme-caption { position:relative }
-.settings-pages label .theme-caption input[type=radio] { position:absolute; inset:0; margin:0; width:100%; height:100%; opacity:0; cursor:inherit }
+.settings-pages .theme-grid label input[type=radio] { position:absolute; inset:0; margin:0; width:100%; height:100%; opacity:0; cursor:inherit }
 .appearance .theme-option:hover { border-color:color-mix(in srgb,var(--color-primary) 45%,var(--line)) }
 .appearance .theme-option:has(:checked) { border-color:var(--color-primary); box-shadow:0 0 0 1px var(--color-primary) }
 .theme-option:has(:focus-visible) { outline:2px solid var(--color-ring); outline-offset:2px }
-.appearance:disabled label.theme-option { cursor:default; opacity:.55 }
+.appearance:disabled :is(label.theme-option,.palette-option) { cursor:default; opacity:.55 }
 @media (forced-colors:active) { .theme-option:has(:checked) { outline:3px solid Highlight } }
 
 .window-previews { position:relative; display:block; width:100%; aspect-ratio:16/9; border-radius:7px; overflow:hidden; border:1px solid var(--line) }
@@ -115,7 +118,7 @@ dialog.settings-dialog[open] {
 .window-preview .preview-composer b { width:auto; height:62%; aspect-ratio:1; margin-left:auto; border-radius:50%; background:var(--theme-primary) }
 
 .color-swatches { display:flex; justify-content:center; gap:16px; padding-block:2px }
-.color-swatch { position:relative; display:block; width:46px; aspect-ratio:1; border-radius:50%;
+.appearance .color-swatch { position:relative; z-index:1; cursor:pointer; display:block; width:46px; aspect-ratio:1; border-radius:50%;
   background:radial-gradient(circle at 34% 26%,var(--theme-background) 0 14%,color-mix(in oklab,var(--theme-primary) 42%,var(--theme-background)) 52%,var(--theme-primary));
   box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--theme-foreground) 14%,transparent) }
 .color-swatch[data-scheme=light] { color-scheme:light }
@@ -123,8 +126,11 @@ dialog.settings-dialog[open] {
   background:radial-gradient(circle at 66% 72%,var(--theme-primary),color-mix(in oklab,var(--theme-primary) 38%,var(--theme-background)) 46%,var(--theme-background) 88%) }
 .color-swatch svg { position:absolute; right:-4px; bottom:-4px; width:17px; height:17px; padding:2px; border-radius:50%; opacity:0;
   background:var(--theme-background); color:var(--theme-muted-foreground); box-shadow:0 0 0 1px var(--theme-input) }
-.theme-option:has(:checked) .color-swatch { outline:2px solid var(--color-primary); outline-offset:3px }
-.theme-option:has(:checked) .color-swatch svg { opacity:1 }
+.color-swatch:hover { outline:1px solid var(--sub); outline-offset:2px }
+.color-swatch:has(:checked) { outline:2px solid var(--color-primary); outline-offset:4px }
+.color-swatch:has(:checked) svg { opacity:1 }
+.color-swatch:has(:focus-visible) { outline-style:double; outline-width:4px }
+.color-swatch input { scroll-margin-block:7px 2.5rem }
 .settings-actions { display:flex; align-items:center; padding:10px 20px; gap:12px; min-height:0; overflow:auto; border-top:1px solid var(--line) }
 .settings-actions p { padding:0; overflow-wrap:anywhere }
 .settings-actions button { padding:6px 12px; flex:none; border:1px solid var(--line) }
