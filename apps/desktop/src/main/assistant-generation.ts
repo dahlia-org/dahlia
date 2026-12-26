@@ -11,6 +11,7 @@ import { readProfile } from "../platform/profile";
 import type { ChatFileSession } from "./chat-file-access";
 import type { WebSessionFactory } from "./web-access";
 import type { Media } from "../platform/media";
+import { sameChoice } from "../contract/agent-model";
 import { defaultChatModel, defaultModel, summaryPlan, withSummaryModel } from "../contract/generation-models";
 import { summaryGeneration } from "./summary-generation";
 import { MeetingReadBudget, meetingSearch, type MeetingSearchStore } from "./meeting-tools";
@@ -127,6 +128,7 @@ export function assistantGeneration(dependencies:Context) {
     if (fromDraft) approvals.checkDraft(target,options.initialApproval,options.draft);
     const prepared=harnessName(selected)==="Pi" && operation==="chat" && manual && !settings.profilePath && settings.continueAfterRestart && provider.connectionId
       ? completion(settings.profile) : undefined;
+    const recentChanged=manual && choice && !sameChoice(choice,store.preferences.recentChatModel() ?? null);
     const run=runs.begin(input,{controller,createCanvas:options.createCanvas,accept:operation==="chat" ? ()=>assistant.acceptQuestion(input,{
       revision,choice,retry:options.retry,images:options.images,manual,draft:options.draft,
       restart:prepared && recoveryBinding(input,provider.connectionId,{...prepared,thinking:selected.thinking},{agentRevision:agent?.revision,memoryRevision}),
@@ -152,6 +154,7 @@ export function assistantGeneration(dependencies:Context) {
         const manualChat=accepted && thread && !external && !share && operation==="chat";
         const calendar=manualChat ? services.calendar?.() : undefined;
         const files=manualChat && !agent && !organizing && !options.createCanvas ? services.files?.() : undefined;
+        if (question && recentChanged) changed({kind:"preferences"});
         if (question) accepted?.(question.thread);
         if (options.createCanvas) changed({kind:"status",id});
         if (fromDraft && question && options.draft!==undefined) {

@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import type { Model, ModelChoice } from "../src/contract/provider";
 import { assistantService } from "./fixtures/assistant";
 import { LibraryFixture } from "./fixtures/library";
+import { Assistant } from "../src/main/assistant";
 import { ChatDrafts } from "../src/main/chat-drafts";
 import { newDraftAddress } from "../src/contract/chat-draft";
 
@@ -12,6 +13,28 @@ const catalog:Model[] = [{...custom,levels:["low","high"]},{provider:"other",mod
 function draftApi(fixture:LibraryFixture) {
   return new ChatDrafts(({data})=>data,()=>{},fixture.store.assistant).requests;
 }
+
+test("sending from an existing thread refreshes the Canvas destination only when the recent choice changes",async()=>{
+  using fixture=new LibraryFixture();
+  const {store}=fixture;
+  const {provider,errors}=assistantService(store,async()=>"OK");
+  provider.models=async()=>catalog;
+  const updates:(ModelChoice|undefined)[]=[];
+  const service=new Assistant(store,provider,change=>{
+    if (change.kind==="preferences") updates.push(service.canvasDestination);
+  },{errors,media:{preview:async()=>""}});
+  const api=service.requests(id=>store.requireMeeting(id));
+  const thread=await api.sendChat({...target,prompt:"one",choice:custom});
+  await Bun.sleep(0);
+  store.assistant.saveChatModel({...target,thread:newDraftAddress()},{provider:"other",model:"plain"});
+  updates.length=0;
+  await api.sendChat({...target,thread,prompt:"two"});
+  expect(updates).toEqual([custom]);
+  await Bun.sleep(0);
+  await api.sendChat({...target,thread,prompt:"three"});
+  await Bun.sleep(0);
+  expect(updates).toEqual([custom]);
+});
 
 test("new chats inherit the last manual selection, not a late answer or another thread's settings",async()=>{
   using fixture=new LibraryFixture();
