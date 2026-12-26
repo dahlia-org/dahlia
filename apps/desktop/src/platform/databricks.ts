@@ -6,6 +6,10 @@ import { supportsPiModel } from "./pi-resources";
 
 type Tokens={access:string;refresh:string;expires:number;clientId?:string};
 
+export function toolCredentials(root:string) {
+  return piSecrets(join(root,"unity-tools"));
+}
+
 export class Databricks {
   constructor(private root:string,private lock:<T>(root:string,host:string,run:()=>Promise<T>)=>Promise<T>,
     private keys=piSecrets(join(root,"unity")),

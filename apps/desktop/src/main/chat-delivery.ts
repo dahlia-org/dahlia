@@ -12,7 +12,7 @@ import type { Store } from "../storage/store";
 import { requireCanvas } from "./canvas-board";
 import { chatImageBytes, prepareChatImage } from "./chat-images";
 import { chatModel } from "./chat-model";
-import { pinChatDestination, type ChatConnection } from "./chat-destination";
+import { prepareCanvas, pinChatDestination, type ChatConnection } from "./chat-destination";
 import { docsExport, previewReference } from "./references";
 
 export type DeliveryOptions = {
@@ -70,7 +70,7 @@ export function chatDelivery(
     if (input.thread && initialApproval!==undefined || draft!==undefined && (input.thread!==undefined || !isDraftAddress(draft))) {
       throw new Error("会話を確認してください。");
     }
-    const prepared=await prepareChat(store,runtime,question);
+    const prepared=extra.createCanvas ? await prepareCanvas(store,runtime,input.id,expected) : await prepareChat(store,runtime,question);
     prepared.beforeSend();
     if (extra.createCanvas) requireCanvas(store,input.id,null);
     return new Promise<string>((resolve,reject)=>{
@@ -91,11 +91,11 @@ export function chatDelivery(
       const question=assistant.retryQuestion({id,scope},thread,retry);
       return send({id,scope,thread,prompt:question.body,choice,expected},{retry});
     },
-    createCanvas:({id,prompt})=>{
+    createCanvas:({id,prompt,expected})=>{
       store.requireMeeting(id);
       const request=language?.()==="en" ? "Create and save a Canvas diagram of this meeting’s main topics, decisions and next steps."
         : "この会議の主な話題、決定事項、次のアクションを図にまとめ、キャンバスに保存してください。";
-      return send({id,prompt:[request,prompt.trim()].filter(Boolean).join("\n")},{createCanvas:true});
+      return send({id,expected,prompt:[request,prompt.trim()].filter(Boolean).join("\n")},{createCanvas:true});
     },
     shareSummary:({id,summary,transcript,external})=>{
       if (external?.service!==googleDriveService) throw new Error("Google Drive の MCP サービスを選択してください。");

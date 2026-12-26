@@ -5,23 +5,28 @@ import { destinations, type Connection, type ConnectionAction, type Connections,
 import type { Harness } from "../contract/pi-launch";
 import { gatewayHost, serviceName } from "../contract/gateway";
 import type { Handlers } from "../contract/request";
-import { Databricks } from "../platform/databricks";
+import { Databricks, toolCredentials } from "../platform/databricks";
 import { piSecrets } from "../platform/pi-secrets";
 import { supportsPiModel } from "../platform/pi-resources";
 import { importable, type Imported } from "../platform/mcp-import";
 
 export function connections(root:string,cli:string,open:(url:string)=>boolean,home=homedir(),
-  auth=new Databricks(root,withTokenLock,undefined,undefined,join(dirname(cli),"databricks-client.json")),keys=piSecrets(join(root,"mcp"))) {
+  auth=new Databricks(root,withTokenLock,undefined,undefined,join(dirname(cli),"databricks-client.json")),keys=piSecrets(join(root,"mcp")),
+  toolAuth=new Databricks(root,withTokenLock,toolCredentials(root),undefined,join(dirname(cli),"databricks-client.json"))) {
   const store=connectionStore(root,home,cli);
   const failures=new WeakMap<Connection,Set<Harness>>();
-  let state:Connections={accounts:[],servers:[],models:[]};
+  let state:Connections={accounts:[],toolAccounts:[],servers:[],models:[]};
   let unreadable=false;
   try {
     const saved=store.read();
-    if (![saved.accounts,saved.servers,saved.models].every(Array.isArray) ||
-        saved.accounts.some(host=>gatewayHost(host)!==host) ||
+    if (!Object.hasOwn(saved,"toolAccounts")) {
+      saved.toolAccounts=[...new Set(saved.servers.flatMap(row=>row.source==="Unity" ? [row.host] : []))];
+      for (const row of saved.servers) if (row.source==="Unity") row.enabled=[];
+    }
+    if (![saved.accounts,saved.toolAccounts,saved.servers,saved.models].every(Array.isArray) ||
+        [...saved.accounts,...saved.toolAccounts].some(host=>gatewayHost(host)!==host) ||
         saved.models.some(row=>!saved.accounts.includes(row.host) || !["Pi","Claude","Codex"].includes(row.harness) || !serviceName(row.service)) ||
-        saved.servers.some(row=>!Array.isArray(row.enabled) || (row.source==="Unity" && !saved.accounts.includes(row.host)))) {
+        saved.servers.some(row=>!Array.isArray(row.enabled) || (row.source==="Unity" && !saved.toolAccounts.includes(row.host)))) {
       throw new Error("Invalid connections");
     }
     state=saved;
@@ -31,31 +36,34 @@ export function connections(root:string,cli:string,open:(url:string)=>boolean,ho
     store.save(next);
     state=next;
   }
-  function account(address:string) {
+  function account(address:string,accounts=state.accounts) {
     const host=gatewayHost(address);
-    if (!state.accounts.includes(host)) throw new Error("Unknown Databricks workspace");
+    if (!accounts.includes(host)) throw new Error("Unknown Databricks workspace");
     return host;
   }
   async function change(input:ConnectionAction) {
-    const {accounts,servers,models}=state;
+    const {accounts,toolAccounts,servers,models}=state;
     const id=crypto.randomUUID();
     switch (input.action) {
       case "link":
         store.setLink(input.enabled);
         return;
       case "login": {
-        const host=input.service ? account(input.host) : gatewayHost(input.host);
+        const tools=input.tools || !!input.service;
+        const host=input.service ? account(input.host,toolAccounts) : gatewayHost(input.host);
         login=new AbortController();
-        await auth.login(host,open,AbortSignal.any([login.signal,AbortSignal.timeout(240000)]),input.service);
-        if (!accounts.includes(host)) save({...state,accounts:[...accounts,host]});
-        else if (!input.service) save({...state,servers:servers.map(row=>row.source==="Unity" && row.host===host ? {...row,enabled:[]} : row)});
+        await (tools ? toolAuth : auth).login(host,open,AbortSignal.any([login.signal,AbortSignal.timeout(240000)]),input.service);
+        if (tools && !input.service) save({...state,toolAccounts:[...new Set([...toolAccounts,host])],
+          servers:servers.map(row=>row.source==="Unity" && row.host===host ? {...row,enabled:[]} : row)});
+        else if (!tools && !accounts.includes(host)) save({...state,accounts:[...accounts,host]});
         return;
       }
       case "logout": {
-        const host=account(input.host);
-        await auth.logout(host);
-        save({accounts:accounts.filter(item=>item!==host),models:models.filter(row=>row.host!==host),
+        const host=account(input.host,input.tools ? toolAccounts : accounts);
+        await (input.tools ? toolAuth : auth).logout(host);
+        if (input.tools) save({...state,toolAccounts:toolAccounts.filter(item=>item!==host),
           servers:servers.filter(row=>row.source!=="Unity" || row.host!==host)});
+        else save({...state,accounts:accounts.filter(item=>item!==host),models:models.filter(row=>row.host!==host)});
         return;
       }
       case "removeModel":
@@ -88,7 +96,7 @@ export function connections(root:string,cli:string,open:(url:string)=>boolean,ho
         return;
       }
       case "add": {
-        const host=account(input.host),name=serviceName(input.service);
+        const host=account(input.host,toolAccounts),name=serviceName(input.service);
         if (!servers.some(row=>row.source==="Unity" && row.host===host && row.name===name))
           save({...state,servers:[...servers,{source:"Unity",host,name,id,enabled:[]}]});
         return;
@@ -125,7 +133,7 @@ export function connections(root:string,cli:string,open:(url:string)=>boolean,ho
     }
   }
   const handlers:Handlers<ConnectionRequests>={
-    discoverMcp:async({host})=>[...(await auth.services(account(host))).keys()].sort(),
+    discoverMcp:async({host})=>[...(await toolAuth.services(account(host,state.toolAccounts))).keys()].sort(),
     importCandidates:async({source})=>(await importable(source,home)).map(item=>item.candidate),
     async connections(input) {
       if (unreadable) throw new Error("Cannot read connections.json. Existing settings were preserved.");
@@ -140,7 +148,7 @@ export function connections(root:string,cli:string,open:(url:string)=>boolean,ho
       return {...state,linked:store.linked(),link:store.link,unavailable};
     },
   };
-  return {handlers,auth,models:()=>state.models,servers:()=>state.servers,
+  return {handlers,auth,toolAuth,models:()=>state.models,servers:()=>state.servers,
     report(row:Connection,harness:Harness,success:boolean) {
       const failed=failures.get(row) ?? new Set<Harness>();
       if (success) failed.delete(harness);

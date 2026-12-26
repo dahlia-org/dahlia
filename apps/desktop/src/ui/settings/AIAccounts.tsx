@@ -36,16 +36,16 @@ function AccountRow({account,host,run}:{account:Account;host?:string;run:Run}) {
       <button type="button" onClick={()=>{close();run(account,host);}}><LogIn aria-hidden/>{t("再ログイン")}</button>
       <button type="button" className="disconnect" onClick={()=>{close();confirm.current?.showModal();}}><LogOut aria-hidden/>{t("接続を解除")}</button>
     </div>
-    <DisconnectDialog dialog={confirm} label={label} workspace={!!host} disconnect={()=>run(account,host,"logout")}/>
+    <DisconnectDialog dialog={confirm} label={label} disconnect={()=>run(account,host,"logout")}/>
   </div>;
 }
 
-export function DisconnectDialog({dialog:confirm,label,workspace,disconnect}:{
-  dialog:React.RefObject<HTMLDialogElement|null>;label:string;workspace:boolean;disconnect:()=>void;
+export function DisconnectDialog({dialog:confirm,label,tools,disconnect}:{
+  dialog:React.RefObject<HTMLDialogElement|null>;label:string;tools?:boolean;disconnect:()=>void;
 }) {
   return <dialog className="settings ai-confirm" ref={confirm} aria-label={t("接続を解除")} onClick={event=>{if (clickedBackdrop(event)) confirm.current?.close();}}>
       <h2>{t("{0} の接続を解除しますか？",label)}</h2>
-      <p>{t(workspace ? "このワークスペースのモデルと MCP の登録も解除されます。会話履歴は残ります。" : "このアカウントのモデルは利用できなくなります。会話履歴は残ります。")}</p>
+      <p>{t(tools ? "この接続の MCP サーバーを削除します。AI アカウントは残ります。" : "このアカウントのモデルは利用できなくなります。会話履歴は残ります。")}</p>
       <div className="actions">
         <button type="button" onClick={()=>confirm.current?.close()}>{t("キャンセル")}</button>
         <button type="button" className="disconnect" onClick={()=>{confirm.current?.close();disconnect();}}>{t("接続を解除")}</button>

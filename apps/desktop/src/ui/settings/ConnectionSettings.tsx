@@ -12,6 +12,8 @@ export function ConnectionSettings({api,reload}:{api:RequestClient<ConnectionReq
   const [address,setAddress]=useState("");
   const [workspace,setWorkspace]=useState("");
   const [service,setService]=useState("");
+  const [modelWorkspace,setModelWorkspace]=useState("");
+  const modelHost=state?.accounts.includes(modelWorkspace) ? modelWorkspace : state?.accounts[0];
   const [model,setModel]=useState("");
   const [catalog,setCatalog]=useState<string[]>();
   const [candidates,setCandidates]=useState<Candidate[]>();
@@ -19,7 +21,7 @@ export function ConnectionSettings({api,reload}:{api:RequestClient<ConnectionReq
   const login=useRef(false);
   const confirm=useRef<HTMLDialogElement>(null);
   const [error,setError]=useState("");
-  const host=state?.accounts.includes(workspace) ? workspace : state?.accounts[0];
+  const host=state?.toolAccounts.includes(workspace) ? workspace : state?.toolAccounts[0];
   function select(value:string) {
     setWorkspace(value);
     setCatalog(undefined);
@@ -59,24 +61,28 @@ export function ConnectionSettings({api,reload}:{api:RequestClient<ConnectionReq
       {busy==="login" && <button type="button" onClick={()=>void api.connections({action:"cancel"}).catch(e=>setError(requestError(e)))}>{t("キャンセル")}</button>}
     </div>}
     <fieldset disabled={!!busy}>
-      <SettingsSection title="Databricks" description={t("モデルと MCP は別のワークスペースに登録できます。認証情報はキーチェーンに保存します。")}>
+      <SettingsSection title="Databricks" description={t("MCP 用にログインします。同じワークスペースでも AI アカウントとは別の認証情報を使います。")}>
         <div><input aria-label={t("ワークスペース URL")} placeholder="https://…cloud.databricks.com" value={address} onChange={e=>setAddress(e.target.value)}/>
-          <button type="button" disabled={!address.trim()} onClick={()=>change({action:"login",host:address})}>{t("ログイン")}</button></div>
+          <button type="button" disabled={!address.trim()} onClick={()=>change({action:"login",tools:true,host:address})}>{t("ログイン")}</button></div>
         {host && <>
           <div><select aria-label={t("対象ワークスペース")} value={host} onChange={e=>select(e.target.value)}>
-            {state?.accounts.map(item=><option key={item}>{item}</option>)}</select>
-            <button type="button" onClick={()=>change({action:"login",host})}>{t("再ログイン")}</button>
+            {state?.toolAccounts.map(item=><option key={item}>{item}</option>)}</select>
+            <button type="button" onClick={()=>change({action:"login",tools:true,host})}>{t("再ログイン")}</button>
             <button type="button" onClick={()=>confirm.current?.showModal()}>{t("接続を解除")}</button></div>
-          <DisconnectDialog dialog={confirm} label={host} workspace disconnect={()=>change({action:"logout",host})}/>
-          <small>{t("再ログインするとこの接続の MCP はオフになります。解除するとこの接続のモデルと MCP を削除します。")}</small>
+          <DisconnectDialog dialog={confirm} label={host} tools disconnect={()=>change({action:"logout",tools:true,host})}/>
+          <small>{t("再ログインするとこの接続の MCP はオフになります。解除するとこの接続の MCP を削除します。")}</small>
         </>}
       </SettingsSection>
       <details className="account-advanced"><summary>{t("詳細設定")}</summary>
-      {host && <SettingsSection title={host}>
+      {modelHost && <SettingsSection title={t("AI アカウント")}>
+          <select aria-label={t("AI アカウント")} value={modelHost} onChange={e=>{setModelWorkspace(e.target.value);setModel("");}}>
+            {state?.accounts.map(item=><option key={item}>{item}</option>)}</select>
           <div><input aria-label={t("モデルサービス名")} placeholder="system.ai.…" value={model} onChange={e=>setModel(e.target.value)}/>
-            <button type="button" disabled={!model.trim()} onClick={()=>change({action:"model",host,service:model.trim(),harness:"Pi"})}>{t("モデルを追加")}</button></div>
-          {state?.models.filter(item=>item.host===host && item.harness==="Pi").map(item=><div key={item.id}><span>{item.service}</span>
+            <button type="button" disabled={!model.trim()} onClick={()=>change({action:"model",host:modelHost,service:model.trim(),harness:"Pi"})}>{t("モデルを追加")}</button></div>
+          {state?.models.filter(item=>item.host===modelHost && item.harness==="Pi").map(item=><div key={item.id}><span>{item.service}</span>
             <button type="button" onClick={()=>change({action:"removeModel",id:item.id})}>{t("削除")}</button></div>)}
+      </SettingsSection>}
+      {host && <SettingsSection title={host}>
           <div><input aria-label={t("MCP サービス名")} list="unity-mcp" placeholder="catalog.schema.service" value={service} onChange={e=>setService(e.target.value)}/>
             <datalist id="unity-mcp">{catalog?.map(name=><option key={name} value={name}/>)}</datalist>
             <button type="button" onClick={()=>void run("discover",async()=>setCatalog(await api.discoverMcp({host})))}>{t("MCP を検索")}</button>
@@ -100,7 +106,7 @@ export function ConnectionSettings({api,reload}:{api:RequestClient<ConnectionReq
           </span>
           <label><input type="checkbox" checked={row.enabled.includes("Pi")}
             onChange={e=>change({action:"enable",id:row.id,harness:"Pi",enabled:e.target.checked})}/>{t("チャットで使用")}</label>
-          {row.source==="Unity" && <button type="button" onClick={()=>change({action:"login",host:row.host,service:row.name})}>{t("サービスにログイン")}</button>}
+          {row.source==="Unity" && <button type="button" onClick={()=>change({action:"login",tools:true,host:row.host,service:row.name})}>{t("サービスにログイン")}</button>}
           <button type="button" onClick={()=>change({action:"remove",id:row.id})}>{t("削除")}</button>
         </div>)}
       </SettingsSection>

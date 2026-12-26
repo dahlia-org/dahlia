@@ -98,7 +98,7 @@ export type ManualQuestion = ChatRequest & {images?:ChatImages};
 export type ChatSubmission = ManualQuestion & {choice?:ModelChoice|null; expected?:ChatDestination; initialApproval?:ApprovalMode};
 export type ChatInstruction = ManualQuestion & {thread:string; attempt:string; expected:ChatDestination};
 export type Generation = ChatRequest & {
-  operation: "summary" | "chat" | "canvas"; base?: string | null; detail?:SummaryStyle; imageSelection?:SummaryImageSelection; model?:ModelChoice;
+  operation: "summary" | "chat" | "canvas"; expected?:ChatDestination; base?: string | null; detail?:SummaryStyle; imageSelection?:SummaryImageSelection; model?:ModelChoice;
 };
 export const emptyMemory = "# MEMORY.md\n\n## Facts\n\n## Preferences\n\n## Commitments\n";
 export const defaultDreamTime="04:00";
@@ -127,7 +127,7 @@ export type AssistantRequests = {
   steerChat: Request<ChatInstruction, boolean>;
   retryChat: Request<ChatTarget & ChatRetry & Pick<ChatSubmission,"choice"|"expected"> & {thread:string}, string>;
   shareSummary: Request<{id:string; summary:string; transcript:string; external:ServiceSelection},string>;
-  createCanvas: Request<{id:string; prompt:string},string>;
+  createCanvas: Request<{id:string; prompt:string; expected?:ChatDestination},string>;
   chatProgress: Request<ChatTarget & {thread:string; cursor?:ChatCursor},ChatProgress|null>;
   chatOperations: Request<ChatTarget & {thread:string;attempt:string;before?:number},OperationPage>;
   noticeWorkPage: Request<ChatTarget & {thread:string;before:string},NoticeWorkPage>;

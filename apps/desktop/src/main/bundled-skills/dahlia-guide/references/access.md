@@ -1,6 +1,6 @@
 # Access and backups
 
-In Settings → AI accounts, select ChatGPT or Claude to sign in directly through Pi. Select Databricks and enter the workspace URL to discover models. Repeat for other workspaces. In Data & tools, select the workspace for each MCP service independently of the model. Servers enabled there remain available in manual chats until disabled. The separate Pi gateway under Advanced settings uses its own sign-in for per-message services and backups.
+In Settings → AI accounts, select ChatGPT or Claude to sign in directly through Pi. Select Databricks and enter the workspace URL to discover models. Repeat for other workspaces. In Data & tools, sign in separately for MCP even when using the same host as an AI account. Disconnecting either sign-in leaves the other intact. Servers enabled there remain available in manual chats until disabled. The separate Pi gateway under Advanced settings uses its own sign-in for per-message services and backups.
 
 Local MCP is off by default. In Settings → Data & connections → Dahlia MCP select the least access needed; the choice saves immediately. Then add the displayed registration to the trusted client. The app must be running. This exposes the personal workspace on this Mac to processes of the same user, not just a named client. The client selector changes the registration format, not an allowlist.
 

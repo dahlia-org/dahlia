@@ -14,7 +14,7 @@ import { agentSettings } from "./agent-settings";
 import { AgentTurns } from "./agent-turns";
 import { compactChat } from "./chat-compaction";
 import { ChatRecovery } from "./chat-recovery";
-import { pinChatDestination } from "./chat-destination";
+import { canvasModel, pinChatDestination, prepareCanvas } from "./chat-destination";
 import { chatModel } from "./chat-model";
 import { defaultChatModel, defaultModel, imagePlan, samePlan, summaryPlan } from "../contract/generation-models";
 import { summaryImageRequests } from "./summary-image-review";
@@ -78,6 +78,11 @@ export class Assistant {
   }
 
   get busy() { return !!(this.runs.busy || this.recovery.queued.length || this.summaries.busy || this.delegations.busy); }
+
+  get canvasDestination() {
+    const choice=canvasModel(this.store);
+    return choice.model ? {...choice,accountRevision:this.provider.accountRevision} : undefined;
+  }
 
   summaryActivity() { return this.summaries.snapshot(); }
 
@@ -349,7 +354,11 @@ export class Assistant {
         return changed;
       },
       ...summaryImageRequests(this.store,this.provider,this.services.media,materializeMeeting),
-      generate:input=>{ if (input.scope===undefined) materializeMeeting(input.id); return this.generation.generate(input); },
+      generate:async input=>{
+        if (input.scope===undefined) materializeMeeting(input.id);
+        const options=input.operation==="canvas" ? await prepareCanvas(this.store,this.provider,input.id,input.expected) : undefined;
+        return this.generation.generate(input,options);
+      },
       summarizeMany:input=>this.summaries.startBatch(input, (request, options) => this.generation.generate(request, options)),
       stopBatch:({runId})=>this.summaries.stopBatch(runId),
       dismissBatch:({runId})=>this.summaries.dismissBatch(runId),

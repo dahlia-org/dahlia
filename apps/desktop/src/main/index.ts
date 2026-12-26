@@ -433,7 +433,7 @@ const rpc = BrowserView.defineRPC<API>({
         const models=registry.models();
         const apply=async()=>registry.handlers.connections(input);
         const result=input.action==="login" || input.action==="logout" ? await provider.changeCredential(apply) : await apply();
-        if (input.action==="logout" || input.action==="removeModel") {
+        if ((input.action==="logout" && !input.tools) || input.action==="removeModel") {
           const remaining=new Set(result.models.map(row=>row.id));
           const removed=models.filter(row=>!remaining.has(row.id));
           const {previous,next}=store.preferences.disconnectUnity(removed);

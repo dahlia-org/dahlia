@@ -18,7 +18,7 @@ export function connectionStore(root:string,home:string,cli:string) {
       } else if (enabled===false && linked()) unlinkSync(link);
     },
     read():Connections {
-      return existsSync(path) ? JSON.parse(readFileSync(path,"utf8")) : {accounts:[],servers:[],models:[]};
+      return existsSync(path) ? JSON.parse(readFileSync(path,"utf8")) : {accounts:[],toolAccounts:[],servers:[],models:[]};
     },
     save(next:Connections) {
       const temp=`${path}.${crypto.randomUUID()}`;

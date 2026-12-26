@@ -8,7 +8,7 @@ import type { Assistant } from "./assistant";
 import type { LiveCanvas } from "./live-canvas";
 import type { Meetings } from "./meetings";
 
-export function workspaceRequests(store: Pick<Store,"workspace"|"preferences"|"library"|"meetingTitle">, meetings: Meetings, assistant: Pick<Assistant, "state" | "summaryActivity">,
+export function workspaceRequests(store: Pick<Store,"workspace"|"preferences"|"library"|"meetingTitle">, meetings: Meetings, assistant: Pick<Assistant, "state" | "summaryActivity" | "canvasDestination">,
   canvas: Pick<LiveCanvas, "state">, calendar: Pick<Calendar,"resolve">): Handlers<WorkspaceRequests> {
   function meeting({id}:{id:string}) {
     if (!id) throw new Error("会議が見つかりません。");
@@ -23,7 +23,7 @@ export function workspaceRequests(store: Pick<Store,"workspace"|"preferences"|"l
       const summary = summaryPlan(settings).primary;
       return {
         projects: store.library.projects(), calendarEnabled: calendar, calendarSource:settings.calendarSource, joinPlan: joinPlan(settings),
-        generation: {summaryStyle: detail, chatConfigured: !!model, summaryConfigured: !!summary.model, summaryImages: settings.summaryImages,
+        generation: {summaryStyle: detail, chatConfigured: !!model, canvasDestination:assistant.canvasDestination, summaryConfigured: !!summary.model, summaryImages: settings.summaryImages,
           summaryModel: summary.model ? summary : undefined},
       };
     },

@@ -240,9 +240,9 @@ test("Unity Streamable HTTP uses only its own workspace and refreshes after a 40
       expect(new Set(seen.slice(1))).toEqual(new Set(["Bearer new"]));
     } finally { await close(); }
     auth.login=async()=>{};
-    const app=connections(root,"",()=>false,root,auth,vault());
+    const app=connections(root,"",()=>false,root,auth,vault(),auth);
     const change=app.handlers.connections;
-    await change({action:"login",host});
+    await change({action:"login",host,tools:true});
     const {servers:[server]}=await change({action:"add",host,service:"system.ai.echo"});
     await change({action:"enable",id:server.id,harness:"Pi",enabled:true});
     let reviewed=false;
@@ -262,15 +262,62 @@ test("Unity Streamable HTTP uses only its own workspace and refreshes after a 40
   } finally { rmSync(root,{recursive:true,force:true}); }
 });
 
+test("legacy Unity MCP registrations reopen disabled without copying the model login",async()=>{
+  const root=mkdtempSync(join(tmpdir(),"dahlia-legacy-tools-"));
+  try {
+    const server={id:"old",source:"Unity" as const,host,name:"system.ai.echo",enabled:["Pi"]};
+    await Bun.write(join(root,"connections.json"),JSON.stringify({accounts:[host],servers:[server],models:[]}));
+    const app=connections(root,"",()=>false,root,new Databricks(root,withTokenLock,vault()),vault(),new Databricks(root,withTokenLock,vault()));
+    const state=await app.handlers.connections({action:"read"});
+    expect(state.accounts).toEqual([host]);
+    expect(state.toolAccounts).toEqual([host]);
+    expect(state.servers).toEqual([{...server,enabled:[]}]);
+    await expect(app.toolAuth.token(host)).rejects.toThrow("Sign in");
+  } finally { rmSync(root,{recursive:true,force:true}); }
+});
+
+test("same-host tool sign-in, reauthentication and logout never replace the model identity",async()=>{
+  const root=mkdtempSync(join(tmpdir(),"dahlia-identities-"));
+  function identity(access:string) {
+    const keys=vault();
+    const auth=new Databricks(root,withTokenLock,keys);
+    auth.login=async()=>keys.set(host,JSON.stringify({access,refresh:"unused",expires:Date.now()+3600000}));
+    return auth;
+  }
+  const models=identity("model"),tools=identity("tool");
+  const load=()=>connections(root,"",()=>false,root,models,vault(),tools);
+  try {
+    const change=load().handlers.connections;
+    await change({action:"login",host});
+    await change({action:"model",host,harness:"Pi",service:"system.ai.gpt-6-1-sol"});
+    await expect(Promise.resolve(change({action:"add",host,service:"system.ai.echo"}))).rejects.toThrow("Unknown");
+    await change({action:"login",host,tools:true});
+    const {servers:[server]}=await change({action:"add",host,service:"system.ai.echo"});
+    await change({action:"enable",id:server.id,harness:"Pi",enabled:true});
+    const app=load();
+    expect(await app.auth.token(host)).toBe("model");
+    expect(await app.toolAuth.token(host)).toBe("tool");
+    const update=app.handlers.connections;
+    expect((await update({action:"login",host,tools:true})).servers[0].enabled).toEqual([]);
+    expect((await update({action:"logout",host,tools:true})).models).toHaveLength(1);
+    expect(await models.token(host)).toBe("model");
+    await expect(tools.token(host)).rejects.toThrow("Sign in");
+    await update({action:"login",host,tools:true});
+    await update({action:"logout",host});
+    expect(await tools.token(host)).toBe("tool");
+    await expect(models.token(host)).rejects.toThrow("Sign in");
+  } finally { rmSync(root,{recursive:true,force:true}); }
+});
+
 test("model and MCP workspaces stay independent after restart and logout",async()=>{
   const root=mkdtempSync(join(tmpdir(),"dahlia-workspaces-"));
   const auth=new Databricks(root,withTokenLock,vault()),other="tools.azuredatabricks.net";
   auth.login=async()=>{};
-  const load=()=>connections(root,"/bundle/dahlia",()=>false,root,auth,vault()).handlers.connections;
+  const load=()=>connections(root,"/bundle/dahlia",()=>false,root,auth,vault(),auth).handlers.connections;
   try {
     const change=load();
     await change({action:"login",host});
-    await change({action:"login",host:other});
+    await change({action:"login",host:other,tools:true});
     await expect(Promise.resolve(change({action:"model",host,service:"system.ai.unknown",harness:"Pi"}))).rejects.toThrow("テンプレート");
     await expect(Promise.resolve(change({action:"model",host,service:"system.ai.gpt-test",harness:"Codex" as "Pi"}))).rejects.toThrow("Invalid harness");
     await change({action:"model",host,service:"system.ai.gpt-6-1-sol",harness:"Pi"});
@@ -278,11 +325,12 @@ test("model and MCP workspaces stay independent after restart and logout",async(
     await change({action:"enable",id:added.servers[0].id,harness:"Pi",enabled:true});
     const reloaded=load();
     const saved=await reloaded({action:"read"});
-    expect(saved.accounts).toEqual([host,other]);
+    expect(saved.accounts).toEqual([host]);
+    expect(saved.toolAccounts).toEqual([other]);
     expect(saved.models[0].host).toBe(host);
     expect(saved.models.map(model=>model.harness)).toEqual(["Pi"]);
     expect(saved.servers[0]).toMatchObject({host:other,enabled:["Pi"]});
-    expect((await reloaded({action:"logout",host:other})).models).toEqual(saved.models);
+    expect((await reloaded({action:"logout",host:other,tools:true})).models).toEqual(saved.models);
     expect((await reloaded({action:"read"})).servers).toEqual([]);
   } finally { rmSync(root,{recursive:true,force:true}); }
 });
@@ -305,9 +353,9 @@ test("AI account discovery uses only the selected workspace, filters Pi models a
   auth.login=async()=>{};
   try {
     await keys.set(host,JSON.stringify({access:"fixture",refresh:"unused",expires:Date.now()+3600000}));
-    const change=connections(root,"",()=>false,root,auth,vault()).handlers.connections;
+    const change=connections(root,"",()=>false,root,auth,vault(),auth).handlers.connections;
     await change({action:"login",host});
-    await change({action:"login",host:other});
+    await change({action:"login",host:other,tools:true});
     const before=await change({action:"add",host:other,service:"system.ai.tools"});
     const result=await change({action:"syncModels",host});
     expect(result.models).toHaveLength(1);

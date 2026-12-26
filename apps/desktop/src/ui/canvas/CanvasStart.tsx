@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { MessagesSquare, PenLine, Sparkles, Workflow } from "lucide-react";
+import type { ChatDestination } from "../../contract/assistant";
 import type { Client } from "../../contract/api";
 import { requestError, translate } from "../language";
 
 type Props={
-  api:Pick<Client,"createCanvas">; id:string; configured:boolean; disabled:boolean; draft:boolean; trashed?:boolean;
+  api:Pick<Client,"createCanvas">; id:string; expected?:ChatDestination; label?:string; ready:boolean; disabled:boolean; draft:boolean; trashed?:boolean;
   thread?:string; live:boolean; template:ReactNode; prompt:string; edit:(prompt:string)=>void;
   openChat:(thread:string)=>void; configure:()=>void; write:()=>void; quick:()=>void;
 };
 
-export function CanvasStart({api,id,configured,disabled,draft,trashed,thread,live,template,prompt,edit,openChat,configure,write,quick}:Props) {
+export function CanvasStart({api,id,expected,label,ready,disabled,draft,trashed,thread,live,template,prompt,edit,openChat,configure,write,quick}:Props) {
+  const configured=!!expected;
   const [error,setError]=useState("");
   const [pending,setPending]=useState(false);
   const active=useRef(false);
@@ -18,11 +20,11 @@ export function CanvasStart({api,id,configured,disabled,draft,trashed,thread,liv
     return ()=>{ active.current=false; };
   },[]);
   async function create() {
-    if (pending || disabled || draft || trashed || !configured || live || thread) return;
+    if (pending || disabled || draft || trashed || !ready || live || thread) return;
     setPending(true);
     setError("");
     try {
-      const next=await api.createCanvas({id,prompt});
+      const next=await api.createCanvas({id,prompt,expected});
       if (active.current) { edit(""); openChat(next); }
     } catch (reason) { if (active.current) setError(requestError(reason)); }
     finally { if (active.current) setPending(false); }
@@ -40,11 +42,12 @@ export function CanvasStart({api,id,configured,disabled,draft,trashed,thread,liv
     {!thread && !draft && !trashed && !live && (configured ? <form className="canvas-request" onSubmit={event=>{
       event.preventDefault(); void create();
     }}>
+      <small><bdi>{label}</bdi></small>
       <textarea rows={2} disabled={disabled || pending} value={prompt} aria-label={translate("生成の追加指示")}
         placeholder={translate("例：決定事項と担当者の関係を中心に（任意）")} onChange={event=>edit(event.target.value)}/>
       <div className="canvas-submit">
-        <button type="button" disabled={disabled || pending} onClick={quick}>{translate("チャットを使わずに生成")}</button>
-        <button className="primary" disabled={disabled || pending}><Sparkles aria-hidden/>{pending ? translate("チャットを開いています…") : translate("チャットで作成")}</button>
+        <button type="button" disabled={disabled || pending || !ready} onClick={quick}>{translate("チャットを使わずに生成")}</button>
+        <button className="primary" disabled={disabled || pending || !ready}><Sparkles aria-hidden/>{pending ? translate("チャットを開いています…") : translate("チャットで作成")}</button>
       </div>
     </form> : <button className="primary" onClick={configure}><Sparkles/>{translate("AI を設定")}</button>)}
     {error && <p role="alert">{error}</p>}
