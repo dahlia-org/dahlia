@@ -304,8 +304,10 @@ export async function exerciseSettings(
   await find(`${page} [data-setting="agents.registry"]`, "既定の取得先");
   await find(`${page} [data-setting="agents.environment"]`, "設定済み：0 件");
   await category("外観");
-  (await find(`${page} button`, "ライト")).click();
+  (await find(`${page} [data-setting="appearance.theme"] label`, "ライト")).click();
   await waitFor(() => document.documentElement.dataset.theme === "light");
+  (await find(`${page} [data-setting="appearance.colorTheme"] label`, "Grove")).click();
+  await waitFor(() => document.documentElement.dataset.colorTheme === "grove");
   await category("一般");
   await previewEnglish();
   await category("Runtime Environment");
@@ -444,7 +446,8 @@ export async function exerciseSettings(
   (await find(`${notices} button`,"操作できるポップアップ")).click();
   await find(`${notices} small`,"画面共有");
   await category("外観");
-  (await find(`${page} button`, "ダーク")).click();
+  (await find(`${page} [data-setting="appearance.theme"] label`, "ダーク")).click();
+  await waitFor(() => document.documentElement.dataset.theme === "dark" && document.documentElement.dataset.colorTheme === "grove");
   await type(`${page} input[type=range]`, '16');
   const sidebar = (await find(`${page} label`, 'サイドバー')).querySelector('select')!;
   sidebar.value = 'compact';

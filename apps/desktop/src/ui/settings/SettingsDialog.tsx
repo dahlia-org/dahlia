@@ -75,7 +75,7 @@ export function SettingsDialog({workspace, initial, pages, close, pending, statu
     const page = activePage.current;
     const target = page?.querySelector<HTMLElement>(`[data-setting="${CSS.escape(initial.focus)}"]`);
     if (!target) { page?.focus(); return; }
-    const input = target.querySelector<HTMLElement>('button[aria-pressed="true"]:enabled') ??
+    const input = target.querySelector<HTMLElement>('button[aria-pressed="true"]:enabled,input[type=radio]:enabled:checked') ??
       target.querySelector<HTMLElement>("input:enabled,select:enabled,textarea:enabled,button:enabled");
     (target.hasAttribute("tabindex") ? target : input ?? page)?.focus({preventScroll:true});
     target.scrollIntoView({block:"center"});

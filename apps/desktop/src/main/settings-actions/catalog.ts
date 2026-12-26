@@ -1,4 +1,4 @@
-import { readingWidths } from "../../contract/appearance";
+import { colorThemes, readingWidths } from "../../contract/appearance";
 import { agentLanguages, outputLanguages } from "../../contract/agent-language";
 import { defaultPreferences, type Preferences } from "../../contract/preferences";
 import { meetingLinkFields, meetingLinkOptions, type MeetingApplication } from "../../contract/meeting-links";
@@ -47,7 +47,7 @@ function meetingLinkSettings(settings:Preferences, applications:MeetingApplicati
 
 export function settingsCatalog(settings:Preferences, catalog:Model[], agent?:AgentPreference, applications:MeetingApplication[]=[]):Setting[] {
   const models = visibleModels(catalog,settings.modelVisibility);
-  function editable<Key extends "appLanguage" | "theme" | "textSize" | "mainWidth" | "chatWidth" |
+  function editable<Key extends "appLanguage" | "theme" | "colorTheme" | "textSize" | "mainWidth" | "chatWidth" |
     "menuBarEvents" | "menuBarTitle" | "menuBarCountdown" | "includeSolo" | "includeOffline" |
     "includeAllDay" | "includeUnconfirmed" | "includeDeclined" | "includeAway">(
     id:string,key:Key,ja:string,en:string,options:readonly SettingValue[]=binary,terms?:string,
@@ -56,7 +56,9 @@ export function settingsCatalog(settings:Preferences, catalog:Model[], agent?:Ag
       applies:"now",value:settings[key],defaultValue:defaultPreferences[key],patch:next=>({[key]:next})};
   }
   return [
-    editable("appearance.theme","theme","テーマ","Theme",["system","light","dark"],"ダークモード ライトモード dark mode light mode"),
+    editable("appearance.theme","theme","配色","Color scheme",["system","light","dark"],"テーマ ダークモード ライトモード theme dark mode light mode"),
+    editable("appearance.colorTheme","colorTheme","カラーテーマ","Color theme",Object.keys(colorThemes),
+      `テーマ 色 アクセント ピンク 緑 青 オレンジ 紫 theme accent pink green blue orange purple ${Object.values(colorThemes).join(" ")}`),
     editable("appearance.language","appLanguage","表示言語","Display language",["system","ja","en"],"日本語 英語 Japanese English"),
     editable("appearance.textSize","textSize","文字サイズ","Text size",[12,13,14,15,16,17,18],"フォント font"),
     editable("appearance.mainWidth","mainWidth","会議とページの幅","Meeting and page width",widths),

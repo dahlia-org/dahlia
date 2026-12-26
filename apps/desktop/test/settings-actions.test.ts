@@ -101,7 +101,7 @@ test("the setting catalog is opt-in, localized, and never projects arbitrary use
   const entries = JSON.parse(serialized).settings as {id:string;changeable:boolean}[];
   expect(new Set(entries.map(item=>item.id)).size).toBe(entries.length);
   expect(entries.filter(item=>item.changeable).map(item=>item.id)).toEqual([
-    "appearance.theme","appearance.language","appearance.textSize","appearance.mainWidth","appearance.chatWidth",
+    "appearance.theme","appearance.colorTheme","appearance.language","appearance.textSize","appearance.mainWidth","appearance.chatWidth",
     "appearance.menuBar.todayEvents","appearance.menuBar.eventTitle","appearance.menuBar.countdown",
     "calendar.allDay","calendar.withoutOtherAttendees","calendar.withoutMeetingURL","calendar.unconfirmed",
     "calendar.declined","calendar.outOfOffice","meetingLinks.default","meetingLinks.googleMeet","meetingLinks.zoom","meetingLinks.teams","meetingLinks.slack",
@@ -127,7 +127,7 @@ test("the setting catalog is opt-in, localized, and never projects arbitrary use
   expect(entries.some(item=>["agents.chatModel","agents.chatEffort"].includes(item.id))).toBe(false);
   expect(entries.find(item=>item.id==="summary.imageModel")).toMatchObject({options:["","fixture/vision"]});
   expect(JSON.parse(await tools.execute("settings_search",{query:"ＤＡＲＫ mode"})).settings).toMatchObject([
-    {label:"テーマ",id:dark.id,current:"system",location:"設定 → 外観",applies:"now"},
+    {label:"配色",id:dark.id,current:"system",location:"設定 → 外観",applies:"now"},
   ]);
   expect(await tools.execute("query_meetings",{})).toContain("朝会");
   await tools.execute("settings_open",{id:"general.audioRetention"});

@@ -1,15 +1,22 @@
 import { translate } from "../language";
 import { useLayoutEffect } from "react";
-import { Monitor, Moon, Sun } from "lucide-react";
-import { defaultAppearance, defaultMenuBar, readingWidths, type Appearance, type MenuBarPreferences } from "../../contract/appearance";
+import { Moon, Sun } from "lucide-react";
+import { colorThemes, defaultAppearance, defaultMenuBar, readingWidths, type Appearance, type ColorTheme, type MenuBarPreferences } from "../../contract/appearance";
 import { previewAppearance } from "../appearance";
 import { SettingRow, SettingsSection } from "./SettingRow";
 
 const themes = [
-  {value:"system", label:"自動", Icon:Monitor},
-  {value:"light", label:"ライト", Icon:Sun},
-  {value:"dark", label:"ダーク", Icon:Moon},
+  {value:"system", label:"自動"},
+  {value:"light", label:"ライト"},
+  {value:"dark", label:"ダーク"},
 ] as const;
+
+function WindowPreview({scheme, theme}: {scheme:"light" | "dark"; theme:ColorTheme}) {
+  return <span className="window-preview" data-scheme={scheme} data-color-theme={theme}>
+    <span className="preview-sidebar"><i/><i/><i/></span>
+    <span className="preview-main"><i/><i/><span className="preview-card"><i/><i/><i/></span><span className="preview-composer"><i/><b/></span></span>
+  </span>;
+}
 
 type DisplaySettings = Appearance & MenuBarPreferences;
 type Props = {settings: DisplaySettings & {calendar:boolean}; update: (change: Partial<DisplaySettings>) => void; disabled: boolean};
@@ -24,18 +31,36 @@ export function DisplayLanguage({settings, update}: Pick<Props, "settings" | "up
 }
 
 export function AppearanceSettings({settings,update,disabled}: Props) {
-  const {appLanguage,theme,textSize,mainWidth,chatWidth,sidebarStyle} = settings;
+  const {appLanguage,theme,colorTheme,textSize,mainWidth,chatWidth,sidebarStyle} = settings;
   useLayoutEffect(()=>{
-    previewAppearance({appLanguage,theme,textSize,mainWidth,chatWidth,sidebarStyle});
-  }, [appLanguage,theme,textSize,mainWidth,chatWidth,sidebarStyle]);
+    previewAppearance({appLanguage,theme,colorTheme,textSize,mainWidth,chatWidth,sidebarStyle});
+  }, [appLanguage,theme,colorTheme,textSize,mainWidth,chatWidth,sidebarStyle]);
   useLayoutEffect(()=>()=>previewAppearance(), []);
 
   return <fieldset className="details appearance" disabled={disabled}>
     <legend>{translate("外観")}</legend>
-    <SettingsSection title={translate("テーマ")} description={translate("自動では Mac の外観に合わせます。ほかのウィンドウにもすぐに反映されます。")}>
-      <div className="theme-picker" data-setting="appearance.theme" role="group" aria-label={translate("テーマ")}>
-        {themes.map(({value,label,Icon})=><button type="button" key={value} aria-pressed={theme===value}
-          onClick={()=>update({theme:value})}><Icon/>{translate(label)}</button>)}
+    <SettingsSection title={translate("配色")} description={translate("自動では Mac の外観に合わせます。ほかのウィンドウにもすぐに反映されます。")}>
+      <div data-setting="appearance.theme" role="radiogroup" aria-label={translate("配色")}>
+        {themes.map(({value,label})=><label key={value} className="theme-option">
+          <input type="radio" className="sr-only" name="theme" value={value} checked={theme===value} onChange={()=>update({theme:value})}/>
+          <span className="window-previews" aria-hidden>
+            {value==="system" ? <><WindowPreview scheme="light" theme={colorTheme}/><WindowPreview scheme="dark" theme={colorTheme}/></>
+              : <WindowPreview scheme={value} theme={colorTheme}/>}
+          </span>
+          {translate(label)}
+        </label>)}
+      </div>
+    </SettingsSection>
+    <SettingsSection title={translate("カラーテーマ")} description={translate("背景、文字、枠線、アクセントの色を、ライトとダークのそれぞれで切り替えます。")}>
+      <div className="color-theme-picker" data-setting="appearance.colorTheme" role="radiogroup" aria-label={translate("カラーテーマ")}>
+        {(Object.entries(colorThemes) as [ColorTheme,string][]).map(([value,name])=><label key={value} className="theme-option">
+          <input type="radio" className="sr-only" name="colorTheme" value={value} checked={colorTheme===value} onChange={()=>update({colorTheme:value})}/>
+          <span className="color-swatches" aria-hidden>
+            <span className="color-swatch" data-color-theme={value} data-scheme="light"><Sun/></span>
+            <span className="color-swatch" data-color-theme={value} data-scheme="dark"><Moon/></span>
+          </span>
+          {name}
+        </label>)}
       </div>
     </SettingsSection>
     <SettingsSection title={translate("表示")}>

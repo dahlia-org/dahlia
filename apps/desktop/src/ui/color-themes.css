@@ -1,0 +1,61 @@
+/* The light-dark() polyfill resolves where a token is declared, so previews in another scheme redeclare it with data-color-theme. */
+:root,[data-color-theme=dahlia] {
+  --theme-background: light-dark(#fff,#1b1b23);
+  --theme-foreground: light-dark(#222336,#f0eff8);
+  --theme-primary: light-dark(#5552b9,#b7b3ff);
+  --theme-primary-foreground: light-dark(white,#201f3a);
+  --theme-input: light-dark(#e1e2eb,#40404d);
+  --theme-muted: light-dark(#f5f5fa,#23232e);
+  --theme-muted-foreground: light-dark(#64667b,#b3b3c7);
+  --theme-ring: light-dark(#7972da,#a6a4f3);
+}
+[data-color-theme=rose] {
+  --theme-background: light-dark(#fffafc,#1f171b);
+  --theme-foreground: light-dark(#35202b,#f9eef4);
+  --theme-primary: light-dark(#b8326f,#ff9fcd);
+  --theme-primary-foreground: light-dark(white,#3d1229);
+  --theme-input: light-dark(#f0dce6,#4b3541);
+  --theme-muted: light-dark(#fcf0f5,#2a1e24);
+  --theme-muted-foreground: light-dark(#7a5c6c,#cbb1bf);
+  --theme-ring: light-dark(#d9619a,#f490c1);
+}
+[data-color-theme=grove] {
+  --theme-background: light-dark(#fbfcf9,#161c18);
+  --theme-foreground: light-dark(#1f2b23,#eaf3ec);
+  --theme-primary: light-dark(#2b7650,#80d7a7);
+  --theme-primary-foreground: light-dark(white,#0f2a1c);
+  --theme-input: light-dark(#dce6dc,#36443a);
+  --theme-muted: light-dark(#f1f6f0,#1e2620);
+  --theme-muted-foreground: light-dark(#5a6b5e,#aec0b2);
+  --theme-ring: light-dark(#4b9b70,#6fc797);
+}
+[data-color-theme=ocean] {
+  --theme-background: light-dark(#f9fbfd,#141b22);
+  --theme-foreground: light-dark(#1c2a36,#e9f1f8);
+  --theme-primary: light-dark(#1f6399,#7fc1f2);
+  --theme-primary-foreground: light-dark(white,#0c2236);
+  --theme-input: light-dark(#d9e4ee,#33424f);
+  --theme-muted: light-dark(#eff5fa,#1b242d);
+  --theme-muted-foreground: light-dark(#596a79,#a9bbca);
+  --theme-ring: light-dark(#3f86c0,#6cb2e8);
+}
+[data-color-theme=ember] {
+  --theme-background: light-dark(#fffbf8,#1e1814);
+  --theme-foreground: light-dark(#33241b,#f7ede6);
+  --theme-primary: light-dark(#ad4a17,#ffab78);
+  --theme-primary-foreground: light-dark(white,#3a1a08);
+  --theme-input: light-dark(#eeded3,#4a3a30);
+  --theme-muted: light-dark(#fbf1ea,#29201a);
+  --theme-muted-foreground: light-dark(#776051,#c9b3a4);
+  --theme-ring: light-dark(#d4723c,#f59a63);
+}
+[data-color-theme=iris] {
+  --theme-background: light-dark(#fcfbff,#1a1722);
+  --theme-foreground: light-dark(#2a2338,#f1edf9);
+  --theme-primary: light-dark(#7043c0,#c8a8ff);
+  --theme-primary-foreground: light-dark(white,#2a1650);
+  --theme-input: light-dark(#e4def0,#413950);
+  --theme-muted: light-dark(#f6f2fc,#231e2d);
+  --theme-muted-foreground: light-dark(#685f7d,#bbb1cf);
+  --theme-ring: light-dark(#8e63d8,#b593f5);
+}

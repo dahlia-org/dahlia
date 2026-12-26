@@ -12,6 +12,7 @@ function displayAppearance(value: Appearance) {
   root.lang = language;
   setLanguage(language);
   root.dataset.theme = value.theme;
+  root.dataset.colorTheme = value.colorTheme;
   root.dataset.sidebar = value.sidebarStyle;
   root.style.fontSize = `${value.textSize}px`;
   root.style.setProperty("--main-width",widths[value.mainWidth]);

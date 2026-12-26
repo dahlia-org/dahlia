@@ -1,19 +1,22 @@
 import type { Request } from "./request";
 
 export const readingWidths = {comfortable: "読みやすい幅", wide: "広め", full: "ウィンドウいっぱい"} as const;
+export const colorThemes = {dahlia: "Dahlia", rose: "Rose", grove: "Grove", ocean: "Ocean", ember: "Ember", iris: "Iris"} as const;
+export type ColorTheme = keyof typeof colorThemes;
 export type DisplayLanguage = "ja" | "en";
 export const defaultMenuBar = {menuBarEvents: false, menuBarTitle: true, menuBarCountdown: true};
 export type MenuBarPreferences = typeof defaultMenuBar;
 export type Appearance = {
   appLanguage: "system" | DisplayLanguage;
   theme: "system" | "light" | "dark";
+  colorTheme: ColorTheme;
   textSize: number;
   mainWidth: keyof typeof readingWidths;
   chatWidth: keyof typeof readingWidths;
   sidebarStyle: "standard" | "compact";
 };
 export const defaultAppearance: Appearance = {
-  appLanguage:"system", theme:"system", textSize:14, mainWidth:"wide", chatWidth:"comfortable", sidebarStyle:"standard",
+  appLanguage:"system", theme:"system", colorTheme:"dahlia", textSize:14, mainWidth:"wide", chatWidth:"comfortable", sidebarStyle:"standard",
 };
 
 export type AppearanceRequests = {appearance: Request<{systemLanguage: DisplayLanguage}, Appearance>};
@@ -28,10 +31,11 @@ export function displayLanguage(choice: Appearance["appLanguage"], preferred: re
   return "en";
 }
 
-export function appearanceOf({appLanguage, theme, textSize, mainWidth, chatWidth, sidebarStyle}: Appearance): Appearance {
-  if (!["system","ja","en"].includes(appLanguage) || !["system","light","dark"].includes(theme) || !Number.isInteger(textSize) || textSize < 12 || textSize > 18 ||
+export function appearanceOf({appLanguage, theme, colorTheme, textSize, mainWidth, chatWidth, sidebarStyle}: Appearance): Appearance {
+  if (!["system","ja","en"].includes(appLanguage) || !["system","light","dark"].includes(theme) || !Object.hasOwn(colorThemes,colorTheme) ||
+      !Number.isInteger(textSize) || textSize < 12 || textSize > 18 ||
       !Object.hasOwn(readingWidths,mainWidth) || !Object.hasOwn(readingWidths,chatWidth) || !["standard","compact"].includes(sidebarStyle)) {
     throw new Error("外観の設定を確認してください。");
   }
-  return {appLanguage, theme, textSize, mainWidth, chatWidth, sidebarStyle};
+  return {appLanguage, theme, colorTheme, textSize, mainWidth, chatWidth, sidebarStyle};
 }

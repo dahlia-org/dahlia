@@ -61,7 +61,8 @@ test("older preferences keep their values and secondary windows receive appearan
     expect(() => store.preferences.save({...previous, ...change} as typeof previous)).toThrow("スクリーンショット");
   }
   expect(appearanceOf(previous)).toEqual(defaultAppearance);
-  for (const change of [{appLanguage:"de"}, {theme:"auto"}, {textSize:11}, {textSize:19}, {textSize:13.5}, {mainWidth:"constructor"}, {chatWidth:""}, {sidebarStyle:"tiny"}]) {
+  for (const change of [{appLanguage:"de"}, {theme:"auto"}, {colorTheme:"chat"}, {colorTheme:"constructor"},
+    {textSize:11}, {textSize:19}, {textSize:13.5}, {mainWidth:"constructor"}, {chatWidth:""}, {sidebarStyle:"tiny"}]) {
     expect(() => store.preferences.save({...previous, ...change} as typeof previous)).toThrow("外観");
   }
   expect(store.preferences.read()).toEqual(previous);
