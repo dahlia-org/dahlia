@@ -3,14 +3,14 @@ import type { LibraryRequests } from "../contract/library";
 import { meetingChange, requireMeetingSelection, type MeetingChange, type SelectedMeeting } from "../contract/meeting-selection";
 
 export function isMeetingVisible(db: Database, workspace: string, meeting: string) {
-  return !!db.query(`SELECT 1 FROM meetings m LEFT JOIN meeting_info i ON i.meeting=m.id
+  return !!db.query<{"1":number}, [string,string]>(`SELECT 1 FROM meetings m LEFT JOIN meeting_info i ON i.meeting=m.id
     WHERE m.id=? AND m.workspace=? AND coalesce(i.trashed,0)=0`).get(meeting,workspace);
 }
 
 type Row = Pick<SelectedMeeting, "id" | "title" | "created"> & {favorite: number; trashed: number; projectId: string | null};
 
 function selectedRows(db: Database, workspace: string, ids: string[]) {
-  return db.query<Row, [string, string]>(`SELECT m.id,m.title,m.created,i.favorite,i.trashed,m.project_id AS projectId
+  return db.query<Row, [string,string]>(`SELECT m.id,m.title,m.created,i.favorite,i.trashed,m.project_id AS projectId
     FROM json_each(?) selection JOIN meetings m ON m.id=selection.value
     LEFT JOIN meeting_info i ON i.meeting=m.id WHERE m.workspace=? ORDER BY selection.key`).all(JSON.stringify(ids), workspace);
 }
@@ -45,7 +45,7 @@ export function organizeMeetings(db: Database, workspace: string, {expected, act
     }
     if (action.kind === "move") {
       const project = action.project;
-      if (typeof project?.id !== "string" || typeof project.name !== "string" || !db.query(`SELECT 1 FROM projects
+      if (typeof project?.id !== "string" || typeof project.name !== "string" || !db.query<{"1":number}, [string,string,string]>(`SELECT 1 FROM projects
         WHERE workspace=? AND id=? AND name=? COLLATE BINARY`).get(workspace, project.id, project.name)) {
         throw new Error("プロジェクトが変更されました。開き直してください。");
       }

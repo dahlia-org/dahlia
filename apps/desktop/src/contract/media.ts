@@ -1,3 +1,4 @@
+import type { InputId } from "./ids";
 import type { Request } from "./request";
 import type { RecordingChoices, RecordingSetup } from "./recording-preferences";
 import type { LanguageDetection } from "./recognition";
@@ -40,7 +41,7 @@ export function isWindowTarget(value:unknown):value is WindowTarget {
   return Number.isSafeInteger(id) && id>0 && id<=0xffffffff && Number.isSafeInteger(pid) && pid>0 && pid<=0x7fffffff;
 }
 export type Shot = {
-  id: string; created: number; recording: string | null; offsetMs: number | null; caption?: string; hidden?: boolean;
+  id: string; created: number; recording: InputId<"recording"> | null; offsetMs: number | null; caption?: string; hidden?: boolean;
   version: number; crop: Crop | null; recognized: boolean;
   processing?: ImageProgress; analysis?: {provider:string;model:string;caption:boolean};
 };
@@ -56,7 +57,7 @@ export function validLine(line: Utterance) {
 }
 export const linePageCharacters = 4096;
 export type LineCursor = { ordinal: number; offset: number };
-export type LineHit = LineCursor & {recording:string; revision:string};
+export type LineHit = LineCursor & {recording:InputId<"recording">; revision:string};
 export type LinePage = { lines: Utterance[]; next?: LineCursor };
 export type ConfirmedCursor = {direction:"before" | "after"; position:number};
 export type ConfirmedLine = {position:number; source:AudioInput; text:string};
@@ -67,10 +68,10 @@ export type TranscriptionFailure = {
   attempt: string; status: "stalled" | "failed" | "cancelled" | "interrupted"; locale: string; stallMinutes: number;
 };
 export type PendingRecording = {
-  id: string; title: string; recording: string; created: number; failure?: TranscriptionFailure;
+  id: InputId<"meeting">; title: string; recording: InputId<"recording">; created: number; failure?: TranscriptionFailure;
 };
 export type Recording = {
-  id: string; created: number; audio: boolean; audioProblem?: string; missingTrack?: string; interrupted: boolean;
+  id: InputId<"recording">; created: number; audio: boolean; audioProblem?: string; missingTrack?: string; interrupted: boolean;
   revisions: TranscriptRevision[]; failure?: TranscriptionFailure;
 };
 export type RecordingJob = {
@@ -87,25 +88,25 @@ export type RecordingJob = {
   captionControl?: {revision:string; pending:boolean; locales:string[]};
   liveDraft?: boolean;
   canvasThread?: string;
-  meeting: string;
-  recording: string;
+  meeting: InputId<"meeting">;
+  recording: InputId<"recording">;
   started?: number;
   phase: "starting" | "recording" | "stopping" | "transcribing";
 };
 
 export type RecordingControls = {
-  changeInput: Request<InputSelection & {recording:string; expected:string}>;
-  changeCaptions: Request<{recording:string; expected:string; locale:string | null; resumeOnly?:boolean}>;
-  setCaptionOverlay: Request<{recording:string; action:"show"} | {recording:string; action:"hide"; overlay:string}>;
-  resumeInput: Request<{recording:string; interruption:string}>;
-  stop: Request<{recording:string}>;
-  cancel: Request<{recording:string}>;
-  captureWindows: Request<{recording:string}, CaptureWindow[]>;
-  startAutomatic: Request<{recording:string; target:CaptureTarget; expected?:string}>;
-  stopAutomatic: Request<{recording:string; capture:string}>;
-  captions: Request<{recording:string}, {mic?:string; system?:string}>;
-  inputLevels: Request<{recording:string}, AudioLevels>;
-  liveCanvas: Request<{recording:string; enabled:boolean}>;
+  changeInput: Request<InputSelection & {recording:InputId<"recording">; expected:string}>;
+  changeCaptions: Request<{recording:InputId<"recording">; expected:string; locale:string | null; resumeOnly?:boolean}>;
+  setCaptionOverlay: Request<{recording:InputId<"recording">; action:"show"} | {recording:InputId<"recording">; action:"hide"; overlay:string}>;
+  resumeInput: Request<{recording:InputId<"recording">; interruption:string}>;
+  stop: Request<{recording:InputId<"recording">}>;
+  cancel: Request<{recording:InputId<"recording">}>;
+  captureWindows: Request<{recording:InputId<"recording">}, CaptureWindow[]>;
+  startAutomatic: Request<{recording:InputId<"recording">; target:CaptureTarget; expected?:string}>;
+  stopAutomatic: Request<{recording:InputId<"recording">; capture:string}>;
+  captions: Request<{recording:InputId<"recording">}, {mic?:string; system?:string}>;
+  inputLevels: Request<{recording:InputId<"recording">}, AudioLevels>;
+  liveCanvas: Request<{recording:InputId<"recording">; enabled:boolean}>;
 };
 
 type CanvasDestination = {provider:string; model:string};
@@ -117,10 +118,10 @@ export type RecordingSetupRequests = MicrophoneRequests & {
 };
 
 export type RecordingRequests = RecordingControls & {
-  record: Request<{id:string; expected?:RecordingSetup}>;
-  confirmedHead: Request<{recording:string}, number>;
-  confirmed: Request<{recording:string; cursor?:ConfirmedCursor}, ConfirmedPage>;
-  transcribe: Request<{id:string; recording:string; locale?:string; summarize?:boolean; retryAttempt?:string}>;
+  record: Request<{id:InputId<"meeting">; expected?:RecordingSetup}>;
+  confirmedHead: Request<{recording:InputId<"recording">}, number>;
+  confirmed: Request<{recording:InputId<"recording">; cursor?:ConfirmedCursor}, ConfirmedPage>;
+  transcribe: Request<{id:InputId<"meeting">; recording:InputId<"recording">; locale?:string; summarize?:boolean; retryAttempt?:string}>;
   pendingRecordings: Request<{offset:number}, {items:PendingRecording[]; more:boolean}>;
   dismissTranscription: Request<{attempt:string}>;
   lines: Request<{id:string; revision:string; cursor?:LineCursor}, LinePage>;

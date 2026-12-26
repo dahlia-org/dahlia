@@ -22,7 +22,7 @@ test("initialization is atomic and reopening preserves the workspace and search 
   expect(db.query("PRAGMA application_id").get()).toEqual({application_id:0});
   db.exec("PRAGMA max_page_count=10000");
   migrate(db);
-  expect(db.query("PRAGMA user_version").get()).toEqual({user_version:1});
+  expect(db.query("PRAGMA user_version").get()).toEqual({user_version:2});
   expect(db.query("PRAGMA integrity_check").get()).toEqual({integrity_check:"ok"});
   expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
   const workspaces = db.query("SELECT id,personal FROM workspaces");
@@ -32,6 +32,21 @@ test("initialization is atomic and reopening preserves the workspace and search 
   migrate(db);
   expect(workspaces.all()).toEqual(initial);
   expect(db.query("SELECT value FROM search_revision").get()).toEqual({value:5});
+});
+
+test("the initial schema enforces strict storage classes", () => {
+  using db = new Database(":memory:");
+  migrate(db);
+  expect(db.query("SELECT name FROM pragma_table_list WHERE schema='main' AND type='table' AND name NOT LIKE 'sqlite_%' AND strict=0").all()).toEqual([]);
+  expect(() => db.run("INSERT INTO meetings(id,workspace,title,created) SELECT 'm',id,'title','bad' FROM workspaces")).toThrow();
+});
+
+test("an earlier development database stays untouched", () => {
+  using db = new Database(":memory:");
+  db.exec("PRAGMA application_id=0x44484c41; PRAGMA user_version=1; CREATE TABLE meetings(title TEXT); INSERT INTO meetings VALUES ('keep')");
+  expect(() => migrate(db)).toThrow(PrototypeDatabaseError);
+  expect(db.query("SELECT title FROM meetings").get()).toEqual({title:"keep"});
+  expect(db.query("PRAGMA user_version").get()).toEqual({user_version:1});
 });
 
 test.each([0,1,2,94])("prototype database v%i is left intact", version => {
@@ -60,10 +75,10 @@ test.each([undefined, profile])("legacy profile %s rejects startup without modif
 test("a newer Dahlia database requires an app update", () => {
   using db = new Database(":memory:");
   migrate(db);
-  db.exec("PRAGMA user_version=2");
+  db.exec("PRAGMA user_version=3");
   expect(() => migrate(db)).not.toThrow(PrototypeDatabaseError);
   expect(() => migrate(db)).toThrow("新しいバージョン");
-  expect(db.query("PRAGMA user_version").get()).toEqual({user_version:2});
+  expect(db.query("PRAGMA user_version").get()).toEqual({user_version:3});
 });
 
 test("dev reset refuses a busy database, archives the entire data directory and starts empty", () => {

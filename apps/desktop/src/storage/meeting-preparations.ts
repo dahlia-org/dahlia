@@ -13,15 +13,15 @@ export class MeetingPreparations {
   constructor(private db: Database, private workspace: string, private models:TaskModels) {}
 
   enabled() {
-    return !!this.db.query(`SELECT 1 ${active} LIMIT 1`).get(this.workspace);
+    return !!this.db.query<{"1":number}, [string]>(`SELECT 1 ${active} LIMIT 1`).get(this.workspace);
   }
 
   dispatch(slots: PreparationSlot[], now = Date.now()) {
     if (!slots.length) return 0;
     return this.db.transaction(() => {
       const schedules = this.db.query<Schedule, [string]>(`SELECT s.* ${active}`).all(this.workspace);
-      const exists = this.db.query("SELECT 1 FROM task_events WHERE schedule=? AND event=? AND start=?");
-      const link = this.db.query("INSERT INTO task_events(task,schedule,event,start,series) VALUES (?,?,?,?,?)");
+      const exists = this.db.query<{"1":number}, [string,string,number]>("SELECT 1 FROM task_events WHERE schedule=? AND event=? AND start=?");
+      const link = this.db.query<never, [string,string,string,number,string]>("INSERT INTO task_events(task,schedule,event,start,series) VALUES (?,?,?,?,?)");
       let count = 0;
       for (const schedule of schedules) {
         for (const {event, start, series} of slots) {
@@ -49,18 +49,18 @@ export class MeetingPreparations {
   }
 
   pending({id,revision}:{id:string;revision:number}) {
-    return !!this.db.query(`SELECT 1 FROM tasks t JOIN agents a ON a.id=t.agent
+    return !!this.db.query<{"1":number}, [string,number,string]>(`SELECT 1 FROM tasks t JOIN agents a ON a.id=t.agent
       WHERE t.id=? AND t.revision=? AND a.workspace=? AND a.paused=0 AND t.status='pending' AND t.thread IS NULL
       AND NOT EXISTS (SELECT 1 FROM held_tasks WHERE task=t.id)`).get(id,revision,this.workspace);
   }
 
   context(task: Task, item: PreparationEvent) {
-    if (!this.db.query(`SELECT 1 ${active} AND s.agent=? AND s.id IN
+    if (!this.db.query<{"1":number}, [string,string,string,string,number,string]>(`SELECT 1 ${active} AND s.agent=? AND s.id IN
       (SELECT schedule FROM task_events WHERE task=? AND event=? AND start=? AND series=?)`)
       .get(this.workspace, task.agent, task.id, item.event, item.start, item.series)) {
       throw new Error("会議前の予定が変更されたため、送信しませんでした。");
     }
-    const summaries = !item.series ? [] : this.db.query<{start: number; summary: string}, [string, string, number]>(`
+    const summaries = !item.series ? [] : this.db.query<{start:number; summary:string}, [string,string,number]>(`
       SELECT link.start,version.body AS summary FROM calendar_links link
       JOIN meetings meeting ON meeting.id=link.meeting LEFT JOIN meeting_info info ON info.meeting=meeting.id
       JOIN documents doc ON doc.meeting=meeting.id AND doc.kind='summary'

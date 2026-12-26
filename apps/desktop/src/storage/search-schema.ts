@@ -3,7 +3,7 @@ import type { DictionarySelection } from "../contract/search-dictionary";
 
 export type IndexSlot = 0 | 1;
 export type DocumentKind = "meeting" | "project" | "image";
-const sources = [
+export const sources = [
   ["meetings", "id", "meeting", "title,note"], ["calendar_links", "meeting", "meeting", "title"],
   ["meeting_info", "meeting", "meeting", "participants"], ["documents", "meeting", "meeting", "current"],
   ["projects", "id", "project", "name"], ["screenshots", "id", "image", "meeting"],
@@ -39,7 +39,7 @@ export function createSearchTriggers(db: Database) {
 }
 
 export function discardIndex(db: Database, slot: IndexSlot) {
-  db.run("DELETE FROM search_generations WHERE slot=?", [slot]);
+  db.run<[number]>("DELETE FROM search_generations WHERE slot=?", [slot]);
   db.exec(`DROP TABLE IF EXISTS search_vocab${slot}; DROP TABLE IF EXISTS search_words${slot}; DROP TABLE IF EXISTS search_spans${slot}`);
 }
 
@@ -47,13 +47,13 @@ export function initializeIndex(db: Database, slot: IndexSlot, selection: Dictio
   db.transaction(() => {
     discardIndex(db, slot);
     db.exec(`CREATE VIRTUAL TABLE search_words${slot} USING fts5(words,tokenize='ascii',content='',contentless_delete=1);
-      INSERT INTO search_words${slot}(search_words${slot},rank) VALUES('secure-delete',1);
       CREATE VIRTUAL TABLE search_vocab${slot} USING fts5vocab(search_words${slot},'instance');
       CREATE TABLE search_spans${slot}(id INTEGER PRIMARY KEY,kind TEXT NOT NULL,target TEXT NOT NULL,field TEXT NOT NULL,
-        digest TEXT NOT NULL,positions BLOB NOT NULL,UNIQUE(kind,target,field));`);
-    db.run("INSERT INTO search_generations VALUES(?,?,?,?)", [slot, Number(active), selection.system, selection.user]);
+        digest TEXT NOT NULL,positions BLOB NOT NULL,UNIQUE(kind,target,field)) STRICT;`);
+    db.run(`INSERT INTO search_words${slot}(search_words${slot},rank) VALUES('secure-delete',1)`);
+    db.run<[number|null,number,string|null,string|null]>("INSERT INTO search_generations VALUES(?,?,?,?)", [slot, Number(active), selection.system, selection.user]);
     for (const [table, key, kind] of sources) {
-      if (key === "id") db.run(`INSERT INTO search_jobs(slot,kind,target) SELECT ?,?,id FROM ${table}`, [slot, kind]);
+      if (key === "id") db.run<[number,string]>(`INSERT INTO search_jobs(slot,kind,target) SELECT ?,?,id FROM ${table}`, [slot, kind]);
     }
   })();
 }

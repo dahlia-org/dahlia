@@ -1,6 +1,6 @@
 import type { Agent } from "../contract/assistant";
 import type { Task } from "../contract/tasks";
-import { availableMeetingTools, chatToolPolicy, type MeetingSearchName } from "../contract/agent-tools";
+import { availableMeetingTools, chatToolPolicy, meetingSearchNames, type MeetingSearchName } from "../contract/agent-tools";
 import { toolPolicy } from "./agent-package/definition";
 
 export function workerRestrictions(patterns: string[]) {
@@ -28,12 +28,19 @@ export function newSearchGrant(agent: Agent, requested?: readonly MeetingSearchN
   return JSON.stringify(grant);
 }
 
+export function readSearchGrant(raw:string):MeetingSearchName[] {
+  const grant:unknown = JSON.parse(raw);
+  if (!Array.isArray(grant) || !grant.length
+    || new Set(grant).size !== grant.length || !grant.every(name => meetingSearchNames.includes(name))) {
+    throw new Error("会議検索を許可できません。");
+  }
+  return grant;
+}
+
 export function workerSearchPolicy(agent: Agent, task: Task) {
   const policy = agentToolPolicy(agent);
   if (task.searchGrant === null) return;
-  const grant:unknown = JSON.parse(task.searchGrant);
-  if (task.agent !== agent.id || task.thread || task.meeting || !Array.isArray(grant)) {
-    throw new Error("会議検索を許可できません。");
-  }
+  if (task.agent !== agent.id || task.thread || task.meeting) throw new Error("会議検索を許可できません。");
+  const grant=readSearchGrant(task.searchGrant);
   return {...policy, allowed:availableMeetingTools(policy, true).filter(name => grant.includes(name))};
 }

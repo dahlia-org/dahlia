@@ -1,3 +1,6 @@
+import type { InputId } from "../contract/ids";
+import { canvasData } from "../contract/canvas";
+import { searchableLabels } from "./meeting-labels";
 import type { Database } from "bun:sqlite";
 import type { SearchField } from "../contract/search";
 import type { DocumentKind } from "./search-schema";
@@ -6,7 +9,7 @@ export type IndexedField = Exclude<SearchField, "transcript" | "image"> | "name"
 type Fields = Partial<Record<IndexedField, string | null>>;
 
 export function meetingFields(db: Database, id: string, published: boolean) {
-  const fields = db.query<Fields & {description:string|null; tags:string|null}, [string, number]>(`SELECT m.title,c.title event,
+  const fields = db.query<Fields & {description:string|null; tags:string|null}, [InputId<"meeting">,number]>(`SELECT m.title,c.title event,
     labels.description,labels.tags,
     (SELECT body FROM documents d JOIN document_versions v ON v.id=d.current WHERE d.meeting=?1 AND d.kind='summary') summary,
     CASE WHEN ?2 THEN m.note END note, CASE WHEN ?2 THEN i.participants END participants,
@@ -16,7 +19,8 @@ export function meetingFields(db: Database, id: string, published: boolean) {
     .get(id, Number(!published));
   if (!fields) return;
   const {description, tags, ...result} = fields;
-  if (tags) result.labels = [description, ...JSON.parse(tags)].filter(Boolean).join("\n");
+  if (result.canvas!=null) canvasData(result.canvas);
+  if (tags !== null) result.labels = [description, ...searchableLabels(tags).tags].filter(Boolean).join("\n");
   return result;
 }
 

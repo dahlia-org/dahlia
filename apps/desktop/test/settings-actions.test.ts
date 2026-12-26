@@ -298,7 +298,9 @@ test("permission search distinguishes a missing allowlist, an empty list, inheri
   fixture.store.close();
   {
     using db=new Database(join(fixture.root,databaseName));
-    for (const [agent,definition] of [[id,{tools:policy}],[empty,{tools:{...policy,allowed:[]}}],[invalid,{}]] as const) {
+    const pkg={schemaVersion:2,id:"example",version:"1",identity:{name:"Bot",summary:{en:"Test"},avatar:"mascot:M1",color:"#b8d9e8"},
+      skills:[],views:[],connectors:[],automation:{sources:[],schedules:[]}};
+    for (const [agent,definition] of [[id,{...pkg,tools:policy}],[empty,{...pkg,tools:{...policy,allowed:[]}}],[invalid,{tools:policy}]] as const) {
       db.run("INSERT INTO agent_packages(agent,definition,assets,instructions) VALUES (?,?,?,?)",
         [agent,JSON.stringify(definition),"{}","private-source"]);
     }

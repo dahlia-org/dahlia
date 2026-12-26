@@ -1,11 +1,12 @@
+import type { InputId } from "../contract/ids";
+import { searchableLabels } from "./meeting-labels";
 import type { Database } from "bun:sqlite";
-import type { Crop } from "../contract/media";
+import { readCrop } from "./image-analysis";
 import { imageFormat, screenshotFormats } from "../contract/screenshot-format";
 import { searchTerms } from "../contract/search";
 import type { SearchIndex } from "./search-index";
 import { matchImage } from "./sidebar-search";
 import { RankedPage } from "./search-ranking";
-import { checkedLabels } from "../contract/meeting-labels";
 import { isMeetingVisible } from "./meeting-selection";
 
 type ImageFilter = {
@@ -22,7 +23,7 @@ type MeetingRow = {
 
 function publicMeeting(row:MeetingRow) {
   const status = row.processing ? "PROCESSING_TRANSCRIPT" : row.active || row.segments ? "READY" : "TRANSCRIPT_NOT_FOUND";
-  const labels = row.tags === null ? undefined : checkedLabels(row.description ?? "", JSON.parse(row.tags));
+  const labels = row.tags === null ? undefined : searchableLabels(row.tags,row.description ?? "");
   return {id:row.id,meeting_id:row.id,title:row.title,name:row.title,status,created:row.created,created_at:new Date(row.created).toISOString(),
     description:labels?.description ?? "",tags:labels?.tags ?? [],
     is_recording:!!row.active,has_summary:!!row.summary,transcript_segment_count:row.segments,
@@ -49,7 +50,7 @@ export class PublishedMedia {
 
   private visibleMeetings(ids:string[]) {
     if (!ids.length) return [];
-    return this.db.query<MeetingRow,[string,string]>(`
+    return this.db.query<MeetingRow, [string,string]>(`
       SELECT m.id,m.title,m.created,c.series,c.title calendar,l.description,l.tags,
         EXISTS(SELECT 1 FROM recordings WHERE meeting=m.id AND status='recording' AND ended IS NULL) active,
         EXISTS(SELECT 1 FROM recordings r JOIN transcription_attempts a ON a.recording=r.id
@@ -65,7 +66,7 @@ export class PublishedMedia {
 
   private rows(filter: ImageFilter, full: boolean, after?: ImageRow) {
     const {project="",meeting="",shot="",from=null,until=null,elapsedFrom=null,elapsedUntil=null,limit,offset}=filter;
-    return this.db.query<ImageRow,(string|number|null)[]>(`
+    return this.db.query<ImageRow, [string,string,InputId<"meeting">,string,number|null,number|null,number|null,number|null,number,number,number,number,number]>(`
       SELECT s.rowid position,s.id,s.meeting,m.title,s.created,coalesce(a.caption,'') caption,e.crop,
         CASE WHEN ?9 THEN coalesce(e.recognized_text,'') ELSE substr(coalesce(e.recognized_text,''),1,320) END recognized,
         CASE WHEN s.offset_ms IS NOT NULL THEN s.offset_ms/1000.0+
@@ -108,12 +109,12 @@ export class PublishedMedia {
   }
 
   private publicImage(row: ImageRow) {
-    const {header} = this.db.query<{header:Uint8Array},[string]>(`
+    const {header} = this.db.query<{header:Uint8Array}, [string]>(`
       SELECT substr(coalesce(e.jpeg,s.jpeg),1,12) header FROM screenshots s
       LEFT JOIN shot_edits e ON e.shot=s.id WHERE s.id=?`).get(row.id)!;
     return {id:row.id,screenshot_id:row.id,meeting_id:row.meeting,meeting_name:row.title,
       created:row.created,captured_at:new Date(row.created).toISOString(),elapsed_seconds:row.elapsed,caption:row.caption,
-      detected_text:row.recognized,crop_rect:row.crop ? JSON.parse(row.crop) as Crop : undefined,
+      detected_text:row.recognized,crop_rect:readCrop(row.crop) ?? undefined,
       mime_type:screenshotFormats[imageFormat(header)].mime};
   }
 }

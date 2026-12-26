@@ -284,3 +284,36 @@ test("legacy assignment conflicts are visible before restore and cannot partiall
     expect(store.library.recents().meetings).toHaveLength(1);
   } finally { store.close(); }
 });
+
+test("restore rejects a numeric string from an untyped backup before SQLite can coerce it", async () => {
+  const store=new Store(root);
+  try {
+    store.materialize({id:"a",title:"First",created:1,note:""});
+    store.materialize({id:"b",title:"Second",created:2,note:""});
+    const id=await store.backups.create();
+    await backupFixture(root,id).rewrite(`
+      ALTER TABLE meetings RENAME TO original;
+      CREATE TABLE meetings(id,title,created,note,project_id);
+      INSERT INTO meetings SELECT id,title,CASE WHEN id='b' THEN '2' ELSE created END,note,project_id FROM original ORDER BY id;
+      DROP TABLE original`);
+    await expect(store.backups.restore(id)).rejects.toThrow("バックアップを検証");
+    expect(store.library.recents().meetings).toHaveLength(2);
+  } finally { store.close(); }
+});
+
+test.each([
+  "UPDATE projects SET name=NULL",
+  "INSERT INTO recordings(id,meeting,created,status,source) VALUES ('r','m',1,NULL,'both')",
+  "INSERT INTO recordings(id,meeting,created,status,source) VALUES ('r','m',1,'invalid','both')",
+])("restore checks raw values before rewriting names or statuses and rolls back earlier rows: %s", async statement => {
+  const store=new Store(root);
+  try {
+    const project=store.library.project({name:"Original",instructions:""});
+    store.materialize({id:"m",title:"Original",created:1,note:"",initialProject:project});
+    const id=await store.backups.create();
+    await backupFixture(root,id).rewrite(statement);
+    await expect(store.backups.restore(id)).rejects.toThrow("バックアップを検証");
+    expect(store.library.projects().map(row=>row.id)).toEqual([project]);
+    expect(store.library.recents().meetings.map(row=>row.id)).toEqual(["m"]);
+  } finally { store.close(); }
+});

@@ -1,3 +1,4 @@
+import type { InputId } from "../contract/ids";
 import type { Database } from "bun:sqlite";
 import type { RecordingSignal } from "../contract/inbox-items";
 import { recordAgentEvent } from "./agent-events";
@@ -5,7 +6,7 @@ import { recordAgentEvent } from "./agent-events";
 type Subscription={id:string;agent:string;prompt:string;trigger:string;ended:number|null};
 
 export function captureSignals(db:Database,workspace:string,recording:string,trigger:"started"|"finished",received:number,autoTranscribe:boolean) {
-  const sources=db.query<Subscription,string[]>(`SELECT s.id,s.agent,s.prompt,s.trigger,r.ended
+  const sources=db.query<Subscription, [string,string,string]>(`SELECT s.id,s.agent,s.prompt,s.trigger,r.ended
     FROM schedules s JOIN agents a ON a.id=s.agent JOIN recordings r ON r.id=?1
     JOIN meetings m ON m.id=r.meeting AND m.workspace=a.workspace
     WHERE a.workspace=?2 AND a.paused=0 AND s.enabled=1 AND r.started IS NOT NULL
@@ -18,7 +19,7 @@ export function captureSignals(db:Database,workspace:string,recording:string,tri
     const event=crypto.randomUUID();
     const deadline=autoTranscribe && waiting.has(source.agent) ? (source.ended ?? received)+86400000 : null;
     recordAgentEvent(db,event,source.agent,trigger,received);
-    db.run("INSERT INTO recording_signals(event,schedule,recording,trigger,instructions,wait_until) VALUES(?,?,?,?,?,?)",
+    db.run<[string,string,string,string,string,number|null]>("INSERT INTO recording_signals(event,schedule,recording,trigger,instructions,wait_until) VALUES(?,?,?,?,?,?)",
       [event,source.id,recording,trigger,source.prompt,deadline]);
   }
 }
@@ -31,12 +32,12 @@ export const openRecordingSignals=`FROM agent_events event JOIN agents owner ON 
   WHERE owner.workspace=?1 AND signal.handled IS NULL AND coalesce(info.trashed,0)=0`;
 
 export function recordingSignal(db:Database,event:Pick<RecordingSignal,"id"|"at"|"kind"|"note"|"transcriptTimeout">):RecordingSignal {
-  const row=db.query<{recording:string;meeting:string;started:number;ended:number|null;instructions:string;offset:number},[string]>(`
+  const row=db.query<{recording:string;meeting:string;started:number;ended:number|null;instructions:string;offset:number}, [string]>(`
     SELECT r.id recording,r.meeting,r.started,r.ended,signal.instructions,coalesce((
       SELECT sum((SELECT max(max(coalesce(segment.start_ms,0),coalesce(segment.end_ms,0)))
         FROM transcript_segments segment WHERE segment.revision=t.current_revision))
       FROM recordings prior JOIN transcripts t ON t.recording=prior.id WHERE prior.meeting=r.meeting
-        AND (prior.created,prior.rowid)<(r.created,r.rowid)),0) AS offset
+        AND (prior.created,prior.rowid)<(r.created,r.rowid)),0) AS "offset"
     FROM recording_signals signal JOIN recordings r ON r.id=signal.recording WHERE signal.event=?`).get(event.id);
   if (!row) throw new Error("Recording unavailable");
   const {offset,ended,...details}=row;
@@ -45,12 +46,12 @@ export function recordingSignal(db:Database,event:Pick<RecordingSignal,"id"|"at"
 }
 
 export function reportTarget(db:Database,workspace:string,agent:string,id:string) {
-  const target=db.query<{recording:string;report:string|null;handled:number|null},string[]>(`SELECT s.recording,s.report,s.handled
+  const target=db.query<{recording:InputId<"recording">; report:string|null; handled:number|null}, [string,string,string]>(`SELECT s.recording,s.report,s.handled
     FROM recording_signals s JOIN agent_events e ON e.id=s.event JOIN agents owner ON owner.id=e.agent
     WHERE owner.workspace=? AND e.agent=? AND s.event=? AND s.trigger='finished'`).get(workspace,agent,id);
   if (!target || target.handled!==null && !target.report) throw new Error("Meeting event unavailable");
   if (target.report) return {duplicate:target.report};
-  const rows=db.query<{id:string},string[]>(`SELECT e.id FROM recording_signals s JOIN agent_events e ON e.id=s.event
+  const rows=db.query<{id:string}, [string,InputId<"recording">]>(`SELECT e.id FROM recording_signals s JOIN agent_events e ON e.id=s.event
     WHERE e.agent=? AND s.recording=? AND s.trigger='finished' AND s.handled IS NULL ORDER BY e.id`).all(agent,target.recording);
   return {ids:rows.map(row=>row.id)};
 }

@@ -72,19 +72,19 @@ export class SearchIndex {
   }
 
   revision() {
-    return this.db.query<{value: number}, []>("SELECT value FROM search_revision WHERE id=1").get()!.value;
+    return this.db.query<{value:number}, []>("SELECT value FROM search_revision WHERE id=1").get()!.value;
   }
 
   sourceRevision() {
-    return this.db.query<{source: number}, []>("SELECT source FROM search_revision WHERE id=1").get()!.source;
+    return this.db.query<{source:number}, []>("SELECT source FROM search_revision WHERE id=1").get()!.source;
   }
 
   preferred() {
-    return this.db.query<{system: string | null}, []>("SELECT system FROM search_preference WHERE id=1").get()?.system ?? null;
+    return this.db.query<{system:string|null}, []>("SELECT system FROM search_preference WHERE id=1").get()?.system ?? null;
   }
 
   select(system: string | null) {
-    this.db.run("INSERT OR REPLACE INTO search_preference VALUES(1,?)", [system]);
+    this.db.run<[string|null]>("INSERT OR REPLACE INTO search_preference VALUES(1,?)", [system]);
   }
 
   progress(): IndexProgress {
@@ -116,7 +116,7 @@ export class SearchIndex {
       if (next.projection.counts().failed) throw unavailable();
       this.db.transaction(() => {
         discardIndex(this.db, current.config.slot);
-        this.db.run("UPDATE search_generations SET active=1 WHERE slot=?", [slot]);
+        this.db.run<[number]>("UPDATE search_generations SET active=1 WHERE slot=?", [slot]);
       })();
       this.current = next;
       current.close();

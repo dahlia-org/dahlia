@@ -1,3 +1,4 @@
+import type { InputId } from "../contract/ids";
 import type { Database } from "bun:sqlite";
 import type { AgentTurn } from "../contract/assistant";
 import type { ModelChoice } from "../contract/provider";
@@ -16,33 +17,33 @@ export class AgentTurnStore {
   constructor(private db:Database,private workspace:string) {}
 
   currentThread(agent:string) {
-    return this.db.query<{thread:string},[string,string]>(currentDialogue).get(this.workspace,agent)?.thread ?? "";
+    return this.db.query<{thread:InputId<"thread">}, [string,string]>(currentDialogue).get(this.workspace,agent)?.thread ?? "";
   }
 
   renameCurrent(agent:string,name:string) {
-    this.db.run(`UPDATE threads SET title=? WHERE agent_title=1 AND id=(${currentDialogue})`,[name,this.workspace,agent]);
+    this.db.run<[string,string,string]>(`UPDATE threads SET title=? WHERE agent_title=1 AND id=(${currentDialogue})`,[name,this.workspace,agent]);
   }
 
   reserveGreeting(agent:string,{provider,model,connection}:GreetingDestination) {
     const {thread}=this.open(agent);
-    this.db.run(`INSERT INTO agent_greetings(agent,thread,revision,provider,model,connection)
+    this.db.run<[string,string,string,string,string,string]>(`INSERT INTO agent_greetings(agent,thread,revision,provider,model,connection)
       SELECT id,?,revision,?,?,? FROM agents WHERE workspace=? AND id=?`,[thread,provider,model,connection,this.workspace,agent]);
   }
 
   greeting(agent?:string) {
-    return this.db.query<PendingGreeting,[string,string|null]>(`SELECT request.* FROM agent_greetings request
+    return this.db.query<PendingGreeting, [string,string|null]>(`SELECT request.* FROM agent_greetings request
       JOIN agents owner ON request.agent=owner.id WHERE owner.workspace=?1 AND (?2 IS NULL OR request.agent=?2)
       ORDER BY request.rowid LIMIT 1`).get(this.workspace,agent ?? null);
   }
 
   takeGreeting(agent:string,thread:string) {
-    return this.db.run(`DELETE FROM agent_greetings WHERE agent=? AND thread=?
+    return this.db.run<[string,InputId<"thread">,string]>(`DELETE FROM agent_greetings WHERE agent=? AND thread=?
       AND agent IN (SELECT id FROM agents WHERE workspace=?)`,[agent,thread,this.workspace]).changes>0;
   }
 
   current(agent:string) {
-    return this.db.query<CurrentThread,[string,string]>(`SELECT dialogue.thread,
-      (SELECT max(rowid) FROM messages WHERE thread=dialogue.thread) last,
+    return this.db.query<CurrentThread, [string,string]>(`SELECT dialogue.thread,
+      (SELECT max(rowid) FROM messages WHERE thread=dialogue.thread) AS "last",
       EXISTS(SELECT 1 FROM chat_attempts WHERE thread=dialogue.thread) blocked
       FROM (${currentDialogue}) dialogue`).get(this.workspace,agent);
   }
@@ -52,14 +53,14 @@ export class AgentTurnStore {
     if (current?.blocked) throw new Error("会話の送信状況を確認してください。");
     if (current) return {agent,thread:current.thread,last:current.last};
     const thread=crypto.randomUUID();
-    const inserted=this.db.run(`INSERT INTO threads(id,workspace,agent,title,updated,private_dialogue,agent_title)
+    const inserted=this.db.run<[string,number,string,string]>(`INSERT INTO threads(id,workspace,agent,title,updated,private_dialogue,agent_title)
       SELECT ?,workspace,id,name,?,1,1 FROM agents WHERE workspace=? AND id=?`,[thread,Date.now(),this.workspace,agent]);
     if (!inserted.changes) throw new Error("Bot が見つかりません。");
     return {agent,thread,last:null};
   }
 
   matches({agent,thread,last}:Destination,revision?:number) {
-    if (revision!==undefined && !this.db.query("SELECT 1 FROM agents WHERE workspace=? AND id=? AND revision=?").get(this.workspace,agent,revision)) return false;
+    if (revision!==undefined && !this.db.query<{"1":number}, [string,string,number]>("SELECT 1 FROM agents WHERE workspace=? AND id=? AND revision=?").get(this.workspace,agent,revision)) return false;
     const current=this.current(agent);
     return current?.thread===thread && current.last===last && !current.blocked;
   }
@@ -74,13 +75,13 @@ export class AgentTurnStore {
 
   finish(destination:Destination,kind:AgentTurn,attempt:string,body:string) {
     this.db.transaction(()=>{
-      if (!this.matches(destination) || !body.trim() || !this.db.query("SELECT 1 FROM chat_work WHERE thread=? AND attempt=? AND status='running'")
+      if (!this.matches(destination) || !body.trim() || !this.db.query<{"1":number}, [InputId<"thread">,string]>("SELECT 1 FROM chat_work WHERE thread=? AND attempt=? AND status='running'")
         .get(destination.thread,attempt)) throw new Error("会話を確認してください。");
       const {thread}=destination;
       const now=Date.now();
-      this.db.run("UPDATE threads SET updated=?,restored=0 WHERE id=?",[now,thread]);
-      this.db.run("UPDATE messages SET unread_reply=NULL WHERE thread=? AND unread_reply IS NOT NULL",[thread]);
-      this.db.run(`INSERT INTO messages(thread,role,body,created,unread_reply,agent_turn)
+      this.db.run<[number,string]>("UPDATE threads SET updated=?,restored=0 WHERE id=?",[now,thread]);
+      this.db.run<[InputId<"thread">]>("UPDATE messages SET unread_reply=NULL WHERE thread=? AND unread_reply IS NOT NULL",[thread]);
+      this.db.run<[string,string,number,string|null,string|null]>(`INSERT INTO messages(thread,role,body,created,unread_reply,agent_turn)
         VALUES (?,'assistant',?,?,?,?)`,[thread,body,now,attempt,kind]);
       finishWork(this.db,{thread,attempt},"answered");
     })();

@@ -1,3 +1,4 @@
+import type { InputId } from "../contract/ids";
 import type { Database } from "bun:sqlite";
 import type { Thinking } from "../contract/provider";
 import type { Schedule } from "../contract/tasks";
@@ -21,7 +22,7 @@ export class RecordingDeliveries {
     try { this.db.transaction(()=>captureSignals(this.db,this.workspace,recording,trigger,received,autoTranscribe))(); }
     catch { signalsSaved=false; }
     try {
-      this.db.transaction(()=>this.db.run(`INSERT INTO recording_deliveries(schedule,recording,trigger,received,provider,model,thinking)
+      this.db.transaction(()=>this.db.run<[string,number,string,string]>(`INSERT INTO recording_deliveries(schedule,recording,trigger,received,provider,model,thinking)
         SELECT s.id,?,s.trigger,?,coalesce(m.provider,''),coalesce(m.model,''),m.thinking
         FROM schedules s JOIN agents a ON a.id=s.agent LEFT JOIN agent_models m ON m.agent=a.id AND m.kind='unattended'
         WHERE a.workspace=? AND a.paused=0 AND s.enabled=1 AND s.trigger=?`,
@@ -31,13 +32,13 @@ export class RecordingDeliveries {
   }
 
   pending(agent?:string) {
-    return this.db.query<{total:number},[string,string|null]>(`SELECT count(*) AS total FROM recording_deliveries d
+    return this.db.query<{total:number}, [string,string|null]>(`SELECT count(*) AS total FROM recording_deliveries d
       JOIN schedules s ON s.id=d.schedule JOIN agents a ON a.id=s.agent
       WHERE a.workspace=?1 AND (?2 IS NULL OR s.agent=?2)`).get(this.workspace,agent ?? null)!.total;
   }
 
   drain() {
-    const batch=this.db.query<Delivery,[string,number]>(`SELECT s.*,d.rowid AS position,d.recording,d.received,d.provider,d.model,d.thinking,r.meeting
+    const batch=this.db.query<Delivery, [string,number]>(`SELECT s.*,d.rowid AS position,d.recording,d.received,d.provider,d.model,d.thinking,r.meeting
       FROM recording_deliveries d JOIN schedules s ON s.id=d.schedule AND s.trigger=d.trigger JOIN agents a ON a.id=s.agent
       JOIN recordings r ON r.id=d.recording JOIN meetings m ON m.id=r.meeting AND m.workspace=a.workspace
       WHERE a.workspace=? ORDER BY d.rowid<=?2,d.rowid LIMIT 50`).all(this.workspace,this.cursor);
@@ -53,10 +54,10 @@ export class RecordingDeliveries {
 
   private deliver(item:Delivery) {
     const {id,recording,trigger,received,meeting,provider,model,thinking}=item;
-    if (!this.db.run("DELETE FROM recording_deliveries WHERE schedule=? AND recording=? AND trigger=?",[id,recording,trigger]).changes) return;
-    if (this.db.query("SELECT 1 FROM task_recordings WHERE schedule=? AND recording=? AND trigger=?").get(id,recording,trigger)) return;
+    if (!this.db.run<[string,InputId<"recording">,string]>("DELETE FROM recording_deliveries WHERE schedule=? AND recording=? AND trigger=?",[id,recording,trigger]).changes) return;
+    if (this.db.query<{"1":number}, [string,InputId<"recording">,string]>("SELECT 1 FROM task_recordings WHERE schedule=? AND recording=? AND trigger=?").get(id,recording,trigger)) return;
     const destination={provider,model,thinking:thinking ?? undefined};
     const task=enqueueScheduledTask(this.db,this.models,item,received,{meeting,destination});
-    this.db.run("INSERT INTO task_recordings(task,schedule,recording,trigger) VALUES (?,?,?,?)",[task,id,recording,trigger]);
+    this.db.run<[string,string,string,string]>("INSERT INTO task_recordings(task,schedule,recording,trigger) VALUES (?,?,?,?)",[task,id,recording,trigger]);
   }
 }

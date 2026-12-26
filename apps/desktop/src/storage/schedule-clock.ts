@@ -53,27 +53,27 @@ export function nextRun(input: ScheduleInput, now:number) {
 }
 
 function saveClock(db:Database, id:string, zone:string, {anchor,lastDay}:Clock) {
-  db.run(`INSERT INTO schedule_clocks(schedule,zone,anchor,lastDay) VALUES (?,?,?,?)
+  db.run<[string,string,number,number|null]>(`INSERT INTO schedule_clocks(schedule,zone,anchor,lastDay) VALUES (?,?,?,?)
     ON CONFLICT(schedule) DO UPDATE SET zone=excluded.zone,anchor=excluded.anchor,lastDay=excluded.lastDay`,
     [id,zone,anchor,lastDay]);
 }
 
 export function resetClock(db:Database, id:string, trigger:Trigger, due:number|null, now:number) {
-  if (due === null || trigger === "interval") db.run("DELETE FROM schedule_clocks WHERE schedule=?",[id]);
+  if (due === null || trigger === "interval") db.run<[string]>("DELETE FROM schedule_clocks WHERE schedule=?",[id]);
   else saveClock(db,id,Intl.DateTimeFormat().resolvedOptions().timeZone,{anchor:now,lastDay:null});
 }
 
 export function resumeSchedule(db:Database, schedule:Schedule, now:number) {
   const due = nextRun(schedule,now);
   db.transaction(()=>{
-    db.run("UPDATE schedules SET enabled=1,due=? WHERE id=?",[due,schedule.id]);
+    db.run<[number|null,string]>("UPDATE schedules SET enabled=1,due=? WHERE id=?",[due,schedule.id]);
     resetClock(db,schedule.id,schedule.trigger,due,now);
   })();
 }
 
 export function dispatchTimers(db:Database, workspace:string, now:number, enqueue:(schedule:Schedule)=>void) {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const matches = db.query<Schedule & Clock & {paused:number},[string,number,string]>(`SELECT s.*,a.paused,c.anchor,c.lastDay
+  const matches = db.query<Schedule & Clock & {paused:number}, [string,number,string]>(`SELECT s.*,a.paused,c.anchor,c.lastDay
     FROM schedules s JOIN agents a ON a.id=s.agent LEFT JOIN schedule_clocks c ON c.schedule=s.id
     WHERE a.workspace=? AND s.enabled=1 AND s.due IS NOT NULL AND (s.due<=? OR c.zone<>?)`).all(workspace,now,zone);
   for (const schedule of matches) {
@@ -89,7 +89,7 @@ export function dispatchTimers(db:Database, workspace:string, now:number, enqueu
       saveClock(db,id,zone,clock);
     }
     if (fire && !schedule.paused) enqueue(schedule);
-    db.run("UPDATE schedules SET due=? WHERE id=?",[due,id]);
+    db.run<[number|null,string]>("UPDATE schedules SET due=? WHERE id=?",[due,id]);
   }
   return matches.length;
 }

@@ -2,7 +2,7 @@ import type { Database } from "bun:sqlite";
 import { normalizeSearch } from "../contract/search";
 
 type Document = {position:number; thread:string; body:string};
-const sources = [
+export const sources = [
   {table:"threads", field:"title", thread:"id", sign:"-", filter:""},
   {table:"messages", field:"body", thread:"thread", sign:"", filter:"AND thread_origin IS NOT 'notice'"},
 ] as const;
@@ -30,13 +30,13 @@ export class ChatIndex {
   }
 
   private store(rows:Document[]) {
-    const write=this.db.query("INSERT OR REPLACE INTO chat_documents(rowid,thread,body) VALUES(?,?,?)");
+    const write=this.db.query<never, [number,string|null,string|null]>("INSERT OR REPLACE INTO chat_documents(rowid,thread,body) VALUES(?,?,?)");
     for (const {position,thread,body} of rows) write.run(position,thread,normalizeSearch(body));
   }
 
   private buildPage() {
     const {table,field,thread,sign,filter}=sources[this.source]!;
-    const rows=this.db.query<Document,[number]>(`SELECT ${sign}rowid position,${thread} thread,${field} body FROM ${table}
+    const rows=this.db.query<Document, [number]>(`SELECT ${sign}rowid position,${thread} thread,${field} body FROM ${table}
       WHERE rowid>? ${filter} ORDER BY rowid LIMIT 16`).all(this.cursor);
     this.db.transaction(()=>this.store(rows))();
     if (rows.length===16) this.cursor=Math.abs(rows.at(-1)!.position);
@@ -44,16 +44,16 @@ export class ChatIndex {
   }
 
   private refreshPage() {
-    const rows=this.db.query<{position:number},[]>("SELECT position FROM chat_pending LIMIT 16").all();
+    const rows=this.db.query<{position:number}, []>("SELECT position FROM chat_pending LIMIT 16").all();
     if (!rows.length) return false;
     this.db.transaction(()=>{
       for (const {position} of rows) {
         const {table,thread,field,filter}=sources[position<0 ? 0 : 1];
-        const document=this.db.query<Document,[number,number]>(`SELECT ? position,${thread} thread,${field} body FROM ${table} WHERE rowid=? ${filter}`)
+        const document=this.db.query<Document, [number,number]>(`SELECT ? position,${thread} thread,${field} body FROM ${table} WHERE rowid=? ${filter}`)
           .get(position,Math.abs(position));
         if (document) this.store([document]);
-        else this.db.run("DELETE FROM chat_documents WHERE rowid=?",[position]);
-        this.db.run("DELETE FROM chat_pending WHERE position=?",[position]);
+        else this.db.run<[number]>("DELETE FROM chat_documents WHERE rowid=?",[position]);
+        this.db.run<[number]>("DELETE FROM chat_pending WHERE position=?",[position]);
       }
     })();
     return true;
@@ -65,11 +65,12 @@ export class ChatIndex {
     while (this.refreshPage()) yield [];
     const useIndex=terms.every(term=>Array.from(term).length>=3);
     const expression=terms.map(term=>`"${term.replaceAll('"','""')}"`).join(" OR ");
-    const scan=this.db.query<Document,(string|number)[]>(`SELECT rowid position,thread,body FROM chat_documents
-      WHERE rowid>? ${useIndex ? "AND chat_documents MATCH ?" : ""} ORDER BY rowid LIMIT 64`);
+    const scan="SELECT rowid position,thread,body FROM chat_documents WHERE rowid>?";
     let cursor=Number.MIN_SAFE_INTEGER;
     while (true) {
-      const page=useIndex ? scan.all(cursor,expression) : scan.all(cursor);
+      const page=useIndex
+        ? this.db.query<Document, [number,string]>(`${scan} AND chat_documents MATCH ? ORDER BY rowid LIMIT 64`).all(cursor,expression)
+        : this.db.query<Document, [number]>(`${scan} ORDER BY rowid LIMIT 64`).all(cursor);
       yield page;
       if (page.length<64) return;
       cursor=page.at(-1)!.position;

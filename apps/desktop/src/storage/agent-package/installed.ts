@@ -20,7 +20,7 @@ export function installDefinition(db: Database, input: PackageInstall, create: (
   const agent = create({id:"", name, soul, ...avatarFor({id:definition.id,...definition.identity}), language:automaticLanguage, skills:[],
     memory:emptyMemory, paused:true,  dreaming:false, revision:0});
   const manifest = {...definition,automation:{sources:retained,schedules:[]}};
-  db.run("INSERT INTO agent_packages(agent,definition,assets,instructions) VALUES (?,?,?,?)",
+  db.run<[string,string,string,string]>("INSERT INTO agent_packages(agent,definition,assets,instructions) VALUES (?,?,?,?)",
     [agent, JSON.stringify(manifest), JSON.stringify(assets), skills]);
   const now = Date.now();
   for (const index of selected) insertSchedule(db, {...schedules[index], agent}, now);
@@ -31,8 +31,9 @@ export function installedDefinition(db: Database, agent: string) {
   const row = db.query<{definition:string; assets:string}, [string]>("SELECT definition,assets FROM agent_packages WHERE agent=?").get(agent);
   if (!row) return;
   const definition = decodeDefinition(new TextEncoder().encode(row.definition));
-  const assets: string[] = JSON.parse(row.assets);
-  if (!Array.isArray(assets) || assets.some(path => typeof path !== "string" || !/^(views|skills)\//.test(path))) throw invalid();
+  const assets:unknown = JSON.parse(row.assets);
+  if (!Array.isArray(assets) || assets.some(path => typeof path !== "string" || !/^(views|skills)\//.test(path)
+    || path.includes("\\") || path.includes("\0") || path.split("/").some(part=>!part || part===".." || part==="."))) throw invalid();
   const retained = definition.automation.sources.filter(source=>source.kind === "calendar"
     ? source.leadHours!==24 || !!source.dailyAt || !!source.options.weeklyAt || !!source.options.acceptedOnly
     : source.kind === "mcp" || source.options.meetingEnded && !source.options.waitForTranscript);

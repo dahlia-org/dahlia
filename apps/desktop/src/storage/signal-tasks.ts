@@ -5,7 +5,7 @@ import type { RelatedTask } from "../contract/tasks";
 export function linkSignals(db: Database, task: string, events: TaskSignal[], queued: string|null=null) {
   for (const event of events) {
     if (event.kind==="reply" || event.kind==="incoming" && !event.topic?.trim()) continue;
-    db.run(`INSERT INTO signal_tasks(event,task,queued) SELECT event.id,t.id,? FROM agent_events event
+    db.run<[string|null,string,string]>(`INSERT INTO signal_tasks(event,task,queued) SELECT event.id,t.id,? FROM agent_events event
       JOIN tasks t ON t.agent=event.agent WHERE event.id=? AND t.id=?`,[queued,event.id,task]);
   }
 }
@@ -30,12 +30,12 @@ const matches=`WITH requested AS (SELECT value AS id FROM json_each(?3)), prior(
     JOIN threads chat ON chat.id=t.thread AND chat.agent=t.agent AND chat.workspace=?1 AND chat.archived=0
     JOIN agents owner ON owner.id=t.agent AND owner.workspace=chat.workspace
   ) SELECT event,id,thread,title FROM (
-    SELECT *,row_number() OVER (PARTITION BY event ORDER BY created DESC,id) AS rank FROM candidates
+    SELECT *,row_number() OVER (PARTITION BY event ORDER BY created DESC,id) AS "rank" FROM candidates
   ) WHERE rank<=5 ORDER BY event,rank`;
 
 export function relatedTasks(db: Database, workspace: string, agent: string|undefined, ids: string[]) {
   if (!ids.length) return;
-  const rows=db.query<RelatedTask & {event:string},[string,string|null,string]>(matches).all(workspace,agent ?? null,JSON.stringify(ids));
+  const rows=db.query<RelatedTask & {event:string}, [string,string|null,string]>(matches).all(workspace,agent ?? null,JSON.stringify(ids));
   if (!rows.length) return;
   const hints: Record<string,RelatedTask[]>={};
   for (const {event,...task} of rows) (hints[event] ??= []).push(task);

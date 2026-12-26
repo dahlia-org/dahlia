@@ -9,14 +9,14 @@ import type { SummaryAutomation } from "../contract/ai-preferences";
 import { agentChoice, agentModelFields, agentModelKinds, type AgentModelFields } from "../contract/agent-model";
 import { agentModel, saveAgentModel } from "./agent-model";
 import { readRestrictions } from "./worker-tools";
-import { toolPolicy } from "./agent-package/definition";
+import { decodeDefinition } from "./agent-package/definition";
 import type { AgentToolPolicy } from "../contract/agent-tools";
 import type { UnityModel } from "../contract/connections";
 import { disconnectModels } from "../contract/model-preferences";
 import { harnessName, type ModelChoice, type Thinking } from "../contract/provider";
 
 type AgentIdentity = {id:string; name:string; language:string};
-type AgentRow = AgentIdentity & {smartRouting:number; workerDenied:string; packageTools:string|null};
+type AgentRow = AgentIdentity & {smartRouting:number; workerDenied:string; manifest:string|null};
 export type AgentPreference = AgentModelFields & AgentIdentity & {
   smartRouting:boolean; workerDenied:string[]|null; packageTools?:AgentToolPolicy;
 };
@@ -31,8 +31,7 @@ export class PreferenceStore {
   }
 
   recentChatModel():ModelChoice|undefined {
-    const row=this.db.query<{provider:string;model:string;thinking:Thinking|null},[string]>(
-      "SELECT provider,model,thinking FROM recent_chat_models WHERE workspace=?").get(this.workspace);
+    const row=this.db.query<{provider:string;model:string;thinking:Thinking|null}, [string]>("SELECT provider,model,thinking FROM recent_chat_models WHERE workspace=?").get(this.workspace);
     if (row && harnessName(row)==="Pi") return {...row,thinking:row.thinking ?? undefined};
   }
 
@@ -45,7 +44,7 @@ export class PreferenceStore {
   }
 
   private readValidated() {
-    const row = this.db.query<{value:string},[string]>("SELECT value FROM preferences WHERE workspace=?").get(this.workspace);
+    const row = this.db.query<{value:string}, [string]>("SELECT value FROM preferences WHERE workspace=?").get(this.workspace);
     const stored = row && JSON.parse(row.value);
     if (row && (!stored || typeof stored!=="object" || Array.isArray(stored))) throw new Error("設定値を確認してください。");
     if (stored && !Object.hasOwn(stored,"calendarSelection") && Object.hasOwn(stored,"googleCalendar")) {
@@ -66,19 +65,20 @@ export class PreferenceStore {
   }
 
   memoryRevision() {
-    return this.db.query<{sharing:number},[string]>("SELECT sharing FROM memory_access WHERE workspace=?").get(this.workspace)?.sharing || undefined;
+    return this.db.query<{sharing:number}, [string]>("SELECT sharing FROM memory_access WHERE workspace=?").get(this.workspace)?.sharing || undefined;
   }
 
   agentPreference(target:string) {
-    const rows = this.db.query<AgentRow,[string,string,string]>(`
+    const rows = this.db.query<AgentRow, [string,string,string]>(`
       SELECT id,name,language,smartRouting,workerDenied,
-        (SELECT coalesce(definition -> '$.tools','null') FROM agent_packages WHERE agent=agents.id) AS packageTools
+        (SELECT definition FROM agent_packages WHERE agent=agents.id) AS manifest
       FROM agents WHERE workspace=? AND (id=? OR name=?) LIMIT 2`).all(this.workspace,target,target);
     if (rows.length!==1) return;
-    const {smartRouting,workerDenied,packageTools,...agent} = rows[0]!;
+    const {smartRouting,workerDenied,manifest,...agent} = rows[0]!;
     const {unattended,intake}=this.agentModels(agent.id);
+    const definition=manifest===null ? undefined : decodeDefinition(new TextEncoder().encode(manifest));
     return {...agent,...agentModelFields(unattended,intake),smartRouting:smartRouting===1,workerDenied:readRestrictions(workerDenied),
-      packageTools:packageTools===null ? undefined : toolPolicy(JSON.parse(packageTools))};
+      packageTools:definition?.tools};
   }
 
   agentModels(id?:string) {
@@ -93,8 +93,8 @@ export class PreferenceStore {
       let next=previous;
       for (const {harness,id} of removed) {
         next=disconnectModels(next,harness,id);
-        this.db.run("DELETE FROM recent_chat_models WHERE workspace=? AND provider=? AND model=?",[this.workspace,harness,id]);
-        this.db.run(`DELETE FROM agent_models WHERE provider=? AND model=?
+        this.db.run<[string,string,string]>("DELETE FROM recent_chat_models WHERE workspace=? AND provider=? AND model=?",[this.workspace,harness,id]);
+        this.db.run<[string,string,string]>(`DELETE FROM agent_models WHERE provider=? AND model=?
           AND agent IN (SELECT id FROM agents WHERE workspace=?)`,[harness,id,this.workspace]);
       }
       return {next,agents:[],result:undefined};
@@ -104,7 +104,7 @@ export class PreferenceStore {
   private writeAgent(agent:AgentPreference) {
     const previous = this.agentPreference(agent.id);
     if (!previous || previous.id!==agent.id || !agent.language.trim()) throw new Error("Bot が見つかりません。");
-    if (agent.language!==previous.language) this.db.run(`UPDATE agents SET language=?,revision=revision+1
+    if (agent.language!==previous.language) this.db.run<[string,string,string]>(`UPDATE agents SET language=?,revision=revision+1
       WHERE workspace=? AND id=?`,[agent.language,this.workspace,agent.id]);
     for (const kind of agentModelKinds) {
       saveAgentModel(this.db,this.workspace,agent.id,kind,{expected:agentChoice(previous,kind),choice:agentChoice(agent,kind)});
@@ -138,7 +138,7 @@ export class PreferenceStore {
 
   checkImageConnection(connection?:string) {
     const settings=this.read();
-    if (!settings.analyzeCaptures || this.db.query("SELECT 1 FROM image_consent WHERE workspace=? AND connection=?")
+    if (!settings.analyzeCaptures || this.db.query<{"1":number}, [string,string|null]>("SELECT 1 FROM image_consent WHERE workspace=? AND connection=?")
       .get(this.workspace,connection ?? null)) return false;
     this.save({...settings,analyzeCaptures:false});
     return true;
@@ -149,7 +149,7 @@ export class PreferenceStore {
       const previous=this.read();
       const next=validatePreferences(input);
       updateImageConsent(this.db,this.workspace,previous,next,connection);
-      this.db.run("INSERT OR REPLACE INTO preferences VALUES (?,?)",[this.workspace,JSON.stringify(next)]);
+      this.db.run<[string,string]>("INSERT OR REPLACE INTO preferences VALUES (?,?)",[this.workspace,JSON.stringify(next)]);
       if (!sameCalendarScope(previous,next)) {
         this.db.run("DELETE FROM auto_record");
         revokeCalendarAccess(this.db,this.workspace,previous,next);

@@ -3,7 +3,7 @@ import type { DisplayLanguage } from "../contract/appearance";
 import { defaultChatModel } from "../contract/generation-models";
 import type { AssistantProvider, Completion, ModelChoice, ProviderRuntime } from "../contract/provider";
 import type { WorkspaceChange } from "../contract/workspace";
-import type { RestartBinding, RestartCandidate } from "../storage/chat-restarts";
+import { storedBinding, type RestartBinding, type RestartCandidate } from "../storage/chat-restarts";
 import type { Store } from "../storage/store";
 import type { AssistantRuns } from "./assistant-runs";
 import { chatModel } from "./chat-model";
@@ -62,7 +62,7 @@ export class ChatRecovery {
       const candidate=this.waiting.shift()!;
       const {thread}=candidate;
       try {
-        const binding:RestartBinding=JSON.parse(candidate.binding);
+        const binding=storedBinding(candidate.binding);
         const {target}=binding;
         if (this.hooks.pending?.(target).has(thread)) throw new Error("Manual input pending");
         if (this.runs.full(target)) {

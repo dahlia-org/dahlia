@@ -15,14 +15,14 @@ function pageSize(table:string) {
 function* copyTables(db:Database, workspace:string, tables:readonly Table[]) {
   for (const [table,columns,filter="meeting IN (SELECT id FROM snapshot.meetings)"] of tables) {
     db.run(`CREATE TABLE snapshot.${table} AS SELECT ${columns} FROM main.${table} LIMIT 0`);
-    const values=filter==="workspace=?" ? [workspace] : [];
     const limit=pageSize(table);
     const insert=`INSERT INTO snapshot.${table}(rowid,${columns}) SELECT rowid,${columns} FROM main.${table}`;
+    // Reserve ?1 for workspace even when a child table is scoped by a snapshot subquery.
     let after:number|bigint|undefined;
     for (;;) {
       const result = after===undefined
-        ? db.run(`${insert} WHERE ${filter} ORDER BY rowid LIMIT ${limit}`,values)
-        : db.run(`${insert} WHERE ${filter} AND rowid>? ORDER BY rowid LIMIT ${limit}`,[...values,after]);
+        ? db.run<[string,number]>(`${insert} WHERE ${filter} ORDER BY rowid LIMIT ?2`,[workspace,limit])
+        : db.run<[string,number,number|bigint]>(`${insert} WHERE ${filter} AND rowid>?3 ORDER BY rowid LIMIT ?2`,[workspace,limit,after]);
       yield;
       if (result.changes<limit) break;
       after=result.lastInsertRowid;
@@ -31,7 +31,7 @@ function* copyTables(db:Database, workspace:string, tables:readonly Table[]) {
 }
 
 export async function copySnapshot(db:Database, workspace:string, tables:readonly Table[], path:string, check:()=>void) {
-  const changes=db.query<{count:number},[]>("SELECT total_changes() AS count");
+  const changes=db.query<{count:number}, []>("SELECT total_changes() AS count");
   db.run("ATTACH DATABASE ? AS snapshot",[path]);
   try {
     let deadline=0;

@@ -1,3 +1,4 @@
+import { storageId, type InputId, type MeetingId, type RecordingId } from "../contract/ids";
 import type { Database } from "bun:sqlite";
 import { existsSync, readFileSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
@@ -12,7 +13,7 @@ import { TranscriptionAttempts } from "./transcription-attempts";
 import type { RecordingDeliveries } from "./recording-deliveries";
 
 type FinishOptions = {expectJournal?:boolean; addedSource?:boolean; autoTranscribe?:boolean};
-export type TranscriptionInput = Readonly<{directory:string; recording:string; audio:AudioSnapshot}>;
+export type TranscriptionInput = Readonly<{directory:string; recording:InputId<"recording">; audio:AudioSnapshot}>;
 
 export class RecordingStore {
   readonly retention: AudioRetention;
@@ -30,34 +31,37 @@ export class RecordingStore {
     }
   }
 
-  forMeeting(id: string) {
+  forMeeting(meeting: MeetingId) {
     const recordings: Recording[] = [];
-    const rows = this.db.query<{id:string; created:number; status:string}, [string]>(
-      "SELECT id, coalesce(started,created) AS created, status FROM recordings WHERE meeting = ? ORDER BY created, rowid",
-    ).all(id);
-    for (const row of rows) {
-      const revisions = this.db.query<TranscriptRevision, [string]>(`
+    const rows = this.db.query<{recording:RecordingId; created:number; status:string}, [MeetingId]>(`
+      SELECT id AS recording, coalesce(started,created) AS created, status
+      FROM recordings WHERE meeting=? ORDER BY created,rowid`).all(meeting);
+    for (const {recording,created,status} of rows) {
+      const revisions = this.db.query<TranscriptRevision, [InputId<"recording">]>(`
         SELECT r.id,r.created,row_number() OVER (ORDER BY r.rowid) AS number,
           EXISTS(SELECT 1 FROM live_revisions WHERE revision=r.id) live FROM transcript_revisions r JOIN transcripts t ON t.id=r.transcript
-        WHERE t.recording=? ORDER BY (r.id=t.current_revision) DESC,r.rowid DESC`).all(row.id);
-      const audio = this.audioStatus(row.id);
-      if (audio.audio || revisions.length || row.status === "recording") {
-        const failure = this.transcriptions.failure(row.id);
-        recordings.push({id:row.id, created:row.created, interrupted:row.status === "interrupted", ...audio, revisions, failure});
+        WHERE t.recording=? ORDER BY (r.id=t.current_revision) DESC,r.rowid DESC`).all(recording);
+      const audio = this.audioStatus(recording);
+      if (audio.audio || revisions.length || status === "recording") {
+        const failure = this.transcriptions.failure(recording);
+        recordings.push({id:recording, created, interrupted:status === "interrupted", ...audio, revisions, failure});
       }
     }
     return recordings;
   }
 
-  started(recording: string, time: number) {
+  started(id: InputId<"recording">, time: number) {
+    const recording = storageId("recording",id);
     return this.db.transaction(()=>{
-      const updated=this.db.run("UPDATE recordings SET started=? WHERE id=? AND started IS NULL AND status='recording'",[time,recording]);
+      const updated=this.db.run<[number,RecordingId]>(
+        "UPDATE recordings SET started=? WHERE id=? AND started IS NULL AND status='recording'",[time,recording]);
       return !updated.changes || this.deliveries.capture(recording,"started",time);
     })();
   }
 
-  stopped(recording: string, time: number) {
-    this.db.run("UPDATE recordings SET ended=? WHERE id=? AND status='recording' AND ended IS NULL", [time,recording]);
+  stopped(recording: InputId<"recording">, time: number) {
+    this.db.run<[number,RecordingId]>("UPDATE recordings SET ended=? WHERE id=? AND ended IS NULL AND status='recording'",
+      [time,storageId("recording",recording)]);
   }
 
   nativeEnd(recording: string) {
@@ -67,7 +71,8 @@ export class RecordingStore {
     return Number.isSafeInteger(time) && time > 0 ? time : null;
   }
 
-  finish(recording: string, status: "finished" | "interrupted", options: FinishOptions = {}) {
+  finish(id: InputId<"recording">, status: "finished" | "interrupted", options: FinishOptions = {}) {
+    const recording = storageId("recording",id);
     const {expectJournal, addedSource, autoTranscribe} = options;
     this.pending.add(recording);
     const dir = join(this.root, recording);
@@ -83,16 +88,16 @@ export class RecordingStore {
     const origin = Math.min(...segments.map(s => s.seconds).filter(Number.isFinite));
     const eventsSaved=this.db.transaction(() => {
       for (const s of segments) {
-        this.db.run("INSERT INTO audio_segments VALUES (?,?,?,?,?,?)", [
+        this.db.run<[string,string,string,number,string,number|null]>("INSERT INTO audio_segments VALUES (?,?,?,?,?,?)", [
           crypto.randomUUID(), recording, s.source, s.ordinal, s.filename,
           Number.isFinite(s.seconds) ? Math.round((s.seconds - origin) * 1000) : null,
         ]);
       }
       if (journal) complete = this.live.reconcile(recording, journal);
-      const row=this.db.query<{started:number|null;source:string},[string]>("SELECT started,source FROM recordings WHERE id=?").get(recording)!;
+      const row=this.recordingState(recording);
       if (row.source !== "both" && (addedSource || segments.some(segment => segment.source !== row.source))) {
         row.source = "both";
-        this.db.run("UPDATE recordings SET source='both' WHERE id=?",[recording]);
+        this.db.run<[string]>("UPDATE recordings SET source='both' WHERE id=?",[recording]);
       }
       const hasTrack=(track:string)=>segments.some(segment=>segment.source===track && files.has(segment.filename));
       const missingTrack=row.started!==null && ((row.source!=="mic" && !hasTrack("system")) || (row.source!=="system" && !hasTrack("mic")));
@@ -100,11 +105,11 @@ export class RecordingStore {
       this.live.finalize(recording);
       const end = this.nativeEnd(recording) ?? (status === "finished" ? Date.now() : null);
       if (end !== null) {
-        this.db.run("UPDATE recordings SET ended=? WHERE id=? AND (ended IS NULL OR ended>?)", [end,recording,end]);
+        this.db.run<[number|null,string,number]>("UPDATE recordings SET ended=? WHERE id=? AND (ended IS NULL OR ended>?)", [end,recording,end]);
       }
-      const updated=this.db.run("UPDATE recordings SET status=? WHERE id=? AND status='recording'", [status, recording]);
+      const updated=this.db.run<[typeof status,RecordingId]>("UPDATE recordings SET status=? WHERE id=? AND status='recording'",[status,recording]);
       // Capture may finish between the screenshot query and the helper publishing its cutoff.
-      this.db.run(`UPDATE screenshots SET recording=NULL, offset_ms=NULL WHERE recording=?
+      this.db.run<[InputId<"recording">,string]>(`UPDATE screenshots SET recording=NULL, offset_ms=NULL WHERE recording=?
         AND created >= (SELECT ended FROM recordings WHERE id=?)`, [recording,recording]);
       return !updated.changes || status!=="finished" || row.started===null || this.deliveries.capture(recording,"finished",Date.now(),autoTranscribe);
     })();
@@ -115,20 +120,24 @@ export class RecordingStore {
     return {status,liveComplete:complete,eventsSaved};
   }
 
-  private audioStatus(recording: string): Pick<Recording,"audio"|"missingTrack"|"audioProblem"> {
+  private audioStatus(recording: RecordingId): Pick<Recording,"audio"|"missingTrack"|"audioProblem"> {
     if (this.pending.has(recording)) return {audio:true, audioProblem:"音声の整理が未完了です。録音先を確認して再試行してください。"};
     try { return this.inspectAudio(recording); }
     catch { return {audio:true, audioProblem:"録音先を読み取れません。アクセス権を確認してください。"}; }
   }
 
-  private inspectAudio(recording: string) {
+  private recordingState(recording: RecordingId) {
+    return this.db.query<{started:number|null; source:"both"|"mic"|"system"}, [RecordingId]>(
+      "SELECT started,source FROM recordings WHERE id=? LIMIT 1").get(recording)!;
+  }
+
+  private inspectAudio(recording: RecordingId) {
     const dir = join(this.root, recording);
-    const segments = this.db.query<{filename:string; source:string; ordinal:number}, [string]>(
-      "SELECT filename, source, ordinal FROM audio_segments WHERE recording=? ORDER BY source,ordinal",
-    ).all(recording);
+    const segments = this.db.query<{filename:string; source:"mic"|"system"; ordinal:number}, [RecordingId]>(
+      "SELECT filename,source,ordinal FROM audio_segments WHERE recording=? ORDER BY source,ordinal").all(recording);
     if (!segments.length) return { audio:false };
     const {files,stems} = segmentFiles(dir);
-    const {source} = this.db.query<{source:string},[string]>("SELECT source FROM recordings WHERE id=?").get(recording)!;
+    const {source} = this.recordingState(recording);
     const missingTrack = source !== "mic" && !segments.some(s => s.source === "system") ? "Mac" :
       source !== "system" && !segments.some(s => s.source === "mic") ? "マイク" : undefined;
     let audioProblem: string | undefined;
@@ -144,9 +153,11 @@ export class RecordingStore {
     return { audio:true, missingTrack, audioProblem };
   }
 
-  audioDirectory(id: string, recording: string) {
-    if (!this.db.query(`SELECT r.id FROM recordings r JOIN meetings m ON m.id=r.meeting
-      WHERE m.workspace=? AND r.meeting=? AND r.id=?`).get(this.workspace, id, recording)) {
+  audioDirectory(id: InputId<"meeting">, input: InputId<"recording">) {
+    const recording = storageId("recording",input);
+    if (!this.db.query<{recording:RecordingId}, [string,MeetingId,RecordingId]>(`
+      SELECT r.id AS recording FROM recordings r JOIN meetings m ON m.id=r.meeting
+      WHERE m.workspace=? AND r.meeting=? AND r.id=? LIMIT 1`).get(this.workspace,storageId("meeting",id),recording)) {
       throw new Error("録音が見つかりません。");
     }
     if (this.pending.has(recording)) this.finish(recording, "interrupted");
@@ -156,22 +167,22 @@ export class RecordingStore {
     return join(this.root, recording);
   }
 
-  beginTranscription(id: string, recording: string, settings: TranscriptionPreferences): TranscriptionInput {
+  beginTranscription(id: InputId<"meeting">, recording: InputId<"recording">, settings: TranscriptionPreferences): TranscriptionInput {
     const directory = this.audioDirectory(id, recording);
     const audio = this.retention.inspect(recording);
     this.transcriptions.start(recording, settings);
     return {directory,recording,audio};
   }
 
-  saveTranscript(input: string | TranscriptionInput, lines: Utterance[]) {
-    const recording = typeof input === "string" ? input : input.recording;
+  saveTranscript(input: InputId<"recording"> | TranscriptionInput, lines: Utterance[]) {
+    const recording = storageId("recording",typeof input === "string" ? input : input.recording);
     this.db.transaction(() => {
       const { audioProblem, audio, missingTrack } = this.audioStatus(recording);
       if (audioProblem) throw new Error(audioProblem);
       const verified = typeof input === "string" ? undefined : this.retention.verify(recording,input.audio);
       const completed = Date.now();
       appendTranscriptRevision(this.db, recording, lines, completed);
-      this.db.run("UPDATE recordings SET batch_completed_at=? WHERE id=?",[completed,recording]);
+      this.db.run<[number|null,string]>("UPDATE recordings SET batch_completed_at=? WHERE id=?",[completed,recording]);
       this.transcriptions.complete(recording);
       if (verified && audio && !missingTrack && lines.some(line=>line.text.trim())) this.retention.completed(recording,completed,verified);
     })();

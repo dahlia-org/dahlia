@@ -51,7 +51,7 @@ export function intakeConnectors(db:Database,agent:string) {
 function replaceSource(db:Database,{agent,assignment}:IntakeAssignment,{definition,current}:Entry,now:number) {
   if (current) {
     stopIntake(db,current.id,now);
-    db.run("UPDATE intake_sources SET enabled=0,keepToolDetails=0,revision=revision+1,bindingState=? WHERE id=?",
+    db.run<[string|null,string]>("UPDATE intake_sources SET enabled=0,keepToolDetails=0,revision=revision+1,bindingState=? WHERE id=?",
       [assignment ? "retired" : "unbound",current.id]);
   }
   if (!assignment) return;
@@ -80,5 +80,5 @@ export function forgetSource(db:Database,{binding,agent}:IntakeSource) {
   const definition=installedDefinition(db,agent)?.definition;
   if (!definition || !definition.automation.sources.some(item=>item.kind==="mcp" && item.id===binding.key)) throw stale();
   definition.automation.sources=definition.automation.sources.filter(item=>item.id!==binding.key);
-  db.run("UPDATE agent_packages SET definition=? WHERE agent=?",[JSON.stringify(definition),agent]);
+  db.run<[string,string]>("UPDATE agent_packages SET definition=? WHERE agent=?",[JSON.stringify(definition),agent]);
 }

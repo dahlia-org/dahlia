@@ -1,3 +1,4 @@
+import type { InputId } from "../contract/ids";
 import { requireManualModel } from "../contract/agent-model";
 import type { Database } from "bun:sqlite";
 import type { DisplayLanguage } from "../contract/appearance";
@@ -57,7 +58,7 @@ export class TaskStore {
     this.signals = new InboxSignals(db,workspace,this.reminders);
     this.followUps = new WorkerQueue(db,workspace,this.models,this.signals);
     this.deliveries = new WorkerDeliveries(db,workspace);
-    db.run(`UPDATE tasks SET status='failed',error='実行中に終了しました。' WHERE status='running'
+    db.run<[string]>(`UPDATE tasks SET status='failed',error='実行中に終了しました。' WHERE status='running'
       AND agent IN (SELECT id FROM agents WHERE workspace=?)`,[workspace]);
   }
 
@@ -117,7 +118,7 @@ export class TaskStore {
     if (owner.paused) throw new Error("Bot の自動実行は停止中です。");
     validatePrompt(prompt);
     const id = crypto.randomUUID();
-    this.db.run("INSERT INTO tasks(id,agent,prompt,created,searchGrant,origin,runMode) VALUES (?,?,?,?,?,?,?)",
+    this.db.run<[string,string,string,number,string|null,string,string]>("INSERT INTO tasks(id,agent,prompt,created,searchGrant,origin,runMode) VALUES (?,?,?,?,?,?,?)",
       [id, agent, prompt, now, newSearchGrant(owner, meetingTools),origin,origin]);
     if (origin==="manual") this.models.pinManual(id,selection);
     else this.models.pin(id,agent);
@@ -125,13 +126,13 @@ export class TaskStore {
   }
 
   schedules(agent:string, offset:number, limit:number) {
-    return this.db.query<ScheduleRow,[string,string,number,number]>(`SELECT s.* FROM schedules s JOIN agents a ON a.id=s.agent
+    return this.db.query<ScheduleRow, [string,string,number,number]>(`SELECT s.* FROM schedules s JOIN agents a ON a.id=s.agent
       WHERE a.workspace=? AND s.agent=? ORDER BY s.rowid LIMIT ? OFFSET ?`).all(this.workspace,agent,limit,offset)
       .map(readSchedule);
   }
 
   findSchedule(agent: string, id: string) {
-    const schedule = this.db.query<ScheduleRow, [string, string, string]>(`SELECT s.* FROM schedules s JOIN agents a ON a.id=s.agent
+    const schedule = this.db.query<ScheduleRow, [string,string,string]>(`SELECT s.* FROM schedules s JOIN agents a ON a.id=s.agent
       WHERE a.workspace=? AND s.agent=? AND s.id=?`).get(this.workspace, agent, id);
     if (!schedule) throw new Error("スケジュールが見つかりません。");
     return readSchedule(schedule);
@@ -146,14 +147,14 @@ export class TaskStore {
 
   private enqueue(schedule:Schedule, now:number, runNow=false) {
     const id = enqueueScheduledTask(this.db,this.models,schedule,now,{runNow});
-    if (schedule.trigger === "weeklyReview") this.db.run("INSERT INTO task_reviews VALUES (?,?,?)", [id, schedule.id, now]);
+    if (schedule.trigger === "weeklyReview") this.db.run<[string,string,number]>("INSERT INTO task_reviews VALUES (?,?,?)", [id, schedule.id, now]);
   }
 
   changeSchedule({id,agent,action}:TaskRequests["changeSchedule"]["params"]) {
     const schedule = this.findSchedule(agent, id);
     switch (action) {
       case "delete": replaceSchedule(this.db, schedule); break;
-      case "pause": this.db.run("UPDATE schedules SET enabled=0 WHERE id=?",[id]); break;
+      case "pause": this.db.run<[string]>("UPDATE schedules SET enabled=0 WHERE id=?",[id]); break;
       case "resume": resumeSchedule(this.db,schedule,Date.now()); break;
       case "run":
         if (schedule.due===null || !schedule.enabled || this.assistant.agent(agent).paused) throw new Error("実行できません。");
@@ -177,14 +178,14 @@ export class TaskStore {
   }
 
   delayed(now:number) {
-    return this.db.run(`UPDATE tasks SET error='録音終了から24時間経過しました。文字起こしの完了を待っています。'
+    return this.db.run<[number,string]>(`UPDATE tasks SET error='録音終了から24時間経過しました。文字起こしの完了を待っています。'
       WHERE status='pending' AND thread IS NULL AND created<=? AND error='' AND agent IN (SELECT id FROM agents WHERE workspace=? AND paused=0)
       AND NOT EXISTS (SELECT 1 FROM held_tasks WHERE task=tasks.id)
       AND EXISTS (SELECT 1 FROM waiting_transcripts w WHERE w.task=tasks.id)`,[now-86400000,this.workspace]).changes;
   }
 
   event(task:Task) {
-    const row = this.db.query<{title:string; started:number; ended:number|null; recording:string; trigger:"started"|"finished"},[string,string|null,string]>(`
+    const row = this.db.query<{title:string; started:number; ended:number|null; recording:string; trigger:"started"|"finished"}, [string,string|null,string]>(`
       SELECT m.title,r.started,r.ended,e.recording,e.trigger FROM task_recordings e JOIN recordings r ON e.recording=r.id
       JOIN meetings m ON m.id=r.meeting WHERE e.task=? AND m.id=? AND m.workspace=? AND (e.trigger='started' OR r.status='finished')
       AND NOT EXISTS (SELECT 1 FROM waiting_transcripts w WHERE w.task=e.task)`).get(task.id,task.meeting,this.workspace);
@@ -193,7 +194,7 @@ export class TaskStore {
   }
 
   claim({preparation,mode,excludeAgent}:{preparation?:string;mode?:TaskMode;excludeAgent?:string}={}) {
-    return this.db.query<Task,[string,string|null,TaskMode|null,string|null]>(`UPDATE tasks SET status='running',revision=revision+1,error='' WHERE id=(SELECT t.id FROM tasks t
+    return this.db.query<Task, [string,string|null,string|null,string|null]>(`UPDATE tasks SET status='running',revision=revision+1,error='' WHERE id=(SELECT t.id FROM tasks t
       JOIN agents a ON a.id=t.agent WHERE t.status='pending' AND a.workspace=? AND a.paused=0
       AND (?3 IS NULL OR t.runMode=?3) AND (?4 IS NULL OR t.agent<>?4)
       AND NOT EXISTS (SELECT 1 FROM held_tasks WHERE task=t.id)
@@ -203,33 +204,33 @@ export class TaskStore {
   }
 
   defer(task:Task) {
-    this.db.run("UPDATE tasks SET status='pending' WHERE id=? AND revision=? AND status='running'",[task.id,task.revision]);
+    this.db.run<[string,number]>("UPDATE tasks SET status='pending' WHERE id=? AND revision=? AND status='running'",[task.id,task.revision]);
   }
 
   running(task: Task) {
-    return !!this.db.query(`SELECT 1 FROM tasks t WHERE id=? AND agent=? AND revision=? AND status='running'
+    return !!this.db.query<{"1":number}, [string,string,number]>(`SELECT 1 FROM tasks t WHERE id=? AND agent=? AND revision=? AND status='running'
       AND NOT EXISTS(SELECT 1 FROM held_tasks WHERE task=t.id)`).get(task.id,task.agent,task.revision);
   }
 
   ready(task: Task) {
-    const current = this.db.query<Pick<Task, "hold">, [string, number]>(`SELECT h.reason AS hold FROM tasks t
+    const current = this.db.query<Pick<Task, "hold">, [string,number]>(`SELECT h.reason AS hold FROM tasks t
       LEFT JOIN held_tasks h ON h.task=t.id WHERE t.id=? AND t.revision=? AND t.status='running'`).get(task.id, task.revision);
     if (!current) return false;
     if (!current.hold) return true;
-    this.db.run("UPDATE tasks SET status=? WHERE id=?", [current.hold === "paused" ? "pending" : "cancelled", task.id]);
+    this.db.run<[string,string]>("UPDATE tasks SET status=? WHERE id=?", [current.hold === "paused" ? "pending" : "cancelled", task.id]);
     return false;
   }
 
   finish(task:Task, outcome:{body:string; kind?:TaskNotice}|{error:string}|{silent:true}) {
     return this.db.transaction(()=>{
-      if (!this.db.query("SELECT 1 FROM tasks WHERE id=? AND agent=? AND revision=? AND status='running'").get(task.id, task.agent, task.revision)) return false;
+      if (!this.db.query<{"1":number}, [string,string,number]>("SELECT 1 FROM tasks WHERE id=? AND agent=? AND revision=? AND status='running'").get(task.id, task.agent, task.revision)) return false;
       if ("silent" in outcome) {
         if (!this.reviews.requested(task)) throw new Error("予定の状態を確認してください。");
-        this.db.run("DELETE FROM tasks WHERE id=? AND thread IS NULL",[task.id]);
+        this.db.run<[string]>("DELETE FROM tasks WHERE id=? AND thread IS NULL",[task.id]);
         return false;
       }
       if ("error" in outcome) {
-        this.db.run("UPDATE tasks SET status='failed',error=? WHERE id=?",[outcome.error,task.id]);
+        this.db.run<[string,string]>("UPDATE tasks SET status='failed',error=? WHERE id=?",[outcome.error,task.id]);
         return true;
       }
       const target = {id:task.agent,scope:"agent" as const};
@@ -238,7 +239,7 @@ export class TaskStore {
       for (const {body} of this.deliveries.additions(task)) this.assistant.append(target,thread,"user",body,source);
       this.assistant.append(target,thread,"assistant",outcome.body,source);
       const notice = outcome.kind ?? "report";
-      this.db.run(`UPDATE tasks SET thread=?,status='completed',notice=?,seen=0,searchGrant=NULL,
+      this.db.run<[InputId<"thread">|null,string,string,string]>(`UPDATE tasks SET thread=?,status='completed',notice=?,seen=0,searchGrant=NULL,
         placement=CASE WHEN placement='continued' THEN 'continued' WHEN placement='settling' OR ?='report' THEN 'settled'
         ELSE 'active' END WHERE id=?`,[thread,notice,notice,task.id]);
       return true;
@@ -253,19 +254,19 @@ export class TaskStore {
       action==="retry" ? `status='pending',revision=revision+1,runNumber=runNumber+1,runToken=NULL,error='',seen=0,searchGrant=NULL,
         placement=CASE WHEN resolution IS NOT NULL THEN 'active' ELSE placement END,resolution=NULL WHERE status IN ('failed','cancelled')` : null;
     this.db.transaction(()=>{
-      if (!update || !this.db.run(`UPDATE tasks SET ${update} AND id=? AND agent=? AND revision=coalesce(?,revision)`,[id,agent,revision ?? null]).changes) {
+      if (!update || !this.db.run<[string,string,number|null]>(`UPDATE tasks SET ${update} AND id=? AND agent=? AND revision=coalesce(?,revision)`,[id,agent,revision ?? null]).changes) {
         throw new Error("タスクの状態を確認してください。");
       }
       if (action==="retry") {
-        const task=this.db.query<Pick<Task,"thread"|"runMode">,[string]>("SELECT thread,runMode FROM tasks WHERE id=?").get(id)!;
+        const task=this.db.query<Pick<Task,"thread"|"runMode">, [string]>("SELECT thread,runMode FROM tasks WHERE id=?").get(id)!;
         requireTaskThread(this.db,owner,task.thread);
-        if (this.db.query("SELECT 1 FROM held_tasks WHERE task=?").get(id)) throw new Error("予定の状態を確認してください。");
+        if (this.db.query<{"1":number}, [string]>("SELECT 1 FROM held_tasks WHERE task=?").get(id)) throw new Error("予定の状態を確認してください。");
         if (task.runMode==="manual") {
           this.models.verifyManual(expected);
           requireManualModel(this.models.manual());
           this.models.pinManual(id);
         } else this.models.pinRetry(id,agent,expected);
-        this.db.run("UPDATE calendar_signals SET retryAt=0 WHERE task=?",[id]);
+        this.db.run<[string]>("UPDATE calendar_signals SET retryAt=0 WHERE task=?",[id]);
       }
     })();
   }

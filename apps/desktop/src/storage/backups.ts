@@ -1,3 +1,6 @@
+import type { InputId } from "../contract/ids";
+import { canvasData } from "../contract/canvas";
+import { readCrop } from "./image-analysis";
 import { Database } from "bun:sqlite";
 import { lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -7,11 +10,11 @@ import { checkedAppearance } from "../contract/project-appearance";
 import { backupDigest, copySnapshot } from "./backup-copy";
 import { restoreLabels, restoreStructure } from "./summary-backup";
 
-const previousCalendar = "meeting,event,series,start,end,url,title,participants";
-const tables = [
-  ["meetings","id,title,created,note,project_id", "workspace=?"],
+export const previousCalendar = "meeting,event,series,start,end,url,title,participants";
+export const tables = [
+  ["meetings","id,title,created,note,project_id", "workspace=?1"],
   ["meeting_notes","meeting,checkpoint"],
-  ["projects","id,name,instructions", "workspace=?"],
+  ["projects","id,name,instructions", "workspace=?1"],
   ["project_appearances","project,icon,color", "project IN (SELECT id FROM snapshot.projects)"],
   ["meeting_info","meeting,favorite,trashed,participants"],
   ["calendar_links",`${previousCalendar},attendees`],
@@ -33,6 +36,28 @@ const tables = [
   ["shot_edits","shot,version,crop,jpeg,recognized_text", "shot IN (SELECT id FROM snapshot.screenshots)"],
   ["shot_analysis","shot,provider,model,local_text,generated_caption,model_text", "shot IN (SELECT id FROM snapshot.screenshots)"],
 ] as const;
+
+export function restoreStatement(table:string,columns:string) {
+  const fields = columns.split(",");
+  if (table==="meetings" || table==="projects") fields.push("workspace");
+  const conflict = table==="calendar_links" ? " ON CONFLICT(event,start) DO NOTHING" : "";
+  const sql = `INSERT INTO ${table}(${fields.join(",")}) VALUES (${fields.map(()=>"?").join(",")})${conflict}`;
+  return {fields,sql};
+}
+
+type BackupValue = string | number | Uint8Array | null;
+type Column = {name:string; type:string; notnull:number};
+
+function accepts(column:Column, value:BackupValue) {
+  if (value===null) return !column.notnull;
+  switch (column.type) {
+    case "TEXT": return typeof value==="string";
+    case "INTEGER": return typeof value==="number" && Number.isInteger(value);
+    case "REAL": return typeof value==="number";
+    case "BLOB": return value instanceof Uint8Array;
+    default: return false;
+  }
+}
 
 const identifiers = new Set(["id","meeting","project","project_id","recording","transcript","revision","current_revision","current","shot","document"]);
 const invalid=()=>new Error("バックアップを検証できませんでした。");
@@ -68,7 +93,7 @@ async function openSnapshot(directory:string,id:string|undefined,check:()=>void,
       if (name==="meeting_notes") return manifest.format>=5;
       return true;
     });
-    const actual=source.query<{name:string;type:string},[]>("SELECT name,type FROM sqlite_schema").all();
+    const actual=source.query<{name:string;type:string}, []>("SELECT name,type FROM sqlite_schema").all();
     if (included.some(([name])=>!actual.some(item=>item.name===name))) throw invalid();
     for (const {name,type} of actual) {
       const columns=layout.find(([table])=>table===name)?.[1];
@@ -77,8 +102,7 @@ async function openSnapshot(directory:string,id:string|undefined,check:()=>void,
       if (fields.map(field=>field.name).join(",")!==columns) throw invalid();
     }
     if (source.query<{quick_check:string},[]>("PRAGMA quick_check(1)").get()?.quick_check!=="ok") throw invalid();
-    const projectConflict = manifest.format < 12 && !!source.query(
-      "SELECT meeting FROM meeting_projects GROUP BY meeting HAVING count(DISTINCT project)>1 LIMIT 1").get();
+    const projectConflict = manifest.format < 12 && !!source.query<{meeting:InputId<"meeting">|null}, []>("SELECT meeting FROM meeting_projects GROUP BY meeting HAVING count(DISTINCT project)>1 LIMIT 1").get();
     return {source,included,projectConflict,id:manifest.id as string,identity};
   } catch (error) { source.close(); throw error; }
 }
@@ -121,7 +145,7 @@ export class LocalBackups {
   async writeSnapshot(staging:string,check:()=>void) {
     check();
     if (this.copying) throw new Error("バックアップを作成中です。");
-    if (this.db.query(`SELECT 1 FROM recordings r JOIN meetings m ON m.id=r.meeting
+    if (this.db.query<{"1":number}, [string]>(`SELECT 1 FROM recordings r JOIN meetings m ON m.id=r.meeting
       LEFT JOIN meeting_info i ON i.meeting=m.id
       WHERE m.workspace=? AND (r.status='recording' OR (coalesce(i.trashed,0)=0
       AND EXISTS(SELECT 1 FROM audio_segments WHERE recording=r.id)
@@ -144,7 +168,7 @@ export class LocalBackups {
   async inspect(directory:string,check:()=>void,id?:string) {
     const snapshot=await openSnapshot(directory,id,check);
     try {
-      const result=snapshot.source.query<BackupContents,[]>(`SELECT
+      const result=snapshot.source.query<BackupContents, []>(`SELECT
         (SELECT count(*) FROM meetings) AS count,
         (SELECT count(*) FROM projects) AS projects,
         (SELECT count(*) FROM screenshots) AS images,
@@ -186,25 +210,39 @@ export class LocalBackups {
         let restored = 0;
         for (const [table,columns] of included) {
           if (table==="meeting_projects") {
-            for (const row of source.query<{meeting:string;project:string},[]>("SELECT meeting,project FROM meeting_projects").iterate()) {
-              if (!row.project || !this.db.run("UPDATE meetings SET project_id=? WHERE id=? AND project_id IS NULL",
-                [remap(row.project),remap(row.meeting)]).changes) throw invalid();
+            for (const row of source.query<{meeting:string;project:string}, []>("SELECT meeting,project FROM meeting_projects").iterate()) {
+              if (!row.project || !row.meeting || !this.db.run<[string|null,string]>("UPDATE meetings SET project_id=? WHERE id=? AND project_id IS NULL",
+                [remap(row.project),remap(row.meeting)!]).changes) throw invalid();
             }
             continue;
           }
-          const fields = columns.split(",");
-          if (table==="meetings" || table==="projects") fields.push("workspace");
-          const conflict = table==="calendar_links" ? " ON CONFLICT(event,start) DO NOTHING" : "";
-          const insert = this.db.query(`INSERT INTO ${table}(${fields.join(",")}) VALUES (${fields.map(()=>"?").join(",")})${conflict}`);
-          for (const row of source.query<Record<string,string|number|Uint8Array|null>,[]>(`SELECT ${columns} FROM ${table} ORDER BY rowid`).iterate()) {
+          const {fields,sql}=restoreStatement(table,columns);
+          const schema = this.db.query<Column, []>(`PRAGMA main.table_info(${table})`).all();
+          const layout = columns.split(",").map(field=>schema.find(column=>column.name===field));
+          const insert = this.db.query<never, BackupValue[]>(sql);
+          if (insert.paramsCount!==fields.length) throw invalid();
+          for (const row of source.query<Record<string,BackupValue>, []>(`SELECT ${columns} FROM ${table} ORDER BY rowid`).iterate()) {
+            if (!layout.every(column=>column && accepts(column,row[column.name]))) throw invalid();
             if (table==="meetings") restored++;
             if (table==="project_appearances") checkedAppearance(row);
             if (table==="projects") row.name = `${String(row.name).slice(0,100)} (復元 ${crypto.randomUUID().slice(0,8)})`;
-            if (table==="recordings" && row.status!=="interrupted") row.status = "finished";
+            if (table==="recordings" && row.status!=="interrupted") {
+              if (row.status!=="recording" && row.status!=="finished" && row.status!=="legacy") throw invalid();
+              row.status = "finished";
+            }
             if (table==="calendar_links" && row.attendees != null) readAttendees(row.attendees);
+            if (table==="shot_edits" && row.crop !== null) {
+              if (typeof row.crop !== "string") throw invalid();
+              readCrop(row.crop);
+            }
+            if (table==="document_versions" && row.kind==="canvas") {
+              if (typeof row.body!=="string") throw invalid();
+              canvasData(row.body);
+            }
             if (table==="meeting_labels") restoreLabels(row);
             if (table==="summary_documents") restoreStructure(this.db,row,remap);
-            insert.run(...fields.map(field=>field==="workspace" ? this.workspace : identifiers.has(field) ? remap(row[field]) : row[field]!));
+            const values=fields.map(field=>field==="workspace" ? this.workspace : identifiers.has(field) ? remap(row[field]) : row[field]);
+            insert.run(...values);
           }
         }
         if (this.db.query("PRAGMA foreign_key_check").get()) throw new Error("バックアップの参照先が不足しています。");

@@ -1,3 +1,4 @@
+import { searchableLabels } from "./meeting-labels";
 import type { Database } from "bun:sqlite";
 import { sidebarPageSize, type SearchPage } from "../contract/library";
 import { tagKey } from "../contract/meeting-labels";
@@ -22,7 +23,7 @@ export function selectedTagKeys(tags?: string[]) {
 }
 
 export function hasSelectedTag(encoded: string | null, keys: Set<string>) {
-  return encoded !== null && (JSON.parse(encoded) as string[]).some(tag => keys.has(tagKey(tag)));
+  return encoded !== null && searchableLabels(encoded).tags.some(tag => keys.has(tagKey(tag)));
 }
 
 export async function searchTags(db: Database, workspace: string, input: TagLookup, signal?: AbortSignal): Promise<SearchPage<string>> {
@@ -34,7 +35,7 @@ export async function searchTags(db: Database, workspace: string, input: TagLook
   const query = "query" in input ? input.query : "";
   if (typeof query !== "string" || query.length > 120 || /[\0\r\n]/.test(query)) throw new Error("検索条件を確認してください。");
   const term = tagKey(query);
-  const labels = db.query<{position: number; tags: string}, [string, number, number]>(`SELECT l.rowid position,l.tags
+  const labels = db.query<{position:number; tags:string}, [string,number,number]>(`SELECT l.rowid position,l.tags
     FROM meeting_labels l JOIN meetings m ON m.id=l.meeting LEFT JOIN meeting_info i ON i.meeting=m.id
     WHERE m.workspace=? AND coalesce(i.trashed,0)=? AND l.rowid<? ORDER BY l.rowid DESC LIMIT 32`);
   const found = new Map<string, string>();
@@ -45,7 +46,7 @@ export async function searchTags(db: Database, workspace: string, input: TagLook
     const rows = labels.all(workspace, Number(!!input.trash), before);
     for (const row of rows) {
       before = row.position;
-      for (const tag of JSON.parse(row.tags) as string[]) {
+      for (const tag of searchableLabels(row.tags).tags) {
         const key = tagKey(tag);
         if (found.has(key) || !(exact ? exact.has(key) : key.includes(term))) continue;
         if (found.size === sidebarPageSize) return {items: [...found.values()], more: true};
