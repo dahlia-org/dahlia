@@ -11,7 +11,7 @@ Read the relevant reference with `resources/read` under `skill://dahlia/dahlia-g
 
 - [Recording, captions, language and retry](references/recording.md)
 - [Summary inputs, prompts, images and versions](references/summaries.md)
-- [Chat, Agents, search and settings](references/conversations.md)
+- [Chat, Bots, search and settings](references/conversations.md)
 - [Permissions, Local MCP and backups](references/access.md)
 
 These are instructions for using the app, not the user's current configuration. Do not fetch a meeting just to explain a feature. Local MCP cannot inspect settings, sign-ins or device permissions. Ask the user to check the relevant screen if the answer depends on them.

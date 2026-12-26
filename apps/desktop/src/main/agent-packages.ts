@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { avatarFor } from "../contract/agent-avatar";
-import type { AgentPackageRequests, AgentPackageReview } from "../contract/agent-packages";
+import type { AgentPackageRequests, AgentPackageReview, BotInput } from "../contract/agent-packages";
 import type { DisplayLanguage } from "../contract/appearance";
 import type { Handlers } from "../contract/request";
 import { collectPackageFiles, readAgentPackage, writeAgentPackage } from "../platform/agent-archive";
@@ -11,17 +11,18 @@ import { packageSchedules } from "../storage/agent-package/schedule";
 import type { AssistantStore } from "../storage/assistant";
 
 type Services = {
-  root:string; helper:string; assistant:AssistantStore; chooseSource:()=>Promise<string | undefined>;
+  root:string; helper:string; assistant:AssistantStore; chooseSource:()=>Promise<string | undefined>; readUrl:(url:string,signal:AbortSignal)=>Promise<BotInput>;
   chooseDirectory:()=>Promise<string | undefined>; show:(path:string)=>void; idle:()=>void; changed:(id:string)=>void;
 };
 type Review = {token:string; language:DisplayLanguage; agent?:string; contents:ParsedPackage};
 const expired = () => new Error("パッケージをもう一度確認してください。");
 
 function describe({token, language, contents}: Review): AgentPackageReview {
-  const {definition, files} = contents;
+  const {definition, files, unsupported, note} = contents;
   const {identity, version, skills, tools, views, connectors} = definition;
   const {schedules, inactive} = packageSchedules(definition, language);
   return {token, ...avatarFor({id:definition.id,...identity}), name:identity.name, summary:identity.summary[language] ?? identity.summary.en, version, skills, tools, schedules, inactive,
+    unsupported, note,
     commands:views.flatMap(view => view.command ? [view.command] : []), connectors:connectors.map(item => item.name),
     files:Array.from(files, ([path, data]) => ({path, size:data.byteLength})).sort((first, second) => first.path.localeCompare(second.path))};
 }
@@ -42,25 +43,30 @@ function preview(contents: ParsedPackage, path: string, offset: number) {
 export function agentPackages(services: Services) {
   const {assistant, helper, root, idle} = services;
   let pending: Review | undefined;
-  let busy = false;
-  async function exclusive<Result>(run: () => Promise<Result>) {
-    if (busy) throw expired();
+  let active: {requestId?:string; controller:AbortController} | undefined;
+  async function exclusive<Result>(run: (signal:AbortSignal) => Promise<Result>, requestId?:string) {
+    if (active) throw expired();
     idle();
-    busy = true;
-    try { return await run(); } finally { busy = false; }
+    const operation = {requestId, controller:new AbortController()};
+    active = operation;
+    try { return await run(operation.controller.signal); } finally { if (active === operation) active = undefined; }
   }
   function requireReview(token: string) {
     if (!pending || token !== pending.token) throw expired();
     return pending;
   }
   const requests: Handlers<AgentPackageRequests> = {
-    reviewAgentPackage: ({language, agent}) => exclusive(async () => {
-      if (language !== "en" && language !== "ja") throw expired();
+    reviewAgentPackage: ({language, agent, url, requestId}) => exclusive(async signal => {
+      if ((language !== "en" && language !== "ja") || (url !== undefined && (typeof url !== "string" || url.length > 2048 || agent !== undefined))) throw expired();
       pending = undefined;
       let contents: ParsedPackage;
       if (agent !== undefined) {
         const plan = exportPlan(assistant, agent);
         contents = plan.finish(await collectPackageFiles(plan.root, plan.paths, true));
+      } else if (url !== undefined) {
+        const input = await services.readUrl(url,signal);
+        if (signal.aborted) return null;
+        contents = parsePackage(input);
       } else {
         const source = await services.chooseSource();
         if (!source) return null;
@@ -71,9 +77,16 @@ export function agentPackages(services: Services) {
       const result = describe(review);
       pending = review;
       return result;
-    }),
+    }, url === undefined ? undefined : requestId),
     previewAgentFile: ({token, path, offset}) => preview(requireReview(token).contents, path, offset),
-    discardAgentPackage: ({token}) => { if (!busy && pending?.token === token) pending = undefined; },
+    discardAgentPackage: input => {
+      if ("token" in input) {
+        if (!active && pending?.token === input.token) pending = undefined;
+      } else if (typeof input.requestId === "string" && active?.requestId === input.requestId) {
+        active.controller.abort();
+        active = undefined;
+      }
+    },
     importAgentPackage: ({token, name, selected}) => exclusive(async () => {
       const {contents, language, agent} = requireReview(token);
       if (agent !== undefined) throw expired();
@@ -99,5 +112,5 @@ export function agentPackages(services: Services) {
       return true;
     }),
   };
-  return {requests, get busy() { return busy; }};
+  return {requests, get busy() { return !!active; }};
 }

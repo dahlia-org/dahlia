@@ -21,7 +21,7 @@ test("view discovery does not prepare a home, synchronize instructions or requir
   const expected=home.catalog();
   for (const entry of ["AGENTS.md","SOUL.md","memory"]) renameSync(file(entry),file(entry+".old"));
   expect(assistant.viewReader(id).catalog()).toEqual(expected);
-  writeFileSync(file("agent.json"),"not JSON");
+  writeFileSync(file("bot.json"),"not JSON");
   writeFileSync(file("work/report.md"),"Notes");
   expect(()=>assistant.viewReader(id).catalog()).toThrow();
   expect(assistant.viewReader(id).file("work/report.md")?.body).toBe("Notes");
@@ -38,12 +38,12 @@ test("Agent homes preserve edited instructions, version view changes and restric
   const home=store.assistant.home(agent);
   const file=(name:string)=>join(home.path,name);
   const view={name:{ja:"一覧",en:"List"},path:"views/index.html"};
-  writeFileSync(file("agent.json"),'{"custom":true}');
+  writeFileSync(file("bot.json"),'{"custom":true}');
   const input={id:agent,revision:home.inspect().revision,view};
   home.register(input);
   expect(home.inspect().views).toEqual([view]);
   expect(()=>home.register(input)).toThrow("変更");
-  expect(JSON.parse(readFileSync(file("agent.json"),"utf8")).custom).toBe(true);
+  expect(JSON.parse(readFileSync(file("bot.json"),"utf8")).custom).toBe(true);
   writeFileSync(file(view.path),"hello");
   const version=home.file(view.path)!.version;
   expect(home.file(view.path,version)).toBeNull();

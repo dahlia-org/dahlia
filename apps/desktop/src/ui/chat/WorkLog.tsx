@@ -21,7 +21,7 @@ type Props=Context & (
 const unfinished={cancelled:"生成を中止",interrupted:"実行を中断",failed:"回答に失敗"} as const;
 
 export function NoticeHistory({latest,...context}:Context & {latest:NoticeWorkPage}) {
-  return <RequestGroup title={translate("回答のない Agent の操作履歴")} icon={History} direction="history"
+  return <RequestGroup title={translate("回答のない Bot の操作履歴")} icon={History} direction="history"
     address={context.address} latest={latest} active={()=>false} read={context.api.noticeWorkPage}>
     {item=><WorkLog key={item.attempt} {...context} work={item} noticeStarted={item.started}/>}
   </RequestGroup>;

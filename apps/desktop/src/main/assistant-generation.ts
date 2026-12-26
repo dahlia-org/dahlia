@@ -112,7 +112,7 @@ export function assistantGeneration(dependencies:Context) {
     const {completion, source, skills, dialogueRevision, memoryRevision, agent, worker} = context;
     const revision = options.images ? undefined : dialogueRevision;
     const policy=chatToolPolicy(agent,worker);
-    if (external && !allowsUnboundServices(policy)) throw new Error("この Agent では外部ツールを利用できません。");
+    if (external && !allowsUnboundServices(policy)) throw new Error("この Bot では外部ツールを利用できません。");
     const controller=new AbortController();
     const signal = batchSignal ? AbortSignal.any([controller.signal, batchSignal]) : controller.signal;
     const notify = () => changed(operation === "chat" ? {kind:"conversation", target,thread} : {kind:"status", id});

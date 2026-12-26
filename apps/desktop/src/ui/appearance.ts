@@ -5,6 +5,13 @@ import type { RequestClient } from "../contract/request";
 const widths = {comfortable:"736px", wide:"1000px", full:"100%"};
 let saved: Appearance | undefined;
 let preview: Appearance | undefined;
+let systemDark: MediaQueryList | undefined;
+
+function applyPalette() {
+  const value = preview ?? saved ?? defaultAppearance;
+  const dark = value.theme === "system" ? systemDark?.matches : value.theme === "dark";
+  document.documentElement.dataset.colorTheme = dark ? value.darkColorTheme : value.lightColorTheme;
+}
 
 function displayAppearance(value: Appearance) {
   const root = document.documentElement;
@@ -12,6 +19,11 @@ function displayAppearance(value: Appearance) {
   root.lang = language;
   setLanguage(language);
   root.dataset.theme = value.theme;
+  if (!systemDark) {
+    systemDark = window.matchMedia("(prefers-color-scheme: dark)");
+    systemDark.addEventListener("change", applyPalette);
+  }
+  applyPalette();
   root.dataset.sidebar = value.sidebarStyle;
   root.style.fontSize = `${value.textSize}px`;
   root.style.setProperty("--main-width",widths[value.mainWidth]);

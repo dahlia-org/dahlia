@@ -31,7 +31,7 @@ const fields:Record<string,Message>={
   cancelled:"中止件数",delivery:"配達状況",status:"依頼の状態",
 };
 const values:Record<string,Message>={
-  recording:"録音",summaries:"要約",conversations:"会話と Agent",access:"アクセス権とバックアップ",async:"非同期",wait:"回答を待機",
+  recording:"録音",summaries:"要約",conversations:"会話と Bot",access:"アクセス権とバックアップ",async:"非同期",wait:"回答を待機",
   auto:"自動",steer:"追加指示",queue:"待機列",pending:"待機中",queued:"待機中",running:"実行中",completed:"完了",failed:"失敗",
   cancelled:"中止",interrupted:"実行を中断",waitingForUser:"確認待ち",done:"完了",dismissed:"見送り済み",steered:"追加指示を配達",duplicate:"配達済み",
 };

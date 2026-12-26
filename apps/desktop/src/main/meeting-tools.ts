@@ -86,7 +86,7 @@ type SearchAccess = {policy?:AgentToolPolicy; worker?:boolean; current?:()=>bool
 
 export function meetingSearch(store:MeetingSearchStore,signal:AbortSignal,{policy,worker,current,budget=new MeetingReadBudget()}:SearchAccess={}):ToolAccess {
   const definitions = searchTools.filter(tool => allowsMeetingTool(policy, tool.name, worker));
-  if (!definitions.length) throw new Error("この Agent は会議検索を利用できません。");
+  if (!definitions.length) throw new Error("この Bot は会議検索を利用できません。");
   const call=meetingTools(store);
   function checkAccess() {
     signal.throwIfAborted();

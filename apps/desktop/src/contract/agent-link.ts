@@ -7,7 +7,7 @@ export type OpenAgentLink = {openAgentLink:Request<{href:string}>};
 export type CopyAgentLink = {copyAgentLink:Request<AgentLink>};
 
 export function agentLink({id,path}:AgentLink) {
-  if (!linkIdentifier.test(id)) throw new Error("Agent が見つかりません。");
+  if (!linkIdentifier.test(id)) throw new Error("Bot が見つかりません。");
   const target=path===undefined ? "chat" : `view/${documentPath(path).split("/").map(encodeURIComponent).join("/")}`;
   return `${appScheme}://agents/${id.toLowerCase()}/${target}`;
 }

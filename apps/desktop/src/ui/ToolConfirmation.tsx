@@ -48,7 +48,7 @@ function title(request:Confirmation) {
     case "mcpPage": return translate(request.action==="open" ? "ブラウザでこのページを開きますか？" : "ブラウザでの操作は完了しましたか？");
     case "schedules": return translate("予定をモデルに共有");
     case "schedule": return translate(scheduleActions[request.action]);
-    case "soul": return translate("Agent の役割を変更");
+    case "soul": return translate("Bot の役割を変更");
     case "checklist": return request.action === "read" ? translate("継続リストをモデルに共有") : translate("継続リストを更新");
   }
 }
@@ -92,7 +92,7 @@ function Details({request}:{request:Confirmation}) {
           {sharingScope(draft.trigger) && <p className="review-disclosure">{sharingScope(draft.trigger)}</p>}
           {action === "update" && !previous?.enabled && <small>{translate("この予定は一時停止のままです。")}</small>}
         </>}
-        {request.paused && <small>{translate("自動実行は停止中です。Agent の設定から有効にできます。")}</small>}
+        {request.paused && <small>{translate("自動実行は停止中です。Bot の設定から有効にできます。")}</small>}
       </>;
     }
     case "soul":

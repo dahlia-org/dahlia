@@ -32,7 +32,7 @@ export function scheduleLabel({name, trigger, minutes,calendar}: ScheduleDraft) 
 }
 
 export function sharingScope(trigger: Trigger) {
-  if (trigger === "meetingAfterTranscript") return translate("停止後に自動で文字起こしする場合、この Agent の終了の合図はすべて完了まで最長24時間待ちます。自動で知らせるのは件数だけです。文字起こしは共有しません。");
+  if (trigger === "meetingAfterTranscript") return translate("停止後に自動で文字起こしする場合、この Bot の終了の合図はすべて完了まで最長24時間待ちます。自動で知らせるのは件数だけです。文字起こしは共有しません。");
   if (isMeetingSignal(trigger)) return translate("未対応の件数だけを自動で知らせます。会議名・日時・録音の範囲・指示は共有前に確認します。");
   switch (trigger) {
     case "calendar": return translate("予定の名前・日時と件数を自動実行のモデルに送ります。参加者・説明・過去の要約は送りません。");

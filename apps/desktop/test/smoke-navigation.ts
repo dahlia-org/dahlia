@@ -31,6 +31,11 @@ export async function exerciseNavigation(
   if (document.querySelector('.workspace-bar #action')) throw Error('Quick recording left in the workspace bar');
   if (document.querySelector('.recording-dock')) throw Error('Unexpected idle recording dock');
   const title=await find('.home header h2','ダッシュボード');
+  const workspace=await find('.breadcrumbs > button','ワークスペース');
+  workspace.click();
+  await find('.crumb-menu:popover-open h3','ワークスペース');
+  window.dispatchEvent(new Event('resize'));
+  await waitFor(()=>!document.querySelector('.crumb-menu:popover-open') && workspace.getAttribute('aria-expanded')==='false');
   const centerY=(node:Element)=>node.getBoundingClientRect().top+node.getBoundingClientRect().height/2;
   if (Math.abs(centerY(title)-centerY(meetings))>1 || settings.parentElement!.getBoundingClientRect().right-settings.getBoundingClientRect().right>16) {
     throw new Error('Misaligned dashboard heading or settings button');
@@ -102,7 +107,7 @@ export async function exerciseNavigation(
   (await find('#sidebar-meetings')).click();
   await find('aside .new');
   (await find('aside .dashboard-button')).click();
-  await find('.home .dashboard-summary button','エージェントの受信箱');
+  await find('.home .dashboard-summary button','Bot の受信箱');
   back.click();
   await find('.library h2','プロジェクト');
   if (navigationPositions()!==positions) throw new Error('Navigation moved when sidebar opened');

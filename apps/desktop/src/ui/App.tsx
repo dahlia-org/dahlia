@@ -15,9 +15,11 @@ import { DockToggle } from "./dock/SideDock";
 import { ReviewShortcuts } from "./chat/ReviewShortcuts";
 import type { MainDestination } from "../contract/chat-window";
 import { Agents } from "./agents/Agents";
+import { AgentHeading } from "./agents/AgentHeading";
 import { AgentDirectory } from "./agents/AgentDirectory";
 import { useAgentLink } from "./agents/useAgentLink";
 import { Home } from "./Home";
+import { Breadcrumbs } from "./Breadcrumbs";
 import { Projects } from "./projects/Projects";
 import { MeetingDetail } from "./MeetingDetail";
 import { TranscriptionNotice } from "./PendingRecordings";
@@ -41,6 +43,7 @@ export function App({api, changes, workspace}: Props) {
   useDisplayLanguage();
   const [notice, setNotice] = useState("");
   const [shelf,publish]=useState<ThreadShelf>();
+  const agentSettings=useRef<()=>void>(null);
   const searchSession = useRef<SearchLocation>({filter: {}});
   const errors = useWindowErrors();
   const [shooting, setShooting] = useState(false);
@@ -50,6 +53,10 @@ export function App({api, changes, workspace}: Props) {
   const setup = useSetupProgress(workspace);
   const {state, page, place, sidebar, navigate, visit, projects, openRecording, saveError, flush} = navigation;
   const viewing = place.page === "meeting";
+  const agentBar=place.page==="ai" && (!!place.agent || place.section==="inbox");
+  const heading=state && place.page==="ai" && <AgentHeading key={place.agent} api={api} place={place} visit={visit} shelf={shelf} dock={navigation.dock}
+    settings={()=>place.agent && place.section==="inbox" ? showAgentSettings(place.agent) : agentSettings.current?.()}/>;
+  const meetingProject = state?.metadata ? state.metadata.projectId : page?.initialProject;
   const job = state?.job;
   const recordable = state && !job && !navigation.detail.switching;
   const startQuickRecording = recordable ? () => navigate(undefined,true) : undefined;
@@ -117,7 +124,7 @@ export function App({api, changes, workspace}: Props) {
         guide={setup.completed ? undefined : showSetup} resume={!!setup.resume}/>;
       case "projects": return <Projects key={place.id} place={place} change={navigation.changeProjectView} {...links}
         create={project => visit({page: "meeting", project})}/>;
-      case "ai": return <Agents shelf={shelf} workspace={state.workspace} api={api} changes={changes} place={place} visit={visit}
+      case "ai": return <Agents heading={!agentBar && heading} settings={agentSettings} workspace={state.workspace} api={api} changes={changes} place={place} visit={visit}
         editAgent={editAgent} handled={handled} dock={navigation.dock}
         resolveThread={navigation.resolveThread}
         configureChat={state.generation.chatConfigured ? undefined : openAISettings}/>;
@@ -148,6 +155,11 @@ export function App({api, changes, workspace}: Props) {
       select={(id, tab, query, shot) => visit({page: "meeting", id, tab, query, shot})} create={() => navigate()}/>
     <ChatPlacement.Provider value={navigation.placement}><main>
       <div className="toolbar workspace-bar electrobun-webkit-app-region-drag">
+        {agentBar && <div className="agent-bar">{heading}</div>}
+        {state && (viewing || place.page === "projects" || place.page === "home") &&
+          <Breadcrumbs api={api} state={state} meeting={viewing ? page : undefined}
+            projectId={viewing ? meetingProject : place.page === "projects" ? place.id : undefined}
+            projects={projects} select={navigate}/>}
         {state && <SummaryActivity api={api} act={act} state={state} open={id=>visit({page:"meeting",id,tab:"summary"})}/>}
         <ReviewShortcuts api={api} changes={changes} visit={chat=>visit(chatPlace(chat))} report={errors.report}/>
         <UpdateButton api={api} changes={changes} report={errors.report}/>

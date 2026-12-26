@@ -8,7 +8,7 @@ export const intakeLimit=20;
 export const intakeToolPageSize=25;
 export const intakeChanged="取り込み設定が変わりました。最新の状態を確認してください。";
 export const unavailableSource="接続が解除されました。新しい取り込み元を追加してください。";
-export const intakeRestricted="この Agent は event_record を使えないため、外部サービスから取り込めません。";
+export const intakeRestricted="この Bot は event_record を使えないため、外部サービスから取り込めません。";
 export type IntakeRule={
   name:string; minutes:number; instructions:string; direct:boolean; senders:string[]; domains:string[];
   scope:typeof slackScopes[number]; include:string[]; exclude:string[];

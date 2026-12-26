@@ -5,9 +5,9 @@ import {categories, detailPages, matchesSetupGuide, matchingCategories, parentPa
 
 test("settings navigation covers each page once and opens the parent before its details", () => {
   expect(settingsGroups.map(group=>[group.title,"hidden" in group])).toEqual([
-    ["アプリ",true],["ミーティング",false],["エージェント",false],["データと接続",false],["サポート",true],
+    ["アプリ",true],["ミーティング",false],["Bots",false],["データと接続",false],["サポート",true],
   ]);
-  expect(settingsGroups.find(group=>group.title==="エージェント")?.pages[0]).toBe("providers");
+  expect(settingsGroups.find(group=>group.title==="Bots")?.pages[0]).toBe("providers");
   const roots = settingsGroups.flatMap(group => group.pages);
   expect(roots).toHaveLength(19);
   expect(roots).not.toContain("memory");
@@ -83,6 +83,8 @@ test("settings search matches all words, localized aliases and width variants", 
   expect(ids("audio diagnostics")).toEqual(["permissions","recording","diagnostics"]);
   expect(ids("録音 翻訳")).toEqual(["subtitles"]);
   expect(ids("ダークモード　文字サイズ")).toEqual(["appearance"]);
+  expect(ids("カラーテーマ")).toEqual(["appearance"]);
+  expect(ids("color theme ocean")).toEqual(["appearance"]);
   expect(ids("表示言語")).toEqual(["general"]);
   expect(ids("検索 重み")).toEqual(["search"]);
   expect(ids("search ranking")).toEqual(["search"]);

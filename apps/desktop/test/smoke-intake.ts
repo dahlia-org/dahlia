@@ -123,7 +123,7 @@ export async function exerciseIntake(
   await waitFor(()=>!!document.activeElement?.matches(`${defaults} .model-field > button`));
   await click(`${defaults} .model-field > button`);
   await click(`${defaults} .model-results button:has(bdi)`,'test');
-  await click('.editor-dialog[open] .primary:enabled','Agent を保存');
+  await click('.editor-dialog[open] .primary:enabled','Bot を保存');
   await waitFor(()=>!document.querySelector('.editor-dialog[open]'));
   await find('.intake-default','test / test');
   await find(source,'fixture / reasoning · 高');

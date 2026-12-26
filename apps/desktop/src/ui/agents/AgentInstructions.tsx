@@ -18,7 +18,7 @@ export function AgentInstructions({memory, compact, text, startEditing, update}:
         {editing ? <><Eye/>{translate("プレビュー")}</> : <><Pencil/>{translate("編集")}</>}
       </button>
     </div>
-    {editing ? <textarea rows={memory ? 8 : 4} value={text} aria-label={label} placeholder={translate("何を、どのように手伝う Agent ですか？")}
+    {editing ? <textarea rows={memory ? 8 : 4} value={text} aria-label={label} placeholder={translate("何を、どのように手伝う Bot ですか？")}
       onChange={event => update(event.target.value)}/> : compact && memory && text===emptyMemory
         ? <small>{translate("未設定")}</small> : <ChatMarkdown content={text}/>}
     {memory && editing && <small>{translate("4 つの見出しを残して編集してください。")}</small>}

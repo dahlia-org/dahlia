@@ -40,23 +40,23 @@ export function NewAgentDialog({api,changes,draft,browse,close,saved}:Props) {
       throw reason;
     }
   }
-  return <EditorDialog title={translate("新しい Agent")} focus="agent.name" submit={translate("Agent を作成")} commandEnter
+  return <EditorDialog title={translate("新しい Bot")} focus="agent.name" submit={translate("Bot を作成")} commandEnter
     disabled={!agent.name.trim()} dirty={agent!==draft.agent || !!initialSchedules.length || !!greeting || !!unattended} save={save} close={close}
     actions={browse ? <button type="button" className="quiet browse-templates" onClick={browse}><LayoutGrid/>{translate("テンプレート")}</button> : null}>
     <div className="new-agent">
       <div className="agent-identity" data-setting="agent.name">
         <AvatarPicker agent={agent} change={appearance=>update({...agent,...appearance})}/>
-        <input required maxLength={80} aria-label={translate("Agent 名")} placeholder={translate("名前")} value={agent.name}
+        <input required maxLength={80} aria-label={translate("Bot 名")} placeholder={translate("名前")} value={agent.name}
           onChange={event=>update({...agent,name:event.target.value})}/>
       </div>
       <div data-setting="agent.soul">
-        <textarea rows={5} aria-label={translate("役割と指示（SOUL.md）")} placeholder={translate("何を、どのように手伝う Agent ですか？")}
+        <textarea rows={5} aria-label={translate("役割と指示（SOUL.md）")} placeholder={translate("何を、どのように手伝う Bot ですか？")}
           value={agent.soul} onChange={event=>update({...agent,soul:event.target.value})}/>
       </div>
       {catalog && <div data-setting="agent.unattendedModel">
         <ModelField label={translate("自動実行のモデル")} choices={catalog} value={unattended} empty={translate("未選択")}
           onChange={item=>chooseAutomatic(item ? {provider:item.provider,model:item.model} : undefined)}/>
-        <small>{translate("予定・録音イベント・リマインダーで使います。あとから Agent の設定で変更できます。")}</small>
+        <small>{translate("予定・録音イベント・リマインダーで使います。あとから Bot の設定で変更できます。")}</small>
       </div>}
       <div className="new-agent-options">
         {!!agent.skills.length && <details><summary><BookOpen/>{translate("スキル")} · {agent.skills.length}</summary>

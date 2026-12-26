@@ -1,5 +1,6 @@
 import { processingStages, workspaceStep, workspaceSteps } from "./meeting-processing";
 import { settingPages, type SettingsPage } from "../../contract/setting-navigation";
+import { colorThemes } from "../../contract/appearance";
 
 const meetingNotifications = "会議検知 会議の開始を通知 通話 マイク使用時の通知 会議の通知方法 ポップアップ 予定の通知 リマインダー meeting detection microphone notifications reminders meeting notification style interactive popup pop-up";
 
@@ -14,7 +15,7 @@ const keywords = {
   recording: `録音元 内蔵マイク 入力音量 サウンド設定 入力機器 Mac の音声 エコー 音声解析 待機時間 初版 確定 発話 自動停止 認識言語の候補 範囲 地域 自動判定 処理場所 端末内 ローカル Apple Speech WhisperKit recording transcription input volume sound settings recognition languages region scope processing location local`,
   subtitles: "録音 認識言語 対象 マイク Mac の音声 発話数 翻訳先 インストール captions subtitles source microphone language translation translate installed",
   screenshots: "録音 主画面 自動撮影 間隔 共有コンテンツ 切り抜き 変化量 参加して録音 会議ウィンドウ 自動選択 screenshot join window",
-  appearance: "テーマ ダークモード ライト システム テキストサイズ 文字サイズ フォント チャット 幅 サイドバー 行間 コンパクト メニューバー 今日の予定 予定名 残り時間 カウントダウン theme dark light font text size sidebar width menu bar countdown",
+  appearance: `テーマ 配色 カラーテーマ 色 アクセント ダークモード ライト システム テキストサイズ 文字サイズ フォント チャット 幅 サイドバー 行間 コンパクト メニューバー 今日の予定 予定名 残り時間 カウントダウン theme color scheme accent ${Object.values(colorThemes).join(" ")} dark light font text size sidebar width menu bar countdown`,
   search: "全文検索 辞書 ユーザー辞書 索引 再構築 日本語 CSV Lindera IPADIC NEologd dictionary index rebuild 重み 優先順位 順位 ランキング カスタム 評価 検索例 推奨 再測定 search ranking weights benchmark evaluate examples recommendation ndcg mrr",
   calendar: `アカウント 接続 解除 予定表 選択 複数 取得元 カレンダーソース 絞り込み 終日 不在 未回答 仮承諾 辞退 通話リンク 参加者 自動録音 Mac Google Drive Calendar Sources select calendars filters all day invitations ${meetingNotifications}`,
   meetingLinks: "カレンダー 通話リンク 開く アプリ ブラウザ 参加 既定 Google Meet Zoom Microsoft Teams Slack macOS default browser app join conference",
@@ -34,7 +35,7 @@ export type Category = SettingsPage;
 export const settingsGroups = [
   {title:"アプリ", hidden:true, pages:["general","appearance","permissions"]},
   {title:"ミーティング", pages:["recording","calendar","meetingLinks"]},
-  {title:"エージェント", pages:["providers","chat","profile","skills","plugins","connectors","runtime"]},
+  {title:"Bots", pages:["providers","chat","profile","skills","plugins","connectors","runtime"]},
   {title:"データと接続", pages:["connections","backup","storage","search","mcp"]},
   {title:"サポート", hidden:true, pages:["diagnostics"]},
 ] as const satisfies readonly {title:string;hidden?:boolean;pages:readonly Category[]}[];

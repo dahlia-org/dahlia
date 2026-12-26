@@ -50,7 +50,7 @@ export function ReminderDetails({review,paused}:{review:ReminderReview;paused:bo
     <time dateTime={new Date(item.at).toISOString()}>{date(item.at)}</time><pre>{item.note}</pre>
   </div>)}
     {review.action==="create" && <small>{translate(disclosure)}</small>}
-    {paused && review.action==="create" && <small>{translate("自動実行は停止中です。Agent の設定から有効にできます。")}</small>}
+    {paused && review.action==="create" && <small>{translate("自動実行は停止中です。Bot の設定から有効にできます。")}</small>}
   </>;
 }
 

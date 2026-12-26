@@ -73,10 +73,60 @@ dialog.settings-dialog[open] {
 .access-guide .permission-row button { align-self:center; padding:5px 8px; font-size:var(--secondary) }
 .permission-row small { display:block; margin-top:3px }
 @container (width < 25rem) { .permission-row { grid-template-columns:auto minmax(0,1fr) } .permission-row button { grid-column:2; justify-self:start } }
-.theme-picker { display:flex; gap:8px; flex-wrap:wrap }
-.appearance .theme-picker button { flex:1; min-width:80px; flex-direction:column; gap:8px; padding-block:14px; font-weight:550 }
-.theme-picker button svg { width:22px; height:22px }
-.theme-picker button[aria-pressed=true] { background:var(--tint); color:var(--color-primary); border-color:currentColor }
+.appearance .settings-card:has(> .theme-grid) { container-type:inline-size; border:0; background:none; box-shadow:none }
+.appearance .theme-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; padding:0 }
+@container (width < 34rem) { .appearance .theme-grid { grid-template-columns:repeat(2,minmax(0,1fr)) } }
+@container (width < 18rem) { .appearance .theme-grid { grid-template-columns:minmax(0,1fr) } }
+.appearance label.theme-option {
+  position:relative; display:flex; flex-direction:column; align-items:center; gap:8px; min-width:0; padding:9px 9px 8px;
+  border:1px solid var(--line); border-radius:12px; background:var(--surface); font-weight:500; cursor:pointer;
+}
+.palette-option { position:relative; min-width:0; border:1px solid var(--line); border-radius:12px; padding:16px 12px 10px }
+.palette-option:hover { border-color:var(--color-primary) }
+.appearance .palette-option button { margin-top:12px; padding:0; border:0; background:none; color:inherit; font-size:var(--control) }
+.palette-option button::after { content:""; position:absolute; inset:0; border-radius:12px }
+/* Native radio navigation scrolls the input into view, so anchor it to the visible name. */
+.theme-caption { position:relative }
+.settings-pages .theme-grid label input[type=radio] { position:absolute; inset:0; margin:0; width:100%; height:100%; opacity:0; cursor:inherit }
+.appearance .theme-option:hover { border-color:color-mix(in srgb,var(--color-primary) 45%,var(--line)) }
+.appearance .theme-option:has(:checked) { border-color:var(--color-primary); box-shadow:0 0 0 1px var(--color-primary) }
+.theme-option:has(:focus-visible) { outline:2px solid var(--color-ring); outline-offset:2px }
+.appearance:disabled :is(label.theme-option,.palette-option) { cursor:default; opacity:.55 }
+@media (forced-colors:active) { .theme-option:has(:checked) { outline:3px solid Highlight } }
+
+.window-previews { position:relative; display:block; width:100%; aspect-ratio:16/9; border-radius:7px; overflow:hidden; border:1px solid var(--line) }
+.window-preview { position:absolute; inset:0; display:flex; background:var(--theme-background); color:var(--theme-foreground) }
+.window-preview[data-scheme=light] { color-scheme:light }
+.window-preview[data-scheme=dark] { color-scheme:dark }
+.window-preview + .window-preview { clip-path:inset(0 0 0 50%) }
+.window-preview :is(i,b) { display:block; height:5%; min-height:3px; border-radius:99px; background:color-mix(in srgb,currentColor 13%,transparent) }
+.preview-sidebar { display:flex; flex-direction:column; gap:6%; width:27%; padding:8% 4%; background:var(--theme-muted); border-right:1px solid var(--theme-input) }
+.preview-sidebar i:first-child { height:8%; background:var(--theme-background); box-shadow:inset 0 0 0 1px var(--theme-input) }
+.preview-main { position:relative; display:flex; flex-direction:column; gap:6%; flex:1; padding:22% 8% 0 }
+.preview-main > i:nth-child(1) { width:48% }
+.preview-main > i:nth-child(2) { width:36% }
+.preview-card { position:absolute; top:9%; right:7%; display:flex; flex-direction:column; justify-content:center; gap:12%; width:32%; height:36%; padding:0 6%;
+  border-radius:5px; background:var(--theme-background); box-shadow:0 0 0 1px var(--theme-input),0 2px 4px #0000000d }
+.window-preview .preview-card i { height:9%; background:linear-gradient(90deg,var(--theme-primary) 0 10%,transparent 0 22%,color-mix(in srgb,currentColor 13%,transparent) 0) }
+.preview-composer { position:absolute; inset:auto 7% 10%; display:flex; align-items:center; gap:6%; height:15%; padding:0 3% 0 5%;
+  border-radius:5px; background:var(--theme-background); box-shadow:0 0 0 1px var(--theme-input) }
+.preview-composer i { width:40%; height:22% }
+.window-preview .preview-composer b { width:auto; height:62%; aspect-ratio:1; margin-left:auto; border-radius:50%; background:var(--theme-primary) }
+
+.color-swatches { display:flex; justify-content:center; gap:16px; padding-block:2px }
+.appearance .color-swatch { position:relative; z-index:1; cursor:pointer; display:block; width:46px; aspect-ratio:1; border-radius:50%;
+  background:radial-gradient(circle at 34% 26%,var(--theme-background) 0 14%,color-mix(in oklab,var(--theme-primary) 42%,var(--theme-background)) 52%,var(--theme-primary));
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--theme-foreground) 14%,transparent) }
+.color-swatch[data-scheme=light] { color-scheme:light }
+.color-swatch[data-scheme=dark] { color-scheme:dark;
+  background:radial-gradient(circle at 66% 72%,var(--theme-primary),color-mix(in oklab,var(--theme-primary) 38%,var(--theme-background)) 46%,var(--theme-background) 88%) }
+.color-swatch svg { position:absolute; right:-4px; bottom:-4px; width:17px; height:17px; padding:2px; border-radius:50%; opacity:0;
+  background:var(--theme-background); color:var(--theme-muted-foreground); box-shadow:0 0 0 1px var(--theme-input) }
+.color-swatch:hover { outline:1px solid var(--sub); outline-offset:2px }
+.color-swatch:has(:checked) { outline:2px solid var(--color-primary); outline-offset:4px }
+.color-swatch:has(:checked) svg { opacity:1 }
+.color-swatch:has(:focus-visible) { outline-style:double; outline-width:4px }
+.color-swatch input { scroll-margin-block:7px 2.5rem }
 .settings-actions { display:flex; align-items:center; padding:10px 20px; gap:12px; min-height:0; overflow:auto; border-top:1px solid var(--line) }
 .settings-actions p { padding:0; overflow-wrap:anywhere }
 .settings-actions button { padding:6px 12px; flex:none; border:1px solid var(--line) }

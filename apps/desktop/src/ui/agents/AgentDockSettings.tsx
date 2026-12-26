@@ -44,7 +44,7 @@ export function AgentDockSettings({page,open,profile,automation,tools,soul,dream
     if (!dirty && failure) fail("");
     if (dirty && !typing && !disabled && !busy && !failure) void autosave();
   },[dirty,typing,disabled,busy,failure]);
-  return <form className="details agent-panel-settings" aria-label={translate("Agent の設定")}
+  return <form className="details agent-panel-settings" aria-label={translate("Bot の設定")}
     onChangeCapture={event=>{
       const field=event.target;
       setTyping(field.matches('textarea,input:not([type=checkbox],[type=radio])') && field===document.activeElement);

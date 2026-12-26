@@ -53,7 +53,7 @@ function validateScope({scope, operation, imageSelection, model, searchMeetings,
     throw new Error("会議検索を許可できません。");
   }
   if (references !== undefined && (operation!=="chat" || !Array.isArray(references) || !scope && references.some(item=>item.kind!=="thread"))) {
-    throw new Error("個人または Agent のチャットで参照してください。");
+    throw new Error("個人または Bot のチャットで参照してください。");
   }
 }
 

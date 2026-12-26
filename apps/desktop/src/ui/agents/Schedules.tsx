@@ -63,7 +63,7 @@ export function Schedules({api, changes, agent, settings, visit}: Props) {
     {sources.page && <IntakeSources key={agent.id} api={api} changes={changes} agent={agent} sources={sources.page}
       model={model.failed ? undefined : model.current?.intake} settings={()=>settings("intake")}/>}
     {page && sources.page?.length===0 && !page.schedules.length && !page.reminders.length && <div className="empty"><CalendarClock/><b>{translate("予定はありません")}</b>
-      {translate("決まった時刻や録音の開始・終了に合わせて、Agent に仕事を依頼できます。")}</div>}
+      {translate("決まった時刻や録音の開始・終了に合わせて、Bot に仕事を依頼できます。")}</div>}
     {page?.reminders.map(item=><ReminderRow key={item.id} item={item} disabled={saving} edit={()=>setReminder(item)} cancel={()=>void change(item.id,"cancelReminder")}/>)}
     {page?.schedules.map(item => <article className="agent-task" key={item.id}>
       <div className="agent-task-meta"><b>{scheduleLabel(item)}</b>
