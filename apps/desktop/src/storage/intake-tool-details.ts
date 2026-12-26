@@ -20,6 +20,14 @@ function bounded(value:unknown) {
   return {text:text.slice(0,read),truncated:read<text.length};
 }
 
+// Truncated previews may end in the middle of a JSON token.
+export function checkToolPreview(value:string|null,truncated:number) {
+  if (truncated!==0 && truncated!==1 || value===null && truncated || value!==null && Buffer.byteLength(value)>byteLimit) {
+    throw new Error("Invalid tool preview");
+  }
+  if (value!==null && !truncated) JSON.parse(value);
+}
+
 function textPart(text:string) {
   try { return JSON.parse(text); } catch { return text; }
 }

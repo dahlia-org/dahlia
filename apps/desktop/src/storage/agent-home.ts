@@ -40,7 +40,7 @@ function read(file:string,max=4*1024*1024,version?:string) {
 }
 
 export function skillDirectory(db:Database,home:string,agent:Agent,create:boolean) {
-  const name=db.query<{name:string},[string]>("SELECT name FROM agent_skill_folders WHERE agent=?").get(agent.id)?.name;
+  const name=db.query<{name:string}, [string]>("SELECT name FROM agent_skill_folders WHERE agent=?").get(agent.id)?.name;
   if (!name || !validFolder(name)) throw unsafe();
   let path=home;
   for (const part of ["Dahlia","agents",name]) {
@@ -48,7 +48,7 @@ export function skillDirectory(db:Database,home:string,agent:Agent,create:boolea
     path=directory(path,part,create);
   }
   const own=lstatSync(path,{bigint:true});
-  const others=db.query<{name:string},[string]>("SELECT name FROM agent_skill_folders WHERE agent<>?").all(agent.id);
+  const others=db.query<{name:string}, [string]>("SELECT name FROM agent_skill_folders WHERE agent<>?").all(agent.id);
   for (const other of others) {
     if (!validFolder(other.name)) continue;
     const entry=lstatSync(join(home,"Dahlia","agents",other.name),{bigint:true,throwIfNoEntry:false});
@@ -133,11 +133,11 @@ export class AgentHome {
     for (const [file,body] of [["SOUL.md",this.agent.soul],["MEMORY.md",this.agent.memory]] as const) {
       const path=join(this.path,file);
       const source=read(path);
-      const prior=this.db.query<{digest:string},[string,string]>("SELECT digest FROM agent_projections WHERE agent=? AND file=?").get(this.agent.id,file);
+      const prior=this.db.query<{digest:string}, [string,string]>("SELECT digest FROM agent_projections WHERE agent=? AND file=?").get(this.agent.id,file);
       if (source && source.body!==body && digest(source.body)!==prior?.digest) { conflicts.push(file);continue; }
       if (source?.body!==body) replace(path,body,source?.version);
       const next=digest(body);
-      if (prior?.digest!==next) this.db.run("INSERT OR REPLACE INTO agent_projections VALUES (?,?,?)",[this.agent.id,file,next]);
+      if (prior?.digest!==next) this.db.run<[string,string,string]>("INSERT OR REPLACE INTO agent_projections VALUES (?,?,?)",[this.agent.id,file,next]);
     }
     return conflicts;
   }

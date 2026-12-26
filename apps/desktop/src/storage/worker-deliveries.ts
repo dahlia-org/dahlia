@@ -11,7 +11,7 @@ export class WorkerDeliveries {
 
   source(task:Task) {
     if (task.runMode!=="manual") return;
-    return this.db.query<{origin:string;runId:string},[string,string,string,number]>(`SELECT d.origin,d.runId
+    return this.db.query<{origin:string;runId:string}, [string,string,string,number]>(`SELECT d.origin,d.runId
       FROM tasks t JOIN worker_dispatches d ON d.task=t.id AND d.runId=${workerRunId} AND d.steerState IS NULL
       JOIN threads c ON c.id=d.origin AND c.agent=t.agent
       WHERE c.workspace=? AND t.agent=? AND t.id=? AND t.revision=? AND t.status='running'`)
@@ -19,7 +19,7 @@ export class WorkerDeliveries {
   }
 
   receipt({origin,attempt,request,signature}:Dispatch) {
-    const prior=this.db.query<Receipt,[string,string]>(`SELECT task,signature,runId,steerState FROM worker_dispatches
+    const prior=this.db.query<Receipt, [string,string]>(`SELECT task,signature,runId,steerState FROM worker_dispatches
       WHERE origin=? AND request=?`).get(origin,`${attempt}:${request}`);
     if (!prior) return;
     if (prior.signature!==signature) throw new Error("Request ID already used");
@@ -30,7 +30,7 @@ export class WorkerDeliveries {
   private available(input:Dispatch) {
     const prior=this.receipt(input);
     if (prior) return prior;
-    if (this.db.query("SELECT 1 FROM delegated_tasks WHERE parent=? AND attempt=? AND request=?").get(input.origin,input.attempt,input.request)) {
+    if (this.db.query<{"1":number}, [string,string,string]>("SELECT 1 FROM delegated_tasks WHERE parent=? AND attempt=? AND request=?").get(input.origin,input.attempt,input.request)) {
       throw new Error("Request ID already used");
     }
   }
@@ -43,7 +43,7 @@ export class WorkerDeliveries {
       requireRunBudget(this.db,origin,attempt);
       const result=apply();
       const {id,runId}=typeof result==="string" ? {id:result,runId:null} : result;
-      const receipt=this.db.query<{runId:string},[string,string,string,string|null,string]>(`INSERT INTO worker_dispatches(origin,request,signature,task,runId)
+      const receipt=this.db.query<{runId:string}, [string,string,string,string|null,string]>(`INSERT INTO worker_dispatches(origin,request,signature,task,runId)
         SELECT ?,?,?,t.id,coalesce(?,${workerRunId}) FROM tasks t WHERE t.id=? RETURNING runId`).get(origin,`${attempt}:${input.request}`,signature,runId,id);
       if (!receipt) throw new Error("Task unavailable");
       return {task_id:id,run_id:receipt.runId,delivery:"queued"};
@@ -59,24 +59,24 @@ export class WorkerDeliveries {
       const source=this.source(task);
       if (source?.origin!==origin) throw new Error("Task run unavailable");
       const {runId}=source;
-      this.db.run(`INSERT INTO worker_dispatches(origin,request,signature,task,runId,steerState,steerText)
+      this.db.run<[string,string,string,string|null,string|null,string]>(`INSERT INTO worker_dispatches(origin,request,signature,task,runId,steerState,steerText)
         SELECT ?,?,?,id,?,CASE WHEN resolution IS NULL THEN 'sending' ELSE 'reopening' END,? FROM tasks WHERE id=?`,
         [origin,key,signature,runId,prompt,task.id]);
       const consumed=this.db.transaction(()=>{
-        const pending=this.db.query<{steerState:string},[string,string]>(`SELECT steerState FROM worker_dispatches
+        const pending=this.db.query<{steerState:string}, [string,string]>(`SELECT steerState FROM worker_dispatches
           WHERE origin=? AND request=? AND steerState IN ('sending','reopening')`).get(origin,key);
         if (!pending) throw new Error("Delivery unavailable");
-        this.db.run("UPDATE worker_dispatches SET steerState='consumed' WHERE origin=? AND request=?",[origin,key]);
-        if (pending.steerState==="reopening") this.db.run(`UPDATE tasks SET resolution=NULL,placement='active'
+        this.db.run<[string,string]>("UPDATE worker_dispatches SET steerState='consumed' WHERE origin=? AND request=?",[origin,key]);
+        if (pending.steerState==="reopening") this.db.run<[string,number]>(`UPDATE tasks SET resolution=NULL,placement='active'
           WHERE id=? AND revision=? AND status='running'`,[task.id,task.revision]);
       });
-      const decline=()=>this.db.run(`DELETE FROM worker_dispatches WHERE origin=? AND request=? AND steerState IN ('sending','reopening')`,[origin,key]);
+      const decline=()=>this.db.run<[string,string]>(`DELETE FROM worker_dispatches WHERE origin=? AND request=? AND steerState IN ('sending','reopening')`,[origin,key]);
       return {consumed,decline,runId};
     })();
   }
 
   additions(task:Task) {
-    return this.db.query<{body:string},[string,number]>(`SELECT d.steerText AS body FROM worker_dispatches d
+    return this.db.query<{body:string}, [string,number]>(`SELECT d.steerText AS body FROM worker_dispatches d
       JOIN tasks t ON d.task=t.id AND d.runId=${workerRunId}
       WHERE t.id=? AND t.revision=? AND d.steerState='consumed' AND d.steerText IS NOT NULL ORDER BY d.rowid`).all(task.id,task.revision);
   }

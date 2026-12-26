@@ -181,6 +181,9 @@ test("missing or changed input, unreadable restart data and invalid preferences 
     "UPDATE messages SET image_group=NULL",
     "UPDATE messages SET body='Different' WHERE steer=1",
     "UPDATE chat_restarts SET binding='{'",
+    "UPDATE chat_restarts SET binding=json_set(binding,'$.target.scope','meeting')",
+    "UPDATE chat_restarts SET binding=json_set(binding,'$.source.first','yes')",
+    "UPDATE chat_restarts SET binding=json_remove(binding,'$.digest')",
     "UPDATE preferences SET value='{'",
     "UPDATE preferences SET value='null'",
   ]) {

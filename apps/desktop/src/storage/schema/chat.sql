@@ -19,12 +19,12 @@ CREATE TABLE agents (
     CHECK(workerApproval IN ('ask','autoReview','fullAccess')),
   dreamTime TEXT NOT NULL DEFAULT '04:00',
   UNIQUE(workspace,name)
-);
+) STRICT;
 
 CREATE TABLE agent_skill_folders (
   agent TEXT PRIMARY KEY NOT NULL,
   name TEXT NOT NULL COLLATE NOCASE
-);
+) STRICT;
 
 CREATE TABLE "agent_models" (
   agent TEXT NOT NULL REFERENCES agents(id) ON DELETE CASCADE,
@@ -33,21 +33,21 @@ CREATE TABLE "agent_models" (
   model TEXT NOT NULL CHECK(model<>''),
   thinking TEXT CHECK(thinking IN ('off','minimal','low','medium','high','xhigh','max')),
   PRIMARY KEY(agent,kind)
-);
+) STRICT;
 
 CREATE TABLE agent_packages (
   agent TEXT PRIMARY KEY NOT NULL REFERENCES agents(id) ON DELETE CASCADE,
   definition TEXT NOT NULL,
   assets TEXT NOT NULL,
   instructions TEXT NOT NULL
-);
+) STRICT;
 
 CREATE TABLE agent_projections (
   agent TEXT NOT NULL REFERENCES agents(id),
   file TEXT NOT NULL,
   digest TEXT NOT NULL,
   PRIMARY KEY(agent,file)
-);
+) STRICT;
 
 CREATE TABLE agent_greetings (
   agent TEXT PRIMARY KEY NOT NULL REFERENCES agents(id) ON DELETE CASCADE,
@@ -56,7 +56,7 @@ CREATE TABLE agent_greetings (
   provider TEXT NOT NULL,
   model TEXT NOT NULL,
   connection TEXT NOT NULL
-);
+) STRICT;
 
 CREATE TABLE agent_reminders (
   id TEXT PRIMARY KEY NOT NULL,
@@ -64,19 +64,19 @@ CREATE TABLE agent_reminders (
   due INTEGER NOT NULL,
   note TEXT NOT NULL,
   UNIQUE(agent,due,note)
-);
+) STRICT;
 CREATE INDEX agent_reminders_due ON agent_reminders(due);
 
 CREATE TABLE memory_checkpoints (
   agent TEXT PRIMARY KEY NOT NULL REFERENCES agents(id),
   cutoff INTEGER NOT NULL
-);
+) STRICT;
 
 CREATE TABLE memory_access (
   workspace TEXT PRIMARY KEY NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
   sharing INTEGER NOT NULL,
   review INTEGER NOT NULL
-);
+) STRICT;
 
 CREATE TABLE skill_versions (
   workspace TEXT NOT NULL,
@@ -87,14 +87,14 @@ CREATE TABLE skill_versions (
   archived INTEGER NOT NULL,
   created INTEGER NOT NULL,
   PRIMARY KEY(workspace,name,revision)
-);
+) STRICT;
 
 CREATE TABLE skill_usage (
   workspace TEXT NOT NULL,
   name TEXT NOT NULL,
   uses INTEGER NOT NULL,
   PRIMARY KEY(workspace,name)
-);
+) STRICT;
 
 CREATE TABLE skill_state (
   workspace TEXT NOT NULL,
@@ -103,7 +103,7 @@ CREATE TABLE skill_state (
   locked INTEGER NOT NULL DEFAULT 0,
   activity INTEGER NOT NULL,
   PRIMARY KEY(workspace,name)
-);
+) STRICT;
 
 CREATE TABLE threads (
   id TEXT PRIMARY KEY NOT NULL,
@@ -118,7 +118,7 @@ CREATE TABLE threads (
   restored INTEGER NOT NULL DEFAULT 0,
   agent_title INTEGER NOT NULL DEFAULT 0,
   CHECK (meeting IS NULL OR agent IS NULL)
-);
+) STRICT;
 CREATE INDEX conversation_scope ON threads(workspace,meeting,agent,updated DESC);
 CREATE INDEX agent_dialogue ON threads(agent,updated DESC) WHERE archived=0 AND private_dialogue=1;
 
@@ -127,7 +127,7 @@ CREATE TABLE thread_models (
   provider TEXT NOT NULL,
   model TEXT NOT NULL,
   thinking TEXT
-);
+) STRICT;
 
 CREATE TABLE draft_models (
   workspace TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
@@ -136,14 +136,14 @@ CREATE TABLE draft_models (
   model TEXT NOT NULL,
   thinking TEXT,
   PRIMARY KEY(workspace,address)
-);
+) STRICT;
 
 CREATE TABLE recent_chat_models (
   workspace TEXT PRIMARY KEY NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
   provider TEXT NOT NULL,
   model TEXT NOT NULL,
   thinking TEXT
-);
+) STRICT;
 
 CREATE TABLE messages (
   thread TEXT NOT NULL REFERENCES threads(id) ON DELETE CASCADE,
@@ -161,7 +161,7 @@ CREATE TABLE messages (
   thread_origin TEXT
     CHECK(thread_origin IS NULL OR (role='user' AND thread_origin='request') OR (role='assistant' AND thread_origin IN ('answer','notice'))),
   thread_run TEXT
-);
+) STRICT;
 CREATE INDEX thread_messages ON messages(thread);
 CREATE INDEX memory_queue ON messages(created,thread) WHERE pending_memory=1;
 CREATE INDEX task_messages ON messages(task) WHERE task IS NOT NULL;
@@ -176,14 +176,14 @@ CREATE TABLE chat_images (
   ordinal INTEGER NOT NULL,
   jpeg BLOB NOT NULL,
   PRIMARY KEY(image_group,ordinal)
-);
+) STRICT;
 
 CREATE TABLE chat_attempts (
   thread TEXT PRIMARY KEY NOT NULL REFERENCES threads(id) ON DELETE CASCADE,
   attempt TEXT UNIQUE NOT NULL,
   status TEXT NOT NULL CHECK(status IN ('running','cancelled','interrupted','failed')),
   retryable INTEGER NOT NULL CHECK(retryable IN (0,1))
-);
+) STRICT;
 
 CREATE TABLE chat_restarts (
   attempt TEXT PRIMARY KEY NOT NULL REFERENCES chat_attempts(attempt) ON UPDATE CASCADE ON DELETE CASCADE,
@@ -192,7 +192,7 @@ CREATE TABLE chat_restarts (
   binding TEXT NOT NULL,
   steering INTEGER NOT NULL DEFAULT 0,
   job TEXT UNIQUE REFERENCES thread_runs(id) ON DELETE CASCADE
-);
+) STRICT;
 
 CREATE TABLE chat_restart_events (
   thread TEXT NOT NULL REFERENCES threads(id) ON DELETE CASCADE,
@@ -200,7 +200,7 @@ CREATE TABLE chat_restart_events (
   attempt TEXT UNIQUE NOT NULL,
   position INTEGER NOT NULL,
   created INTEGER NOT NULL
-);
+) STRICT;
 CREATE INDEX chat_restart_history ON chat_restart_events(thread,position,created);
 
 CREATE TABLE chat_work (
@@ -211,7 +211,7 @@ CREATE TABLE chat_work (
   started INTEGER NOT NULL,
   finished INTEGER,
   status TEXT NOT NULL CHECK(status IN ('running','answered','failed','cancelled','interrupted'))
-);
+) STRICT;
 CREATE INDEX chat_work_by_message ON chat_work(thread,anchor);
 CREATE INDEX chat_work_running ON chat_work(thread) WHERE status='running';
 
@@ -221,7 +221,7 @@ CREATE TABLE chat_operations (
   name TEXT NOT NULL,
   summary TEXT,
   status TEXT NOT NULL CHECK(status IN ('running','completed','failed','declined','interrupted'))
-);
+) STRICT;
 CREATE INDEX operations_by_attempt ON chat_operations(attempt,position);
 
 CREATE TABLE chat_plugins (
@@ -230,7 +230,7 @@ CREATE TABLE chat_plugins (
   source TEXT UNIQUE NOT NULL,
   version TEXT NOT NULL,
   enabled INTEGER NOT NULL CHECK(enabled IN (0,1))
-);
+) STRICT;
 
 CREATE TABLE chat_plugin_entries (
   id TEXT PRIMARY KEY NOT NULL,
@@ -240,7 +240,7 @@ CREATE TABLE chat_plugin_entries (
   description TEXT NOT NULL,
   body TEXT NOT NULL,
   UNIQUE(plugin,kind,name)
-);
+) STRICT;
 
 CREATE TABLE thread_requests (
   parent TEXT NOT NULL REFERENCES threads(id) ON DELETE CASCADE,
@@ -251,7 +251,7 @@ CREATE TABLE thread_requests (
   run_id TEXT,
   receipt TEXT NOT NULL DEFAULT 'accepted' CHECK(receipt IN ('sending','accepted','declined','unknown')),
   PRIMARY KEY(parent,attempt,request)
-);
+) STRICT;
 
 CREATE TABLE thread_runs (
   id TEXT PRIMARY KEY NOT NULL,
@@ -273,7 +273,7 @@ CREATE TABLE thread_runs (
   context_digest TEXT,
   reply_position INTEGER,
   CHECK(destination<>parent)
-);
+) STRICT;
 CREATE INDEX thread_runs_origin ON thread_runs(parent,destination);
 CREATE INDEX thread_runs_queued ON thread_runs(destination) WHERE status='queued';
 CREATE INDEX thread_runs_pending ON thread_runs(status,delivery) WHERE status IN ('queued','running') OR delivery IN ('pending','relaying');
@@ -309,7 +309,7 @@ CREATE TABLE delegated_tasks (
   started INTEGER,
   finished INTEGER,
   UNIQUE(parent,attempt,request)
-);
+) STRICT;
 CREATE INDEX delegated_by_parent ON delegated_tasks(parent,created);
 CREATE INDEX delegated_queue ON delegated_tasks(created) WHERE delivery='pending';
 CREATE INDEX delegated_by_anchor ON delegated_tasks(parent,anchor);
@@ -319,4 +319,4 @@ CREATE TABLE run_budgets (
   attempt TEXT NOT NULL,
   used INTEGER NOT NULL CHECK(used BETWEEN 1 AND 12),
   PRIMARY KEY(parent,attempt)
-);
+) STRICT;

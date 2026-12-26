@@ -26,8 +26,8 @@ export function projectActivity(db: Database, workspace: string) {
 
 export function projectMeetings(db: Database, workspace: string, {id, day, offset}: LibraryRequests["projectMeetings"]["params"]) {
   if (typeof id !== "string" || !id || !Number.isSafeInteger(offset) || offset < 0) throw invalid();
-  const bounds = day === undefined ? [] : [day, endOfRange(day, "day")];
-  const rows = db.query<ProjectMeeting, (string | number | null)[]>(`SELECT id,title,date FROM (${memberships} AND m.project_id IS ?)
+  const bounds:[]|[number,number] = day === undefined ? [] : [day, endOfRange(day, "day")];
+  const rows = db.query<ProjectMeeting, [string,string|null,number,number] | [string,string|null,number,number,number,number]>(`SELECT id,title,date FROM (${memberships} AND m.project_id IS ?)
     ${day === undefined ? "" : "WHERE date>=? AND date<?"} ORDER BY date DESC,id DESC LIMIT ? OFFSET ?`)
     .all(workspace, id === unassigned ? null : id, ...bounds, projectPageSize + 1, offset);
   return {items: rows.slice(0, projectPageSize), more: rows.length > projectPageSize};
@@ -40,7 +40,7 @@ export function projectMonth(db: Database, workspace: string, {id, month}: Libra
   const boundaries = Array.from({length: new Date(until - 1).getDate()}, (_, index) =>
     new Date(start.getFullYear(), start.getMonth(), index + 1).getTime());
   type Row = ProjectMeeting & Pick<ProjectDay, "day" | "count">;
-  const rows = db.query<Row, [string, string | null, number, number, string]>(`WITH members AS MATERIALIZED (
+  const rows = db.query<Row, [string,string|null,number,number,string]>(`WITH members AS MATERIALIZED (
       SELECT id,date FROM (${memberships} AND m.project_id IS ?) WHERE date>=? AND date<?),
     days AS (SELECT id,date,(SELECT max(key)+1 FROM json_each(?) WHERE value<=date) day FROM members),
     ranked AS (SELECT *,count(*) OVER (PARTITION BY day) count,

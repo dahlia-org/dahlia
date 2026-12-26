@@ -58,7 +58,7 @@ export function rankImage(meeting: Meeting, image: SearchImage, terms: string[],
 
 export function* searchProjects(db: Database, workspace: string, terms: string[], offset: number, words?: LexicalMatches) {
   const ranked = new RankedPage<ProjectHit>(offset, sidebarPageSize);
-  const projects = db.query<{id: string; name: string}, [string, string]>(`SELECT id,name FROM projects
+  const projects = db.query<{id:string; name:string}, [string,string]>(`SELECT id,name FROM projects
     WHERE workspace=? AND name>? ORDER BY name LIMIT 64`);
   let cursor = "";
   while (true) {

@@ -35,7 +35,7 @@ const signals=`SELECT reminder.id,'reminder' AS kind,reminder.due AS at,reminder
     NULL,NULL,task.id,chat.id,receipt.topic,receipt.reference,NULL,NULL
   ${incoming} AND task.agent=?2
   UNION ALL
-  SELECT event.id,CASE signal.trigger WHEN 'started' THEN 'meeting.started' ELSE 'meeting.ended' END,
+  SELECT event.id,CASE WHEN signal.trigger='started' THEN 'meeting.started' ELSE 'meeting.ended' END,
     event.received,m.title,NULL,NULL,NULL,NULL,NULL,NULL,NULL,${signalDeadline}
   ${openRecordingSignals} AND event.agent=?2`;
 
@@ -58,6 +58,32 @@ function referenceData(event:TaskSignal) {
   return {...common,kind:event.kind,item_kind:event.itemKind,answer:event.answer,dismissed:event.answer===null};
 }
 
+type EventData=ReturnType<typeof referenceData>;
+const nullableText=(value:unknown)=>value===null || typeof value==="string";
+const dateText=(value:unknown)=>typeof value==="string" && Number.isFinite(Date.parse(value));
+
+function validEvent(value:unknown):value is EventData {
+  if (!value || typeof value!=="object" || Array.isArray(value)) return false;
+  const event=value as Record<string,unknown>;
+  if (!dateText(event.at) || typeof event.note!=="string") return false;
+  switch (event.kind) {
+    case "incoming": return nullableText(event.topic) && nullableText(event.reference);
+    case "reply": return (event.item_kind==="question" || event.item_kind==="suggestion") &&
+      nullableText(event.answer) && event.dismissed===(event.answer===null);
+    case "meeting.started": case "meeting.ended":
+      return typeof event.meeting_id==="string" && typeof event.recording_id==="string" && dateText(event.started_at) &&
+        Number.isFinite(event.from_elapsed_seconds) && (event.to_elapsed_seconds===undefined || Number.isFinite(event.to_elapsed_seconds)) &&
+        typeof event.instructions==="string" && (event.transcript_timeout===undefined || event.transcript_timeout===true);
+    default: return false;
+  }
+}
+
+export function storedEvents(raw:string):EventData[] {
+  const events:unknown=JSON.parse(raw);
+  if (!Array.isArray(events) || !events.length || !events.every(validEvent)) throw new Error("Invalid task events");
+  return events;
+}
+
 export class InboxSignals {
   constructor(private db:Database,private workspace:string,private reminders:Reminders) {}
 
@@ -67,7 +93,7 @@ export class InboxSignals {
   }
 
   due(now:number) {
-    return this.db.query<DueSignals,[string,number]>(`SELECT agent,count(*) AS count,sum(external) AS incoming FROM (
+    return this.db.query<DueSignals, [string,number]>(`SELECT agent,count(*) AS count,sum(external) AS incoming FROM (
       SELECT owner.id agent,reply.updated at,0 external ${replies} WHERE ${pendingReplies} AND owner.paused=0
       UNION ALL SELECT owner.id,receipt.occurred,1 ${incoming} AND owner.paused=0
       UNION ALL SELECT owner.id,event.received,0 ${openRecordingSignals} AND owner.paused=0 AND coalesce(${signalDeadline},0)<=?2
@@ -76,7 +102,7 @@ export class InboxSignals {
 
   list(agent:string,offset:number,limit:number,includeTasks=true,dueBy?:number) {
     const now=dueBy ?? Date.now();
-    return this.db.query<SignalRow,[string,string,number,number,number|null,number]>(`SELECT * FROM (${signals})
+    return this.db.query<SignalRow, [string,string,number,number,number|null,number]>(`SELECT * FROM (${signals})
       WHERE (deadline IS NULL OR deadline<=?6) AND (?5 IS NULL OR kind<>'reminder' AND at<=?5) ${includeTasks ? "" : "AND kind<>'incoming'"}
       ORDER BY at,id LIMIT ?3 OFFSET ?4`)
       .all(this.workspace,agent,limit,offset,dueBy ?? null,now).map(row=>signal(this.db,row,now));
@@ -84,7 +110,7 @@ export class InboxSignals {
 
   select(agent:string,ids:string[],scope:"delivery"|"history"="delivery") {
     const now=Date.now();
-    const query=this.db.query<SignalRow,[string,string,string,number|null]>(`SELECT * FROM (${signals}) WHERE id=?3
+    const query=this.db.query<SignalRow, [string,string,string,number|null]>(`SELECT * FROM (${signals}) WHERE id=?3
       AND (?4 IS NULL OR deadline IS NULL OR deadline<=?4)`);
     return ids.map(id=>{
       const rows=query.all(this.workspace,agent,id,scope==="history" ? null : now);
@@ -107,18 +133,19 @@ export class InboxSignals {
   }
 
   attachToRun(agent:string,task:string,data:string) {
-    const inserted=this.db.run(`INSERT INTO task_event_inputs(task,runNumber,events)
+    // Copy the payload unchanged. Validate in forRun so one bad task cannot roll back dispatch for every agent.
+    const inserted=this.db.run<[string,string,string]>(`INSERT INTO task_event_inputs(task,runNumber,events)
       SELECT id,runNumber,? FROM tasks WHERE id=? AND agent=? AND status='pending' AND runMode='manual'`,[data,task,agent]);
     if (!inserted.changes) throw new Error("Task unavailable");
   }
 
-  forRun(task:Task):ReturnType<typeof referenceData>[]|undefined {
+  forRun(task:Task):EventData[]|undefined {
     if (task.runMode!=="manual") return;
-    const input=this.db.query<{events:string},[string,string,string,number]>(`SELECT input.events FROM task_event_inputs input
+    const input=this.db.query<{events:string}, [string,string,string,number]>(`SELECT input.events FROM task_event_inputs input
       JOIN tasks current ON current.id=input.task AND current.runNumber=input.runNumber JOIN agents owner ON owner.id=current.agent
       WHERE owner.workspace=? AND current.agent=? AND current.id=? AND current.revision=? AND current.status='running' AND current.runMode='manual'`)
       .get(this.workspace,task.agent,task.id,task.revision);
-    return input ? JSON.parse(input.events) : undefined;
+    return input ? storedEvents(input.events) : undefined;
   }
 
   reportEvents(agent:string,id:string) {
@@ -138,7 +165,7 @@ export class InboxSignals {
       const item=create();
       const now=Date.now();
       for (const event of target.ids) {
-        if (!this.db.run("UPDATE recording_signals SET handled=?,report=? WHERE event=? AND handled IS NULL",[now,item.item_id,event]).changes) {
+        if (!this.db.run<[number|null,string|null,string]>("UPDATE recording_signals SET handled=?,report=? WHERE event=? AND handled IS NULL",[now,item.item_id,event]).changes) {
           throw new Error("Event unavailable");
         }
       }
@@ -154,11 +181,11 @@ export class InboxSignals {
       if (!Bun.deepEquals(events,approved,true)) throw new Error("Events changed");
       for (const event of events) {
         if (event.kind==="reminder") this.reminders.cancel(agent,[event.id]);
-        else if (event.kind==="incoming") this.db.run("INSERT INTO intake_decisions(task,handled) VALUES(?,?)",[event.task,now]);
+        else if (event.kind==="incoming") this.db.run<[string,number]>("INSERT INTO intake_decisions(task,handled) VALUES(?,?)",[event.task,now]);
         else if (event.kind!=="reply") {
-          if (!this.db.run("UPDATE recording_signals SET handled=? WHERE event=? AND handled IS NULL",[now,event.id]).changes) throw new Error("Event unavailable");
+          if (!this.db.run<[number|null,string]>("UPDATE recording_signals SET handled=? WHERE event=? AND handled IS NULL",[now,event.id]).changes) throw new Error("Event unavailable");
         }
-        else if (!this.db.run(`UPDATE agent_items SET handled=? WHERE responseEvent=? AND agent=? AND handled IS NULL`,
+        else if (!this.db.run<[number|null,string,string]>(`UPDATE agent_items SET handled=? WHERE responseEvent=? AND agent=? AND handled IS NULL`,
           [now,event.id,agent]).changes) throw new Error("Event unavailable");
       }
     })();

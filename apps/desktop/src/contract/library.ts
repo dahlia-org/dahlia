@@ -1,3 +1,4 @@
+import type { InputId } from "./ids";
 import type { PendingRecording, Recording, RecordingJob, Shot, ShotRevision } from "./media";
 import type { SummaryStyle } from "./ai-preferences";
 import type { SummaryImageCoverage } from "./summary-images";
@@ -9,7 +10,7 @@ import type { MeetingSelectionRequests } from "./meeting-selection";
 import type { LabelEdit, SavedLabels } from "./meeting-labels";
 import type { ProjectAppearance } from "./project-appearance";
 
-export type Meeting = { id: string; title: string; created: number };
+export type Meeting = { id: InputId<"meeting">; title: string; created: number };
 export type MeetingPage = Meeting & { note: string; checkpoint?: string; initialProject?: string; initialOccurrence?: Occurrence };
 export type MeetingField = "title" | "note";
 export type PendingMeetingEdit = MeetingPage & {only?: MeetingField};

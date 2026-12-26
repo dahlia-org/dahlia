@@ -20,16 +20,16 @@ export function readProjects(db: Database, workspace: string, recent = false) {
 }
 
 export function setProjectPin(db: Database, workspace: string, {id, pinned}: LibraryRequests["pinProject"]["params"]) {
-  if (typeof pinned !== "boolean" || typeof id !== "string" || !db.query("SELECT 1 FROM projects WHERE workspace=? AND id=?").get(workspace, id)) {
+  if (typeof pinned !== "boolean" || typeof id !== "string" || !db.query<{"1":number}, [string,string]>("SELECT 1 FROM projects WHERE workspace=? AND id=?").get(workspace, id)) {
     throw new Error("プロジェクトが見つかりません。");
   }
-  if (pinned) db.run("INSERT OR IGNORE INTO project_pins(project) VALUES(?)", [id]);
-  else db.run("DELETE FROM project_pins WHERE project=?", [id]);
+  if (pinned) db.run<[string]>("INSERT OR IGNORE INTO project_pins(project) VALUES(?)", [id]);
+  else db.run<[string]>("DELETE FROM project_pins WHERE project=?", [id]);
 }
 
 function checkProject(db: Database, workspace: string, id: string, expected?: Project, checkAppearance = true) {
   if (!expected) return;
-  const row = db.query<ProjectRow, [string, string]>(`${select} WHERE p.workspace=? AND p.id=?`).get(workspace, id);
+  const row = db.query<ProjectRow, [string,string]>(`${select} WHERE p.workspace=? AND p.id=?`).get(workspace, id);
   if (!row || id !== expected.id || row.name !== expected.name || row.instructions !== expected.instructions ||
       (checkAppearance && (row.icon !== (expected.appearance?.icon ?? null) || row.color !== (expected.appearance?.color ?? null)))) {
     throw new Error("プロジェクトが変更されました。開き直してください。");
@@ -39,9 +39,9 @@ function checkProject(db: Database, workspace: string, id: string, expected?: Pr
 function saveAppearance(db: Database, id: string, appearance: ProjectAppearance) {
   const {icon, color} = checkedAppearance(appearance);
   if (icon === defaultProjectAppearance.icon && color === defaultProjectAppearance.color) {
-    db.run("DELETE FROM project_appearances WHERE project=?", [id]);
+    db.run<[string]>("DELETE FROM project_appearances WHERE project=?", [id]);
   } else {
-    db.run(`INSERT INTO project_appearances(project,icon,color) VALUES (?,?,?)
+    db.run<[string,string,string]>(`INSERT INTO project_appearances(project,icon,color) VALUES (?,?,?)
       ON CONFLICT(project) DO UPDATE SET icon=excluded.icon,color=excluded.color`, [id, icon, color]);
   }
 }
@@ -53,14 +53,14 @@ export function writeProject(db: Database, workspace: string, input: LibraryRequ
   }
   return db.transaction(() => {
     const key = id ?? crypto.randomUUID();
-    if (db.query("SELECT 1 FROM projects WHERE workspace=? AND name=? AND id<>?").get(workspace, name.trim(), key)) {
+    if (db.query<{"1":number}, [string,string,string]>("SELECT 1 FROM projects WHERE workspace=? AND name=? AND id<>?").get(workspace, name.trim(), key)) {
       throw new Error("同じ名前のプロジェクトがあります。");
     }
     if (id === undefined) {
-      db.run("INSERT INTO projects(id,workspace,name,instructions) VALUES (?,?,?,?)", [key, workspace, name.trim(), instructions]);
+      db.run<[string,string,string,string]>("INSERT INTO projects(id,workspace,name,instructions) VALUES (?,?,?,?)", [key, workspace, name.trim(), instructions]);
     } else {
       checkProject(db, workspace, id, expected, appearance !== undefined);
-      if (!db.run("UPDATE projects SET name=?,instructions=? WHERE workspace=? AND id=?",
+      if (!db.run<[string,string,string,string]>("UPDATE projects SET name=?,instructions=? WHERE workspace=? AND id=?",
         [name.trim(), instructions, workspace, id]).changes) throw new Error("プロジェクトが見つかりません。");
     }
     if (appearance !== undefined) saveAppearance(db, key, appearance);
@@ -71,6 +71,6 @@ export function writeProject(db: Database, workspace: string, input: LibraryRequ
 export function deleteProject(db: Database, workspace: string, id: string, expected?: Project) {
   db.transaction(() => {
     checkProject(db, workspace, id, expected);
-    db.run("DELETE FROM projects WHERE id=? AND workspace=?", [id, workspace]);
+    db.run<[string,string]>("DELETE FROM projects WHERE id=? AND workspace=?", [id, workspace]);
   })();
 }

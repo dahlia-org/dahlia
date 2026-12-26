@@ -1,3 +1,4 @@
+import type { InputId } from "../contract/ids";
 import { transcribeRecording, transcriptionSettings, type SessionSettings } from "./recording-transcription";
 import type { Occurrence } from "../contract/calendar";
 import type { CaptureTarget, ConfirmedCursor, RecordingControls, RecordingJob } from "../contract/media";
@@ -58,7 +59,7 @@ export class RecordingJobs {
     if (this.closing || this.job) throw new Error("録音または文字起こしが進行中です。");
   }
 
-  record(id: string, launch?: MeetingLaunch | Pick<MeetingLaunch,"occurrence">) {
+  record(id: InputId<"meeting">, launch?: MeetingLaunch | Pick<MeetingLaunch,"occurrence">) {
     this.requireRecordable();
     if (this.store.library.metadata(id).trashed) throw new Error("会議を復元してから録音してください。");
     const draft = this.drafts.find(id);
@@ -134,7 +135,7 @@ export class RecordingJobs {
     if (this.job?.automatic && this.job.recording === recording && this.job.automatic.id === capture) this.autoCapture?.stop();
   }
 
-  transcribe(id: string, recording: string, locale?:string, summarize = false, retryAttempt?: string) {
+  transcribe(id: InputId<"meeting">, recording: InputId<"recording">, locale?:string, summarize = false, retryAttempt?: string) {
     if (this.closing || this.job) throw new Error("録音または文字起こしが進行中です。");
     if (this.store.library.metadata(id).trashed) throw new Error("会議を復元してから文字起こししてください。");
     const settings = this.store.preferences.recording();

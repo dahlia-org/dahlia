@@ -13,12 +13,12 @@ export class WorkerQueue {
   constructor(private db:Database, private workspace:string, private models:TaskModels, private signals:InboxSignals) {}
 
   has(agent:string,id:string) {
-    return !!this.db.query(`SELECT 1 FROM worker_queue q JOIN tasks t ON t.id=q.task JOIN agents a ON a.id=t.agent
+    return !!this.db.query<{"1":number}, [string,string,string]>(`SELECT 1 FROM worker_queue q JOIN tasks t ON t.id=q.task JOIN agents a ON a.id=t.agent
       WHERE a.workspace=? AND t.agent=? AND t.id=? LIMIT 1`).get(this.workspace,agent,id);
   }
 
   list(agent:string,id:string) {
-    return this.db.query<QueuedRequest,[string,string,string]>(`SELECT q.runId,
+    return this.db.query<QueuedRequest, [string,string,string]>(`SELECT q.runId,
       CASE WHEN length(q.prompt)>240 THEN substr(q.prompt,1,240)||'…' ELSE q.prompt END AS preview,q.provider,q.model,q.created
       FROM worker_queue q JOIN tasks t ON t.id=q.task JOIN agents a ON a.id=t.agent
       WHERE a.workspace=? AND t.agent=? AND t.id=? ORDER BY q.rowid`).all(this.workspace,agent,id);
@@ -30,7 +30,7 @@ export class WorkerQueue {
       this.models.verifyManual(destination);
       const runId=crypto.randomUUID();
       const data=events ? this.signals.take(agent,events) : null;
-      const inserted=this.db.run(`INSERT INTO worker_queue(runId,task,prompt,created,provider,model,connection,events)
+      const inserted=this.db.run<[string,string,number,string,string,string,string|null,string,string,string,number]>(`INSERT INTO worker_queue(runId,task,prompt,created,provider,model,connection,events)
         SELECT ?,t.id,?,?,?,?,?,? FROM tasks t JOIN agents a ON a.id=t.agent
         WHERE a.workspace=? AND a.paused=0 AND t.agent=? AND t.id=? AND t.revision=?
         AND (t.status IN ('running','pending') OR (t.status='completed' AND t.notice IN ('report','dismissed')
@@ -41,14 +41,14 @@ export class WorkerQueue {
         [runId,prompt,Date.now(),destination.provider,destination.model,destination.connection,data,this.workspace,agent,id,revision]);
       if (!inserted.changes) throw new Error("Task unavailable or queue full");
       if (events) linkSignals(this.db,id,events,runId);
-      this.db.run(`UPDATE tasks SET placement=CASE WHEN resolution IS NOT NULL THEN 'active' ELSE placement END,
+      this.db.run<[string]>(`UPDATE tasks SET placement=CASE WHEN resolution IS NOT NULL THEN 'active' ELSE placement END,
         resolution=NULL WHERE id=?`,[id]);
       return {id,runId};
     })();
   }
 
   cancel(agent:string,id:string,runId:string) {
-    const result=this.db.run(`DELETE FROM worker_queue WHERE runId=? AND task=? AND EXISTS(
+    const result=this.db.run<[string,string,string,string]>(`DELETE FROM worker_queue WHERE runId=? AND task=? AND EXISTS(
       SELECT 1 FROM tasks t JOIN agents a ON a.id=t.agent WHERE t.id=worker_queue.task AND a.workspace=? AND t.agent=?)`,
       [runId,id,this.workspace,agent]);
     if (!result.changes) throw new Error("タスクの状態が変わりました。受信箱を開き直してください。");
@@ -56,7 +56,7 @@ export class WorkerQueue {
 
   promote(requested?:{origin:string;agent:string;runId:string}) {
     return this.db.transaction(()=>{
-      const entry=this.db.query<Entry,[string,string|null,string|null,string|null]>(`SELECT q.*,t.agent FROM worker_queue q
+      const entry=this.db.query<Entry, [string,string|null,string|null,string|null]>(`SELECT q.*,t.agent FROM worker_queue q
         JOIN tasks t ON t.id=q.task JOIN agents a ON a.id=t.agent JOIN threads c ON c.id=t.thread AND c.agent=t.agent
         WHERE a.workspace=?1 AND c.workspace=a.workspace AND a.paused=0 AND c.archived=0
         AND t.status='completed' AND t.notice IN ('report','dismissed')
@@ -66,14 +66,14 @@ export class WorkerQueue {
           SELECT 1 FROM worker_dispatches d WHERE d.task=t.id AND d.runId=q.runId AND d.origin=?4)))
         ORDER BY q.rowid LIMIT 1`).get(this.workspace,requested?.runId ?? null,requested?.agent ?? null,requested?.origin ?? null);
       if (!entry) return false;
-      this.db.run(`UPDATE tasks SET status='pending',runMode='manual',runNumber=runNumber+1,runToken=?,prompt=?,created=?,
+      this.db.run<[string|null,string,number,string]>(`UPDATE tasks SET status='pending',runMode='manual',runNumber=runNumber+1,runToken=?,prompt=?,created=?,
         notice='report',seen=0,revision=revision+1,error='',searchGrant=NULL,
         placement=CASE WHEN resolution IS NOT NULL THEN 'settling' WHEN placement='continued' THEN placement ELSE 'active' END WHERE id=?`,
         [entry.runId,entry.prompt,entry.created,entry.task]);
       this.models.pinQueued(entry.task,entry);
       if (entry.events) {
         this.signals.attachToRun(entry.agent,entry.task,entry.events);
-        this.db.run("UPDATE signal_tasks SET queued=NULL WHERE task=? AND queued=?",[entry.task,entry.runId]);
+        this.db.run<[string,string]>("UPDATE signal_tasks SET queued=NULL WHERE task=? AND queued=?",[entry.task,entry.runId]);
       }
       this.cancel(entry.agent,entry.task,entry.runId);
       return true;

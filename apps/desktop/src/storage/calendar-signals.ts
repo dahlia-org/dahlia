@@ -2,7 +2,7 @@ import type { Database } from "bun:sqlite";
 import type { DisplayLanguage } from "../contract/appearance";
 import type { PreparationEvent } from "../contract/calendar";
 import type { CalendarProvider } from "../contract/calendar-selection";
-import { beforeMeeting, type SignalOccurrence, type SignalSnapshot } from "../contract/calendar-signals";
+import { beforeMeeting, calendarRule, type SignalOccurrence, type SignalSnapshot } from "../contract/calendar-signals";
 import type { Task } from "../contract/tasks";
 import { agendaNote, dueAgendas, meetingNote } from "./calendar-agenda";
 import { revokeCalendarTask } from "./calendar-revocation";
@@ -19,7 +19,7 @@ export class CalendarSignals {
   constructor(private db:Database,private workspace:string,private models:TaskModels) {}
 
   needsSnapshot() {
-    return !!this.db.query(`SELECT 1 ${sources} AND ((s.enabled=1 AND a.paused=0) OR EXISTS (
+    return !!this.db.query<{"1":number}, [string]>(`SELECT 1 ${sources} AND ((s.enabled=1 AND a.paused=0) OR EXISTS (
       SELECT 1 FROM task_schedules link JOIN task_events e ON e.task=link.task JOIN tasks t ON t.id=e.task
       WHERE link.schedule=s.id AND t.status='pending' AND t.thread IS NULL)) LIMIT 1`).get(this.workspace);
   }
@@ -28,11 +28,11 @@ export class CalendarSignals {
     return this.db.transaction(()=>{
       const entries = new Map(snapshot.entries.map(entry=>[key(entry),entry]));
       let changes = this.reconcile(entries,snapshot.missing,now);
-      const schedules = this.db.query<ScheduleRow,[string]>(`SELECT s.* ${active}`).all(this.workspace).map(readSchedule);
-      const exists = this.db.query("SELECT 1 FROM calendar_signals WHERE schedule=? AND occurrence=?");
-      const link = this.db.query("INSERT INTO calendar_signals(task,schedule,occurrence,note,provider,calendarPage) VALUES(?,?,?,?,?,?)");
-      const eventExists = this.db.query("SELECT 1 FROM task_events WHERE schedule=? AND event=? AND start=?");
-      const eventLink = this.db.query("INSERT INTO task_events(task,schedule,event,start,series) VALUES(?,?,?,?,?)");
+      const schedules = this.db.query<ScheduleRow, [string]>(`SELECT s.* ${active}`).all(this.workspace).map(readSchedule);
+      const exists = this.db.query<{"1":number}, [string,string]>("SELECT 1 FROM calendar_signals WHERE schedule=? AND occurrence=?");
+      const link = this.db.query<never, [string,string,string,string,string|null,string|null]>("INSERT INTO calendar_signals(task,schedule,occurrence,note,provider,calendarPage) VALUES(?,?,?,?,?,?)");
+      const eventExists = this.db.query<{"1":number}, [string,string,number]>("SELECT 1 FROM task_events WHERE schedule=? AND event=? AND start=?");
+      const eventLink = this.db.query<never, [string,string,string,number,string]>("INSERT INTO task_events(task,schedule,event,start,series) VALUES(?,?,?,?,?)");
       for (const schedule of schedules) {
         const rule = schedule.calendar!;
         for (const agenda of dueAgendas(rule,now)) {
@@ -56,7 +56,7 @@ export class CalendarSignals {
   }
 
   private reconcile(entries:Map<string,SignalOccurrence>,missing:CalendarProvider[],now:number) {
-    const pending = this.db.query<Pending,[string]>(`SELECT e.task,c.provider,e.event,e.start,e.series,s.calendarRule
+    const pending = this.db.query<Pending, [string]>(`SELECT e.task,c.provider,e.event,e.start,e.series,s.calendarRule
       FROM task_events e JOIN calendar_signals c ON c.task=e.task JOIN tasks t ON t.id=e.task JOIN agents a ON a.id=t.agent
       JOIN task_schedules link ON link.task=e.task JOIN schedules s ON s.id=link.schedule
       WHERE a.workspace=? AND t.status='pending' AND t.thread IS NULL`).all(this.workspace);
@@ -64,7 +64,7 @@ export class CalendarSignals {
     for (const slot of pending) {
       const item = entries.get(key(slot));
       if (!item && missing.includes(slot.provider) && slot.start>now) continue;
-      if (item && (item.provider ?? "mac")===slot.provider && item.series===slot.series && beforeMeeting(item,JSON.parse(slot.calendarRule),now)) continue;
+      if (item && (item.provider ?? "mac")===slot.provider && item.series===slot.series && beforeMeeting(item,calendarRule(JSON.parse(slot.calendarRule)),now)) continue;
       revokeCalendarTask(this.db,slot.task);
       revoked++;
     }
@@ -72,7 +72,7 @@ export class CalendarSignals {
   }
 
   defer(id:string,retryAt:number) {
-    this.db.run("UPDATE calendar_signals SET retryAt=? WHERE task=?",[retryAt,id]);
+    this.db.run<[number,string]>("UPDATE calendar_signals SET retryAt=? WHERE task=?",[retryAt,id]);
   }
 
   cancel(id:string) {
@@ -80,7 +80,7 @@ export class CalendarSignals {
   }
 
   reference(agent:string,task:string) {
-    return this.db.query<{provider:CalendarProvider;calendarPage:string},[string,string,string]>(`
+    return this.db.query<{provider:CalendarProvider;calendarPage:string}, [string,string,string]>(`
       SELECT c.provider,c.calendarPage FROM calendar_signals c JOIN tasks t ON t.id=c.task JOIN agents a ON a.id=t.agent
       WHERE a.workspace=? AND a.id=? AND t.id=? AND c.calendarPage IS NOT NULL AND c.provider IS NOT NULL`)
       .get(this.workspace,agent,task);
@@ -88,7 +88,7 @@ export class CalendarSignals {
 
   context(task:Task,item?:PreparationEvent) {
     if (task.thread || task.runMode!=="automatic") return;
-    const signal = this.db.query<{note:string;valid:number;event:string|null;start:number;series:string},[string,string,string]>(`
+    const signal = this.db.query<{note:string;valid:number;event:string|null;start:number;series:string}, [string,string,string]>(`
       SELECT c.note,s.id IS NOT NULL AND s.enabled=1 AND s.trigger='calendar' AND a.paused=0 AS valid,e.event,e.start,e.series
       FROM calendar_signals c JOIN tasks t ON t.id=c.task JOIN agents a ON a.id=t.agent
       LEFT JOIN task_events e ON e.task=t.id LEFT JOIN task_schedules link ON link.task=t.id

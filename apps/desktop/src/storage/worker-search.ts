@@ -1,3 +1,4 @@
+import type { InputId } from "../contract/ids";
 import type { Database } from "bun:sqlite";
 import { normalizeSearch, searchTerms } from "../contract/search";
 import type { WorkerSummary } from "../contract/tasks";
@@ -5,13 +6,13 @@ import type { WorkerSummary } from "../contract/tasks";
 type Page = {items:WorkerSummary[]; next:string|null};
 
 function *workerText(db:Database,worker:WorkerSummary) {
-  const task=db.query<{title:string|null;prompt:string},[string]>(`SELECT c.title,t.prompt FROM tasks t
+  const task=db.query<{title:string|null; prompt:string}, [string]>(`SELECT c.title,t.prompt FROM tasks t
     LEFT JOIN threads c ON c.id=t.thread WHERE t.id=?`).get(worker.id);
   if (!task) return;
   if (task.title) yield task.title;
   yield task.prompt;
   if (!worker.thread) return;
-  const messages=db.query<{position:number;body:string},[string,string,number]>(`SELECT rowid AS position,body FROM messages
+  const messages=db.query<{position:number; body:string}, [string,InputId<"thread">,number]>(`SELECT rowid AS position,body FROM messages
     WHERE task=? AND thread=? AND rowid<? ORDER BY rowid DESC LIMIT 8`);
   let before=Number.MAX_SAFE_INTEGER;
   while (true) {

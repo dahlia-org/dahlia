@@ -1,3 +1,4 @@
+import type { InputId } from "../contract/ids";
 import type { Database } from "bun:sqlite";
 import type { ThreadMessage } from "../contract/thread-review";
 
@@ -9,7 +10,7 @@ type Row=Pick<ThreadMessage,"position"|"created"|"role"|"body"> & {
 
 export function threadMessages(db:Database,thread:string,window:ReadWindow) {
   const {before,item,offset,limit,characters}=window;
-  const rows=db.query<Row,[string,number,number,number,number]>(`SELECT rowid AS position,created,role,
+  const rows=db.query<Row, [InputId<"thread">,number,number,number,number]>(`SELECT rowid AS position,created,role,
     substr(body,CASE WHEN rowid=?2 THEN ?3+1 ELSE 1 END,?4+1) AS body,agent_turn,fresh_session,steer,thread_origin,thread_run
     FROM messages WHERE thread=?1 AND rowid<=?2 ORDER BY rowid DESC LIMIT ?5`)
     .iterate(thread,item ?? (before===undefined ? Number.MAX_SAFE_INTEGER : before-1),offset,characters,limit+1);

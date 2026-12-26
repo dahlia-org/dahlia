@@ -1,3 +1,4 @@
+import type { InputId } from "../contract/ids";
 import type { Database } from "bun:sqlite";
 import type { ChatHit, ChatSearch } from "../contract/assistant";
 import { normalizeSearch, searchTerms } from "../contract/search";
@@ -26,7 +27,7 @@ export class ConversationSearch {
   constructor(private db:Database,private workspace:string) { this.index=new ChatIndex(db); }
 
   visible(thread:string) {
-    return this.db.query<Owner,[string,string]>(`${visibleThreads} AND t.id=?2`).get(this.workspace,thread);
+    return this.db.query<Owner, [string,string]>(`${visibleThreads} AND t.id=?2`).get(this.workspace,thread);
   }
 
   links(threads:string[]) {
@@ -43,7 +44,7 @@ export class ConversationSearch {
         from>until || offset<0) throw new Error("検索条件を確認してください。");
     const terms=searchTerms(query);
     if (!terms.length && surface==="references" && !scope && !projects && from===Number.MIN_SAFE_INTEGER && until===Number.MAX_SAFE_INTEGER) {
-      const rows=this.db.query<Owner,[string,number,number]>(`${visibleThreads} ORDER BY t.updated DESC,t.rowid DESC LIMIT ?2 OFFSET ?3`)
+      const rows=this.db.query<Owner, [string,number,number]>(`${visibleThreads} ORDER BY t.updated DESC,t.rowid DESC LIMIT ?2 OFFSET ?3`)
         .all(this.workspace,limit+1,offset);
       return {items:rows.slice(0,limit).map(row=>hit(row)),more:rows.length>limit};
     }
@@ -62,7 +63,7 @@ export class ConversationSearch {
       }
       yield;
     }
-    const owner=this.db.query<Owner,(string|number|null)[]>(`${visibleThreads} AND t.id=?2 AND t.updated>=?3 AND t.updated<?4
+    const owner=this.db.query<Owner, [string,string,number,number,string,number,InputId<"meeting">|null,string|null]>(`${visibleThreads} AND t.id=?2 AND t.updated>=?3 AND t.updated<?4
         AND (?5='' OR m.project_id IN (SELECT value FROM json_each(?5)))
         AND (?6=0 OR (t.meeting IS ?7 AND t.agent IS ?8))`);
     const current=(thread:string)=>owner.get(this.workspace,thread,from,until,projects,Number(!!scope),scope?.[1] ?? null,scope?.[2] ?? null);
@@ -77,7 +78,7 @@ export class ConversationSearch {
     found.sort((left,right)=>right.updated-left.updated || left.thread.localeCompare(right.thread));
     const items=found.slice(offset,offset+limit);
     if (otherThan) return {items,more:offset+limit<found.length};
-    const message=this.db.query<{body:string},[string,number]>("SELECT body FROM messages WHERE thread=? AND rowid=?");
+    const message=this.db.query<{body:string}, [InputId<"thread">,number]>("SELECT body FROM messages WHERE thread=? AND rowid=?");
     for (const item of items) {
       const text=item.position ? message.get(item.thread,item.position)?.body : item.title;
       const {term}=matches.get(item.thread)!;

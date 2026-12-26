@@ -1,3 +1,4 @@
+import type { InputId } from "../contract/ids";
 import type { Database } from "bun:sqlite";
 import { lstatSync, readdirSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
@@ -29,6 +30,18 @@ function snapshot(root:string, recording:string) {
   return {state:{parent,folder,files},managed};
 }
 
+type AudioState = ReturnType<typeof snapshot>["state"];
+
+export function readAudioIdentity(raw:string):AudioState {
+  const saved:unknown = JSON.parse(raw);
+  const files = (saved as {files?:unknown} | null)?.files;
+  if (!saved || typeof saved!=="object" || typeof (saved as AudioState).parent!=="string" || typeof (saved as AudioState).folder!=="string" ||
+    !files || typeof files!=="object" || Array.isArray(files) || Object.values(files).some(value=>typeof value!=="string")) {
+    throw new Error("録音ファイルの記録が不正です。");
+  }
+  return saved as AudioState;
+}
+
 export class AudioRetention {
   private cursor?: Pick<Plan,"pending"|"completed"|"position">;
 
@@ -50,21 +63,21 @@ export class AudioRetention {
   }
 
   retry(recording:string) {
-    if (this.db.query("SELECT 1 FROM audio_retention WHERE recording=? AND pending=1").get(recording)) {
+    if (this.db.query<{"1":number}, [InputId<"recording">]>("SELECT 1 FROM audio_retention WHERE recording=? AND pending=1").get(recording)) {
       throw new Error("音声を削除中です。");
     }
-    this.db.run("DELETE FROM audio_retention WHERE recording=?",[recording]);
+    this.db.run<[InputId<"recording">]>("DELETE FROM audio_retention WHERE recording=?",[recording]);
   }
 
   completed(recording:string,time:number,verified:string) {
-    this.db.run(`INSERT OR REPLACE INTO audio_retention(recording,completed,identity)
+    this.db.run<[number,string,string]>(`INSERT OR REPLACE INTO audio_retention(recording,completed,identity)
       SELECT id,max(ended,?),? FROM recordings WHERE id=? AND status='finished' AND ended IS NOT NULL`,
       [time,verified,recording]);
   }
 
   expire(days:number,now:number) {
     const cursor = this.cursor;
-    const expired = this.db.query<Plan,[number,number,number|null,number|null,number|null,number]>(`
+    const expired = this.db.query<Plan, [number,number,number|null,number|null,number|null,number]>(`
       SELECT recording,identity,pending,completed,rowid position FROM audio_retention
       WHERE (pending=1 OR (?1 > 0 AND completed <= ?2))
         AND (?3 IS NULL OR (-pending,completed,rowid) > (-?3,?4,?5))
@@ -82,12 +95,12 @@ export class AudioRetention {
   private remove({recording,identity:expected,pending}:Plan) {
     const {state:current,managed} = snapshot(this.root,recording);
     if (!managed) return;
-    const saved:typeof current = JSON.parse(expected);
+    const saved = readAudioIdentity(expected);
     if (current.parent!==saved.parent || current.folder!==saved.folder) return;
     if (!pending && JSON.stringify(current)!==expected) return;
     const names = Object.keys(current.files);
     if (names.some(name=>current.files[name]!==saved.files[name])) return;
-    this.db.run("UPDATE audio_retention SET pending=1 WHERE recording=?",[recording]);
+    this.db.run<[InputId<"recording">]>("UPDATE audio_retention SET pending=1 WHERE recording=?",[recording]);
     const dir = join(this.root,recording);
     for (const name of names) {
       const path = join(dir,name);
@@ -97,8 +110,8 @@ export class AudioRetention {
     const {state:after,managed:clean} = snapshot(this.root,recording);
     if (!clean || after.parent!==saved.parent || after.folder!==saved.folder || Object.keys(after.files).length) return;
     this.db.transaction(()=>{
-      this.db.run("DELETE FROM audio_segments WHERE recording=?",[recording]);
-      this.db.run("DELETE FROM audio_retention WHERE recording=?",[recording]);
+      this.db.run<[InputId<"recording">]>("DELETE FROM audio_segments WHERE recording=?",[recording]);
+      this.db.run<[InputId<"recording">]>("DELETE FROM audio_retention WHERE recording=?",[recording]);
     })();
   }
 }

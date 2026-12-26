@@ -1,3 +1,4 @@
+import type { InputId } from "../contract/ids";
 import type { Database } from "bun:sqlite";
 import { sameChoice } from "../contract/agent-model";
 import { agentModel } from "./agent-model";
@@ -7,7 +8,7 @@ const localDay=new Intl.DateTimeFormat("sv-SE",{year:"numeric",month:"2-digit",d
 
 export function memoryWindow(db:Database,workspace:string,now:number) {
   const midnight=new Date(now).setHours(0,0,0,0);
-  const candidates=db.query<{id:string;thread:string;dreamTime:string;start:number|null},[string,number,number]>(`
+  const candidates=db.query<{id:string; thread:InputId<"thread">; dreamTime:string; start:number|null}, [string,number,number]>(`
     SELECT a.id,m.thread,a.dreamTime,c.cutoff AS start
     FROM messages m JOIN threads t ON t.id=m.thread JOIN agents a ON a.id=t.agent
     JOIN agent_models model ON model.agent=a.id AND model.kind='unattended'
@@ -25,12 +26,12 @@ export function memoryWindow(db:Database,workspace:string,now:number) {
     const model=agentModel(db,workspace,id,"unattended");
     if (!model) continue;
     return {id,cutoff,model,dialogue,valid:()=>sameChoice(model,agentModel(db,workspace,id,"unattended")) &&
-      !!db.query(`SELECT 1 FROM agents a WHERE a.id=? AND (${current})=?`).get(id,thread)};
+      !!db.query<{"1":number}, [string,string]>(`SELECT 1 FROM agents a WHERE a.id=? AND (${current})=?`).get(id,thread)};
   }
 }
 
 function memoryDialogue(db:Database,thread:string,start:number,cutoff:number) {
-  const turns=db.query<{question:string;answer:string;asked:number;created:number},[string,number,number]>(`SELECT
+  const turns=db.query<{question:string; answer:string; asked:number; created:number}, [InputId<"thread">,number,number]>(`SELECT
     substr(q.body,1,8000) AS question,substr(m.body,1,8000) AS answer,q.created AS asked,m.created FROM messages m
     JOIN messages q ON q.rowid=(SELECT max(rowid) FROM messages WHERE thread=m.thread AND rowid<m.rowid) AND q.role='user'
     WHERE m.thread=? AND m.pending_memory=1 AND m.created>=? AND m.created<? ORDER BY m.created DESC,m.rowid DESC LIMIT 100`)

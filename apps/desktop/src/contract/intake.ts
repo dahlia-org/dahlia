@@ -96,13 +96,18 @@ export function normalizeRule(service:string,input:IntakeRule):IntakeRule {
   return rule;
 }
 
+export function normalizeDestination(destination:IntakeDraft["destination"]):IntakeDraft["destination"] {
+  if (!destination || typeof destination!=="object") invalid();
+  const {provider,model,thinking}=destination;
+  if (![model,provider].every(value=>typeof value==="string" && value.trim() && value.length<=512) ||
+      thinking!==undefined && !thinkingLevels.includes(thinking)) invalid();
+  return {provider,model,thinking};
+}
+
 export function normalizeIntake({agent,connection,rule,destination}:IntakeDraft):IntakeDraft {
   const {host,service,registration}=connection;
-  const {provider,model,thinking}=destination;
-  if (!isGateway(host) || typeof registration!=="string" || !registration || registration.length>255 ||
-      ![model,provider].every(value=>typeof value==="string" && value.trim() && value.length<=512) ||
-      thinking!==undefined && !thinkingLevels.includes(thinking)) invalid();
-  return {agent,connection:{host,service,registration},rule:normalizeRule(service,rule),destination:{provider,model,thinking}};
+  if (!isGateway(host) || typeof registration!=="string" || !registration || registration.length>255) invalid();
+  return {agent,connection:{host,service,registration},rule:normalizeRule(service,rule),destination:normalizeDestination(destination)};
 }
 
 export function acceptsSender({senders,domains}:IntakeRule,sender:unknown) {

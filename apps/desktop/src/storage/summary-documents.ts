@@ -51,7 +51,7 @@ export class SummaryDocuments {
       if (changed) {
         if (document.title.trim() && document.title !== current.document.title) {
           title = document.title.trim();
-          this.db.run("UPDATE meetings SET title=? WHERE id=? AND workspace=?", [title, id, this.workspace]);
+          this.db.run<[string,string,string]>("UPDATE meetings SET title=? WHERE id=? AND workspace=?", [title, id, this.workspace]);
         }
         if (document.description !== undefined && document.description !== current.document.description) description = document.description.trim();
         const previous = new Set(current.document.tags?.map(tagKey));

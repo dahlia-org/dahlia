@@ -3,19 +3,30 @@ import library from "./schema/library.sql" with { type: "text" };
 import chat from "./schema/chat.sql" with { type: "text" };
 import tasks from "./schema/tasks.sql" with { type: "text" };
 import search from "./schema/search.sql" with { type: "text" };
+import { readAttendees } from "../contract/calendar-attendees";
+import { checkedLabels } from "../contract/meeting-labels";
 import { createSearchTriggers } from "./search-schema";
 
 const applicationId = 0x44484c41; // DHLA distinguishes this schema from prototype databases that also used v1.
-const schemaVersion = 1;
+const schemaVersion = 2;
 
 export class PrototypeDatabaseError extends Error {}
 
 export function migrate(db: Database) {
+  // json_each would otherwise consume the stored value before a row decoder can check it.
+  db.function("checked_attendees", (raw:string|null)=>{
+    if (raw!==null) readAttendees(raw);
+    return raw;
+  });
+  db.function("checked_tags", (raw:string|null)=>{
+    if (raw!==null) checkedLabels("",JSON.parse(raw));
+    return raw;
+  });
   const version = db.query<{user_version: number}, []>("PRAGMA user_version").get()!.user_version;
   const id = db.query<{application_id: number}, []>("PRAGMA application_id").get()!.application_id;
   if (id === applicationId && version === schemaVersion) return;
   if (id === applicationId && version > schemaVersion) throw new Error("このデータベースには新しいバージョンの Dahlia Bun が必要です。");
-  if (id !== 0 || version !== 0 || db.query("SELECT 1 FROM sqlite_schema LIMIT 1").get()) {
+  if (id !== 0 || version !== 0 || db.query<{"1":number}, []>("SELECT 1 FROM sqlite_schema LIMIT 1").get()) {
     throw new PrototypeDatabaseError("Incompatible prototype database");
   }
   db.transaction(() => {
@@ -25,9 +36,9 @@ export function migrate(db: Database) {
     db.exec(search);
     installRecentTriggers(db);
     createSearchTriggers(db);
-    db.run("INSERT INTO workspaces(id,personal) VALUES (?,1)", [crypto.randomUUID()]);
-    db.exec(`INSERT INTO search_revision(id,value,source) VALUES(1,0,0);
-      PRAGMA application_id=${applicationId};
+    db.run<[string]>("INSERT INTO workspaces(id,personal) VALUES (?,1)", [crypto.randomUUID()]);
+    db.run('INSERT INTO search_revision(id,value,source) VALUES(1,0,0)');
+    db.exec(`PRAGMA application_id=${applicationId};
       PRAGMA user_version=${schemaVersion}`);
   })();
 }

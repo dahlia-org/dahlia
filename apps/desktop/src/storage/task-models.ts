@@ -65,7 +65,7 @@ export class TaskModels {
   }
 
   private write(task:string,destination:ModelChoice,defaults?:ManualDestination,connection=defaults?.connection) {
-    this.db.run(`INSERT INTO task_models(task,provider,model,thinking,connection,manualDefaultProvider,manualDefaultModel)
+    this.db.run<[string,string,string,string|null,string|null,string|null,string|null]>(`INSERT INTO task_models(task,provider,model,thinking,connection,manualDefaultProvider,manualDefaultModel)
       VALUES (?,?,?,?,?,?,?) ON CONFLICT(task) DO UPDATE SET provider=excluded.provider,model=excluded.model,
       thinking=excluded.thinking,connection=excluded.connection,manualDefaultProvider=excluded.manualDefaultProvider,
       manualDefaultModel=excluded.manualDefaultModel`,[task,destination.provider,destination.model,destination.thinking ?? null,
@@ -73,7 +73,7 @@ export class TaskModels {
   }
 
   resolve(task:Task):ModelChoice {
-    const pinned=this.db.query<PinnedModel,[string,string,string]>(`
+    const pinned=this.db.query<PinnedModel, [string,string,string]>(`
       SELECT m.* FROM task_models m JOIN tasks t ON t.id=m.task JOIN agents a ON a.id=t.agent
       WHERE a.workspace=? AND t.agent=? AND t.id=?`).get(this.workspace,task.agent,task.id);
     if (task.runMode==="manual") this.verifyManual(pinned?.connection ? {

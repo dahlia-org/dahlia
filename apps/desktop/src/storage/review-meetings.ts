@@ -11,13 +11,13 @@ export class ReviewMeetings {
   constructor(private db:Database, private workspace:string) {}
 
   requested(task:Task) {
-    return !task.thread && !!this.db.query(`SELECT 1 FROM task_schedules link JOIN schedules s ON s.id=link.schedule
+    return !task.thread && !!this.db.query<{"1":number}, [string,string,string]>(`SELECT 1 FROM task_schedules link JOIN schedules s ON s.id=link.schedule
       JOIN agents a ON a.id=s.agent WHERE link.task=? AND s.agent=? AND a.workspace=? AND s.trigger='rollingReview'
       AND s.enabled=1 AND a.paused=0`).get(task.id, task.agent, this.workspace);
   }
 
   delivered(agent:string, task:string) {
-    return !!this.db.query(`SELECT 1 FROM tasks t JOIN agents a ON t.agent=a.id
+    return !!this.db.query<{"1":number}, [string,string,string]>(`SELECT 1 FROM tasks t JOIN agents a ON t.agent=a.id
       WHERE a.workspace=? AND t.agent=? AND t.id=? AND t.thread IS NOT NULL`).get(this.workspace, agent, task);
   }
 
@@ -28,7 +28,7 @@ export class ReviewMeetings {
     if (since > until) throw new Error("前回の確認日時と Mac の時刻を確認してください。");
     const queued = new Set(state.waiting);
     const candidates:Candidate[] = [];
-    const meetings = this.db.query<{id:string},[string,number,number]>(`SELECT m.id FROM meetings m
+    const meetings = this.db.query<{id:string}, [string,number,number]>(`SELECT m.id FROM meetings m
       LEFT JOIN meeting_info info ON info.meeting=m.id WHERE m.workspace=? AND m.created>=? AND m.created<?
       AND coalesce(info.trashed,0)=0 ORDER BY m.created,m.rowid`);
     for (const {id} of meetings.iterate(this.workspace,since,until)) {
@@ -45,7 +45,7 @@ export class ReviewMeetings {
   }
 
   private validate(sources:Iterable<Source>) {
-    const current = this.db.query(`SELECT 1 FROM meetings m JOIN documents d ON d.meeting=m.id AND d.kind='summary'
+    const current = this.db.query<{"1":number}, [string,string,string,number,string]>(`SELECT 1 FROM meetings m JOIN documents d ON d.meeting=m.id AND d.kind='summary'
       LEFT JOIN meeting_info info ON info.meeting=m.id WHERE m.workspace=? AND m.id=? AND m.title=? AND m.created=?
       AND coalesce(d.change_token,d.current)=? AND coalesce(info.trashed,0)=0 AND NOT EXISTS (
         SELECT 1 FROM recordings r WHERE r.meeting=m.id AND r.status='recording')`);
@@ -55,7 +55,7 @@ export class ReviewMeetings {
   }
 
   private *pages(candidates:Candidate[], retryLater:string[], newlyWaiting:string[], sources:Map<string,Source>) {
-    const read = this.db.query<ReviewMeeting & {active:number;revision:string},[string,string]>(`SELECT m.id,m.title,m.created,coalesce(d.change_token,d.current) AS revision,
+    const read = this.db.query<ReviewMeeting & {active:number;revision:string}, [string,string]>(`SELECT m.id,m.title,m.created,coalesce(d.change_token,d.current) AS revision,
       coalesce(v.body,'') AS summary, EXISTS(SELECT 1 FROM recordings r WHERE r.meeting=m.id AND r.status='recording') AS active
       FROM meetings m LEFT JOIN meeting_info info ON info.meeting=m.id
       LEFT JOIN documents d ON d.meeting=m.id AND d.kind='summary' LEFT JOIN document_versions v ON v.id=d.current

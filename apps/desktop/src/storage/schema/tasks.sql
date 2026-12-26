@@ -8,14 +8,14 @@ CREATE TABLE schedules (
   enabled INTEGER NOT NULL DEFAULT 1,
   name TEXT NOT NULL DEFAULT '',
   calendarRule TEXT
-);
+) STRICT;
 
 CREATE TABLE schedule_clocks (
   schedule TEXT PRIMARY KEY NOT NULL REFERENCES schedules(id) ON DELETE CASCADE,
   zone TEXT NOT NULL,
   anchor INTEGER NOT NULL,
   lastDay INTEGER
-);
+) STRICT;
 
 CREATE TABLE tasks (
   id TEXT PRIMARY KEY NOT NULL,
@@ -36,7 +36,7 @@ CREATE TABLE tasks (
   resolution TEXT CHECK(resolution IN ('done','dismissed')),
   runNumber INTEGER NOT NULL DEFAULT 1,
   runToken TEXT
-);
+) STRICT;
 CREATE INDEX agent_inbox ON tasks(agent,created DESC);
 CREATE INDEX task_queue ON tasks(status,created);
 CREATE INDEX tasks_by_thread ON tasks(thread) WHERE thread IS NOT NULL;
@@ -48,18 +48,18 @@ CREATE TABLE task_events (
   start INTEGER NOT NULL,
   series TEXT NOT NULL,
   UNIQUE(schedule,event,start)
-);
+) STRICT;
 
 CREATE TABLE task_reviews (
   task TEXT PRIMARY KEY NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
   schedule TEXT NOT NULL,
   until INTEGER NOT NULL
-);
+) STRICT;
 
 CREATE TABLE task_schedules (
   task TEXT PRIMARY KEY NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
   schedule TEXT REFERENCES schedules(id) ON DELETE SET NULL
-);
+) STRICT;
 CREATE INDEX scheduled_tasks ON task_schedules(schedule);
 
 CREATE TABLE task_recordings (
@@ -68,7 +68,7 @@ CREATE TABLE task_recordings (
   recording TEXT NOT NULL REFERENCES recordings(id),
   trigger TEXT NOT NULL CHECK(trigger IN ('started','finished')),
   UNIQUE(schedule,recording,trigger)
-);
+) STRICT;
 
 CREATE TABLE task_models (
   task TEXT NOT NULL PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE,
@@ -78,7 +78,7 @@ CREATE TABLE task_models (
   connection TEXT,
   manualDefaultProvider TEXT,
   manualDefaultModel TEXT
-);
+) STRICT;
 
 CREATE TABLE worker_dispatches (
   origin TEXT NOT NULL REFERENCES threads(id) ON DELETE CASCADE,
@@ -89,7 +89,7 @@ CREATE TABLE worker_dispatches (
   steerState TEXT CHECK(steerState IN ('sending','reopening','consumed')),
   steerText TEXT,
   PRIMARY KEY(origin,request)
-);
+) STRICT;
 CREATE INDEX dispatched_tasks ON worker_dispatches(task);
 
 CREATE TABLE worker_queue (
@@ -101,7 +101,7 @@ CREATE TABLE worker_queue (
   model TEXT NOT NULL,
   connection TEXT NOT NULL,
   events TEXT CHECK(events IS NULL OR json_valid(events))
-);
+) STRICT;
 CREATE INDEX worker_queue_task ON worker_queue(task);
 
 CREATE TABLE agent_events (
@@ -109,7 +109,7 @@ CREATE TABLE agent_events (
   agent TEXT NOT NULL REFERENCES agents(id) ON DELETE CASCADE,
   kind TEXT NOT NULL,
   received INTEGER NOT NULL
-);
+) STRICT;
 CREATE INDEX agent_timeline ON agent_events(agent,received DESC,id DESC);
 CREATE INDEX agent_event_expiry ON agent_events(received);
 
@@ -122,7 +122,7 @@ CREATE TABLE recording_deliveries (
   model TEXT NOT NULL,
   thinking TEXT,
   PRIMARY KEY(schedule,recording,trigger)
-);
+) STRICT;
 CREATE INDEX recording_delivery_queue ON recording_deliveries(received);
 
 CREATE TABLE calendar_signals (
@@ -134,7 +134,7 @@ CREATE TABLE calendar_signals (
   retryAt INTEGER NOT NULL DEFAULT 0,
   calendarPage TEXT,
   UNIQUE(schedule,occurrence)
-);
+) STRICT;
 
 CREATE TABLE recording_signals (
   event TEXT PRIMARY KEY NOT NULL REFERENCES agent_events(id) ON DELETE CASCADE,
@@ -146,14 +146,14 @@ CREATE TABLE recording_signals (
   report TEXT REFERENCES agent_items(id) ON DELETE SET NULL,
   wait_until INTEGER,
   UNIQUE(schedule,recording,trigger)
-);
+) STRICT;
 CREATE INDEX recording_signal_group ON recording_signals(recording,trigger,handled);
 
 CREATE TABLE signal_tasks (
   event TEXT PRIMARY KEY NOT NULL REFERENCES agent_events(id) ON DELETE CASCADE,
   task TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
   queued TEXT REFERENCES worker_queue(runId) ON DELETE CASCADE
-);
+) STRICT;
 CREATE INDEX pending_signal_tasks ON signal_tasks(queued) WHERE queued IS NOT NULL;
 CREATE INDEX signal_tasks_by_task ON signal_tasks(task);
 
@@ -176,7 +176,7 @@ CREATE TABLE agent_items (
   attempt TEXT NOT NULL,
   signature TEXT NOT NULL,
   UNIQUE(agent,attempt,signature)
-);
+) STRICT;
 CREATE INDEX agent_item_feed ON agent_items(agent,status,created DESC,id DESC);
 CREATE INDEX global_item_feed ON agent_items(status,created DESC,id DESC);
 CREATE INDEX pending_item_answers ON agent_items(agent,updated) WHERE responseEvent IS NOT NULL AND handled IS NULL;
@@ -185,7 +185,7 @@ CREATE TABLE task_event_inputs (
   task TEXT PRIMARY KEY NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
   runNumber INTEGER NOT NULL,
   events TEXT NOT NULL CHECK(json_valid(events))
-);
+) STRICT;
 
 CREATE TABLE intake_sources (
   id TEXT PRIMARY KEY NOT NULL,
@@ -201,7 +201,7 @@ CREATE TABLE intake_sources (
   bindingState TEXT
     CHECK( (packageKey IS NULL AND bindingState IS NULL) OR (packageKey IS NOT NULL AND bindingState IS NOT NULL AND bindingState IN ('assigned','unbound','retired') AND (bindingState='assigned' OR enabled=0)) ),
   keepToolDetails INTEGER NOT NULL DEFAULT 0 CHECK(keepToolDetails IN (0,1))
-);
+) STRICT;
 CREATE INDEX intake_due ON intake_sources(enabled,due);
 CREATE INDEX intake_owner ON intake_sources(agent);
 CREATE UNIQUE INDEX intake_binding ON intake_sources(agent,packageKey)
@@ -219,7 +219,7 @@ CREATE TABLE intake_runs (
   prompt TEXT NOT NULL,
   response TEXT NOT NULL DEFAULT '',
   destination TEXT NOT NULL
-);
+) STRICT;
 CREATE INDEX intake_history ON intake_runs(source,started DESC);
 CREATE UNIQUE INDEX intake_active ON intake_runs((1)) WHERE finished IS NULL;
 
@@ -232,13 +232,13 @@ CREATE TABLE intake_items (
   occurred INTEGER NOT NULL,
   url TEXT,
   PRIMARY KEY(source,itemKey)
-);
+) STRICT;
 CREATE INDEX intake_topic ON intake_items(source,topic) WHERE topic IS NOT NULL;
 
 CREATE TABLE intake_decisions (
   task TEXT PRIMARY KEY NOT NULL REFERENCES intake_items(task) ON DELETE CASCADE,
   handled INTEGER NOT NULL
-);
+) STRICT;
 
 CREATE TABLE intake_tool_calls (
   run TEXT NOT NULL REFERENCES intake_runs(id) ON DELETE CASCADE,
@@ -250,7 +250,7 @@ CREATE TABLE intake_tool_calls (
   inputTruncated INTEGER NOT NULL,
   resultTruncated INTEGER NOT NULL,
   PRIMARY KEY(run,ordinal)
-);
+) STRICT;
 
 CREATE VIEW waiting_transcripts AS SELECT e.task FROM task_recordings e
   WHERE e.trigger='finished' AND NOT EXISTS (SELECT 1 FROM transcripts t JOIN transcript_segments s

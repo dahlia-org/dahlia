@@ -54,25 +54,24 @@ export class SearchProjection {
   }
 
   counts() {
-    return this.db.query<{remaining: number; failed: number}, [number]>(`SELECT count(*) remaining,
+    return this.db.query<{remaining:number; failed:number}, [number]>(`SELECT count(*) remaining,
       count(*) FILTER(WHERE attempts>=5) failed FROM search_jobs WHERE slot=?`).get(this.slot)!;
   }
 
   failed(scope: "all" | "published" | "images") {
     const filter = scope === "published" ? "kind='meeting'" : scope === "images" ? "kind='image'" : "kind<>'image'";
-    return !!this.db.query(`SELECT 1 FROM search_jobs WHERE slot=? AND attempts>=5 AND ${filter} LIMIT 1`).get(this.slot);
+    return !!this.db.query<{"1":number}, [number]>(`SELECT 1 FROM search_jobs WHERE slot=? AND attempts>=5 AND ${filter} LIMIT 1`).get(this.slot);
   }
 
   retry(job: Job) {
-    this.db.run("UPDATE search_jobs SET attempts=attempts+1 WHERE slot=? AND kind=? AND target=? AND ticket=?",
+    this.db.run<[number,string,string,string]>("UPDATE search_jobs SET attempts=attempts+1 WHERE slot=? AND kind=? AND target=? AND ticket=?",
       [this.slot, job.kind, job.target, job.ticket]);
   }
 
   async update(job: Job, load: () => Promise<SearchAnalyzer>, signal: AbortSignal, beforeWrite: () => Promise<void>) {
     const {db, slot} = this;
     const {kind, target, ticket} = job;
-    const previous = db.query<{rowid: number; field: string; digest: string}, [string, string]>(
-      `SELECT id AS rowid,field,digest FROM search_spans${slot} WHERE kind=? AND target=?`).all(kind, target);
+    const previous = db.query<{rowid:number; field:string; digest:string}, [string,string]>(`SELECT id AS rowid,field,digest FROM search_spans${slot} WHERE kind=? AND target=?`).all(kind, target);
     const stale = new Map(previous.map(row => [row.field, row]));
     const changed: ChangedField[] = [];
     for (const [name, text] of Object.entries(indexSource(db, kind, target) ?? {})) {
@@ -85,15 +84,15 @@ export class SearchProjection {
     await beforeWrite();
     signal.throwIfAborted();
     db.transaction(() => {
-      if (!db.run("DELETE FROM search_jobs WHERE slot=? AND kind=? AND target=? AND ticket=?", [slot, kind, target, ticket]).changes) return;
+      if (!db.run<[number,string,string,string]>("DELETE FROM search_jobs WHERE slot=? AND kind=? AND target=? AND ticket=?", [slot, kind, target, ticket]).changes) return;
       for (const {rowid} of stale.values()) {
-        db.run(`DELETE FROM search_words${slot} WHERE rowid=?`, [rowid]);
-        db.run(`DELETE FROM search_spans${slot} WHERE rowid=?`, [rowid]);
+        db.run<[number]>(`DELETE FROM search_words${slot} WHERE rowid=?`, [rowid]);
+        db.run<[number]>(`DELETE FROM search_spans${slot} WHERE rowid=?`, [rowid]);
       }
       for (const {name, digest, words, positions} of next) {
-        const {lastInsertRowid} = db.run(`INSERT INTO search_spans${slot}(kind,target,field,digest,positions) VALUES(?,?,?,?,?)`,
+        const {lastInsertRowid} = db.run<[string,string,string,string,Uint8Array]>(`INSERT INTO search_spans${slot}(kind,target,field,digest,positions) VALUES(?,?,?,?,?)`,
           [kind, target, name, digest, positions]);
-        db.run(`INSERT INTO search_words${slot}(rowid,words) VALUES(?,?)`, [lastInsertRowid, words]);
+        db.run<[number|bigint,string|null]>(`INSERT INTO search_words${slot}(rowid,words) VALUES(?,?)`, [lastInsertRowid, words]);
       }
     })();
   }

@@ -24,7 +24,7 @@ export function insertSchedule(db: Database, input: ScheduleInput, now: number) 
   const due = validateSchedule(input, now);
   const id = crypto.randomUUID();
   db.transaction(()=>{
-    db.run("INSERT INTO schedules(id,agent,trigger,minutes,prompt,due,name,calendarRule) VALUES (?,?,?,?,?,?,?,?)",
+    db.run<[string,string,string,number,string,number|null,string,string|null]>("INSERT INTO schedules(id,agent,trigger,minutes,prompt,due,name,calendarRule) VALUES (?,?,?,?,?,?,?,?)",
       [id, input.agent, input.trigger, due === null ? 0 : input.minutes, input.prompt, due, input.name?.trim() ?? "",timing(input)]);
     resetClock(db,id,input.trigger,due,now);
   })();
@@ -34,8 +34,8 @@ export function insertSchedule(db: Database, input: ScheduleInput, now: number) 
 export function enqueueScheduledTask(db: Database, models:TaskModels, schedule: Schedule, now: number,
   {meeting,runNow,destination,kind}:{meeting?:string;runNow?:boolean;destination?:ModelChoice;kind?:AgentEventKind}={}) {
   const id = crypto.randomUUID();
-  db.run("INSERT INTO tasks(id,agent,prompt,meeting,created) VALUES (?,?,?,?,?)",[id,schedule.agent,schedule.prompt,meeting ?? null,now]);
-  db.run("INSERT INTO task_schedules(task,schedule) VALUES (?,?)", [id, schedule.id]);
+  db.run<[string,string,string,string|null,number]>("INSERT INTO tasks(id,agent,prompt,meeting,created) VALUES (?,?,?,?,?)",[id,schedule.agent,schedule.prompt,meeting ?? null,now]);
+  db.run<[string,string|null]>("INSERT INTO task_schedules(task,schedule) VALUES (?,?)", [id, schedule.id]);
   models.pin(id,schedule.agent,destination);
   recordAgentEvent(db,id,schedule.agent,runNow ? "run" : kind ?? scheduledEvent(schedule.trigger),now);
   return id;
@@ -47,20 +47,20 @@ export function replaceSchedule(db: Database, previous: Schedule, input?: Schedu
     if (input) {
       const due = validateSchedule(input, now);
       if (input.name !== undefined && input.name.trim() !== previous.name) {
-        db.run("UPDATE schedules SET name=? WHERE id=? AND agent=?", [input.name.trim(), id, agent]);
+        db.run<[string,string,string]>("UPDATE schedules SET name=? WHERE id=? AND agent=?", [input.name.trim(), id, agent]);
       }
       const minutes = due === null ? 0 : input.minutes;
       const rule = timing(input);
       const retimed = input.trigger !== previous.trigger || minutes !== previous.minutes || rule !== timing(previous);
       if (retimed) resetClock(db,id,input.trigger,due,now);
       if (!retimed && input.prompt === previous.prompt) return;
-      db.run("DELETE FROM recording_deliveries WHERE schedule=?",[id]);
-      db.run("UPDATE schedules SET trigger=?,minutes=?,prompt=?,due=?,calendarRule=? WHERE id=? AND agent=?",
+      db.run<[string]>("DELETE FROM recording_deliveries WHERE schedule=?",[id]);
+      db.run<[string,number,string,number|null,string|null,string,string]>("UPDATE schedules SET trigger=?,minutes=?,prompt=?,due=?,calendarRule=? WHERE id=? AND agent=?",
         [input.trigger, minutes, input.prompt, retimed ? due : previous.due, rule, id, agent]);
     }
-    db.run(`UPDATE tasks SET status='cancelled',error='' WHERE status='pending' AND thread IS NULL
+    db.run<[string]>(`UPDATE tasks SET status='cancelled',error='' WHERE status='pending' AND thread IS NULL
       AND id IN (SELECT task FROM task_schedules WHERE schedule=?)`, [id]);
-    if (input) db.run("UPDATE task_schedules SET schedule=NULL WHERE schedule=?", [id]);
-    else db.run("DELETE FROM schedules WHERE id=? AND agent=?", [id, agent]);
+    if (input) db.run<[string]>("UPDATE task_schedules SET schedule=NULL WHERE schedule=?", [id]);
+    else db.run<[string,string]>("DELETE FROM schedules WHERE id=? AND agent=?", [id, agent]);
   })();
 }

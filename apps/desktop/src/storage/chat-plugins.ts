@@ -37,9 +37,9 @@ export class ChatPlugins {
       if (this.count() >= pluginLimit) throw new Error("プラグインは32件までです。");
       if (this.list().some(item => item.source === source || item.name === contents.name)) throw new Error("同じプラグインが追加されています。");
       const id = crypto.randomUUID();
-      this.db.run("INSERT INTO chat_plugins(id,name,source,version,enabled) VALUES(?,?,?,?,1)", [id, contents.name, source, contents.version]);
+      this.db.run<[string,string,string,string]>("INSERT INTO chat_plugins(id,name,source,version,enabled) VALUES(?,?,?,?,1)", [id, contents.name, source, contents.version]);
       for (const item of contents.resources) {
-        this.db.run("INSERT INTO chat_plugin_entries(id,plugin,kind,name,description,body) VALUES(?,?,?,?,?,?)",
+        this.db.run<[string,string,string,string,string,string]>("INSERT INTO chat_plugin_entries(id,plugin,kind,name,description,body) VALUES(?,?,?,?,?,?)",
           [crypto.randomUUID(), id, item.kind, item.name, item.description, item.body]);
       }
       return this.list();
@@ -48,8 +48,8 @@ export class ChatPlugins {
 
   change(id:string, action:"enable"|"disable"|"remove", expected:boolean) {
     if (typeof id !== "string" || typeof expected !== "boolean" || !["enable","disable","remove"].includes(action)) throw new Error(changed);
-    const result = action === "remove" ? this.db.run("DELETE FROM chat_plugins WHERE id=? AND enabled=?", [id, +expected])
-      : this.db.run("UPDATE chat_plugins SET enabled=? WHERE id=? AND enabled=?", [+(action === "enable"), id, +expected]);
+    const result = action === "remove" ? this.db.run<[string,number]>("DELETE FROM chat_plugins WHERE id=? AND enabled=?", [id, +expected])
+      : this.db.run<[number,string,number]>("UPDATE chat_plugins SET enabled=? WHERE id=? AND enabled=?", [+(action === "enable"), id, +expected]);
     if (!result.changes) throw new Error(changed);
     return this.list();
   }

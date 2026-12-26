@@ -3,7 +3,7 @@ import { agentModelKinds, sameChoice, type AgentModelEdit, type AgentModelEdits,
 import type { ModelChoice, Thinking } from "../contract/provider";
 
 export function agentModel(db:Database, workspace:string, id:string, kind:AgentModelKind):ModelChoice | null {
-  const row = db.query<{provider:string|null;model:string|null;thinking:Thinking|null},[string,string,string]>(`
+  const row = db.query<{provider:string|null;model:string|null;thinking:Thinking|null}, [string,string,string]>(`
     SELECT provider,model,thinking FROM agents LEFT JOIN agent_models ON agent=id AND kind=?
     WHERE workspace=? AND id=?`).get(kind,workspace,id);
   if (!row) throw new Error("Bot が見つかりません。");
@@ -21,8 +21,8 @@ export function saveAgentModel(db:Database, workspace:string, id:string, kind:Ag
   const previous = agentModel(db,workspace,id,kind);
   if (expected===undefined || !sameChoice(previous,expected)) throw new Error(kind==="intake" ? "取り込みのモデルが変更されました。最新の設定を確認してください。" : "自動実行のモデルが変更されました。最新の設定を確認してください。");
   if (sameChoice(previous,choice)) return;
-  if (choice===null) db.run("DELETE FROM agent_models WHERE agent=? AND kind=?",[id,kind]);
-  else db.run(`INSERT INTO agent_models(agent,kind,provider,model,thinking) VALUES (?,?,?,?,?)
+  if (choice===null) db.run<[string,string]>("DELETE FROM agent_models WHERE agent=? AND kind=?",[id,kind]);
+  else db.run<[string,string,string,string,string|null]>(`INSERT INTO agent_models(agent,kind,provider,model,thinking) VALUES (?,?,?,?,?)
     ON CONFLICT(agent,kind) DO UPDATE SET provider=excluded.provider,model=excluded.model,thinking=excluded.thinking`,
     [id,kind,choice.provider,choice.model,choice.thinking ?? null]);
 }

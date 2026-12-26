@@ -14,17 +14,18 @@ export class RankingSamples {
   read(): SavedSample | null {
     const row = this.db.query<Row, [string]>("SELECT * FROM ranking_samples WHERE workspace=?").get(this.workspace);
     if (!row) return null;
-    const ids = JSON.parse(row.meetings);
-    if (!Array.isArray(ids) || !ids.length || ids.length > sampleLimit || !ids.every(id => typeof id === "string")) return null;
+    let ids:unknown;
+    try { ids=JSON.parse(row.meetings); } catch { return null; }
+    if (!Array.isArray(ids) || !ids.length || ids.length > sampleLimit || new Set(ids).size!==ids.length || !ids.every(id => typeof id === "string" && id.length>0)) return null;
     return {ids, fingerprint: row.fingerprint, info: {generatedAt: row.generated, meetings: ids.length, queries: row.queries}};
   }
 
   save({ids, fingerprint, info}: SavedSample) {
-    this.db.run(`INSERT OR REPLACE INTO ranking_samples(workspace,generated,meetings,queries,fingerprint) VALUES (?,?,?,?,?)`,
+    this.db.run<[string,number,string,number,string]>(`INSERT OR REPLACE INTO ranking_samples(workspace,generated,meetings,queries,fingerprint) VALUES (?,?,?,?,?)`,
       [this.workspace, info.generatedAt, JSON.stringify(ids), info.queries, fingerprint]);
   }
 
-  clear() { this.db.run("DELETE FROM ranking_samples WHERE workspace=?", [this.workspace]); }
+  clear() { this.db.run<[string]>("DELETE FROM ranking_samples WHERE workspace=?", [this.workspace]); }
 
   private recent() {
     const ids: string[] = [];
@@ -37,7 +38,7 @@ export class RankingSamples {
 
   *collect(ids = this.recent()) {
     const samples: SampleMeeting[] = [];
-    const active = this.db.query<{id: string}, [string, string]>(`SELECT m.id FROM meetings m
+    const active = this.db.query<{id:string}, [string,string]>(`SELECT m.id FROM meetings m
       LEFT JOIN meeting_info i ON i.meeting=m.id WHERE m.workspace=? AND m.id=? AND coalesce(i.trashed,0)=0`);
     for (const id of ids) {
       const meeting = active.get(this.workspace, id);

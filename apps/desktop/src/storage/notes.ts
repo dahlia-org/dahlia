@@ -26,15 +26,15 @@ export function restoreNoteCopy(db: Database, workspace: string, request: NoteCo
   }
   const name = title.trim() || "新しいミーティング";
   return db.transaction((): NoteCopyResult => {
-    const inserted = db.run(`INSERT INTO meetings(id,workspace,title,created,note) VALUES (?,?,?,?,?)
+    const inserted = db.run<[string,string,string,number,string]>(`INSERT INTO meetings(id,workspace,title,created,note) VALUES (?,?,?,?,?)
       ON CONFLICT(id) DO NOTHING`, [id, workspace, name, Date.now(), note]);
     if (!inserted.changes) {
-      const same = db.query(`SELECT 1 FROM meetings m LEFT JOIN meeting_notes n ON n.meeting=m.id
+      const same = db.query<{"1":number}, [string,string,string,string,string|null]>(`SELECT 1 FROM meetings m LEFT JOIN meeting_notes n ON n.meeting=m.id
         LEFT JOIN meeting_info i ON i.meeting=m.id WHERE m.id=? AND m.workspace=? AND m.title=? AND m.note=?
         AND n.checkpoint IS ? AND coalesce(i.trashed,0)=0`).get(id, workspace, name, note, checkpoint ?? null);
       if (!same) return {status: "conflict"};
     } else if (checkpoint !== undefined) {
-      db.run("INSERT INTO meeting_notes(meeting,checkpoint) VALUES (?,?)", [id, checkpoint]);
+      db.run<[string,string]>("INSERT INTO meeting_notes(meeting,checkpoint) VALUES (?,?)", [id, checkpoint]);
     }
     return {status: "saved", id};
   })();

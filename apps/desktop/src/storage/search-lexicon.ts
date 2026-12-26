@@ -41,8 +41,8 @@ export async function lexicalMatches(db: Database, slot: IndexSlot, words: strin
   const results = new LexicalMatches(words.length);
   const filter = scope === "published" ? "s.kind='meeting' AND s.field IN ('title','event','labels','summary')"
     : scope === "images" ? "s.kind='image'" : "1";
-  const query = db.query<Row, [string, string]>(`SELECT s.kind,s.target,s.field,s.digest,
-    substr(s.positions,v.offset*${postingBytes}+1,${postingBytes}) span
+  const query = db.query<Row, [string,string]>(`SELECT s.kind,s.target,s.field,s.digest,
+    substr(s.positions,v."offset"*${postingBytes}+1,${postingBytes}) span
     FROM search_vocab${slot} v JOIN search_spans${slot} s ON s.id=v.doc
     WHERE v.term>=? AND v.term<? AND ${filter}`);
   let deadline = performance.now() + 4;

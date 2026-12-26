@@ -8,7 +8,7 @@ const sources=`LEFT JOIN tasks t ON t.id=event.id AND t.agent=event.agent
     LEFT JOIN agent_items reply ON reply.responseEvent=event.id AND reply.agent=event.agent
     LEFT JOIN intake_decisions decision ON decision.task=t.id
     LEFT JOIN recording_signals signal ON signal.event=event.id`;
-function retained(cutoff:"?1"|"?3") {
+export function retained(cutoff:"?1"|"?3") {
   return `(event.received>=${cutoff} OR signal.event IS NOT NULL AND (signal.handled IS NULL OR signal.handled>=${cutoff})
     OR reply.id IS NOT NULL AND (reply.handled IS NULL OR reply.handled>=${cutoff})
     OR event.kind IN ('mail','slack','external') AND (decision.handled>=${cutoff} OR
@@ -16,28 +16,18 @@ function retained(cutoff:"?1"|"?3") {
 }
 
 export function recordAgentEvent(db:Database,id:string,agent:string,kind:AgentEventKind,received:number) {
-  db.run("INSERT INTO agent_events(id,agent,kind,received) VALUES(?,?,?,?)",[id,agent,kind,received]);
+  db.run<[string,string,string,number]>("INSERT INTO agent_events(id,agent,kind,received) VALUES(?,?,?,?)",[id,agent,kind,received]);
 }
 
 export function expireAgentEvents(db:Database,now:number) {
-  db.run(`DELETE FROM agent_events WHERE id IN (SELECT event.id FROM agent_events event ${sources}
+  db.run<[number]>(`DELETE FROM agent_events WHERE id IN (SELECT event.id FROM agent_events event ${sources}
     WHERE event.received<?1 AND NOT coalesce(${retained("?1")},0))`,[now-retention]);
 }
 
 export function agentEvents(db:Database,workspace:string,{agent,filter="all",before}:EventQuery,now=Date.now()):EventPage {
-  const params:(string|number)[]=[workspace,agent,now-retention];
-  const where=["owner.workspace=?","event.agent=?",retained("?3"),"coalesce(info.trashed,0)=0"];
-  if (filter!=="all") {
-    if (!Object.hasOwn(eventGroups,filter)) throw new Error("Invalid event filter");
-    const kinds=eventGroups[filter];
-    where.push(`event.kind IN (${kinds.map(()=>"?").join(",")})`);
-    params.push(...kinds);
-  }
-  if (before) {
-    where.push(`(event.received,event.id)<(SELECT received,id FROM agent_events WHERE agent=? AND id=?)`);
-    params.push(agent,before);
-  }
-  const events=db.query<AgentEvent,(string|number)[]>(`SELECT event.id,event.received,event.kind,t.runMode,t.status,t.notice,${taskWaitFields},
+  if (filter!=="all" && !Object.hasOwn(eventGroups,filter)) throw new Error("Invalid event filter");
+  const kinds=filter==="all" ? null : JSON.stringify(eventGroups[filter]);
+  const events=db.query<AgentEvent, [string,string,number,string|null,string|null,number]>(`SELECT event.id,event.received,event.kind,t.runMode,t.status,t.notice,${taskWaitFields},
       coalesce(reply.handled,decision.handled,signal.handled) AS handled,
       CASE WHEN recording.batch_completed_at IS NULL AND signal.handled IS NULL THEN signal.wait_until END AS transcriptDeadline,
       (reply.id IS NOT NULL AND reply.handled IS NULL OR signal.event IS NOT NULL AND signal.handled IS NULL) AS pendingSignal,
@@ -50,7 +40,10 @@ export function agentEvents(db:Database,workspace:string,{agent,filter="all",bef
     LEFT JOIN recordings recording ON recording.id=signal.recording
     LEFT JOIN meetings meeting ON meeting.id=recording.meeting AND meeting.workspace=owner.workspace
     LEFT JOIN meeting_info info ON info.meeting=meeting.id
-    WHERE ${where.join(" AND ")} ORDER BY event.received DESC,event.id DESC LIMIT ?`).all(...params,pageSize+1);
+    WHERE owner.workspace=?1 AND event.agent=?2 AND ${retained("?3")} AND coalesce(info.trashed,0)=0
+      AND (?4 IS NULL OR event.kind IN (SELECT value FROM json_each(?4)))
+      AND (?5 IS NULL OR (event.received,event.id)<(SELECT received,id FROM agent_events WHERE agent=?2 AND id=?5))
+    ORDER BY event.received DESC,event.id DESC LIMIT ?6`).all(workspace,agent,now-retention,kinds,before || null,pageSize+1);
   const next=events.length>pageSize ? events[pageSize-1]!.id : undefined;
   return {events:events.slice(0,pageSize).map(({transcriptDeadline,...event})=>({
     ...event,waiting:!!event.waiting,pendingSignal:!!event.pendingSignal,

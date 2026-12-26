@@ -127,3 +127,17 @@ test("editing memory blocks an already prepared prompt",async()=>{
   await expect(api.generate({id,scope:"agent",operation:"chat",prompt:"not yet sent"})).rejects.toThrow("送信先");
   expect(store.assistant.memoryReview(Date.now()+1000)).toBeUndefined();
 });
+
+test("memory consolidation never saves the display fallback for malformed skills",async()=>{
+  using fixture=new LibraryFixture();
+  const {store}=fixture;
+  const id=store.assistant.saveAgent({...active,unattended});
+  setSystemTime(cutoff-10);
+  await assistantRequests(store,async()=>"reply").generate({scope:"agent",id,operation:"chat",prompt:"hello"});
+  const skills='["meeting-search","unknown"]';
+  store["db"].run("UPDATE agents SET skills=? WHERE id=?",[skills,id]);
+  const review=store.assistant.memoryReview(cutoff)!;
+  expect(()=>review.finish("invalid")).toThrow("メモリー");
+  review.finish(emptyMemory);
+  expect(store["db"].query("SELECT skills,memory FROM agents WHERE id=?").get(id)).toEqual({skills,memory:emptyMemory});
+});

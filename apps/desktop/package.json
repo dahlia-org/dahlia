@@ -36,6 +36,7 @@
     "build": "bun native.ts && vite build && electrobun build",
     "build:native": "bun native.ts --force",
     "build:fixture": "cd ../desktop-native && swift build --scratch-path .build/synthetic -Xswiftc -DDAHLIA_AUDIO_FIXTURE",
+    "sql:check": "bun dev/check-sql.ts",
     "test": "bun test",
     "check": "bun check.ts && bun test"
   }
