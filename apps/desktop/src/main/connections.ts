@@ -10,6 +10,10 @@ import { piSecrets } from "../platform/pi-secrets";
 import { supportsPiModel } from "../platform/pi-resources";
 import { importable, type Imported } from "../platform/mcp-import";
 
+export function changesModelCredential(input:ConnectionAction) {
+  return input.action==="login" ? !input.tools && !input.service : input.action==="logout" && !input.tools;
+}
+
 export function connections(root:string,cli:string,open:(url:string)=>boolean,home=homedir(),
   auth=new Databricks(root,withTokenLock,undefined,undefined,join(dirname(cli),"databricks-client.json")),keys=piSecrets(join(root,"mcp")),
   toolAuth=new Databricks(root,withTokenLock,toolCredentials(root),undefined,join(dirname(cli),"databricks-client.json"))) {
@@ -32,6 +36,16 @@ export function connections(root:string,cli:string,open:(url:string)=>boolean,ho
     state=saved;
   } catch { unreadable=true; }
   let busy=false,login:AbortController|undefined;
+  const suspended=new Set<Connection>();
+  function suspendTools(host:string,service?:string) {
+    // Replacing the registration invalidates pending approvals even after cancellation.
+    state={...state,servers:state.servers.map(row=>{
+      if (row.source!=="Unity" || row.host!==host || service && row.name!==service) return row;
+      const next={...row};
+      suspended.add(next);
+      return next;
+    })};
+  }
   function save(next:Connections) {
     store.save(next);
     state=next;
@@ -49,8 +63,9 @@ export function connections(root:string,cli:string,open:(url:string)=>boolean,ho
         store.setLink(input.enabled);
         return;
       case "login": {
-        const tools=input.tools || !!input.service;
+        const tools=!changesModelCredential(input);
         const host=input.service ? account(input.host,toolAccounts) : gatewayHost(input.host);
+        if (tools) suspendTools(host,input.service);
         login=new AbortController();
         await (tools ? toolAuth : auth).login(host,open,AbortSignal.any([login.signal,AbortSignal.timeout(240000)]),input.service);
         if (tools && !input.service) save({...state,toolAccounts:[...new Set([...toolAccounts,host])],
@@ -60,6 +75,7 @@ export function connections(root:string,cli:string,open:(url:string)=>boolean,ho
       }
       case "logout": {
         const host=account(input.host,input.tools ? toolAccounts : accounts);
+        if (input.tools) suspendTools(host);
         await (input.tools ? toolAuth : auth).logout(host);
         if (input.tools) save({...state,toolAccounts:toolAccounts.filter(item=>item!==host),
           servers:servers.filter(row=>row.source!=="Unity" || row.host!==host)});
@@ -142,13 +158,13 @@ export function connections(root:string,cli:string,open:(url:string)=>boolean,ho
         if (busy) throw new Error("Connection settings are busy.");
         busy=true;
         try { await change(input); }
-        finally { busy=false; login=undefined; }
+        finally { suspended.clear(); busy=false; login=undefined; }
       }
       const unavailable=Object.fromEntries(state.servers.map(row=>[row.id,[...failures.get(row) ?? []]]));
       return {...state,linked:store.linked(),link:store.link,unavailable};
     },
   };
-  return {handlers,auth,toolAuth,models:()=>state.models,servers:()=>state.servers,
+  return {handlers,auth,toolAuth,models:()=>state.models,servers:()=>suspended.size ? state.servers.filter(row=>!suspended.has(row)) : state.servers,
     report(row:Connection,harness:Harness,success:boolean) {
       const failed=failures.get(row) ?? new Set<Harness>();
       if (success) failed.delete(harness);

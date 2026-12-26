@@ -88,7 +88,7 @@ import { chatFileAccess } from "./chat-file-access";
 import { modelKeys, piSecrets } from "../platform/pi-secrets";
 import { piLaunchStore } from "../storage/pi-launch";
 import { piLaunch } from "./pi-launch";
-import { connections } from "./connections";
+import { changesModelCredential, connections } from "./connections";
 import { accountSetup } from "./account-setup";
 import { pluginDownloader } from "../platform/plugin-download";
 import { chatPlugins } from "./chat-plugins";
@@ -432,7 +432,7 @@ const rpc = BrowserView.defineRPC<API>({
       connections:async input=>{
         const models=registry.models();
         const apply=async()=>registry.handlers.connections(input);
-        const result=input.action==="login" || input.action==="logout" ? await provider.changeCredential(apply) : await apply();
+        const result=changesModelCredential(input) ? await provider.changeCredential(apply) : await apply();
         if ((input.action==="logout" && !input.tools) || input.action==="removeModel") {
           const remaining=new Set(result.models.map(row=>row.id));
           const removed=models.filter(row=>!remaining.has(row.id));

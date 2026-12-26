@@ -98,10 +98,11 @@ export class Databricks {
     throw new Error(`Databricks callback ports 8020–${lastPort} are busy.`);
   }
 
-  async authorized(address:string,url:URL,init:RequestInit) {
+  async authorized(address:string,url:URL,init:RequestInit,validate?:()=>void) {
     const host=gatewayHost(address);
     if (url.origin!==`https://${host}` || url.username || url.password) throw new Error("Invalid Gateway destination");
     const send=(access:string)=>{
+      validate?.();
       const headers=new Headers(init.headers);
       headers.set("authorization",`Bearer ${access}`);
       return this.request(url.href,{...init,headers,redirect:"error"});

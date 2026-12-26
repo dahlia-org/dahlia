@@ -8,12 +8,12 @@ import { gatewayHost, serviceName } from "../contract/gateway";
 import type { Databricks } from "./databricks";
 import type { Imported } from "./mcp-import";
 
-export function unityTransport(auth:Databricks,address:string,service:string) {
+export function unityTransport(auth:Databricks,address:string,service:string,validate?:()=>void) {
   const host=gatewayHost(address);
   const url=new URL(`https://${host}/ai-gateway/mcp-services/${serviceName(service)}`);
   return new StreamableHTTPClientTransport(url,{fetch:async(input,init)=>{
     if (String(input)!==url.href) throw new Error("Unexpected MCP endpoint");
-    return auth.authorized(host,url,init ?? {});
+    return auth.authorized(host,url,init ?? {},validate);
   }});
 }
 

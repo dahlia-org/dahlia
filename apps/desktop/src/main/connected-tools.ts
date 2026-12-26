@@ -27,7 +27,7 @@ export async function connectedTools(registry:ReturnType<typeof connections>,har
       if (config && environment) variables??=await environment();
       if (config?.type==="stdio") path??=await mcpPath();
       validate();
-      const session=await connectMcp(server.source==="Unity" ? unityTransport(registry.toolAuth,server.host,server.name)
+      const session=await connectMcp(server.source==="Unity" ? unityTransport(registry.toolAuth,server.host,server.name,validate)
         : importedTransport(config!,variables,path),signal);
       opened=session;
       let cursor:string|undefined;

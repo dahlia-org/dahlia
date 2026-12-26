@@ -7,7 +7,7 @@ import { ModelUnavailable } from "../src/contract/provider";
 import { operationOutcome } from "../src/main/operation-summary";
 import { reviewAction } from "../src/main/chat-approval";
 import { withTokenLock } from "../src/storage/connections";
-import { connections } from "../src/main/connections";
+import { changesModelCredential, connections } from "../src/main/connections";
 import { connectedTools } from "../src/main/connected-tools";
 import { bundleCli } from "../bundle-cli";
 import { destinations } from "../src/contract/connections";
@@ -273,6 +273,59 @@ test("legacy Unity MCP registrations reopen disabled without copying the model l
     expect(state.toolAccounts).toEqual([host]);
     expect(state.servers).toEqual([{...server,enabled:[]}]);
     await expect(app.toolAuth.token(host)).rejects.toThrow("Sign in");
+  } finally { rmSync(root,{recursive:true,force:true}); }
+});
+
+test("a tool approval revoked while obtaining a token cannot dispatch HTTP",async()=>{
+  const token=Promise.withResolvers<string>();
+  let sent=false;
+  const auth=new Databricks("",async(_root,_host,run)=>run(),vault(),async()=>{sent=true;return new Response();});
+  auth.token=()=>token.promise;
+  let current=true;
+  const request=auth.authorized(host,new URL(`https://${host}/ai-gateway/mcp-services/system.ai.echo`),{},()=>{
+    if (!current) throw new Error("revoked");
+  });
+  current=false;
+  token.resolve("fixture");
+  await expect(request).rejects.toThrow("revoked");
+  expect(sent).toBe(false);
+});
+
+test("tool sign-in leaves Pi available and invalidates only affected MCP registrations",async()=>{
+  const root=mkdtempSync(join(tmpdir(),"dahlia-tool-guard-"));
+  const tools=new Databricks(root,withTokenLock,vault());
+  tools.login=async()=>{};
+  const app=connections(root,"",()=>false,root,new Databricks(root,withTokenLock,vault()),vault(),tools);
+  const change=app.handlers.connections;
+  try {
+    expect(changesModelCredential({action:"login",host})).toBe(true);
+    expect(changesModelCredential({action:"logout",host})).toBe(true);
+    expect(changesModelCredential({action:"logout",host,tools:true})).toBe(false);
+    const login={action:"login",host,tools:true} as const;
+    expect(changesModelCredential(login)).toBe(false);
+    await change(login);
+    const service="system.ai.echo";
+    const {servers:[server]}=await change({action:"add",host,service});
+    await change({action:"enable",id:server.id,harness:"Pi",enabled:true});
+    await change({action:"add",host,service:"system.ai.other"});
+    const [original,other]=app.servers();
+    const consent={action:"login",host,service} as const;
+    expect(changesModelCredential(consent)).toBe(false);
+    tools.login=async(_host,_open,signal)=>new Promise((_,reject)=>{
+      signal.addEventListener("abort",()=>reject(new Error("cancelled")),{once:true});
+    });
+    const pending=change(consent);
+    expect(app.servers()).toEqual([other]);
+    await change({action:"cancel"});
+    await expect(Promise.resolve(pending)).rejects.toThrow("cancelled");
+    expect(app.servers()[0]).not.toBe(original);
+    expect(app.servers()[0].enabled).toEqual(["Pi"]);
+    expect(app.servers()[1]).toBe(other);
+    const workspaceLogin=change(login);
+    expect(app.servers()).toBeEmpty();
+    await change({action:"cancel"});
+    await expect(Promise.resolve(workspaceLogin)).rejects.toThrow("cancelled");
+    expect(app.servers()[1]).not.toBe(other);
   } finally { rmSync(root,{recursive:true,force:true}); }
 });
 
