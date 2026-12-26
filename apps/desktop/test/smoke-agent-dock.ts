@@ -155,6 +155,13 @@ export async function exerciseAgentDock(
   await waitFor(()=>!document.querySelector('.agent-dock,.agents[inert]'));
   if (!headingVisible()) throw Error('Bot heading missing after closing the overlay');
   if (document.activeElement!==input) throw new Error(`Agent chat focus lost: ${document.activeElement?.tagName} ${document.activeElement?.className}`);
+  const gear=await find('.workspace-bar .agent-settings');
+  gear.focus();
+  gear.click();
+  const settingsTab=await focused('.agent-dock[data-overlay] #agent-panel-settings[aria-selected=true]');
+  if (headingVisible()) throw Error('Bot heading visible behind settings');
+  press(settingsTab,'Escape');
+  await waitFor(()=>!document.querySelector('.agent-dock') && document.activeElement===gear);
   split.style.maxWidth=maximum;
   await waitFor(()=>split.clientWidth>=720);
   toggle();

@@ -22,7 +22,6 @@ export function AgentHeading({api,place,visit,shelf,settings,dock}:Props) {
   const current=agents?.find(agent=>agent.id===place.agent);
   const [history,browse]=useState(false);
   const placement=useContext(ChatPlacement);
-  if (agentOverlay(dock,!!current)) return null;
   const matches=current ? shelf?.target.scope==="agent" && shelf.target.id===current.id
     : !place.agent && shelf?.target.scope==="personal" && !shelf.selected;
   const chat=matches && (!place.section || place.section==="chat") ? shelf : undefined;
@@ -30,7 +29,8 @@ export function AgentHeading({api,place,visit,shelf,settings,dock}:Props) {
   const inbox=place.section==="inbox" ? place : undefined;
   const views=place.section==="views" || place.section==="view";
   const [section,label,SectionIcon]=inbox ? sections[1] : sections[0];
-  return <nav className="agent-heading electrobun-webkit-app-region-no-drag" aria-label={translate("Bot のページ")}>
+  return <nav className="agent-heading electrobun-webkit-app-region-no-drag" aria-label={translate("Bot のページ")}
+    inert={!!agentOverlay(dock,!!current)}>
     {(current || inbox) && <>
       {views ? <span className="agent-location"><FolderOpen aria-hidden/>{translate("ホームとビュー")}</span>
         : <AgentCrumb triggerClass="agent-location" icon={<SectionIcon aria-hidden/>} label={translate(label)} title={translate("Bot のページ")}>

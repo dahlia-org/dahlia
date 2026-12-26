@@ -37,7 +37,7 @@ export function useWorkspaceDock(kind:DockKind | undefined) {
       if (open && pendingDockEdit()) return;
       if (!open) {
         const active=document.activeElement;
-        previousFocus.current=active instanceof HTMLElement && split.current?.contains(active)
+        previousFocus.current=active instanceof HTMLElement && (split.current?.contains(active) || active.closest(".agent-heading"))
           ? active : document.querySelector(".dock-toggle");
       } else if (!overlay) previousFocus.current=null;
       setAgent(!open);

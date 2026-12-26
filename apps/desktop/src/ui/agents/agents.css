@@ -2,6 +2,7 @@
 .agents h2 { font-size:1.28rem; font-weight:650; letter-spacing:-.025em }
 .agent-heading,.agent-task-toolbar,.agent-task-meta,.agent-filters { display:flex; align-items:center; gap:6px }
 .agent-heading { flex:none; min-width:0; color:var(--color-foreground); font-size:var(--control) }
+.agent-heading[inert] { display:none }
 .agents > .agent-heading { width:min(100%,var(--chat-width,736px)); margin:0 auto 8px; padding-bottom:12px; border-bottom:1px solid var(--line) }
 .agents > .agent-heading .agent-switcher { margin-left:-6px }
 .workspace-bar > .agent-bar { container-type:inline-size; flex:1; min-width:0; margin-left:0 }
