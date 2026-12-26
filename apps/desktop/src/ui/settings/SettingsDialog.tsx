@@ -77,8 +77,14 @@ export function SettingsDialog({workspace, initial, pages, close, pending, statu
     if (!target) { page?.focus(); return; }
     const input = target.querySelector<HTMLElement>('button[aria-pressed="true"]:enabled,input[type=radio]:enabled:checked') ??
       target.querySelector<HTMLElement>("input:enabled,select:enabled,textarea:enabled,button:enabled");
-    (target.hasAttribute("tabindex") ? target : input ?? page)?.focus({preventScroll:true});
-    target.scrollIntoView({block:"center"});
+    const control = target.hasAttribute("tabindex") ? target : input ?? page;
+    control?.focus({preventScroll:true});
+    const option = control?.matches("input[type=radio]") && control.closest("label");
+    if (option && page && target.offsetHeight > page.clientHeight) {
+      option.scrollIntoView({block:option.offsetHeight > page.clientHeight ? "end" : "center"});
+    } else {
+      target.scrollIntoView({block:"center"});
+    }
     target.classList.add("setting-target");
     const timer = setTimeout(()=>target.classList.remove("setting-target"),3000);
     return ()=>{clearTimeout(timer);target.classList.remove("setting-target");};
