@@ -5,6 +5,10 @@ import { RecordingMonitor } from "../src/main/recording-monitor";
 import type { CaptionDisplay, CaptionPreview } from "../src/platform/floating-captions";
 import { LibraryFixture } from "./fixtures/library";
 
+test("live captions start disabled with four lines", () => {
+  expect(defaultRecording).toMatchObject({live:false, subtitleSegments:4});
+});
+
 function setup(fixture: LibraryFixture, overrides: Partial<typeof defaultRecording> = {}) {
   const windows: {read: () => CaptionPreview; ready: () => void; signal: AbortSignal; exit: () => void; fail: () => void}[] = [];
   const display: CaptionDisplay = (read, ready, signal) => {
@@ -14,7 +18,7 @@ function setup(fixture: LibraryFixture, overrides: Partial<typeof defaultRecordi
   };
   const warnings: string[] = [];
   const changes: (string | undefined)[] = [];
-  const options = {...defaultRecording, ...overrides};
+  const options = {...defaultRecording, live:true, ...overrides};
   const job: RecordingJob = {meeting: fixture.id, recording: crypto.randomUUID(), phase: "recording", source: options.source};
   const monitor = new RecordingMonitor(job, fixture.store.live, (_, message) => warnings.push(message),
     restored => changes.push(restored), display);

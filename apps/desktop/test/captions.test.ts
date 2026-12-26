@@ -64,7 +64,7 @@ printf 0 > system.start
   const store=new Store(root), app=new Meetings(store,new Media(helper),()=>{});
   const settings=store.preferences.read();
   expect(()=>store.preferences.save({...settings,subtitleSegments:100})).toThrow();
-  store.preferences.save({...settings,subtitleLocale:"en-US",subtitleSource:"system",subtitleSegments:2,translateCaptions:true,translateTo:"ja-JP",autoTranscribe:false});
+  store.preferences.save({...settings,live:true,subtitleLocale:"en-US",subtitleSource:"system",subtitleSegments:2,translateCaptions:true,translateTo:"ja-JP",autoTranscribe:false});
   const id=createMeeting(store,"字幕");
   const controls = recordingControls(app);
   expect(Object.keys(controls).sort()).toEqual(["cancel", "captions", "captureWindows", "changeCaptions", "changeInput", "inputLevels", "liveCanvas", "resumeInput", "setCaptionOverlay", "startAutomatic", "stop", "stopAutomatic"]);

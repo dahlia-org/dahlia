@@ -15,7 +15,7 @@ function session(fixture:LibraryFixture, source:AudioInput | "both" = "mic") {
   const changes:InputChange[]=[];
   const done=Promise.withResolvers<void>();
   let capture!:CaptureEvents;
-  store.preferences.save({...store.preferences.read(),source,autoTranscribe:false});
+  store.preferences.save({...store.preferences.read(),source,live:true,autoTranscribe:false});
   media.record=async(directory,_settings,events)=>{
     capture=events;
     events.ready(done.resolve,{resume:async()=>{},changeInput:async input=>{

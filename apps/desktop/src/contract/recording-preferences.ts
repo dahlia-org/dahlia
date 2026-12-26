@@ -59,8 +59,8 @@ export function joinPlan({screenshotWindow, screenshotInterval, liveCanvas,analy
 export const defaultRecording: RecordingPreferences = {
   ...defaultScreenshots,
   source: "both", microphone: "", externalEcho: false, autoTranscribe: true, retentionDays: 3,
-  locale: "ja-JP", recognition: defaultRecognition, stallMinutes: 1, live: true, liveDraft: false, liveCanvas: false,
-  subtitleLocale: "", subtitleSource: "both", subtitleSegments: 1, translateCaptions: false, translateTo: "en-US",
+  locale: "ja-JP", recognition: defaultRecognition, stallMinutes: 1, live: false, liveDraft: false, liveCanvas: false,
+  subtitleLocale: "", subtitleSource: "both", subtitleSegments: 4, translateCaptions: false, translateTo: "en-US",
   notifyCall: false, autoStop: false,
 };
 
