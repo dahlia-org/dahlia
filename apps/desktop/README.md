@@ -10,12 +10,14 @@ bun run dev
 
 ### ソースの変更を反映する
 
-ルートの `bun run dev` は共通 UI と試作版の依存を各 `bun.lock` に従って準備します。準備後は `apps/desktop` からも `bun run dev` で起動できます。開発版は macOS の Launch Services 経由で起動します。カレンダーやマイクなどのアクセス権は「Dahlia Bun-dev」に付与してください。起動元のターミナルなどに付与した権限は引き継がれません。終了はアプリを終了するか、ターミナルで Ctrl+C を押します。
+Canvas の表示と画像出力は `lib/content-surface/canvas.ts` からビルドします。`apps/desktop` で `bun run vite build` を実行すると、検証用ワーカーと同じ Kumu パッケージからビューアー、CSS、ライセンスを `.view/canvas` に出力します。Kumu の更新時は `bun run build` でワーカーも含めて再ビルドしてください。
+
+ルートの `bun run dev` は試作版の依存を `apps/desktop/bun.lock` に従って準備します。準備後は `apps/desktop` からも `bun run dev` で起動できます。開発版は macOS の Launch Services 経由で起動します。カレンダーやマイクなどのアクセス権は「Dahlia Bun-dev」に付与してください。起動元のターミナルなどに付与した権限は引き継がれません。終了はアプリを終了するか、ターミナルで Ctrl+C を押します。
 
 再ビルド後もアクセス権を維持するには、同じ署名証明書を使います。Swift 開発版の既定の証明書がない場合や同名の証明書が複数ある場合は、`security find-identity -v -p codesigning` で対象の証明書名の左に表示される SHA-1 フィンガープリント（40 桁）を `CODESIGN_IDENTITY` に設定してから起動してください。未指定で既定の証明書もない場合や、`CODESIGN_IDENTITY=-` の場合はアドホック署名になり、再ビルド後に再許可が必要になることがあります。
 
 - CSS は開いている画面にそのまま反映します。画面のコードや埋め込みビューのスタイルを変えると画面を再読み込みし、メイン画面では開いていた会議とタブに戻ります。
-- `src/main`、`src/platform`、`src/storage`、`src/contract`、`pi`、`packages/pi-shared` の変更はアプリを終了して再起動します。画面のビルドに失敗している間は変更の反映を待ちます。
+- `src/main`、`src/platform`、`src/storage`、`src/contract`、`pi`、`lib/content-surface` の変更はアプリを終了して再起動します。画面のビルドに失敗している間は変更の反映を待ちます。
 - 録音や生成などの処理中、入力中、ダイアログの表示中や未保存の編集があるときは、再読み込みと再起動を保留します。処理を終え、編集を保存して入力欄からフォーカスを外すか、ダイアログを閉じてください。反映状況はターミナルで確認できます。
 
 `bun run dev` と `bun run build` は [ネイティブヘルパー](../desktop-native/Package.swift) と [日本語検索ヘルパー](../desktop-search/Package.swift) を個別に確認します。`apps/desktop/.build/native/` に使える実行ファイルがない場合は、同じユーザーの `~/Library/Caches/Dahlia/desktop-native/` から検証してコピーします。新しい worktree でも入力が一致すれば SwiftPM は起動せず、再利用できないものだけ、リンク先を含む入力を一時ディレクトリにコピーしてビルドします。ビルド後に作業中の入力が変わっていた場合は一度だけ再試行します。共有キャッシュは削除しても次回起動時に再作成されます。Swift やビルド設定を変更した場合は `bun run dev` を起動し直してください。Swift ソース（リンク先も含む）、パッケージ定義、各ヘルパーが使う AEC3 または Lindera、CPU、PATH で選ばれた Swift、コンパイラと macOS SDK、キャッシュした実行ファイルの変更を個別に判定します。Swift テストや合成音声用のビルドはこのコピーを変更しません。Xcode を同じ場所に更新した場合などは `apps/desktop` で `bun run build:native` を実行できます。
@@ -446,7 +448,7 @@ main → storage → contract
 ```
 
 - `contract` はランタイムに依存しません。機能ごとの型と RPC は `contract/library.ts`（会議）、`contract/media.ts`（録音・発話・画像）などに置きます。`contract/request.ts` から処理側と呼び出し側の型を導出し、`contract/api.ts` ではウィンドウごとに必要な契約だけを組み合わせます。Bun 側でこの集約を参照するのはウィンドウの組み立て部分だけです。
-- `renderer` は Electrobun の WebView に React 19 をマウントし、型付きクライアントとイベントを渡します。`ui` は Vite と Tailwind CSS を使い、`packages/ui` の shadcn/ui と Radix UI の部品を再利用します。Bun や Electrobun を直接呼びません。
+- `renderer` は Electrobun の WebView に React 19 をマウントし、型付きクライアントとイベントを渡します。`ui` は Vite と Tailwind CSS を使い、`lib/components/ui` の shadcn/ui と Radix UI の部品を再利用します。Bun や Electrobun を直接呼びません。
 - `main` は Bun の起動、RPC、録音の状態遷移を担当します。`storage` は SQLite と録音ディレクトリ、`platform` は OS プロセスを担当します。両者は相互に依存しません。
 - `main/index.ts` が `Store` を生成し、機能側は必要なストアと操作だけを型で指定します。会議の検索・読み取りは `MeetingSearchStore` をチャット、自動実行、Local MCP で共有します。権限の判定は各入口で行い、型の制限を認可の代わりにはしません。
 - `main/workspace-updates.ts` が録音・画像・会話の更新条件を判定し、`main/workspace-changes.ts` が再評価、画面配信、トレイ等の更新を順に行います。通知の失敗は宛先ごとに隔離します。画像処理の結果は配信だけを行い、画像キューの入力には戻しません。
@@ -464,7 +466,7 @@ main → storage → contract
 
 ## 検証
 
-Electrobun CI は、試作版と共通 UI の変更時に Linux（Bun 1.4.5、Node.js 24）で依存を固定してインストールし、`bun run check` と `bun run vite build` を実行します。Desktop Native CI はヘルパー、`packages/desktop-native` の共通 Swift ソース、AEC3、Lindera の変更時に macOS で Swift テストを実行します。共通ソースはヘルパーと Swift アプリがそれぞれのターゲットで直接コンパイルし、アプリ間のビルド依存はありません。
+Electrobun CI は、試作版の変更時に Linux（Bun 1.4.5、Node.js 24）で依存を固定してインストールし、`bun run check` と `bun run vite build` を実行します。Desktop Native CI はヘルパー、AEC3、Lindera の変更時に macOS で Swift テストを実行します。両 CI は Electrobun 版に必要なディレクトリだけをチェックアウトします。
 
 - `bun run check` はアプリの型検査、依存方向の検査、代替入力を使う Bun テストを実行します。外部 SDK 内部の型診断は除外しています。
 - `swift test --package-path ../desktop-search` は同梱 IPADIC とユーザー辞書による解析と、正規化前の一致位置を検証します。

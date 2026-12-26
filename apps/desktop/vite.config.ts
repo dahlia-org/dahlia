@@ -1,10 +1,12 @@
 import { defineConfig } from "vite";
 import tailwindcss from "@tailwindcss/vite";
 import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { createRequire } from "node:module";
+import { basename, dirname, join } from "node:path";
 import { mascots } from "./src/contract/agent-avatar.ts";
 
-const assets = join(import.meta.dirname, "../../packages/ui/Resources/Documents");
+const kumu = dirname(createRequire(import.meta.url).resolve("@mats16/kumu/package.json"));
+const assets = join(import.meta.dirname, "assets/Documents");
 
 export default defineConfig({
   root: "src/renderer",
@@ -13,20 +15,27 @@ export default defineConfig({
     name: "dahlia-agent-mascots",
     generateBundle() {
       for (const file of [...mascots.map(id=>`AgentMascot${id}.webp`),"AgentMascots-LICENSE.txt"]) {
-        const path = join(import.meta.dirname,"../../packages/ui/Resources/AgentMascots",file);
+        const path = join(import.meta.dirname,"assets/AgentMascots",file);
         this.addWatchFile(path);
         this.emitFile({type:"asset",fileName:`mascots/${file}`,source:readFileSync(path)});
       }
     },
   }, {
     name: "dahlia-canvas",
+    buildStart() {
+      this.emitFile({type:"chunk", id:join(import.meta.dirname, "lib/content-surface/canvas.ts"), fileName:"canvas/canvas-surface.js"});
+    },
     generateBundle() {
-      const files = ["canvas-surface.global.js", "canvas-icons.json", "viewer.css", "DOCUMENT-LICENSES.txt", "FONT-LICENSES.txt",
+      const files = ["canvas-icons.json", "DOCUMENT-LICENSES.txt", "FONT-LICENSES.txt",
         ...readdirSync(assets).filter(file => file.endsWith(".woff2"))];
-      for (const file of [...files, "canvas-surface.html"]) {
-        const path = file.endsWith(".html") ? join(import.meta.dirname, "src/renderer", file) : join(assets, file);
+      const paths = [
+        ...files.map(file => join(assets, file)),
+        join(import.meta.dirname, "src/renderer/canvas-surface.html"),
+        ...["viewer.css", "LICENSE", "THIRD_PARTY_LICENSES.md"].map(file => join(kumu, file)),
+      ];
+      for (const path of paths) {
         this.addWatchFile(path);
-        this.emitFile({type:"asset", fileName:`canvas/${file}`, source:readFileSync(path)});
+        this.emitFile({type:"asset", fileName:`canvas/${basename(path)}`, source:readFileSync(path)});
       }
     },
   }],

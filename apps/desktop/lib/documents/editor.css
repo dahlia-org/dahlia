@@ -1,0 +1,30 @@
+/* Shared by the Web editor and the bundled Desktop editor. Explicit rules also
+   preserve empty paragraphs and heading semantics under Tailwind's reset. */
+.dahlia-document { outline: none; min-height: 140px; line-height: 1.6; overflow-wrap: anywhere; white-space: pre-wrap; }
+.dahlia-document p { margin: 0 0 .5em; min-height: 1.6em; }
+.dahlia-document h1, .dahlia-document h2, .dahlia-document h3,
+.dahlia-document h4, .dahlia-document h5, .dahlia-document h6 { font-weight: bold; margin: 1em 0 .5em; }
+.dahlia-document h1 { font-size: 1.6em; }
+.dahlia-document h2 { font-size: 1.4em; }
+.dahlia-document h3 { font-size: 1.2em; }
+.dahlia-document h4, .dahlia-document h5, .dahlia-document h6 { font-size: 1em; }
+.dahlia-document strong { font-weight: bold; }
+.dahlia-document a { color: LinkText; text-decoration: underline; }
+.dahlia-document ul, .dahlia-document ol { padding-left: 1.5em; margin: 1em 0; }
+.dahlia-document ul { list-style-type: disc; }
+.dahlia-document ol { list-style-type: decimal; }
+/* Include the handle gutter in the hover host without shifting the text. */
+.dahlia-document-host { position: relative; padding-left: 18px; margin-left: -18px; }
+/* Hovering a block or its left gutter shows a handle; dragging it moves the block. */
+.dahlia-block-handle { position: absolute; display: none; width: 18px; height: 24px; align-items: center; justify-content: center;
+  border-radius: 4px; color: GrayText; cursor: grab; user-select: none; -webkit-user-select: none; }
+/* Hosts set --dahlia-document-hover and --dahlia-document-accent to their theme's highlight colors. */
+.dahlia-block-handle:hover { background: var(--dahlia-document-hover, rgba(128, 128, 128, .16)); }
+.dahlia-block-handle:active { cursor: grabbing; }
+/* A handle drag lands between top-level blocks, never inside a list. */
+.dahlia-block-drop-indicator { position: absolute; height: 4px; border-radius: 2px; background: var(--dahlia-document-accent, Highlight); pointer-events: none; }
+.prosemirror-dropcursor-block, .prosemirror-dropcursor-inline { background: var(--dahlia-document-accent, Highlight); }
+/* An empty editable document shows where to type without adding content. */
+.dahlia-document[contenteditable="true"]:has(> p:only-child > br.ProseMirror-trailingBreak:only-child)::before {
+  content: attr(aria-placeholder); position: absolute; color: GrayText; pointer-events: none;
+}

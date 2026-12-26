@@ -24,7 +24,7 @@
 @import "./images/gallery.css";
 @import "./images/crop.css";
 @import "./canvas/board.css";
-@source "../../../../packages/ui/src/components/ui/{button,input,tabs}.tsx";
+@source "../../lib/components/ui/tabs.tsx";
 
 @theme {
   --color-background: var(--theme-background);

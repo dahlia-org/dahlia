@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { DocumentCore, documentTextLimit } from "../../../packages/ui/src/documents/core";
+import { DocumentCore, documentTextLimit } from "../lib/documents/core";
 import { archivedEdits, meetingEditKey, readEdit, removeEdit, setEditAside } from "../src/ui/recovery/edit-journal";
 import { applyEdit, queueEdit, remainingEdit } from "../src/ui/recovery/meeting-changes";
 import { libraryRequests } from "../src/main/library";

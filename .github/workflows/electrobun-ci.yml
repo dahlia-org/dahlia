@@ -5,15 +5,11 @@ on:
     paths:
       - ".github/workflows/electrobun-ci.yml"
       - "apps/desktop/**"
-      - "packages/ui/**"
-      - "packages/pi-shared/**"
   push:
     branches: [main]
     paths:
       - ".github/workflows/electrobun-ci.yml"
       - "apps/desktop/**"
-      - "packages/ui/**"
-      - "packages/pi-shared/**"
 
 concurrency:
   group: electrobun-ci-${{ github.ref }}
@@ -32,6 +28,8 @@ jobs:
         working-directory: apps/desktop
     steps:
       - uses: actions/checkout@v6
+        with:
+          sparse-checkout: apps/desktop
       - uses: actions/setup-node@v6
         with:
           node-version: 24
@@ -39,7 +37,11 @@ jobs:
         with:
           bun-version: "1.4.5"
       - run: bun install --frozen-lockfile
-      - run: bun install --frozen-lockfile --ignore-scripts
-        working-directory: packages/ui
       - run: bun run check
       - run: bun run vite build
+      - name: Verify bundled Canvas assets
+        run: |
+          test -s .view/canvas/canvas-surface.js
+          for file in viewer.css LICENSE THIRD_PARTY_LICENSES.md; do
+            cmp "node_modules/@mats16/kumu/$file" ".view/canvas/$file"
+          done

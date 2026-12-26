@@ -12,5 +12,5 @@
       "class-variance-authority": ["./node_modules/class-variance-authority"]
     }
   },
-  "include": ["src", "dev", "test", "*.ts"]
+  "include": ["src", "lib", "dev", "test", "*.ts"]
 }

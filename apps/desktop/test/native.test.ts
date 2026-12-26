@@ -1,16 +1,16 @@
 import { expect, test } from "bun:test";
-import { chmodSync, cpSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from "node:fs";
+import { chmodSync, cpSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-test("Bun-only builds reuse the native binary; shared sources, vendor inputs and binary changes invalidate it", async () => {
+test("Bun-only builds reuse the native binary; nested sources, vendor inputs and binary changes invalidate it", async () => {
   const root = mkdtempSync(join(tmpdir(), "dahlia-native-"));
   const runner = join(root, "apps/desktop/native.ts");
   const native = join(root, "apps/desktop-native");
   const binary = join(root, "apps/desktop/.build/native/DahliaNative");
   const product = join(native, ".build/debug/DahliaNative");
-  const vendor = join(root, "Vendor/DahliaAEC3.xcframework/Info.plist");
-  const shared = join(root, "packages/desktop-native/Capture/Shared.swift");
+  const vendor = join(root, "apps/desktop/Vendor/DahliaAEC3.xcframework/Info.plist");
+  const nested = join(root, "apps/desktop-native/Sources/Capture/Nested.swift");
   const options = { cwd: root, env: { ...process.env, HOME: root, PATH: root } };
   const run = (...args: string[]) => Bun.spawnSync([process.execPath, runner, ...args], options);
   try {
@@ -20,9 +20,8 @@ test("Bun-only builds reuse the native binary; shared sources, vendor inputs and
     await Bun.write(join(native, "Sources/Main.swift"), "entry");
     await Bun.write(join(root, "apps/desktop-search/Package.swift"), "manifest");
     await Bun.write(join(root, "apps/desktop-search/Sources/Main.swift"), "entry");
-    await Bun.write(shared, "one");
-    symlinkSync("../../../packages/desktop-native/Capture", join(native, "Sources/Capture"), "dir");
-    await Bun.write(join(root, "Vendor/Package.swift"), "vendor");
+    await Bun.write(nested, "one");
+    await Bun.write(join(root, "apps/desktop/Vendor/Package.swift"), "vendor");
     await Bun.write(vendor, "original");
     await Bun.write(join(root, "swift"), `#!/bin/sh
 set -e
@@ -37,11 +36,11 @@ if [ -f edit ] && [ "$name" = DahliaNative ]; then
   live=apps/desktop-native/Sources/Main.swift
   /bin/cp "$live" original
   echo changed >> "$live"
-  echo transient > packages/desktop-native/Capture/Transient.swift
+  echo transient > apps/desktop-native/Sources/Capture/Transient.swift
   /usr/bin/cmp original "$3/Sources/Main.swift"
-  test -f "$3/Sources/Capture/Shared.swift"
+  test -f "$3/Sources/Capture/Nested.swift"
   test ! -e "$3/Sources/Capture/Transient.swift"
-  /bin/rm packages/desktop-native/Capture/Transient.swift
+  /bin/rm apps/desktop-native/Sources/Capture/Transient.swift
   if [ -f undo ]; then /bin/cp original "$live"; fi
   if [ ! -f repeat ]; then /bin/rm edit; fi
 fi
@@ -50,9 +49,7 @@ echo native > "$3/.build/release/$name"
 `);
     chmodSync(join(root, "swift"), 0o755);
     const other = join(root, "other");
-    for (const dir of ["apps", "packages", "Vendor"]) {
-      cpSync(join(root, dir), join(other, dir), { recursive: true, verbatimSymlinks: true });
-    }
+    cpSync(join(root, "apps"), join(other, "apps"), { recursive: true });
     const initial = run();
     expect(initial.exitCode, initial.stderr.toString()).toBe(0);
     const restored = Bun.spawnSync([process.execPath, join(other, "apps/desktop/native.ts")], options);
@@ -63,11 +60,11 @@ echo native > "$3/.build/release/$name"
     await Bun.write(product, "swift test");
     expect(run().stdout.toString()).toContain("Reusing");
     expect(await Bun.file(binary).text()).toBe("native\n");
-    await Bun.write(shared, "two");
+    await Bun.write(nested, "two");
     expect(run().exitCode).toBe(0);
     await Bun.write(vendor, "updated");
     expect(run().exitCode).toBe(0);
-    await Bun.write(join(root, "Vendor/DahliaLindera.xcframework/Info.plist"), "updated");
+    await Bun.write(join(root, "apps/desktop/Vendor/DahliaLindera.xcframework/Info.plist"), "updated");
     expect(run().exitCode).toBe(0);
     await Bun.write(binary, "other build");
     expect(run().exitCode).toBe(0);
@@ -117,7 +114,7 @@ echo native > "$3/.build/release/$name"
       .toEqual(["DahliaNative", "DahliaNative", "DahliaSearch"]);
     const before = readdirSync(cache).length;
     await Bun.write(join(root, "edit"), "");
-    await Bun.write(shared, "during build");
+    await Bun.write(nested, "during build");
     expect(run().exitCode).toBe(0);
     expect(readdirSync(cache)).toHaveLength(before + 2);
     await Bun.write(join(root, "edit"), "");

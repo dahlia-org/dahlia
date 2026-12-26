@@ -5,7 +5,7 @@ let package = Package(
     name: "DahliaNative",
     platforms: [.macOS(.v26)],
     dependencies: [
-        .package(path: "../../Vendor"),
+        .package(path: "../desktop/Vendor"),
         .package(url: "https://github.com/argmaxinc/argmax-oss-swift.git", exact: "1.0.0"),
         .package(url: "https://github.com/SDWebImage/libwebp-Xcode.git", exact: "1.6.0"),
     ],

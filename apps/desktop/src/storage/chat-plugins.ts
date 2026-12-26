@@ -1,5 +1,5 @@
 import type { Database } from "bun:sqlite";
-import { scanContent } from "../../../../packages/pi-shared/pi-hermes-skills/guard";
+import { scanContent } from "../../pi/pi-hermes-skills/guard";
 import { pluginLimit, pluginResourceLimit, pluginSizeLimit, pluginTextLimit, type PluginCommand, type PluginInfo, type PluginPackage } from "../contract/chat-plugins";
 
 const changed = "プラグインの状態が変わりました。一覧を更新してください。";

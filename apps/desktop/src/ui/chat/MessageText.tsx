@@ -1,6 +1,6 @@
 import { memo, useState } from "react";
 import { Check, Copy, RefreshCw } from "lucide-react";
-import { ChatMarkdown } from "../../../../../packages/ui/src/screens/ChatMarkdown";
+import { ChatMarkdown } from "../../../lib/screens/ChatMarkdown";
 import type { ChatClient } from "../../contract/chat-window";
 import { canvasMeeting } from "../../contract/canvas-link";
 import { parseAgentLink } from "../../contract/agent-link";

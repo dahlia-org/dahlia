@@ -1,7 +1,7 @@
 import { projectLabel, translate } from "./language";
 import { useState, type ComponentProps } from "react";
 import { AudioLines, CalendarDays, Camera, FileText, Info, LayoutDashboard, NotebookPen } from "lucide-react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../../../packages/ui/src/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../lib/components/ui/tabs";
 import type { Client, State } from "../contract/api";
 import type { MeetingPage } from "../contract/library";
 import { StartRecording } from "./StartRecording";

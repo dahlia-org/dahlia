@@ -17,22 +17,20 @@ await bundleUpdates(contents);
 await $`xcrun clang -dynamiclib -fobjc-arc -framework AppKit src/platform/window-controls.m -o ${contents}/MacOS/libDahliaWindow.dylib`;
 await $`cp ${nativeHelper} ${searchHelper} ${contents}/MacOS/`;
 for (const name of ["ABSEIL-LICENSE", "AUTHORS", "LICENSE", "PATENTS"]) {
-  await $`cp ${`../../Vendor/DahliaAEC3-${name}.txt`} ${contents}/Resources/`;
+  await $`cp ${`Vendor/DahliaAEC3-${name}.txt`} ${contents}/Resources/`;
 }
 for (const name of ["LICENSE", "THIRD-PARTY-NOTICES"]) {
-  await $`cp ${`../../Vendor/DahliaLindera-${name}.txt`} ${contents}/Resources/`;
+  await $`cp ${`Vendor/DahliaLindera-${name}.txt`} ${contents}/Resources/`;
 }
 await $`mkdir -p ${contents}/Resources/pi`;
 const storage=await Bun.build({entrypoints:["src/platform/volume-storage.ts"],target:"bun",outdir:join(contents,"Resources/pi")});
 if (!storage.success) throw new AggregateError(storage.logs,"Cannot build the storage adapter");
-const shared = "../../packages/pi-shared";
-await $`cp -R ${join(shared,"pi-auto-review")} ${contents}/Resources/pi/`;
-const gateway = gatewayFiles.map(name => join(shared, name));
-const managed = managedFiles.map(name => join("pi", name));
-await $`cp pi/package.json pi/bun.lock pi/web-access.sb src/contract/gateway.ts src/contract/mcp-chat.ts ${gateway} ${managed} ${contents}/Resources/pi/`;
-await $`cp ${shared}/pi-mcp-events/events.ts ${contents}/Resources/pi/mcp-events.ts`;
-await $`cp ${shared}/pi-mcp-elicitation/elicitation.ts ${contents}/Resources/pi/mcp-elicitation.ts`;
-const definitions = join(shared, "pi-hermes-skills/hermes");
+await $`cp -R pi/pi-auto-review ${contents}/Resources/pi/`;
+const extensions = [...gatewayFiles, ...managedFiles].map(name => join("pi", name));
+await $`cp pi/package.json pi/bun.lock pi/web-access.sb src/contract/gateway.ts src/contract/mcp-chat.ts ${extensions} ${contents}/Resources/pi/`;
+await $`cp pi/pi-mcp-events/events.ts ${contents}/Resources/pi/mcp-events.ts`;
+await $`cp pi/pi-mcp-elicitation/elicitation.ts ${contents}/Resources/pi/mcp-elicitation.ts`;
+const definitions = "pi/pi-hermes-skills/hermes";
 const hermes = join(contents, "Resources/app/bun/hermes");
 await $`mkdir -p ${hermes}`;
 await $`cp ${definitions}/threat-patterns.json ${definitions}/LICENSE ${hermes}/`;

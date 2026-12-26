@@ -1,5 +1,5 @@
 import { validFolder } from "./skill-folders";
-import { scanContent } from "../../../../packages/pi-shared/pi-hermes-skills/guard";
+import { scanContent } from "../../pi/pi-hermes-skills/guard";
 import type { Database } from "bun:sqlite";
 import { closeSync, constants, fstatSync, linkSync, lstatSync, mkdirSync, openSync, readdirSync, readSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

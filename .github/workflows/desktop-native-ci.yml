@@ -8,10 +8,7 @@ on:
       - "apps/desktop-search/**"
       - "apps/desktop-updates/**"
       - "apps/desktop/bundle-updates.ts"
-      - "Vendor/Package.swift"
-      - "Vendor/DahliaAEC3.xcframework/**"
-      - "Vendor/DahliaLindera.xcframework/**"
-      - "packages/desktop-native/**"
+      - "apps/desktop/Vendor/**"
   push:
     branches: [main]
     paths: *native-inputs
@@ -31,6 +28,12 @@ jobs:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     steps:
       - uses: actions/checkout@v6
+        with:
+          sparse-checkout: |
+            apps/desktop/Vendor
+            apps/desktop-native
+            apps/desktop-search
+            apps/desktop-updates
       - uses: actions/setup-node@v6
         with:
           node-version: 24

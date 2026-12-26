@@ -2,7 +2,7 @@ import { requestError, translate, useDisplayLanguage } from "./language";
 import { useEffect, useState, type ReactNode } from "react";
 import type { Client } from "../contract/api";
 import { relativeDocument, type ViewSource } from "../contract/agent-views";
-import { ChatMarkdown } from "../../../../packages/ui/src/screens/ChatMarkdown";
+import { ChatMarkdown } from "../../lib/screens/ChatMarkdown";
 import { AgentLinkButton } from "./agents/AgentLinkButton";
 
 const shell=`<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">

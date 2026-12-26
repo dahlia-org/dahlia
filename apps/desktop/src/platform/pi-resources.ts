@@ -1,4 +1,4 @@
-import catalog from "../../../../packages/pi-shared/databricks-models.json";
+import catalog from "../../pi/databricks-models.json";
 
 export function supportsPiModel(service:string,apis?:string[]) {
   const name=service.split(".").at(-1)!;
