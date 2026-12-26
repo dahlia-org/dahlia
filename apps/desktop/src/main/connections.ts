@@ -42,6 +42,8 @@ export function connections(root:string,cli:string,open:(url:string)=>boolean,ho
     state={...state,servers:state.servers.map(row=>{
       if (row.source!=="Unity" || row.host!==host || service && row.name!==service) return row;
       const next={...row};
+      const failed=failures.get(row);
+      if (failed) failures.set(next,new Set(failed));
       suspended.add(next);
       return next;
     })};

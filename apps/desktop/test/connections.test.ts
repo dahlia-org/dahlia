@@ -309,6 +309,7 @@ test("tool sign-in leaves Pi available and invalidates only affected MCP registr
     await change({action:"enable",id:server.id,harness:"Pi",enabled:true});
     await change({action:"add",host,service:"system.ai.other"});
     const [original,other]=app.servers();
+    app.report(original,"Pi",false);
     const consent={action:"login",host,service} as const;
     expect(changesModelCredential(consent)).toBe(false);
     tools.login=async(_host,_open,signal)=>new Promise((_,reject)=>{
@@ -321,11 +322,16 @@ test("tool sign-in leaves Pi available and invalidates only affected MCP registr
     expect(app.servers()[0]).not.toBe(original);
     expect(app.servers()[0].enabled).toEqual(["Pi"]);
     expect(app.servers()[1]).toBe(other);
+    app.report(original,"Pi",true);
+    expect((await change({action:"read"})).unavailable[server.id]).toEqual(["Pi"]);
     const workspaceLogin=change(login);
     expect(app.servers()).toBeEmpty();
     await change({action:"cancel"});
     await expect(Promise.resolve(workspaceLogin)).rejects.toThrow("cancelled");
     expect(app.servers()[1]).not.toBe(other);
+    expect((await change({action:"read"})).unavailable[server.id]).toEqual(["Pi"]);
+    app.report(app.servers()[0],"Pi",true);
+    expect((await change({action:"read"})).unavailable[server.id]).toEqual([]);
   } finally { rmSync(root,{recursive:true,force:true}); }
 });
 
