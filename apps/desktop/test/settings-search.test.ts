@@ -79,6 +79,8 @@ test("settings search matches all words, localized aliases and width variants", 
   expect(ids("audio diagnostics")).toEqual(["permissions","recording","diagnostics"]);
   expect(ids("録音 翻訳")).toEqual(["subtitles"]);
   expect(ids("ダークモード　文字サイズ")).toEqual(["appearance"]);
+  expect(ids("カラーテーマ")).toEqual(["appearance"]);
+  expect(ids("color theme ocean")).toEqual(["appearance"]);
   expect(ids("表示言語")).toEqual(["general"]);
   expect(ids("検索 重み")).toEqual(["search"]);
   expect(ids("search ranking")).toEqual(["search"]);
