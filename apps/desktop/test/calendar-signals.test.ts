@@ -213,7 +213,7 @@ test("a refresh cannot cancel a new retry of the same task",async()=>{
   const {runner,prompts}=setup(store,async()=>{
     if (!refresh) return {entries:[item],missing:[]};
     store.tasks.changeTask({id,revision,agent,action:"cancel"});
-    store.tasks.changeTask({id,revision,agent,action:"retry"});
+    store.tasks.changeTask({id,revision,agent,action:"retry",expected:store.tasks.models.automaticRetry(agent)});
     refresh=false;
     return {entries:[],missing:[]};
   });

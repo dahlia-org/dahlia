@@ -9,6 +9,28 @@ import { LibraryFixture } from "./fixtures/library";
 const host="fixture.cloud.databricks.com";
 const other="other.azuredatabricks.net";
 
+test("shared review dialog validates both fields before saving and rejects stale windows",async()=>{
+  using fixture=new LibraryFixture();
+  const {preferences}=fixture.store;
+  let available=false;
+  const api=reviewTriageRequests(preferences,{
+    models:async()=>[{provider:"fixture",model:"review"}],
+    supportsTriage:async()=>available,gatewayLogout:async()=>{},
+  },()=>{});
+  const previous=await api.autoReviewConfig({});
+  expect(previous).toEqual({reviewProvider:"",reviewModel:"",triageHost:""});
+  const value={reviewProvider:"fixture",reviewModel:"review",triageHost:host};
+  await expect(api.saveAutoReview({previous,value})).rejects.toThrow("OpenJev");
+  expect(await api.autoReviewConfig({})).toEqual(previous);
+  available=true;
+  await expect(api.saveAutoReview({previous,value:{...value,reviewModel:"missing"}})).rejects.toThrow("審査モデル");
+  preferences.save({...preferences.read(),language:"English"});
+  await api.saveAutoReview({previous,value});
+  expect(await api.autoReviewConfig({})).toEqual(value);
+  await expect(api.saveAutoReview({previous,value:previous})).rejects.toThrow("設定が変更");
+  expect(fixture.reopen().preferences.read()).toMatchObject({...value,language:"English"});
+});
+
 test("each review reads the verified workspace, but a block disables triage for the rest of that run",async()=>{
   using fixture=new LibraryFixture();
   const {store,id}=fixture;
@@ -115,7 +137,7 @@ test("gateway logout persists model cleanup only after success and preserves con
   preferences.save({...initial,provider:host,model:"chat",chatThinking:"high",summaryProvider:host,summaryModel:"summary",
     summaryThinking:"low",summaryFallbackProvider:other,summaryFallbackModel:"backup",autoSummary:true,
     imageProvider:other,imageModel:"vision",imageFallbackProvider:host,imageFallbackModel:"fallback",
-    dreamProvider:host,dreamModel:"memory",reviewProvider:other,reviewModel:"review"});
+    reviewProvider:other,reviewModel:"review"});
   let fail=true;
   const {gatewayLogout}=reviewTriageRequests(preferences,{
     supportsTriage:async()=>false,
@@ -131,7 +153,7 @@ test("gateway logout persists model cleanup only after success and preserves con
   await gatewayLogout({host});
   expect(fixture.reopen().preferences.read()).toEqual({...before,language:"English",provider:"",model:"",chatThinking:"",
     summaryProvider:"",summaryModel:"",summaryThinking:"",summaryFallbackProvider:"",summaryFallbackModel:"",autoSummary:false,
-    imageFallbackProvider:"",imageFallbackModel:"",dreamProvider:"",dreamModel:"",memoryReview:false});
+    imageFallbackProvider:"",imageFallbackModel:""});
 });
 
 test("disconnecting the image source stops image automation but retains the independent summary plan",async()=>{
@@ -149,17 +171,14 @@ test("disconnecting the image source stops image automation but retains the inde
     imageFallbackProvider:"",imageFallbackModel:"",summaryImages:false,liveCanvas:false});
 });
 
-for (const workflow of ["summary","dream"] as const) {
-  test(`disconnecting the explicit ${workflow} gateway pauses only that automation instead of routing to chat`,async()=>{
+  test("disconnecting the explicit summary gateway pauses automation instead of routing to chat",async()=>{
     using fixture=new LibraryFixture();
     const {preferences}=fixture.store;
-    preferences.save({...preferences.read(),provider:other,model:"chat",autoSummary:true,memoryReview:true,
-      [`${workflow}Provider`]:host,[`${workflow}Model`]:"dedicated"});
+    preferences.save({...preferences.read(),provider:other,model:"chat",autoSummary:true,summaryProvider:host,summaryModel:"dedicated"});
     const {gatewayLogout}=reviewTriageRequests(preferences,{
       supportsTriage:async()=>false,gatewayLogout:async()=>{},
     },()=>{});
     await gatewayLogout({host});
     expect(fixture.reopen().preferences.read()).toMatchObject({provider:other,model:"chat",
-      [`${workflow}Provider`]:"",[`${workflow}Model`]:"",autoSummary:workflow!=="summary",memoryReview:workflow!=="dream"});
+      summaryProvider:"",summaryModel:"",autoSummary:false});
   });
-}

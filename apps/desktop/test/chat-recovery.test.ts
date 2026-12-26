@@ -50,17 +50,25 @@ test("connection generation survives launch, rotates on changes and never shares
   expect(new ProviderConnection(directory).id).toBe(profile.id);
 });
 
-test("pausing Dreaming preserves chat recovery",async()=>{
+test("pausing Dreaming for another Agent preserves chat recovery",async()=>{
   using fixture=new LibraryFixture();
   const {api}=client(fixture);
   const id=await api.saveAgent(initial);
-  const {preferences}=fixture.store;
-  const saved=preferences.read();
+  const other=await api.saveAgent({...initial,name:"Other"});
   await api.sendChat({scope:"agent",id,prompt:"Interrupted question"});
-  preferences.save({...saved,memoryReview:false});
-  preferences.save(saved);
+  await api.saveAgent({...fixture.store.assistant.agent(other),dreaming:false});
   const {requests}=await restart(fixture);
   expect(requests).toHaveLength(1);
+});
+
+test("external dispatch disables recovery and manual retry before the result arrives",async()=>{
+  using fixture=new LibraryFixture();
+  const {api}=client(fixture);
+  const thread=await api.sendChat({...personal,prompt:"external operation"});
+  const page=await api.conversations({...personal,thread});
+  fixture.store.assistant.beforeExternalTool({thread,attempt:page.runId!});
+  expect((await restart(fixture)).requests).toEqual([]);
+  expect(fixture.store.assistant.conversations(personal,thread).failure?.retry).toBeUndefined();
 });
 
 test("interrupted default chats only resume at the originally selected effort",async()=>{

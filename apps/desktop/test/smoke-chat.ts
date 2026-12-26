@@ -251,7 +251,15 @@ export async function exerciseChat(
     await find(approval(to));
     await waitFor(()=>!document.querySelector('.approval-picker:popover-open'));
   }
-  if (withModel) await changeApproval('autoReview','ask');
+  if (withModel) {
+    await click(approval("autoReview"));
+    await click(".approval-picker:popover-open .review-settings-trigger");
+    const review='dialog[open][aria-label="AI 審査の設定"]';
+    await find(`${review} .model-field`,"AI 審査モデル");
+    await click(`${review} button`,"キャンセル");
+    await waitFor(()=>!document.querySelector(review));
+    await changeApproval('autoReview','ask');
+  }
   const sibling='送らずに残しておく質問';
   const drafts='aside .thread-directory [data-draft]';
   await find('aside .thread-create:enabled');
@@ -323,24 +331,25 @@ export async function exerciseChat(
   }
   if (!withModel) {
     await type(question,"/learn test");
-    await find(".composer small","チャットの既定にする");
+    await find(".composer small","モデルを選択してください");
     await find(".composer .chat-model:enabled");
     await type(question,"");
     return clearSibling();
   }
-  async function changeDefaults(model:"reasoning"|"test") {
-    const menu=".chat-model-popup:popover-open";
-    await click(".composer .chat-model:enabled");
-    await click(menu+" .model-option",model==="reasoning" ? "Claude Opus 5.5" : "test");
-    if (model==="reasoning") await click(menu+" .chat-reasoning button","低");
-    await waitFor(()=>!document.querySelector(menu));
-    await click(".composer .chat-model[data-custom=true]:enabled");
-    await click(menu+" .chat-default-action:enabled","チャットの既定にする");
-    await waitFor(()=>!document.querySelector(menu));
+  const popup='.chat-model-popup:popover-open';
+  const effort=`${popup} .chat-reasoning button`;
+  const account=(name:string)=>click(`${popup} .account-option[aria-label="${name}"]`);
+  async function setEffort(label:string) {
+    await click(effort,label);
+    await find('.composer .chat-model[data-custom=true]',label);
   }
   await find(approval('ask'));
-  await changeDefaults('reasoning');
-  const current=await find('.composer .chat-model[data-custom=false]:enabled','Claude Opus 5.5');
+  await click(".composer .chat-model:enabled");
+  await account("fixture");
+  await click(popup+" .model-option","Claude Opus 5.5");
+  await setEffort("低");
+  await waitFor(()=>!document.querySelector(popup));
+  const current=await find('.composer .chat-model[data-custom=true]:enabled','Claude Opus 5.5');
   const bar=await find('.composer-actions');
   const buttons=Array.from(bar.querySelectorAll<HTMLElement>(':scope > button'));
   if (buttons.length!==4 || !buttons[0]?.matches('.composer-add') || !buttons[1]?.matches('.approval-trigger') || buttons[2]!==current ||
@@ -354,43 +363,46 @@ export async function exerciseChat(
   composerField.focus();
   if (document.activeElement!==composerField) throw new Error("Composer did not receive initial focus");
   current.click();
-  const popup='.chat-model-popup:popover-open';
-  const effort=`${popup} .chat-reasoning button`;
-  await find(`${effort}[aria-pressed=true]`,'低');
+  await find(`${effort}[aria-pressed=true]`,"低");
   const list=await find(`${popup} .chat-model-list`);
-  const pane=await find(`${popup} .chat-reasoning`,'Claude Opus 5.5');
-  if (document.querySelectorAll(effort).length!==3 || pane.getBoundingClientRect().left<list.getBoundingClientRect().right-1 ||
-      document.querySelector(`${popup} input[type=range]`)) throw new Error('Expected model list and supported efforts side by side');
-  await find(`${popup} .model-default[aria-pressed=true][aria-description="fixture / reasoning · 低"]`,'デフォルト');
+  await find(`${popup} .model-option[aria-pressed=true]`,'Claude Opus 5.5');
+  if (document.querySelector(`${popup} .model-default,${popup} .chat-default-action`)) throw new Error("Unexpected chat defaults");
   if (!list.contains(document.activeElement)) throw new Error("Opening the model picker should focus the model list");
   if (getComputedStyle(composer).borderColor!==idleBorder) throw new Error("Model picker left the composer highlighted");
-  const stars=`${popup} .harness-tabs button[aria-label="お気に入り"]`;
-  const firstFavorite=(await find(`${popup} .model-option`)).innerText;
-  await click(`${popup} .model-row .model-star`);
+  if (document.querySelector(`${popup} .harness-tabs`)) throw new Error("Chat must not require a harness selection");
+  const stars=`${popup} .favorite-filter[aria-label="お気に入り"]`;
+  await account("test");
+  const favorite=await find(`${popup} .model-option[aria-description="test / test"]`);
+  const firstFavorite=favorite.innerText;
+  favorite.closest(".model-row")!.querySelector<HTMLButtonElement>(".model-star")!.click();
+  if ((await find(stars)).textContent?.trim()) throw new Error("Expected a star icon only");
+  await waitFor(()=>document.querySelector<HTMLElement>(`${popup} .model-option`)?.innerText===firstFavorite);
+  await find('.composer .chat-model[data-custom=true]','Claude Opus 5.5');
   await click(stars);
   await find(`${popup} .model-star[aria-pressed=true]`);
-  if (document.querySelectorAll(`${popup} .model-option`).length!==1 ||
-      (await find(`${popup} .model-option`)).innerText!==firstFavorite) throw new Error("Favorite filter");
-  await click(`${popup} .model-star`);
-  await find(`${popup} [role=status]`,"モデルの星");
-  await click(`${popup} .harness-tabs button[aria-label="Pi"]`);
+  const combined=document.querySelectorAll<HTMLElement>(`${popup} .model-option`);
+  if (combined.length!==2 || combined[0].ariaPressed!=="true" || combined[1].innerText!==firstFavorite) throw new Error("Favorite filter");
+  await click(`${popup} .model-star[aria-pressed=true]`);
+  await waitFor(()=>document.querySelectorAll(`${popup} .model-option`).length===1);
+  await find(`${popup} .model-star[aria-pressed=false]`);
+  await account("fixture");
   await click(`${popup} .model-filter`);
   await type(`${popup} input[type=search]`,'fixture Opus 5.5');
   const option=await find(`${popup} .model-option`,'Claude Opus 5.5');
   if (option.innerText.includes('fixture') || document.querySelectorAll(`${popup} .model-option`).length!==1) throw new Error('Model search or label');
   navigate('Escape');
-  await find(`${popup} .model-default`);
+  await find(`${popup} .model-option`);
+  await account("test");
   await click(`${popup} .model-option[aria-description="test / test"]`);
   await find('.chat-model[data-custom=true]','test');
   await waitFor(()=>!document.querySelector(popup) && current.ariaExpanded==="false");
   current.click();
   await find(`${popup} .model-option[aria-pressed=true]`,'test');
+  await account("fixture");
   await click(`${popup} .model-option[aria-description="fixture / reasoning"]`,'Claude Opus 5.5');
   await find('.chat-model[data-custom=true]','Claude Opus 5.5');
-  await find(`${effort}[aria-pressed=true]`,'自動');
-  await find(`${popup} .model-option[aria-pressed=true]`,'Claude Opus 5.5');
-  await click(effort,'高');
-  await find('.chat-model[data-custom=true]','高');
+  await find(effort,'自動');
+  await setEffort('高');
   await waitFor(()=>!document.querySelector(popup) && document.activeElement===current);
   await type(question,'再送を確認');
   await click('.composer button.primary:enabled','質問を送信');
@@ -433,12 +445,10 @@ export async function exerciseChat(
   await click('.composer .chat-model:enabled');
   await find(`${effort}[aria-pressed=true]`,'高');
   await find(`${popup} .model-option[aria-pressed=true]`,'Claude Opus 5.5');
-  await click(`${popup} .model-default`,'デフォルト');
-  await find('.chat-model[data-custom=false]','低');
-  navigate('Escape');
+  await account("test");
+  await click(`${popup} .model-option[aria-description="test / test"]`);
   await waitFor(()=>!document.querySelector(popup));
-  await changeDefaults('test');
-  await find('.chat-model[data-custom=false]','test');
+  await find('.chat-model[data-custom=true]','test');
   after.focus();
   await type(question,'/clear');
   await find(active,'/clear');

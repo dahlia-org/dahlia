@@ -4,7 +4,7 @@ import type { ShowCanvasRequest } from "./canvas-link";
 import type { ChatDraftRequests } from "./chat-draft";
 import type { PluginChatRequests } from "./chat-plugins";
 import type { ChatAddress, OutboxRequests } from "./chat-queue";
-import type { GatewayRequests } from "./gateway";
+import type { AutoReviewRequests, GatewayRequests } from "./gateway";
 import type { LibraryRequests } from "./library";
 import type { PreferenceRequests } from "./preferences";
 import type { Request, RequestClient } from "./request";
@@ -19,7 +19,7 @@ export type ChatServices=PluginChatRequests & OpenAgentLink & ShowCanvasRequest 
   "mySkills"|"saveSkill"|"skillVersion"|"learn"|"previewReference"|"chatImage"|"sendChat"|"retryChat"|"chatProgress"|
   "interrupt"|"reviewTool"|"setChatApproval"|"delegationPage"|"delegationResult"|"stopDelegation"|"conversations"|"refreshChat"|"markChatRead"|"searchChats"|"updateThread"|"placeThreads"> &
   Pick<LibraryRequests,"search"> & Pick<TaskRequests,"changeTask"|"moveWorker"|"resolveTask"> &
-  Pick<PreferenceRequests,"models"|"setChatDefault"> & Pick<GatewayRequests,"gateways">;
+  Pick<PreferenceRequests,"models"> & Pick<GatewayRequests,"gateways"> & AutoReviewRequests;
 type ChatClipboardRequests={copyChatText:Request<{text:string}>};
 export type ChatClient=RequestClient<ChatServices & ChatClipboardRequests>;
 

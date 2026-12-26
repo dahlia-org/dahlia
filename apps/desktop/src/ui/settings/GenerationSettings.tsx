@@ -1,7 +1,5 @@
-import { harnessName } from "../../contract/provider";
 import { translate } from "../language";
-import { Info } from "lucide-react";
-import type { Gateway } from "../../contract/gateway";
+import { modelDisplayName } from "../model-name";
 import type { Model } from "../../contract/provider";
 import { imagePlan, sameModel, summaryPlan, type GenerationKind } from "../../contract/generation-models";
 import type { AIPreferences } from "../../contract/ai-preferences";
@@ -43,28 +41,9 @@ function ModelGroup({settings,update,catalog,kind}:ModelProps & {kind:Generation
   </div>;
 }
 
-type TriageOptions = {accounts:Gateway[];change:(host:string)=>void;connecting:boolean};
-
-function ReviewTriage({accounts,host,change,connecting}:TriageOptions & {host:string}) {
-  const available=accounts.some(item=>item.host===host);
-  return <div data-setting="agents.autoReviewTriage" className="review-triage">
-    <label>{translate("OpenJev 事前審査")}
-      <select value={host} disabled={connecting || (!host && !accounts.length)} onChange={event=>change(event.target.value)} aria-describedby="triage-scope">
-        <option value="">{translate("オフ")}</option>
-        {host && !available && <option value={host} disabled>{host} · {translate("利用不可")}</option>}
-        {accounts.map(account=><option key={account.host} value={account.host}>{account.host}</option>)}
-      </select>
-    </label>
-    <small id="triage-scope">{!host && !accounts.length ? translate("「プロバイダー」で Databricks に接続すると選択できます。") :
-      translate("AI 審査モデルの選択が必要です。メッセージと予定操作を選んだ接続先に送り、日常的な操作では通常の審査を省略します。")}</small>
-    <details><summary><Info size={14} aria-hidden/>{translate("送信内容と判定方法")}</summary>
-      <small>{translate("OpenJev に送るのは、入力したメッセージ、作業フォルダの場所、予定操作です。確信度 0.85 未満や判定失敗時は通常の AI 審査に戻ります。操作を拒否した後は、その実行が終わるまで事前審査を使いません。")}</small>
-    </details>
-  </div>;
-}
-
-export function ChatSettings(props: ModelProps & {triage:TriageOptions}) {
+export function ChatSettings(props: ModelProps & {openReview:()=>void}) {
   const {settings, update, disabled} = props;
+  const reviewer=props.catalog.find(item=>item.provider===settings.reviewProvider && item.model===settings.reviewModel);
   return <fieldset disabled={disabled} className="details">
     <legend>{translate("チャット")}</legend>
     <SettingsSection title={translate("手動タスクのモデル")}>
@@ -75,14 +54,10 @@ export function ChatSettings(props: ModelProps & {triage:TriageOptions}) {
       </div>
     </SettingsSection>
     <SettingsSection title={translate("AI 審査")}>
-      <div data-setting="agents.autoReviewModel">
-        <ModelField label={translate("AI 審査モデル")} empty={translate("使わない（毎回手動で確認）")} choices={props.catalog.filter(item=>harnessName(item)==="Pi")}
-          value={settings.reviewModel ? {provider:settings.reviewProvider,model:settings.reviewModel} : undefined}
-          onChange={item=>update({reviewProvider:item?.provider ?? "",reviewModel:item?.model ?? ""})}/>
-        <small>{translate(settings.reviewModel ? "通常の AI 審査では、履歴と操作内容をこのモデルに追加送信します。利用できない場合は手動で確認します。"
-          : "モデルを選ぶまで、AI 審査の会話でも操作を毎回手動で確認します。")}</small>
-      </div>
-      <ReviewTriage host={settings.triageHost} {...props.triage}/>
+      <SettingRow title={translate("AI 審査モデル")} description={reviewer ? modelDisplayName(reviewer) :
+        translate(settings.reviewModel ? "利用不可" : "使わない（毎回手動で確認）")}>
+        <button type="button" aria-haspopup="dialog" onClick={props.openReview}>{translate("審査の設定")}</button>
+      </SettingRow>
     </SettingsSection>
     <SettingsSection title={translate("送信")}>
       <SettingRow title={translate("実行中の追加送信")} setting="agents.deliveryMode"
@@ -112,7 +87,7 @@ export function SummarySettings(props:ModelProps) {
   const {settings,update,disabled}=props;
   return <fieldset disabled={disabled} className="details">
     <legend>{translate("要約")}</legend>
-    {!props.catalog.length && <small>{translate("「プロバイダー」で接続先を設定してください。")}</small>}
+    {!props.catalog.length && <small>{translate("「AI アカウント」で接続先を設定してください。")}</small>}
     <SettingsSection title={translate("モデル")}><ModelGroup {...props} kind="summary"/></SettingsSection>
     <SettingsSection title={translate("スタイルと指示")}
       description={translate("生成時にはプロフィール、会議名・参加者・文字起こし・メモ・要約・対象画像の説明・指示を選択したモデルに送信します。チャットや Canvas では Canvas や会話履歴も使用します。")}>

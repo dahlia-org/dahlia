@@ -24,7 +24,7 @@ function AssignmentEditor({api,changes,agent,item,defaultModel,close}:Props & {i
   const connections=catalog?.connections.filter(candidate=>intakeKind(candidate.service)===item.kind &&
     (!item.connection || !sameRegistration(item.connection,candidate))) ?? [];
   const missing=failure || (catalog && (!connections.length ? translate("割り当てられる接続がありません。「コネクタ」で同じ種類のサービスを追加してください。")
-    : !item.configured && !catalog.models.length ? translate("「プロバイダー」で Pi を準備すると、モデルを選択できます。") : ""));
+    : !item.configured && !catalog.models.length ? translate("「AI アカウント」で接続先を設定してください。") : ""));
   async function save() {
     if (!selection || !available) return;
     const assignment=item.configured ? {connection:selection} : {connection:selection,destination};

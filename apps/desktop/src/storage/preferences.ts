@@ -3,15 +3,17 @@ import { defaultPreferences, validatePreferences, type Preferences } from "../co
 import { sameCalendarScope } from "../contract/calendar-selection";
 import { revokeCalendarAccess } from "./calendar-revocation";
 import { updateImageConsent } from "./image-jobs";
-import { memoryRevisions, memoryStatus, updateMemoryAccess } from "./memory";
 import { defaultRecording, type RecordingPreferences, type TranscriptionPreferences } from "../contract/recording-preferences";
 import { detectionCandidates, previousRecognition } from "../contract/recognition";
-import { allowsMemoryReview, type SummaryAutomation } from "../contract/ai-preferences";
+import type { SummaryAutomation } from "../contract/ai-preferences";
 import { agentChoice, agentModelFields, agentModelKinds, type AgentModelFields } from "../contract/agent-model";
 import { agentModel, saveAgentModel } from "./agent-model";
 import { readRestrictions } from "./worker-tools";
 import { toolPolicy } from "./agent-package/definition";
 import type { AgentToolPolicy } from "../contract/agent-tools";
+import type { UnityModel } from "../contract/connections";
+import { disconnectModels } from "../contract/model-preferences";
+import { harnessName, type ModelChoice, type Thinking } from "../contract/provider";
 
 type AgentIdentity = {id:string; name:string; language:string};
 type AgentRow = AgentIdentity & {smartRouting:number; workerDenied:string; packageTools:string|null};
@@ -25,7 +27,21 @@ export class PreferenceStore {
 
   read(): Preferences {
     try { return this.readValidated(); }
-    catch { return {...structuredClone(defaultPreferences),continueAfterRestart:false,memoryReview:false}; }
+    catch { return {...structuredClone(defaultPreferences),continueAfterRestart:false}; }
+  }
+
+  recentChatModel():ModelChoice|undefined {
+    const row=this.db.query<{provider:string;model:string;thinking:Thinking|null},[string]>(
+      "SELECT provider,model,thinking FROM recent_chat_models WHERE workspace=?").get(this.workspace);
+    if (row && harnessName(row)==="Pi") return {...row,thinking:row.thinking ?? undefined};
+  }
+
+  chatSettings():Preferences {
+    const settings=this.read();
+    if (settings.model && harnessName(settings)==="Pi") return settings;
+    const recent=this.recentChatModel();
+    if (!recent || settings.modelVisibility[`${recent.provider}/${recent.model}`]===false) return settings;
+    return {...settings,provider:recent.provider,model:recent.model,chatThinking:recent.thinking ?? ""};
   }
 
   private readValidated() {
@@ -42,24 +58,11 @@ export class PreferenceStore {
     if (stored && !Object.hasOwn(stored,"recognition")) {
       stored.recognition = previousRecognition(Object.hasOwn(stored,"languageDetection") ? stored.languageDetection : "off");
     }
-    if (stored && Object.hasOwn(stored,"agentMemory")) {
-      // A legacy sharing pause also paused Dreaming.
-      if (stored.agentMemory!==true) stored.memoryReview=false;
-      delete stored.agentMemory;
-    }
     return validatePreferences({...defaultPreferences,...stored});
   }
 
-  memoryStatus() {
-    return memoryStatus(this.db,this.workspace,this.read());
-  }
-
   memoryRevision() {
-    return memoryRevisions(this.db,this.workspace).sharing;
-  }
-
-  activeReviewRevision() {
-    return allowsMemoryReview(this.read()) ? memoryRevisions(this.db,this.workspace).review : undefined;
+    return this.db.query<{sharing:number},[string]>("SELECT sharing FROM memory_access WHERE workspace=?").get(this.workspace)?.sharing || undefined;
   }
 
   agentPreference(target:string) {
@@ -77,8 +80,21 @@ export class PreferenceStore {
   agentModels(id?:string) {
     const unattended = id===undefined ? null : agentModel(this.db,this.workspace,id,"unattended");
     const intake = id===undefined ? null : agentModel(this.db,this.workspace,id,"intake");
-    const {provider,model} = this.read();
+    const {provider,model} = this.chatSettings();
     return {unattended,intake,defaultModel:model ? {provider,model} : null};
+  }
+
+  disconnectUnity(removed:UnityModel[]) {
+    return this.edit(previous=>{
+      let next=previous;
+      for (const {harness,id} of removed) {
+        next=disconnectModels(next,harness,id);
+        this.db.run("DELETE FROM recent_chat_models WHERE workspace=? AND provider=? AND model=?",[this.workspace,harness,id]);
+        this.db.run(`DELETE FROM agent_models WHERE provider=? AND model=?
+          AND agent IN (SELECT id FROM agents WHERE workspace=?)`,[harness,id,this.workspace]);
+      }
+      return {next,agents:[],result:undefined};
+    });
   }
 
   private writeAgent(agent:AgentPreference) {
@@ -129,7 +145,6 @@ export class PreferenceStore {
       const previous=this.read();
       const next=validatePreferences(input);
       updateImageConsent(this.db,this.workspace,previous,next,connection);
-      updateMemoryAccess(this.db,this.workspace,previous,next);
       this.db.run("INSERT OR REPLACE INTO preferences VALUES (?,?)",[this.workspace,JSON.stringify(next)]);
       if (!sameCalendarScope(previous,next)) {
         this.db.run("DELETE FROM auto_record");

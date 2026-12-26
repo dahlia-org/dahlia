@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowUpRight, Box, ChevronRight, Globe, Plus, Radio, ShieldCheck, WandSparkles } from "lucide-react";
+import { ArrowUpRight, Box, ChevronRight, Globe, Plus, Radio, ShieldCheck } from "lucide-react";
 import type { ViewRequests } from "../../contract/agent-views";
 import { pluginLimit, type PluginInfo, type PluginSettingsRequests } from "../../contract/chat-plugins";
 import type { RequestClient } from "../../contract/request";
@@ -13,18 +13,14 @@ import "./plugins.css";
 type Props = {
   api: RequestClient<PluginSettingsRequests & WebRequests & Pick<ViewRequests,"openViewLink">>;
   disabled: boolean;
-  open: (target:{page:"chat"|"skills"; focus?:string}) => void;
+  open: () => void;
 };
 
 function Included({open}:Pick<Props,"open">) {
   return <div className="plugin-list included-plugins">
-    <button type="button" onClick={() => open({page:"chat",focus:"agents.autoReviewModel"})}>
+    <button type="button" aria-haspopup="dialog" onClick={open}>
       <ShieldCheck aria-hidden="true"/><span><b>{translate("AI による操作の審査")}</b><small>pi-auto-review</small></span>
       {translate("審査の設定")}<ArrowUpRight aria-hidden="true"/>
-    </button>
-    <button type="button" onClick={() => open({page:"skills"})}>
-      <WandSparkles aria-hidden="true"/><span><b>{translate("スキルの安全チェック")}</b><small>pi-hermes-skills</small></span>
-      {translate("マイスキル")}<ArrowUpRight aria-hidden="true"/>
     </button>
     <details className="plugin-events">
       <summary><Radio aria-hidden="true"/><span><b>{translate("チャットでのイベント購読")}</b><small>pi-mcp-events</small></span>

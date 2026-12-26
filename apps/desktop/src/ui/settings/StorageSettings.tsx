@@ -114,7 +114,7 @@ export function StorageSettings({api,drive,disabled,lock,open,changed}:Props) {
       {directory.accounts?.length ? <ul>{directory.accounts.map(account=><VolumeRow key={account.host}
         account={account} editing={editor===account.host} edit={host=>{edit(host);setError("");setResult("");}} change={change}/>)}</ul>
         : directory.error ? <div role="alert">{directory.error} <button type="button" onClick={directory.reload}>{translate("再試行")}</button></div>
-        : directory.accounts ? <small>{translate("「プロバイダー」でワークスペースに接続すると、ここで保存場所を設定できます。")}</small>
+        : directory.accounts ? <small>{translate("「AI アカウント」の詳細設定でワークスペースに接続すると、ここで保存場所を設定できます。")}</small>
         : <small role="status">{translate("確認中…")}</small>}
       {!!directory.accounts?.length && <small>{translate("初回の送信時に、本人所有のマネージドボリュームがなければ作成します。設定はこの Mac にすぐ保存されます。")}</small>}
     </fieldset>

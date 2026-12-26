@@ -2,10 +2,105 @@ import { expect, test } from "bun:test";
 import type { Model, ModelChoice } from "../src/contract/provider";
 import { assistantService } from "./fixtures/assistant";
 import { LibraryFixture } from "./fixtures/library";
+import { ChatDrafts } from "../src/main/chat-drafts";
+import { newDraftAddress } from "../src/contract/chat-draft";
 
 const target = {scope:"personal", id:""} as const;
 const custom:ModelChoice = {provider:"other", model:"reasoning", thinking:"high"};
 const catalog:Model[] = [{...custom,levels:["low","high"]},{provider:"other",model:"plain"},{provider:"fixture",model:"mock"}];
+
+function draftApi(fixture:LibraryFixture) {
+  return new ChatDrafts(({data})=>data,()=>{},fixture.store.assistant).requests;
+}
+
+test("new chats inherit the last manual selection, not a late answer or another thread's settings",async()=>{
+  using fixture=new LibraryFixture();
+  const attempts:ModelChoice[]=[];
+  const {api}=chat(fixture,attempts);
+  const first=await api.sendChat({...target,prompt:"one",choice:custom});
+  await Bun.sleep(0);
+  const second=await api.sendChat({...target,prompt:"two",choice:{provider:"other",model:"plain"}});
+  await Bun.sleep(0);
+  const low={...custom,thinking:"low"} as const;
+  await draftApi(fixture).changeChatDraft({...target,thread:first,change:{action:"model",choice:low}});
+  fixture.reopen();
+  const {api:reopened}=chat(fixture,attempts);
+  expect((await reopened.conversations({...target,thread:newDraftAddress()})).recentModel).toEqual(low);
+  expect((await reopened.conversations({...target,thread:second})).choice).toEqual({provider:"other",model:"plain"});
+  await reopened.sendChat({...target,thread:second,prompt:"again"});
+  await Bun.sleep(0);
+  expect((await reopened.conversations({id:fixture.id,thread:""})).recentModel).toEqual({provider:"other",model:"plain"});
+  expect((await reopened.conversations({...target,thread:first})).choice).toEqual(low);
+});
+
+test("model and effort changes persist immediately per thread, even without sending another message",async()=>{
+  using fixture=new LibraryFixture();
+  const attempts:ModelChoice[]=[];
+  const {api}=chat(fixture,attempts);
+  const thread=await api.sendChat({...target,prompt:"first",choice:custom});
+  await Bun.sleep(0);
+  const sibling=await api.sendChat({...target,prompt:"other"});
+  await Bun.sleep(0);
+  const address={...target,thread};
+  const low={...custom,thinking:"low"} as const;
+  await draftApi(fixture).changeChatDraft({...address,change:{action:"model",choice:low}});
+  const reopened=fixture.reopen();
+  expect(reopened.assistant.conversations(target,thread).choice).toEqual(low);
+  expect(reopened.assistant.threadModel(target,sibling)).toBeUndefined();
+  expect(reopened.assistant.conversations(target,thread).messages).toHaveLength(2);
+  expect(attempts).toHaveLength(2);
+  const plain={provider:"other",model:"plain"};
+  await draftApi(fixture).changeChatDraft({...address,change:{action:"model",choice:plain}});
+  expect(fixture.reopen().assistant.threadModel(target,thread)).toEqual(plain);
+  const drafts=draftApi(fixture);
+  expect(()=>drafts.changeChatDraft({id:fixture.id,thread,change:{action:"model",choice:null}})).toThrow();
+  expect(()=>drafts.changeChatDraft({...address,change:{action:"model",choice:{...plain,thinking:"invalid" as never}}})).toThrow();
+  expect(fixture.store.assistant.threadModel(target,thread)).toEqual(plain);
+  await drafts.changeChatDraft({...address,change:{action:"model",choice:null}});
+  expect(fixture.reopen().assistant.threadModel(target,thread)).toBeUndefined();
+});
+
+test("unsent drafts remember their own model and never carry it over to a different chat",async()=>{
+  using fixture=new LibraryFixture();
+  const address={...target,thread:newDraftAddress()};
+  const other={...target,thread:newDraftAddress()};
+  await draftApi(fixture).changeChatDraft({...address,change:{action:"model",choice:custom}});
+  fixture.reopen();
+  const drafts=draftApi(fixture);
+  expect(await drafts.chatDraftMarkers(target)).toEqual([{thread:address.thread,attached:false,model:true}]);
+  expect(await drafts.chatDraftMarkers({id:fixture.id})).toEqual([]);
+  await drafts.changeChatDraft({...address,change:{action:"model",choice:null}});
+  expect(await drafts.chatDraftMarkers(target)).toEqual([]);
+  await drafts.changeChatDraft({...address,change:{action:"model",choice:custom}});
+  expect((await drafts.chatDraft(address)).choice).toEqual(custom);
+  expect((await drafts.chatDraft(other)).choice).toBeUndefined();
+  expect((await drafts.chatDraft({id:fixture.id,thread:address.thread})).choice).toBeUndefined();
+  expect(fixture.store.assistant.threads(target)).toHaveLength(0);
+  const attempts:ModelChoice[]=[];
+  const {api}=chat(fixture,attempts);
+  const thread=await api.sendChat({...target,draft:address.thread,initialApproval:"autoReview",prompt:"use draft",expected:custom});
+  await Bun.sleep(0);
+  expect(attempts).toEqual([custom]);
+  fixture.reopen();
+  expect(fixture.store.assistant.threadModel(target,thread)).toEqual(custom);
+  expect((await draftApi(fixture).chatDraft(address)).choice).toBeUndefined();
+});
+
+test("an older send waiting on the model catalog cannot overwrite a newer effort",async()=>{
+  using fixture=new LibraryFixture();
+  const attempts:ModelChoice[]=[];
+  const {api,provider}=chat(fixture,attempts);
+  const thread=fixture.store.assistant.append(target,undefined,"user","previous");
+  const catalogGate=Promise.withResolvers<Model[]>();
+  provider.models=()=>catalogGate.promise;
+  const sending=api.sendChat({...target,thread,choice:custom,prompt:"older"});
+  const newer={...custom,thinking:"low"} as const;
+  await draftApi(fixture).changeChatDraft({...target,thread,change:{action:"model",choice:newer}});
+  catalogGate.resolve(catalog);
+  await expect(sending).rejects.toThrow("確認中");
+  expect(attempts).toBeEmpty();
+  expect(fixture.reopen().assistant.threadModel(target,thread)).toEqual(newer);
+});
 
 function chat(fixture:LibraryFixture, attempts:ModelChoice[], failFirst=false) {
   const {store} = fixture;
@@ -30,6 +125,13 @@ test("an explicit chat destination works without setting a default model",async(
   await Bun.sleep(0);
   expect(attempts).toEqual([custom,custom]);
   expect(preferences.read().model).toBe("");
+  expect(preferences.agentModels().defaultModel).toEqual({provider:custom.provider,model:custom.model});
+  expect(preferences.chatSettings()).toMatchObject({provider:custom.provider,model:custom.model,chatThinking:"high"});
+  await api.createCanvas({id:fixture.id,prompt:"diagram"});
+  await Bun.sleep(0);
+  expect(attempts[2]).toMatchObject({provider:custom.provider,model:custom.model});
+  preferences.save({...preferences.read(),modelVisibility:{"other/reasoning":false}});
+  expect(preferences.chatSettings().model).toBe("");
 });
 
 test("chat selection survives reopen and follows the default again only after explicit reset",async()=>{

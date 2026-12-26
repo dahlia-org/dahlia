@@ -1,15 +1,17 @@
 import { Database } from "bun:sqlite";
 import { join } from "node:path";
 import { databaseName } from "../src/storage/store";
-import { expect, test } from "bun:test";
+import { expect, test, setSystemTime, afterEach } from "bun:test";
 import { emptyMemory } from "../src/contract/assistant";
-import { pinChatDestination } from "../src/main/chat-destination";
 import { initial } from "./fixtures/agent-conversation";
 import { assistantRequests } from "./fixtures/assistant";
 import { LibraryFixture } from "./fixtures/library";
 
 const memory=emptyMemory+"- only for this Agent";
 const active={...initial,memory,paused:false};
+const cutoff=new Date(2026,11,20,4).getTime();
+const unattended={expected:null,choice:{provider:"fixture",model:"mock"}};
+afterEach(()=>setSystemTime());
 
 test("each Agent sends its own current memory even when paused or Dreaming is off",async()=>{
   using fixture=new LibraryFixture();
@@ -24,17 +26,15 @@ test("each Agent sends its own current memory even when paused or Dreaming is of
   const id=await api.saveAgent(active);
   const other=await api.saveAgent({...initial,name:"Other",dreaming:false});
   const target={id,scope:"agent",operation:"chat",prompt:"hello"} as const;
-  const preview=await api.memoryStatus({});
-  expect(preview.agents).toHaveLength(2);
-  expect(JSON.stringify(preview)).not.toContain("only for this Agent");
+  expect(api).not.toHaveProperty("memoryStatus");
   const thread=await api.generate(target);
-  await api.configure({preferences:{...store.preferences.read(),memoryReview:false}});
+  await api.saveAgent({...store.assistant.agent(id),dreaming:false});
   await api.generate({...target,thread});
   await api.generate({...target,id:other});
   for (const system of systems.slice(0,2)) expect(system).toContain(memory);
   expect(systems[2]).toContain(initial.memory);
   expect(systems[2]).not.toContain("only for this Agent");
-  expect(fixture.reopen().preferences.memoryStatus()).toEqual({...preview,memoryReview:false});
+  expect(fixture.reopen().assistant.agent(id).dreaming).toBe(false);
 });
 
 test("the first 200 memory lines follow Soul as reference notes once per request",async()=>{
@@ -62,7 +62,7 @@ test("legacy sharing switches no longer gate chat and do not turn Dreaming back 
       UPDATE preferences SET value=json_set(value,'$.agentMemory',json('false'))`);
   } finally { db.close(); }
   const reopened=fixture.reopen();
-  expect(reopened.preferences.read().memoryReview).toBe(false);
+  expect(reopened.preferences.read()).not.toHaveProperty("memoryReview");
   expect(reopened.preferences.read()).not.toHaveProperty("agentMemory");
   const api=assistantRequests(reopened,async input=>{
     expect(input.system).toContain(memory);
@@ -74,48 +74,44 @@ test("legacy sharing switches no longer gate chat and do not turn Dreaming back 
   await api.generate({...target,thread,freshSession:true});
 });
 
-test("disabling Dreaming keeps a chat active without scheduling the turn, even across a quick resume",async()=>{
+test("invalid schedule changes are rejected and switching the automation model revokes a running review",async()=>{
   using fixture=new LibraryFixture();
-  const {store}=fixture;
-  const {preferences,assistant}=store;
-  const id=assistant.saveAgent(active);
-  const target={scope:"agent",id} as const;
-  const api=assistantRequests(store,async input=>{
-    const previous=preferences.read();
-    preferences.save({...previous,memoryReview:false});
-    input.beforeSend?.();
-    preferences.save(previous);
-    input.beforeSend?.();
-    return "still running";
-  });
-  const validate=pinChatDestination(store,{},target);
-  const thread=await api.sendChat({...target,prompt:"ongoing"});
-  await Bun.sleep(0);
-  validate();
-  expect((await api.conversations({...target,thread})).messages.map(item=>item.body)).toEqual(["ongoing","still running"]);
-  expect(assistant.memoryReview(Date.now()+1000)).toBeUndefined();
+  const {assistant}=fixture.store;
+  const id=assistant.saveAgent({...active,unattended});
+  for (const dreamTime of ["","4:00","24:00","12:60","00:12:10"])
+    expect(()=>assistant.saveAgent({...assistant.agent(id),dreamTime})).toThrow("自動整理");
+  setSystemTime(cutoff-10);
+  await assistantRequests(fixture.store,async()=>"reply").generate({scope:"agent",id,operation:"chat",prompt:"hello"});
+  const review=assistant.memoryReview(cutoff)!;
+  expect(review.model).toEqual({...unattended.choice,thinking:undefined});
+  assistant.saveModels(id,{unattended:{expected:unattended.choice,choice:{provider:"other",model:"new"}}});
+  expect(review.validate).toThrow();
+  expect(()=>review.finish(emptyMemory)).toThrow();
+  expect(assistant.agent(id).memory).toBe(memory);
 });
 
 test("revoking Dreaming cancels pending and in-flight reviews without excluding future private turns",async()=>{
   using fixture=new LibraryFixture();
   const {store}=fixture;
-  const {preferences,assistant}=store;
+  const {assistant}=store;
   const api=assistantRequests(store,async()=>"reply");
-  const id=await api.saveAgent(active);
+  const id=assistant.saveAgent({...active,unattended});
+  setSystemTime(cutoff-100);
   const request={id,scope:"agent",operation:"chat",prompt:"before pause"} as const;
   const thread=await api.generate(request);
-  const cutoff=Date.now()+1000;
   const review=assistant.memoryReview(cutoff)!;
   expect(review.dialogue.map(item=>item.text)).toEqual([request.prompt,"reply"]);
-  preferences.save({...preferences.read(),memoryReview:false});
+  assistant.saveAgent({...assistant.agent(id),dreaming:false});
   expect(review.validate).toThrow();
   await api.generate({...request,thread,prompt:"while paused"});
-  preferences.save({...preferences.read(),memoryReview:true});
+  assistant.saveAgent({...assistant.agent(id),dreaming:true});
   expect(()=>review.finish(emptyMemory)).toThrow();
   expect(assistant.agent(id).memory).toBe(memory);
-  expect(assistant.memoryReview(cutoff+1)).toBeUndefined();
+  const tomorrow=new Date(2026,11,21,4).getTime();
+  expect(assistant.memoryReview(tomorrow)).toBeUndefined();
+  setSystemTime(tomorrow-100);
   await api.generate({...request,thread,prompt:"after resume"});
-  expect(assistant.memoryReview(cutoff+2)?.dialogue.map(item=>item.text)).toEqual(["after resume","reply"]);
+  expect(assistant.memoryReview(tomorrow)?.dialogue.map(item=>item.text)).toEqual(["after resume","reply"]);
 });
 
 test("editing memory blocks an already prepared prompt",async()=>{

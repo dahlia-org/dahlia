@@ -19,5 +19,6 @@ export function connectedCatalog(input:unknown,saved:string[]|undefined):PiCatal
   const choices=[...new Set(keyProviders)].filter(id=>providers.has(id) && !isGateway(id) && id!=="openai-codex")
     .map(provider=>({provider,saved:registered.has(provider)}));
   for (const item of choices) if (item.saved) connected.add(item.provider);
-  return {models:models.filter(item=>connected.has(item.provider)),keyProviders:saved && choices};
+  return {models:models.filter(item=>connected.has(item.provider) ||
+    item.provider==="Pi" && isGateway(item.workspace) && typeof item.service==="string"),keyProviders:saved && choices};
 }

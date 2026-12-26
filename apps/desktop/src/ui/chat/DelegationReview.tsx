@@ -1,7 +1,7 @@
 import { delegationExcerpt, type Delegation, type DelegationReview } from "../../contract/delegations";
 import { helperLabel } from "../agents/task-label";
 import { translate } from "../language";
-import { modelLabel } from "../reasoning";
+import { useDestinationLabel } from "../model-catalog";
 
 const titles={launch:"ヘルパーに依頼",status:"ヘルパーの進捗を共有",cancel:"ヘルパーを中止"} as const;
 const delivery={pending:"結果の共有待ち",relaying:"結果を整理中",received:"受け取り済み",notified:"完了",held:"回答のみ"} as const;
@@ -15,6 +15,7 @@ export function delegationState(item:Pick<Delegation,"status"|"delivery">) {
 }
 
 export function DelegationDetails({review}:{review:DelegationReview}) {
+  const modelLabel=useDestinationLabel();
   if (review.action==="launch") return <>
     <strong><bdi>{review.title}</bdi></strong>
     <small>{translate("依頼先 · {0}",modelLabel(review.destination))}</small>

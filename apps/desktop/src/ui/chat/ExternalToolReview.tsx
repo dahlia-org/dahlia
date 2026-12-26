@@ -8,7 +8,7 @@ export function ExternalToolReview({request}:{request:ExternalReview|McpPageRevi
       {request.kind==="external" ? <div><dt><Cable aria-hidden="true"/>{translate("実行するツール")}</dt><dd><bdi>{request.name}</bdi></dd></div>
         : <div><dt><Globe aria-hidden="true"/>{translate("移動先")}</dt><dd><bdi dir="ltr">{new URL(request.url).host}</bdi></dd></div>}
       <div><dt><Server aria-hidden="true"/>{translate(request.kind==="external" ? "外部の送信先" : "リクエスト元")}</dt>
-        <dd><bdi>{request.service}</bdi><bdi>{request.host}</bdi></dd>
+        <dd><bdi>{request.service}</bdi><bdi>{request.kind==="external" && `${request.owner} / `}{request.host}</bdi></dd>
       </div>
     </dl>
     {request.kind==="external" ? <>

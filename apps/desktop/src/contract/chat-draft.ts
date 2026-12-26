@@ -5,7 +5,7 @@ import type { Request } from "./request";
 
 export type Attachment={source:ReferenceSource;preview:ReferencePreview};
 export type DraftText={prompt:string;fresh:boolean};
-export type DraftMarker={thread:string;attached:boolean;temporary?:boolean};
+export type DraftMarker={thread:string;attached:boolean;temporary?:boolean;model?:boolean};
 
 export function isDraftAddress(thread?:string) {
   return thread==="" || typeof thread==="string" && /^draft:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(thread);

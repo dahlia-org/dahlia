@@ -23,7 +23,7 @@ export function retainedDraft(api:Pick<ChatClient,"chatDraftMarkers">,workspace:
       owners.set(prefix,markers);
     }
     const marker=markers.find(row=>row.thread===thread);
-    if (marker) return marker.attached || !!marker.temporary;
+    if (marker) return marker.attached || !!marker.temporary || !!marker.model;
     try {return draftPreview(readDraftText(localStorage,`${prefix}:${thread}`))!==undefined;}
     catch {return true;}
   };
@@ -59,13 +59,13 @@ export function draftDirectory(previews:Map<string,string>,markers:DraftMarker[]
   const current=isDraftAddress(address) ? address : undefined;
   const rows=new Map<string,DraftRow>();
   for (const [thread,preview] of previews) rows.set(thread,{thread,preview,attached:false,temporary:false});
-  for (const {thread,attached,temporary} of markers) {
-    if (!attached && temporary===false) rows.delete(thread);
+  for (const {thread,attached,temporary,model} of markers) {
+    if (!attached && !model && temporary===false) rows.delete(thread);
     else rows.set(thread,{thread,preview:temporary===undefined ? previews.get(thread) ?? "" : "",attached,temporary:!!temporary});
   }
   if (current!==undefined && active) {
     const {empty,...row}=active;
-    if (empty) rows.delete(current);
+    if (empty && !markers.some(marker=>marker.thread===current && marker.model)) rows.delete(current);
     else rows.set(current,{thread:current,...row});
   }
   return {items:[...rows.values()],current,canCreate:address!==undefined && (current===undefined || rows.has(current))};

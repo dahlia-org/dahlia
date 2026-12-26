@@ -77,7 +77,7 @@ export class ToolReviews {
       try { body=JSON.stringify(args,null,2).replace(/\p{Bidi_Control}/gu,escapeDirection); }
       catch { return this.block(); }
       if (!body.startsWith("{") || body.length>maxReviewBytes) return this.block();
-      return this.ask({kind:"external",name,arguments:body,host,service},denied);
+      return this.ask({kind:"external",owner:"Pi",name,arguments:body,host,service},denied);
     }};
   }
 

@@ -40,7 +40,7 @@ test("streaming accepts only terminal known, bounded failure codes and translate
   try {
     setLanguage("en");
     expect(requestError(modelError(failure))).toContain("permission");
-    expect(modelName(models[0])).toBe(`system.ai.example / ${workspace}`);
+    expect(modelName(models[0])).toBe(`Pi / ${workspace} / system.ai.example`);
     expect(modelName(models[1])).toBe("anthropic / system.ai.example");
   } finally { setLanguage("ja"); }
 });

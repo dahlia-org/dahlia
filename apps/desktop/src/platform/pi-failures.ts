@@ -1,7 +1,7 @@
 import { ModelFailure, ModelUnavailable } from "../contract/provider";
 
 const messages = {
-  signIn:"認証に失敗しました。「プロバイダー」で再ログインするか、Pi の API キーを確認してください。",
+  signIn:"認証に失敗しました。「AI アカウント」で再ログインするか、詳細設定で Pi の API キーを確認してください。",
   forbidden:"このモデルを使う権限がありません。接続先の管理者に利用権限を確認してください（403）。",
   unavailable:"このモデルは利用できません。別のモデルを選択してください。",
   limited:"モデルの利用上限に達しました。時間をおいて再試行してください（429）。",

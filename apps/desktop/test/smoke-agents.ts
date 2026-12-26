@@ -421,7 +421,7 @@ export async function exerciseAgents(
   } else {
     await find(`${model}:disabled`);
     const guidance = await find(`${field} .automation-options .actions small`);
-    if (!guidance.textContent?.includes('プロバイダー') || !guidance.clientWidth || !guidance.clientHeight ||
+    if (!guidance.textContent?.includes('AI アカウント') || !guidance.clientWidth || !guidance.clientHeight ||
         getComputedStyle(guidance).visibility !== 'visible') {
       throw new Error(`Missing setup guidance: ${guidance.textContent} ${guidance.clientWidth} × ${guidance.clientHeight}`);
     }

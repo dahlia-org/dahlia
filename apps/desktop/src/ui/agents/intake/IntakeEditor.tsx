@@ -5,7 +5,7 @@ import type { ModelChoice } from "../../../contract/provider";
 import { canResume, initialRule, intakeRequest, normalizeRule, sameRegistration, unavailableSource, type IntakeRule, type IntakeSource } from "../../../contract/intake";
 import { requestError, translate } from "../../language";
 import { EditorDialog } from "../../EditorDialog";
-import { modelLabel } from "../../reasoning";
+import { destinationLabel, resolveDestination } from "../../reasoning";
 import { RuleFields } from "./RuleFields";
 import { availableDestination, IntakeModel, IntakeSetup, useIntakeCatalog } from "./IntakeCatalog";
 import { bindingReason } from "./labels";
@@ -32,7 +32,7 @@ export function IntakeEditor({api,changes,agent,initial,defaultModel,restricted,
   const title=translate(initial ? "取り込み元を編集" : "取り込み元を追加");
   const missing=catalog && (!catalog.connections.length || !catalog.models.length);
   const connected=connection && catalog?.connections.find(item=>sameRegistration(item,connection));
-  const available=connected && availableDestination(catalog?.models,destination);
+  const available=connected && destination && resolveDestination(destination,catalog?.models) && availableDestination(catalog?.models,destination);
   const {prompt,error}=connection && rule ? preview(connection.service,rule) : {};
   async function save() {
     if (!connection || !rule || !destination || restricted && (enabled || !initial)) return;
@@ -44,7 +44,7 @@ export function IntakeEditor({api,changes,agent,initial,defaultModel,restricted,
     disabled={!prompt || !destination || ((!available || restricted) && (!initial || enabled)) || !!initial && !dirty}>
     {restricted ? <small role="status">{translate("取り込みが禁止されています。条件だけを編集できます。")}</small> : initial && !canResume(initial) ? <small role="status">{bindingReason(initial)}</small> : failure || missing && !initial ?
       <IntakeSetup retry={retry} changes={changes} close={dirty ? undefined : close}
-        message={failure || translate(!catalog?.connections.length ? "まずメールや Slack などのサービスを接続してください。" : "「プロバイダー」で Pi を準備すると、モデルを選択できます。")}/>
+        message={failure || translate(!catalog?.connections.length ? "まずメールや Slack などのサービスを接続してください。" : "「AI アカウント」で接続先を設定してください。")}/>
       : !catalog && <small role="status">{translate("読み込み中…")}</small>}
     {connection && rule && (initial || !missing) && <>
       {initial ? <bdi className="intake-address">{connection.service} · {connection.host}</bdi> :
@@ -64,7 +64,7 @@ export function IntakeEditor({api,changes,agent,initial,defaultModel,restricted,
           <span>{translate("ツールの引数と結果もこの Mac に保存する")}<small>{translate("受信箱に追加しなかったメールや投稿の本文も含まれます。取り込み元を停止するとオフになり、保存済みの詳細は履歴から削除できます。")}</small></span>
         </label>
         <label className="intake-consent"><input type="checkbox" checked={enabled} disabled={!available || !prompt} onChange={event=>{confirm(event.target.checked);mark(true);}}/>
-          <span>{destination ? translate("{0} への共有を許可して有効にする",modelLabel(destination)) : translate("モデルを選ぶと有効にできます")}</span></label>
+          <span>{destination ? translate("{0} への共有を許可して有効にする",destinationLabel(destination,catalog?.models)) : translate("モデルを選ぶと有効にできます")}</span></label>
         {initial?.enabled && !enabled && <small>{translate("チェックを外して保存すると、現在の取り込みは停止します。")}</small>}
       </div>)}
     </>}

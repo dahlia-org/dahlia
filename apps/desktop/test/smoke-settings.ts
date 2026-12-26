@@ -32,6 +32,15 @@ export async function exerciseSettings(
     (await find(node ? ".settings-pages nav button[data-page=recording]" : ".settings-pages nav button", node ? undefined : title)).click();
     if (node) (await find(`${page} .processing-grid button[data-page=${node}]`)).click();
     const section = await find(`${page}[aria-label="${title}"]`);
+    const advanced=section.querySelector<HTMLDetailsElement>("details.account-advanced");
+    if (advanced && !advanced.open) {
+      if (section.dataset.category==="providers") {
+        await find(`${page} .ai-identity`,"Databricks");
+        if (section.querySelector(".ai-add[open],.ai-menu:popover-open")) throw new Error("Account controls visible by default");
+        if (section.querySelector(".harness-body")?.getClientRects().length) throw new Error("Advanced options visible by default");
+      }
+      advanced.querySelector("summary")!.click();
+    }
     if (node) {
       const flow = section.querySelector(".processing-flow")!.getBoundingClientRect();
       const selected = section.querySelector('.processing-grid [aria-pressed="true"]')!.getBoundingClientRect();
@@ -73,8 +82,8 @@ export async function exerciseSettings(
     button.click();
   }
   async function hideReasoning(english:boolean) {
-    await category(english ? "Providers" : "プロバイダー");
-    (await find(`${page} .harness-nav button[aria-label="Pi"]:enabled`)).click();
+    await category(english ? "AI accounts" : "AI アカウント");
+    await find(`${page} #harness-title`,"Pi SDK");
     await modelKeys(english);
     if (document.querySelector(`${visibility} button.visibility-heading`)) throw new Error("Collapsible models");
     const input = `${visibility} input[type=search]`;
@@ -190,7 +199,7 @@ export async function exerciseSettings(
   clickOutside();
   await waitFor(()=>!document.querySelector('.settings-dialog[open]'));
   open.click();
-  await category("プロバイダー");
+  await category("AI アカウント");
   const piSwitch=`${page} [role=switch][aria-label="Pi を使用"]:enabled`;
   const toggle=await find(piSwitch) as HTMLInputElement;
   if (document.querySelector('.settings-pages nav [data-page=models],.settings-actions button')) throw new Error("Settings still offer a manual save");
@@ -200,14 +209,13 @@ export async function exerciseSettings(
   clickOutside();
   await waitFor(()=>!document.querySelector('.settings-dialog[open]'));
   open.click();
-  await category("プロバイダー");
+  await category("AI アカウント");
   const restored=await find(piSwitch) as HTMLInputElement;
   if (restored.checked===enabled) throw new Error("Pi switch was not persisted");
   restored.click();
   await waitFor(()=>!restored.disabled && restored.checked===enabled);
-  (await find(`${page} .harness-nav button[aria-label="Codex"]`)).click();
-  await find(`${page} #harness-title`, "Codex");
-  const pathField=await find(`${page} #harness-binary[placeholder=codex]:enabled`) as HTMLInputElement;
+  await find(`${page} #harness-title`, "Pi SDK");
+  const pathField=await find(`${page} #harness-binary[placeholder=pi]:enabled`) as HTMLInputElement;
   await type(`${page} #harness-binary`,"relative/path");
   pathField.focus();
   pathField.blur();
@@ -215,16 +223,14 @@ export async function exerciseSettings(
   const settingsDialog=await find(".settings-dialog[open]");
   const closeButton=settingsDialog.querySelector<HTMLButtonElement>('.session button[aria-description="閉じる"]')!;
   if (!closeButton.disabled || settingsDialog.dispatchEvent(new Event("cancel",{cancelable:true}))) throw new Error("Can close during path save");
-  (await find(`${page} .harness-nav button[aria-label="Claude"]`)).click();
   await find(`${page} .harness-error`);
-  await find(`${page} #harness-title`,"Codex");
+  await find(`${page} #harness-title`,"Pi SDK");
   if (closeButton.disabled) throw new Error("Cannot close after path failure");
   await type(`${page} #harness-binary`,"");
   await find(`${page} #harness-binary:enabled`);
   (await find(`${page} .harness-heading .pi-secondary`)).click();
   (await find(`${page} .harness-launch .pi-edit button`, "キャンセル")).click();
   await find(`${page} .harness-heading .pi-secondary`);
-  (await find(`${page} .harness-nav button[aria-label="Pi"]`)).click();
   if (!withModels) {
     const managed=`${page} .harness-managed input[role=switch]:enabled`;
     await find(managed);
@@ -239,13 +245,13 @@ export async function exerciseSettings(
     clickOutside();
     await waitFor(()=>!document.querySelector('.settings-dialog[open]'));
     open.click();
-    await category("プロバイダー");
+    await category("AI アカウント");
     await find(managed+":checked");
     (await find(`${page} .harness-heading .pi-secondary:enabled`)).click();
     await type(name,"IMPLICIT_PI");
     (await find(managed)).click();
     await find(`${page} #harness-binary[placeholder=pi]:enabled`);
-    await find(`${page} .harness-nav button[aria-label="Pi"]`,"未検出");
+    await find(`${page} #harness-title`,"未検出");
     if ((await find(name) as HTMLInputElement).value!=="IMPLICIT_PI") throw new Error("Pi detection lost variable draft");
     (await find(`${page} .harness-launch .pi-edit button`,"キャンセル")).click();
     (await find(`${page} .harness-managed > button:enabled`)).click();
@@ -270,7 +276,7 @@ export async function exerciseSettings(
     await type(dialog+valueField,"newer");
     await pressButton(dialog+" .pi-save:enabled");
     await pressButton(dialog+" .pi-actions button:enabled","完了");
-    await category("プロバイダー");
+    await category("AI アカウント");
     await pressButton(inline+" .pi-save:enabled");
     await find(".harness-error","編集をキャンセル");
     if ((await find(inline+valueField) as HTMLInputElement).value!=="stale") throw new Error("Lost conflicted draft");
@@ -294,8 +300,6 @@ export async function exerciseSettings(
     (await find(add)).click();
     const second=`${accounts} .gateway-account[data-host="second.cloud.databricks.com"]`;
     await find(`${second} button:enabled`,'再ログイン');
-    await find(`${accounts} [data-host="fixture.cloud.databricks.com"] #dream-disconnect`,"会話履歴は残ります");
-    if (document.querySelector(`${second} #dream-disconnect`)) throw new Error("Unrelated gateway shows Dreaming warning");
     (await find(`${second} button:enabled`,'接続を解除')).click();
     await waitFor(()=>!document.querySelector(second));
     await find(`${accounts} .gateway-account`,'fixture.cloud.databricks.com');
@@ -310,14 +314,7 @@ export async function exerciseSettings(
   await previewEnglish();
   await category("Runtime Environment");
   await piLaunch(find, type, waitFor);
-  await category("Memory");
-  await find(`${page} small`, "MEMORY.md");
-  await find(`${page} [data-setting="agents.memoryReview"]`, "Organize memory automatically");
-  const memory=`${page} [data-setting="agents.memoryReview"] input`;
-  (await find(`${memory}:checked`)).click();
-  await find(`${page} .memory-model select:disabled`);
-  (await find(`${memory}:not(:checked)`)).click();
-  await find(`${page} .memory-model select:enabled`);
+  if (document.querySelector('.settings-pages [data-page="memory"]')) throw new Error("Unexpected global memory settings");
   await category("Chat");
   await find(`${page} .location-help`, "File access is off");
   (await find(`${page} button:enabled`, "Add a file or folder")).click();
@@ -499,24 +496,33 @@ export async function exerciseSettings(
   if (!recovery.checked) throw new Error("Chat recovery should be on by default");
   recovery.click();
   await waitFor(()=>!recovery.checked);
+  const review='dialog[open][aria-label="AI 審査の設定"]';
+  const openReview=async()=>{
+    (await find(`${page} button:enabled`,"審査の設定")).click();
+    await find(`${review} .model-field`,"AI 審査モデル");
+  };
+  await openReview();
+  (await find(`${review} button`,"キャンセル")).click();
+  await waitFor(()=>!document.querySelector(review));
   if (withModels) {
+    await openReview();
     const primary = `${page} [data-setting="summary.model"] .model-field > button:enabled`;
     const fallback = `${page} [data-setting="summary.fallbackModel"] .model-field > button`;
     const picker = '.model-search[open]';
     const searchModel = `${picker} input`;
     const effort = `${page} [data-setting="summary.reasoningEffort"] select`;
-    const reviewer = `${page} [data-setting="agents.autoReviewModel"] .model-field > button:enabled`;
+    const reviewer = `${review} [data-setting="agents.autoReviewModel"] .model-field > button:enabled`;
     (await find(reviewer)).click();
     (await find(`${picker} .model-results button`,"reasoning")).click();
     (await find(reviewer,"Claude Opus 5.5")).click();
     (await find(`${picker} .model-results button`,"使わない（毎回手動で確認）")).click();
-    await find(`${page} [data-setting="agents.autoReviewModel"] small`,"毎回手動で確認");
+    await find(`${review} [data-setting="agents.autoReviewModel"] small`,"毎回手動で確認");
     (await find(reviewer,"使わない（毎回手動で確認）")).click();
     (await find(`${picker} .model-results button`,"reasoning")).click();
     await find(reviewer,"Claude Opus 5.5");
-    const triage = `${page} [data-setting="agents.autoReviewTriage"]`;
+    const triage = `${review} [data-setting="agents.autoReviewTriage"]`;
     const host = "fixture.cloud.databricks.com";
-    const select = await find(`${triage} select:enabled`) as HTMLSelectElement;
+    let select = await find(`${triage} select:enabled`) as HTMLSelectElement;
     if (select.value!=="") throw new Error("Triage should be off by default");
     (await find(`${triage} summary`)).click();
     await find(`${triage} details[open] small`,"0.85");
@@ -525,12 +531,17 @@ export async function exerciseSettings(
       select.dispatchEvent(new Event("change",{bubbles:true}));
     };
     chooseTriage(host);
-    await find('.settings-actions [role="alert"]',"OpenJev");
-    if (select.value!=="") throw new Error("Unverified triage enabled");
-    chooseTriage(host);
-    await waitFor(()=>select.matches(":enabled") && select.value===host && !document.querySelector('.settings-actions [role="alert"]'));
+    const saveReview=async()=>{(await find(`${review} .editor-dialog-actions .primary:enabled`)).click();};
+    await saveReview();
+    await find(`${review} [role="alert"]`,"OpenJev");
+    await saveReview();
+    await waitFor(()=>!document.querySelector(review));
+    await openReview();
+    select=await find(`${triage} select:enabled`) as HTMLSelectElement;
+    if (select.value!==host) throw new Error("Missing verified triage");
     chooseTriage("");
-    await waitFor(()=>select.matches(":enabled") && !select.value);
+    await saveReview();
+    await waitFor(()=>!document.querySelector(review));
     await category("要約");
     async function chooseModels() {
       (await find(primary)).click();
@@ -655,7 +666,7 @@ export async function exerciseSettings(
   move("ArrowUp");
   if (document.activeElement !== input) throw new Error("Cannot return to settings search");
   await type(search, "詳細設定");
-  await find(`${page} .harness-nav button[aria-label="Pi"]`);
+  await find(`${page} .account-advanced > summary`,"詳細設定");
   input.dispatchEvent(new KeyboardEvent("keydown", {key:"Enter", bubbles:true, cancelable:true}));
   await waitFor(() => !!document.activeElement?.matches(page));
   input.focus();
@@ -702,10 +713,10 @@ export async function exerciseSettings(
   await find(`${page} .backup-empty`);
   (await find(`${page} button:enabled`, "バックアップを作成")).click();
   await storage(find,type,waitFor,withModels);
-  const review=`${page} .backup-review[open]`;
+  const backupReview=`${page} .backup-review[open]`;
   const backupRow=`${page} .backup-row`;
   (await find(`${backupRow} button:enabled`, "復元内容を確認")).click();
-  const contents=await find(`${review} dl`);
+  const contents=await find(`${backupReview} dl`);
   if (contents.querySelector("dd")?.textContent!==String(withModels ? 2 : 1) || contents.querySelectorAll("dd").length!==5 ||
       contents.scrollWidth>contents.clientWidth+1 || document.activeElement?.textContent!=="キャンセル") throw new Error("Unexpected backup review or default action");
   (await find(`${page} dialog[open] button`, "キャンセル")).click();
@@ -719,9 +730,9 @@ export async function exerciseSettings(
   (await find(`${page} dialog[open] button`,"書き出す…")).click();
   await find(`${page} [role=status]`,"バックアップを書き出しました。");
   (await find(`${page} button:enabled`,"ファイルから読み込む…")).click();
-  const reopened=await find(`${review} dl`);
+  const reopened=await find(`${backupReview} dl`);
   if (contents.textContent!==reopened.textContent || reopened.closest("dialog")?.textContent?.includes("保管のみ")) throw new Error("Backup contents changed after export");
-  (await find(`${review} button`, "コピーとして復元")).click();
+  (await find(`${backupReview} button`, "コピーとして復元")).click();
   await find(`${page} [role="status"]`, `${withModels ? 2 : 1} 件の会議を追加しました`);
   await category("一般");
   await find(selectedNotice,"操作できるポップアップ");

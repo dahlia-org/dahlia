@@ -4,7 +4,7 @@ import type { WorkerReview } from "../../contract/tool-review";
 import { workerActive, type WorkerSummary } from "../../contract/tasks";
 import { language, translate } from "../language";
 import { helperLabel, taskLabel } from "./task-label";
-import { modelLabel } from "../reasoning";
+import { useDestinationLabel } from "../model-catalog";
 import { SignalDetails } from "./SignalDetails";
 
 const titles = {list:"タスク一覧をモデルに共有",search:"タスクの検索結果をモデルに共有",read:"タスクの内容をモデルに共有",receipt:"受付済みの依頼を確認",
@@ -32,6 +32,7 @@ export function WorkerLine({item}:{item:WorkerSummary|HelperSummary}) {
 }
 
 export function WorkerDetails({review}:{review:WorkerReview}) {
+  const modelLabel=useDestinationLabel();
   if (review.action==="receipt") return <>
     <pre dir="auto">{review.message}</pre>
     <small>{translate("この依頼は受付済みです。識別用 ID だけを返し、再送しません。")}</small>

@@ -1,9 +1,40 @@
 import { expect, test } from "bun:test";
 import { readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { AssistantProvider } from "../src/contract/provider";
+import { ModelUnavailable, type AssistantProvider } from "../src/contract/provider";
 import { LibraryFixture } from "./fixtures/library";
 import { assistantRequests, assistantService } from "./fixtures/assistant";
+
+test("Unity summary history keeps requested and fallback destinations without a live catalog",async()=>{
+  using fixture=new LibraryFixture();
+  const {store,id}=fixture;
+  const primary={provider:"Pi",model:`unity-${crypto.randomUUID()}`,workspace:"first.cloud.databricks.com",service:"system.ai.first"};
+  const fallback={provider:"Pi",model:`unity-${crypto.randomUUID()}`,workspace:"second.cloud.databricks.com",service:"system.ai.second"};
+  const {service,provider}=assistantService(store,async input=>{
+    if (input.model===primary.model) throw new ModelUnavailable("unavailable");
+    expect(input.model).toBe(fallback.model);
+    return "Summary";
+  });
+  provider.models=async()=>[primary,fallback];
+  store.preferences.save({...store.preferences.read(),summaryProvider:"Pi",summaryModel:primary.model,
+    summaryFallbackProvider:"Pi",summaryFallbackModel:fallback.model});
+  await service.requests(()=>{}).generate({id,operation:"summary",base:null,prompt:""});
+  provider.models=async()=>[];
+  expect(fixture.reopen().documents.read({id,kind:"summary"}).source).toMatchObject({
+    provider:`Dahlia / ${fallback.workspace}`,model:fallback.service,
+    requested:{provider:`Dahlia / ${primary.workspace}`,model:primary.service},
+  });
+});
+
+test("a legacy chat default does not block a separate Pi summary",async()=>{
+  using fixture=new LibraryFixture();
+  const {store,id}=fixture;
+  const sent:string[]=[];
+  const api=assistantRequests(store,async input=>{sent.push(input.provider);return "Summary";});
+  store.preferences.save({...store.preferences.read(),provider:"Codex",model:"legacy"});
+  await api.generate({id,operation:"summary",base:null,prompt:""});
+  expect(sent).toEqual(["fixture"]);
+});
 
 test("chat cannot clear a failed automatic summary; a saved summary clears only that error", async () => {
   using fixture = new LibraryFixture();

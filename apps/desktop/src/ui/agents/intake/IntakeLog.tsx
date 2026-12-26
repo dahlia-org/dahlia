@@ -4,13 +4,14 @@ import type { Client } from "../../../contract/api";
 import type { IntakeHistory, IntakeSource } from "../../../contract/intake";
 import { requestError, translate } from "../../language";
 import { useTaskPage } from "../agent-data";
-import { modelLabel } from "../../reasoning";
+import { useDestinationLabel } from "../../model-catalog";
 import { resultLabel, runTime } from "./labels";
 import { IntakeTools } from "./IntakeTools";
 
 type Props={api:Client; changes:EventTarget; source:IntakeSource; name:string; close:()=>void; stop:()=>void; busy:boolean; failure:string};
 
 function IntakeRunRow({api,source,run}:Pick<Props,"api"|"source"> & {run:IntakeHistory}) {
+  const modelLabel=useDestinationLabel();
   const [open,expand]=useState(false);
   return <details className="intake-run" onToggle={event=>{
     if (event.target===event.currentTarget) expand(event.currentTarget.open);

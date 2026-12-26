@@ -77,7 +77,7 @@ export class Store {
       this.preferences = new PreferenceStore(this.db, this.workspace);
       this.plugins = new ChatPlugins(this.db);
       const skillHome=root===join(userHome,dataFolder()) ? userHome : root;
-      this.assistant = new AssistantStore(this.db, this.workspace,root,()=>this.preferences.activeReviewRevision(),skillHome);
+      this.assistant = new AssistantStore(this.db,this.workspace,root,skillHome);
       const settings=this.preferences.read();
       if (settings.analyzeCaptures || settings.summaryImages) {
         this.preferences.save({...settings,analyzeCaptures:false,summaryImages:false});

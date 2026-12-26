@@ -213,6 +213,14 @@ test("managed Bun installs a locked local fixture from the chosen registry and o
     await expect(change({action:"binary",binary:process.execPath})).rejects.toThrow("Pi SDK");
     const request={provider:"openai-codex",model:"example",prompt:"test",system:"",onDispatch:()=>{dispatched=true;}};
     let dispatched=false;
+    const held=Promise.withResolvers<void>();
+    const changing=provider.changeCredential(()=>held.promise);
+    expect(provider.accountRevision).toBe(5);
+    await expect(provider.complete(request,new AbortController().signal)).rejects.toThrow("接続が変更");
+    expect(dispatched).toBe(false);
+    held.reject(new Error("cancelled"));
+    await expect(changing).rejects.toThrow("cancelled");
+    expect(provider.accountRevision).toBe(6);
     values.delete(variables[0].id);
     await expect(provider.models(true,"fixture")).rejects.toBeInstanceOf(RuntimeUnavailable);
     await expect(provider.complete(request,new AbortController().signal)).rejects.toBeInstanceOf(RuntimeUnavailable);

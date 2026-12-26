@@ -8,7 +8,7 @@ import { intakeKind } from "../../../contract/gateway";
 import { canResume, intakeRestricted, type IntakeRequests, type IntakeSource } from "../../../contract/intake";
 import { ConfirmButton } from "../../ConfirmButton";
 import { requestError, translate } from "../../language";
-import { modelLabel } from "../../reasoning";
+import { useDestinationLabel } from "../../model-catalog";
 import { IntakeEditor } from "./IntakeEditor";
 import { IntakeConnectors } from "./IntakeConnectors";
 import { IntakeLog } from "./IntakeLog";
@@ -21,6 +21,7 @@ type RowProps={source:IntakeSource; busy:boolean; paused:boolean; restricted:boo
   change:(action:Action)=>void; edit:()=>void; history:()=>void};
 
 function IntakeRow({source,busy,paused,restricted,change,edit,history}:RowProps) {
+  const modelLabel=useDestinationLabel();
   const {rule,connection,enabled,last}=source;
   const Icon={mail:Mail,slack:MessagesSquare,other:Inbox}[intakeKind(connection.service) ?? "other"];
   const running=last?.status==="running";
@@ -49,6 +50,7 @@ function IntakeRow({source,busy,paused,restricted,change,edit,history}:RowProps)
 }
 
 export function IntakeSources({api,changes,agent,sources,model,settings}:Props) {
+  const modelLabel=useDestinationLabel();
   const [editing,edit]=useState<IntakeSource|"new">();
   const [selected,select]=useState<string>();
   const [busy,setBusy]=useState(false);

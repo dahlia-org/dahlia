@@ -66,6 +66,7 @@ export function Skills({api}:{api:Client}) {
       .catch(reason=>setError(String(reason))).finally(()=>setLoading(false));
   }
   return <fieldset className="details" disabled={loading}><legend>{translate("マイスキル")}</legend>
+    <small>{translate("保存時にスキルの安全性をチェックします。会話をもとに手順を自動で書き換えることはありません。")}</small>
     <details><summary>{translate("組み込みスキル")}</summary>{builtins().map(({name,label})=><p key={name}><b>{label} · /skill:{name}</b><br/>{skills[name].instructions}</p>)}</details>
     {error && <p role="alert">{error}</p>}
     {current ? <SkillEditor api={api} initial={current} locked={selected?.locked} pinned={selected?.pinned} done={saved=>{open(undefined);if(saved) refresh();}}/> : <>

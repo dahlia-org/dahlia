@@ -1,5 +1,4 @@
 import { defaultPreferences, type Preferences } from "../../contract/preferences";
-import { allowsMemoryReview } from "../../contract/ai-preferences";
 import { notificationStyles } from "../../contract/meeting-notification";
 import { speechStallMinutes } from "../../contract/recording-preferences";
 import { screenshotFormatNames, screenshotQualities } from "../../contract/screenshot-format";
@@ -74,14 +73,9 @@ export function protectedSettings(settings:Preferences):Setting[] {
     field("agents.taskModel","chat","手動タスクのモデル","Manual task model",access,"now",prefs=>prefs.taskModel),
     field("agents.autoReviewModel","chat","AI 審査モデル","Auto review model",access,"now",prefs=>prefs.reviewModel),
     field("agents.autoReviewTriage","chat","OpenJev 事前審査","OpenJev triage",access,"now",prefs=>!!prefs.triageHost),
-    field("agents.memoryReview","memory","メモリーの自動整理（Dreaming）","Organize memory automatically (Dreaming)",data,"now",allowsMemoryReview),
-    field("agents.memoryEffort","memory","メモリーの自動整理の推論強度","Dreaming reasoning effort",access,"agent",prefs=>prefs.dreamThinking,["low","medium"]),
-    field("agents.memoryModel","memory","メモリーの自動整理モデル","Dreaming model",access,"agent",prefs=>prefs.dreamModel),
     {...field("agents.modelVisibility","providers","モデル","Models",data,"now",prefs=>Object.keys(prefs.modelVisibility).length),
       terms:"モデルの表示設定 候補 非表示 一覧 model visibility model picker hidden models count of visibility overrides"},
-    field("providers.codex","providers","Codex を使用","Use Codex",data,"now",prefs=>prefs.enableCodex),
     field("providers.pi","providers","Pi を使用","Use Pi",data,"now",prefs=>prefs.enablePi),
-    field("providers.claude","providers","Claude を使用","Use Claude",data,"now",prefs=>prefs.enableClaude),
     {...field("providers.accounts","providers","プロバイダーの既定モデルを指定","Provider account default model selected",access,"chat",prefs=>!!prefs.provider),
       scope:"providerAccount",terms:"サインイン ログイン API キー 接続 sign in login api key"},
   ];

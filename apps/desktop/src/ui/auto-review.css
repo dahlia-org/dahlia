@@ -1,0 +1,8 @@
+.auto-review-config { display:grid; grid-template-columns:minmax(0,1fr); gap:18px }
+.auto-review-config > div { display:grid; gap:6px; min-width:0; grid-template-columns:minmax(0,1fr) }
+.auto-review-config .model-field > button { border:1px solid var(--line); padding:9px 12px; border-radius:9px }
+.review-triage { border-top:1px solid var(--line); padding-top:16px }
+.review-triage select { width:100%; min-width:0; text-overflow:ellipsis }
+.review-triage summary { display:inline-flex; align-items:center; gap:5px; cursor:pointer; font-size:var(--secondary); color:var(--color-primary) }
+.review-triage summary:hover { text-decoration:underline }
+.review-triage details small { display:block; margin-top:6px; padding:9px 12px; background:var(--color-muted); border-radius:9px }

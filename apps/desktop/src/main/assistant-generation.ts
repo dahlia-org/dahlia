@@ -11,7 +11,7 @@ import { readProfile } from "../platform/profile";
 import type { ChatFileSession } from "./chat-file-access";
 import type { WebSessionFactory } from "./web-access";
 import type { Media } from "../platform/media";
-import { defaultChatModel, defaultModel, withSummaryModel } from "../contract/generation-models";
+import { defaultChatModel, defaultModel, summaryPlan, withSummaryModel } from "../contract/generation-models";
 import { summaryGeneration } from "./summary-generation";
 import { MeetingReadBudget, meetingSearch, type MeetingSearchStore } from "./meeting-tools";
 import { allowsUnboundServices, chatToolPolicy } from "../contract/agent-tools";
@@ -23,6 +23,8 @@ import type { WorkerWaits } from "./worker-waits";
 import type { WorkerChannel } from "./worker-steering";
 import type { Delegations } from "./delegations";
 import { chatTools } from "./chat-tools";
+import { connectedTools } from "./connected-tools";
+import type { connections } from "./connections";
 import { chatDelta, trackChatTools } from "./chat-operations";
 import type { ThreadDispatch } from "./thread-actions/dispatch";
 import type { CalendarSourceFactory } from "./calendar-actions/tools";
@@ -37,6 +39,7 @@ export type GenerationStore = MeetingSearchStore & Pick<Store,
   "assistant"|"preferences"|"tasks"|"threadRuns"|"delegations"|"details"|"requireMeeting"|"imageBytes"|"shots">;
 
 export type GenerationServices = {
+  connections?:ReturnType<typeof connections> & {environment:()=>Promise<Record<string,string>>};
   openMcpPage?:(url:string)=>boolean;
   web?:WebSessionFactory;
   files?: () => ChatFileSession | undefined;
@@ -94,14 +97,15 @@ export function assistantGeneration(dependencies:Context) {
 
   async function generate(input: Generation, options: GenerationOptions = {}) {
     const {id, scope, operation, base, references, searchMeetings, external} = input;
-    const {batchSignal, settings:saved = store.preferences.read(), accepted, share} = options;
+    const {batchSignal, settings:saved = store.preferences.chatSettings(), accepted, share} = options;
     const {assistant,documents,library} = store;
     const target = {id,scope};
     const organizing=validateRequest(input,options);
     const settings = withSummaryModel(saved,input.model);
     const choice = options.choice;
-    const selected = choice ?? (operation==="chat" ? defaultChatModel(settings) : defaultModel(settings));
-    if (external && harnessName(selected)!=="Pi") throw new Error("外部 MCP には Pi のモデルを選択してください。");
+    const selected = operation==="summary" ? summaryPlan(settings).primary :
+      choice ?? (operation==="chat" ? defaultChatModel(settings) : defaultModel(settings));
+    if (harnessName(selected)!=="Pi") throw new Error("Pi のモデルを選び直してください。");
     const context = generationContext(store,input,choice ? {...settings,...defaultModel(choice)} : settings,{
       share,retry:options.retry?.position,display:services.settings?.language(),
     });
@@ -124,7 +128,7 @@ export function assistantGeneration(dependencies:Context) {
     const prepared=harnessName(selected)==="Pi" && operation==="chat" && manual && !settings.profilePath && settings.continueAfterRestart && provider.connectionId
       ? completion(settings.profile) : undefined;
     const run=runs.begin(input,{controller,createCanvas:options.createCanvas,accept:operation==="chat" ? ()=>assistant.acceptQuestion(input,{
-      revision,choice,retry:options.retry,images:options.images,manual,
+      revision,choice,retry:options.retry,images:options.images,manual,draft:options.draft,
       restart:prepared && recoveryBinding(input,provider.connectionId,{...prepared,thinking:selected.thinking},{agentRevision:agent?.revision,memoryRevision}),
     }) : undefined});
     const {question,thread}=run;
@@ -132,6 +136,8 @@ export function assistantGeneration(dependencies:Context) {
     return runs.execute(run,async()=>{
       const summary = operation === "summary" ? summaries.track(run, signal, !!batchSignal) : undefined;
       let actions: Awaited<ReturnType<typeof chatTools>> | undefined;
+      let mcp:Awaited<ReturnType<typeof connectedTools>>|undefined;
+      let usedMcp=false;
       try {
         if (thread && question && accepted && !share && options.beforeSend) {
           if (fromDraft && approvals.acceptDraft(target,thread,options.draft)) changed({kind:"conversation",target,thread:options.draft ?? ""});
@@ -170,14 +176,17 @@ export function assistantGeneration(dependencies:Context) {
         if (operation==="canvas" && base) await validateBoard(documents.read({id,kind:"canvas"}));
         signal.throwIfAborted();
         const request = prepared ?? completion(profile);
+        const registry=services.connections;
+        const route=selected.provider==="Pi" && registry?.models().find(row=>row.id===selected.model && row.harness==="Pi");
         actions = manualChat && thread && question ? await chatTools({
-          store,agent,thread,defaults:settings,signal,reviews,search,organizing,createCanvas:options.createCanvas,changed,stopped:services.workerStopped,
+          store,agent,thread,defaults:store.preferences.read(),signal,reviews,search,organizing,createCanvas:options.createCanvas,changed,stopped:services.workerStopped,
           budget, files, web:services.web, includeCanvas:searchMeetings==="withCanvas",followTranscript:input.followTranscript,
           waits:workerWaits,attempt:question.attempt,delegations,workerChannel:services.workerChannel,
           dispatch,waiting:()=>runs.reviewThreads,updateThread,
-          runtime:provider,settings:services.settings,calendar,selected,target,beforeSend:options.beforeSend,
+          runtime:provider,settings:services.settings,calendar,selected,calendarRoute:route || undefined,
+          target,beforeSend:options.beforeSend,
         }) : undefined;
-        const tools=actions?.tools ?? search;
+        let tools=actions?.tools ?? search;
         const checkDestination=()=>{
           options.beforeSend?.();
           if (!options.beforeSend && agent && (store.preferences.memoryRevision()!==memoryRevision || assistant.agent(agent.id).revision!==agent.revision)) {
@@ -186,6 +195,16 @@ export function assistantGeneration(dependencies:Context) {
         };
         checkDestination();
         if (options.createCanvas) requireCanvas(store,id,null);
+        if (manual && operation==="chat" && thread && !agent && !organizing && !input.followTranscript && registry && allowsUnboundServices(policy)) {
+          mcp=await connectedTools(registry,"Pi",tools,reviews,signal,checkDestination,registry.environment,{
+            beforeReview:()=>{if (question) assistant.restarts.disarm(question);},
+            beforeCall:()=>{
+              if (question) assistant.beforeExternalTool(question);
+              usedMcp=true;
+            },
+          });
+          tools=mcp.tools;
+        }
         const body = await provider.complete({
           ...request,
           beforeSend:()=>{
@@ -209,7 +228,7 @@ export function assistantGeneration(dependencies:Context) {
         signal.throwIfAborted();
         if (scope === undefined && library.metadata(id).trashed) throw new Error("会議はゴミ箱にあります。");
         if (operation === "chat") {
-          const saved = assistant.finishQuestion(target, question!, body, actions?.used() ? undefined : revision);
+          const saved = assistant.finishQuestion(target, question!, body, usedMcp || actions?.used() ? undefined : revision);
           assistant.skills.recordUsage(skills);
           return saved;
         }
@@ -220,7 +239,7 @@ export function assistantGeneration(dependencies:Context) {
         if (summary && signal.aborted) throw new SummaryCanceled();
         if (question) {
           store.threadRuns.suppress(question);
-          assistant.failQuestion(question,signal.aborted,!!actions?.used());
+          assistant.failQuestion(question,signal.aborted,usedMcp || !!actions?.used());
           if (!signal.aborted) {
             failureDetails.set(question.attempt,String(reason));
             if (failureDetails.size>20) failureDetails.delete(failureDetails.keys().next().value!);
@@ -228,6 +247,7 @@ export function assistantGeneration(dependencies:Context) {
         }
         throw reason;
       } finally {
+        await mcp?.close();
         summary?.finish(savedDocument);
       }
     },()=>{

@@ -54,7 +54,7 @@ export class ThreadDispatch {
   }
 
   defaults():ModelChoice {
-    return defaultChatModel(this.store.preferences.read());
+    return defaultChatModel(this.store.preferences.chatSettings());
   }
 
   private destination(job:ThreadJob) {

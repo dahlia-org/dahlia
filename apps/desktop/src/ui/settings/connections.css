@@ -1,0 +1,51 @@
+.account-advanced {
+  margin-top: 16px;
+  min-width: 0;
+}
+.account-advanced > summary {
+  cursor: pointer;
+  padding: 10px 0;
+  color: var(--sub);
+  font-size: var(--control);
+}
+.account-advanced .settings-section + .settings-section {
+  margin-top: 16px;
+}
+.connection-settings [role="alert"] {
+  color: var(--red);
+  padding: 10px;
+}
+.connection-settings fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  display: grid;
+  gap: 20px;
+}
+.connection-settings .settings-card > div,
+.connection-settings [role="status"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 14px;
+}
+.connection-settings .settings-card > small {
+  display: block;
+  padding: 8px 14px;
+}
+.connection-settings :is(span, input:not([type="checkbox"]), select) {
+  flex: 1 1 140px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.connection-settings span small {
+  display: block;
+  opacity: .75;
+}
+.connection-settings label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}

@@ -19,7 +19,7 @@ export type TaskNotice = "question" | "suggestion" | "report";
 export type TaskResolution = "done" | "dismissed";
 export type WorkerPlacement = "active" | "settled" | "continued" | "settling";
 export type TaskMode = "manual" | "automatic";
-export type ManualDestination = {provider:string; model:string; connection:string};
+export type ManualDestination = ModelChoice & {connection:string};
 export const taskDestinationChanged="送信先を確認できないため送信していません。接続とモデルを確認して再試行してください。";
 export type Task = {id:string; agent:string; prompt:string; meeting:string|null; thread:string|null; created:number;
   placement:WorkerPlacement; resolution:TaskResolution|null; searchGrant:string|null; origin:TaskMode; runMode:TaskMode; waitingForRecording?:boolean; calendarRetryAt?:number|null;

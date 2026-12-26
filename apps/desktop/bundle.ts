@@ -3,11 +3,13 @@ import { join } from "node:path";
 import { nativeHelper, searchHelper } from "./native";
 import { bundleUpdates } from "./bundle-updates";
 import { gatewayFiles, managedFiles } from "./src/platform/pi-resources";
+import { bundleCli } from "./bundle-cli";
 
 const dir = process.env.ELECTROBUN_BUILD_DIR!;
 const [app] = new Bun.Glob("*.app").scanSync({ cwd: dir, onlyFiles: false });
 if (!app) throw new Error("Missing app bundle");
 const contents = join(dir, app, "Contents");
+await bundleCli(contents,process.env.DAHLIA_DEV_SESSION ? Bun.CryptoHasher.hash("sha256",import.meta.dir,"hex").slice(0,16) : undefined);
 const compiler=await Bun.build({entrypoints:["src/platform/canvas-worker.ts"],target:"bun",minify:true,
   outdir:join(contents,"Resources/app/bun")});
 if (!compiler.success) throw new AggregateError(compiler.logs,"Cannot build the Canvas validator");

@@ -14,7 +14,10 @@ export type ApprovalPolicy = {
 
 export function reviewAction(details:ToolProposal):Omit<ReviewAction,keyof ReviewSettings>|undefined {
   switch (details.kind) {
-    case "external": return {tool:details.name,input:{host:details.host,service:details.service,arguments:JSON.parse(details.arguments)}};
+    case "external": return {tool:details.name,input:{
+      owner:details.owner,...(details.owner==="Dahlia" && {serverId:details.serverId}),
+      host:details.host,service:details.service,arguments:JSON.parse(details.arguments),
+    }};
     case "schedule": return {tool:"schedule",input:structuredClone(details)};
     case "soul": return {tool:"soul_write",input:structuredClone(details)};
     case "settings": return {tool:"settings_set",input:structuredClone(details)};

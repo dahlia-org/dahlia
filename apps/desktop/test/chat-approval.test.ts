@@ -112,7 +112,7 @@ test("a pending review cannot be overridden by switching mode, and clearing the 
   const rejected:string[]=[];
   const pending=review("send",{text:"review me"},reason=>rejected.push(reason));
   expect((await api.conversations({id,thread})).reviewing).toBe(true);
-  expect(actions[0]).toEqual({tool:"send",input:{...external,arguments:{text:"review me"}},model:special});
+  expect(actions[0]).toEqual({tool:"send",input:{...external,owner:"Pi",arguments:{text:"review me"}},model:special});
   await api.setChatApproval({id,thread,previous:"autoReview",mode:"fullAccess"});
   first.resolve({decision:"deny",reason:"Not authorized"});
   expect(await pending).toBe(false);

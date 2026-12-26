@@ -1,6 +1,6 @@
 import type { AIPreferences } from "../contract/ai-preferences";
 import type { AssistantRequests } from "../contract/assistant";
-import { imagePlan, summaryPlan, validSummaryChoice, withSummaryModel } from "../contract/generation-models";
+import { imagePlan, summaryPlan, validModelChoice, withSummaryModel } from "../contract/generation-models";
 import type { AssistantProvider, ModelChoice } from "../contract/provider";
 import type { Handlers } from "../contract/request";
 import type { SummaryImageReview, SummaryImageSelection } from "../contract/summary-images";
@@ -12,7 +12,7 @@ type ReviewRequests=Pick<AssistantRequests,"reviewSummaryImages"|"previewSummary
 
 export function summaryImageRequests(store: Pick<Store,"preferences"|"imageBytes"|"library"|"shots">, provider:Pick<AssistantProvider,"accountRevision">, media:Pick<Media,"preview">, materializeMeeting:(id:string)=>void):Handlers<ReviewRequests> {
   const review=(id:string,model?:ModelChoice)=>{
-    if (model!==undefined && !validSummaryChoice(model)) throw new Error("要約のモデルを選び直してください。");
+    if (model!==undefined && !validModelChoice(model)) throw new Error("要約のモデルを選び直してください。");
     return reviewSummaryImages(store,id,withSummaryModel(store.preferences.read(),model),provider.accountRevision);
   };
   return {

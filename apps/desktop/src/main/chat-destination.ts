@@ -8,7 +8,7 @@ export type ChatConnection = Pick<AssistantProvider,"accountRevision">;
 export function pinChatDestination(store: Pick<Store,"assistant"|"preferences"|"library">, runtime:ChatConnection, target:ChatTarget,
   choice?:ModelChoice|null, expected?:ChatDestination, defaults=defaultChatModel) {
   function current():ChatDestination {
-    const {provider,model,thinking}=choice ?? defaults(store.preferences.read());
+    const {provider,model,thinking}=choice ?? defaults(store.preferences.chatSettings());
     const agent=target.scope==="agent" ? store.assistant.agent(target.id) : undefined;
     return {provider,model,thinking,accountRevision:runtime.accountRevision,
       agentRevision:agent?.revision,memoryRevision:agent ? store.preferences.memoryRevision() : undefined};

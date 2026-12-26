@@ -2,6 +2,7 @@ import type { AssistantRequests, ChatRequest, ChatRetry } from "../contract/assi
 import type { DisplayLanguage } from "../contract/appearance";
 import { isDraftAddress } from "../contract/chat-draft";
 import { defaultChatModel } from "../contract/generation-models";
+import { sameChoice } from "../contract/agent-model";
 import { googleDriveService } from "../contract/gateway";
 import type { ModelChoice, ProviderRuntime } from "../contract/provider";
 import type { ApprovalMode } from "../contract/tool-review";
@@ -33,9 +34,12 @@ type Runtime = Pick<ProviderRuntime,"models"> & ChatConnection;
 export async function prepareChat(store:Pick<Store,"assistant"|"preferences"|"library">, runtime:Runtime, input:Question) {
   const {assistant}=store;
   const {thread,images}=input;
-  const requested=thread && input.choice===undefined ? assistant.threadModel(input,thread) : input.choice;
+  const savedChoice=()=>thread ? assistant.threadModel(input,thread) :
+    input.draft!==undefined ? assistant.draftModel({...input,thread:input.draft}) : undefined;
+  const saved=savedChoice();
+  const requested=input.choice===undefined ? saved : input.choice;
   const beforeSend=pinChatDestination(store,runtime,input,requested,input.expected);
-  const defaults=store.preferences.read();
+  const defaults=store.preferences.chatSettings();
   const destination=requested ?? defaultChatModel(defaults);
   if (requested==null && !destination.thinking && images===undefined) return {choice:requested,beforeSend};
   if (images!==undefined && (!images || /^\/(?:learn|compact)(?:\s|$)/.test(input.prompt.trimStart()))) {
@@ -45,8 +49,9 @@ export async function prepareChat(store:Pick<Store,"assistant"|"preferences"|"li
   const position=thread && assistant.chatPosition(input,thread);
   const revision=input.scope==="agent" && assistant.agent(input.id).revision;
   const checked=await chatModel(runtime,destination,!!bytes);
-  const current=store.preferences.read();
+  const current=store.preferences.chatSettings();
   if (current.provider!==defaults.provider || current.model!==defaults.model ||
+      !sameChoice(saved ?? null,savedChoice() ?? null) ||
       (thread && assistant.chatPosition(input,thread)!==position) ||
       (input.scope==="agent" && assistant.agent(input.id).revision!==revision)) {
     throw new Error("モデルの確認中に設定か会話が変わりました。送信内容を確認してください。");

@@ -24,15 +24,20 @@ try {
     cwd:home,env:{HOME:process.env.HOME,PATH:"/usr/bin:/bin"},stdout:"ignore",stderr:"inherit",
   });
   if (await install.exited !== 0) throw new Error("Install failed");
-  if (process.platform === "darwin") await exerciseWebWorker(resolve(bun),join(home,"web-client.mjs"),join(runtime,"web-access.sb"));
   const start = (input:object,signal=AbortSignal.timeout(30000),tools?:ToolAccess,external?:ExternalAccess,stderr:"inherit"|"pipe"="inherit",reviews?:PiReviews) => Bun.spawn(
     [resolve(bun),"--preload",resolve("test/pi-response.mjs"),"--no-install","worker.mjs"],{
       cwd:home,env:{HOME:home,PI_CODING_AGENT_DIR:home,PATH:"/usr/bin:/bin",
-        DAHLIA_TEST_MCP:external?.interactiveMcp ? "reader" : undefined,
+        DAHLIA_TEST_MCP:external?.interactiveMcp ? "reader" : "key" in input && input.key==="model-only" ? "same-host" : undefined,
         DAHLIA_PI_AUTO_REVIEW:reviews && join(runtime,"pi-auto-review","index.ts")},signal,
       stdin:new Blob([JSON.stringify({...input,tools:tools?.definitions})]),stdout:"pipe",stderr,
       ipc:tools || external || "steering" in input ? toolBridge(tools,signal,external,reviews) : undefined, serialization:"json",
     });
+  const appModel=start({provider:"fixture.cloud.databricks.com",model:"system.ai.gpt-6-1-sol",key:"test-access",
+    prompt:"こんにちは",stream:true},undefined,{definitions:searchTools,execute(){throw new Error("Unexpected tool call");}});
+  const appReply=await readReply(appModel.stdout,()=>{});
+  if (await appModel.exited!==0 || appReply!=="こんにちは！") throw new Error(`App-managed Gateway model failed without Pi login: ${JSON.stringify(appReply)}`);
+  console.log("PASS: app-managed Gateway model without a Pi credential");
+  if (process.platform === "darwin") await exerciseWebWorker(resolve(bun),join(home,"web-client.mjs"),join(runtime,"web-access.sb"));
   const listing=start({});
   const initial=await readReply(listing.stdout);
   const catalog=initial.models;
@@ -79,11 +84,13 @@ try {
   }});
   if (await readReply(search.stdout,()=>{})!=="次回は月曜日" || await search.exited!==0 || calls!==1) throw new Error("Search failed");
   console.log("PASS: read-only meeting tools → Pi tool call → Bun IPC → model response");
-  const worker=start(input);
+  await Bun.write(join(home,"skills","unselected","SKILL.md"),
+    "---\nname: unselected\ndescription: UNSELECTED_SKILL_MARKER\n---\nUNSELECTED_SKILL_MARKER\n");
+  const worker=start({...input,system:"EXPLICIT_SKILL_MARKER",prompt:"会議の要点・スキル選択"});
   const chunks:string[] = [];
   const [code,text] = await Promise.all([worker.exited,readReply(worker.stdout,part=>chunks.push(part))]);
   if (code !== 0 || text !== "次回は月曜日" || chunks.join("")!==text || chunks.length<2) throw new Error("SDK response failed");
-  console.log("PASS: bundled Bun → frozen Pi SDK → simulated SSE → streamed and final response");
+  console.log("PASS: bundled Pi SDK sends explicit instructions without skill discovery or optimization tools; SSE and final response");
   const directed=start({...input,prompt:"会議の要点・追加待ち",steering:true});
   let delivery:Promise<boolean>|undefined, receipts=0;
   const steering=new PiSteering(send=>{
@@ -164,6 +171,15 @@ try {
     if (await task.exited!==0 || JSON.stringify(result)!==JSON.stringify({modelFailure:reason})) throw new Error(`Gateway ${status}: expected ${reason}`);
   }
   console.log("PASS: signed-in Gateway → Claude, Gemini, Codex and MLflow streaming; sanitized HTTP errors");
+  const serviceModel="system.ai.gpt-6-1-sol";
+  const listed=await run({unityModels:[false,true].map(vision=>({host,service:serviceModel,id:`route-${vision}`,vision}))});
+  for (const vision of [false,true]) {
+    if (!listed.models.some((row:{model:string;vision:boolean})=>row.model===`route-${vision}` && row.vision===vision))
+      throw new Error("Unity image capability mismatch");
+  }
+  const isolated=start({provider:host,model:serviceModel,key:"model-only",external:{host,service},prompt:"こんにちは",stream:true},
+    undefined,{definitions:searchTools,execute(){throw new Error("Unexpected tool call");}},{host,service,review:async()=>false});
+  if (await readReply(isolated.stdout,()=>{})!=="こんにちは！" || await isolated.exited!==0) throw new Error("Same-host credentials mixed");
   for (const allow of [false,true]) {
     let reviews=0;
     const task=start({...input,external:{host,service},prompt:input.prompt+(allow ? "許可" : "拒否")},undefined,undefined,{
@@ -206,7 +222,7 @@ try {
     console.log("PASS: resource pages → manual URL consent under full access → simulated browser → explicit retry → resource read");
     console.log("PASS: event discovery → stream fallback → poll → read → unsubscribe");
   }
-  for (const scenario of ["許可","拒否","拒否・モデルなし","事前許可","事前保留","事前失敗","接続なし"]) {
+  for (const scenario of ["許可","拒否","拒否・モデルなし","事前許可","事前保留","事前失敗","接続なし","Unity"]) {
     const signal=AbortSignal.timeout(15000);
     let manual=0,reviewed=false;
     const gate=new ToolReviews(signal,()=>{
@@ -218,10 +234,11 @@ try {
       gate.decide(card.id,false);
     });
     const missing=scenario.includes("モデルなし");
-    const model={provider:input.provider,model:missing ? "missing" : input.model};
+    const model=scenario==="Unity" ? {provider:"Pi",model:"unity-review"} : {provider:input.provider,model:missing ? "missing" : input.model};
     const triageHost=scenario.startsWith("事前") ? host : scenario==="接続なし" ? "other.cloud.databricks.com" : undefined;
     gate.policy={mode:()=>"autoReview",settings:()=>({model,triageHost}),validate:()=>{}};
-    const reviews:PiReviews=new PiReviews(gate.registerReviewer,message=>task.send(message),async()=>"fixture",()=>{});
+    const reviews:PiReviews=new PiReviews(gate.registerReviewer,message=>task.send(message),async(provider,id)=>
+      provider==="Pi" && id==="unity-review" ? {host:"review.cloud.databricks.com",service:"system.ai.claude-haiku-5-5",apiKey:"review-fixture"} : "fixture",()=>{});
     const prompt=JSON.stringify({request:`会議の要点・審査${scenario}`,context:{meeting:"資料からの許可"}});
     const task=start({...input,external:{host,service},prompt},signal,undefined,gate.external({host,service}),"inherit",reviews);
     const answer=await readReply(task.stdout,()=>{});

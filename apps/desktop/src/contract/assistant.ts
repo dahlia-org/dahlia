@@ -1,4 +1,4 @@
-import type { FollowUpMode, MemoryPreferences, SummaryStyle } from "./ai-preferences";
+import type { FollowUpMode, SummaryStyle } from "./ai-preferences";
 import type { AgentAvatar } from "./agent-avatar";
 import type { Request } from "./request";
 import type { ProjectFilter } from "./search";
@@ -15,7 +15,7 @@ import type { ThreadOrigin, ThreadRun, ThreadRunPage } from "./thread-runs";
 import type { SummaryImageReview, SummaryImageSelection } from "./summary-images";
 import type { Skill, SkillDraft, SkillEntry, SkillPolicy, SkillVersion } from "./agents";
 
-export const subscriptions = {"openai-codex":"ChatGPT",anthropic:"Claude"};
+export const subscriptions = {"openai-codex":"ChatGPT Subscription",anthropic:"Claude Subscription"};
 export type Subscription = keyof typeof subscriptions;
 export type ModelKeyProvider = {provider:string; saved:boolean};
 export type SubscriptionRequests = {
@@ -63,7 +63,7 @@ type ChatDirectory = {threads:Thread[]; agentThread?:string};
 export type Conversation = ChatDirectory & {
   messages:DisplayMessage[]; before?:number; last?:number; nextBefore?:number;
   visibleReply?:{index:number;attempt:string};
-  defaultModel?:ModelChoice; choice?:ModelChoice; accountRevision?:number; calendarEnabled?:boolean; memoryRevision?:number;
+  defaultModel?:ModelChoice; recentModel?:ModelChoice; choice?:ModelChoice; accountRevision?:number; calendarEnabled?:boolean; memoryRevision?:number;
   followUp?:FollowUpMode; steerAttempt?:string; compacting?:boolean; canCompact?:boolean;
   running:boolean; activeThread?:string; runId?:string; started?:number; atCapacity?:boolean; waitingForModel?:boolean; agentTurn?:AgentTurn;
   agentTurnModel?:ModelChoice; greetingStatus?:GreetingStatus;
@@ -101,20 +101,20 @@ export type Generation = ChatRequest & {
   operation: "summary" | "chat" | "canvas"; base?: string | null; detail?:SummaryStyle; imageSelection?:SummaryImageSelection; model?:ModelChoice;
 };
 export const emptyMemory = "# MEMORY.md\n\n## Facts\n\n## Preferences\n\n## Commitments\n";
+export const defaultDreamTime="04:00";
 export type Agent = Partial<AgentAvatar> & {
-  id:string; name:string; soul:string; skills:Skill[]; memory:string; dreaming:boolean;
+  id:string; name:string; soul:string; skills:Skill[]; memory:string; dreaming:boolean; dreamTime?:string;
   paused:boolean; language:string; revision:number; bundle?:{skills:string[]; tools:AgentToolPolicy}; workerDenied?:string[] | null;
   smartRouting?:boolean;
 };
 export type AgentRemoval = {id: string; revision: number; trashHome: boolean};
 export type AgentIdentity = Pick<Agent,"id"|"name"|"avatar"|"color">;
-export type MemoryStatus = MemoryPreferences & {agents:Pick<Agent,"id"|"name"|"dreaming"|"paused">[]};
 export type AssistantRequests = {
   mySkills:Request<{},SkillEntry[]>;
   setSkillPolicy:Request<SkillPolicy & {name:string;revision:number}>;
   skillVersion:Request<{name:string;revision:number},SkillVersion>;
   saveSkill:Request<SkillDraft & {archived?:boolean}>;
-  learn:Request<ChatTarget & {thread?:string;prompt:string;expected?:ChatDestination},SkillDraft>;
+  learn:Request<ChatTarget & {thread?:string;prompt:string;expected?:ChatDestination;choice?:ModelChoice|null},SkillDraft>;
   reviewSummaryImages:Request<{id:string; model?:ModelChoice},SummaryImageReview>;
   previewSummaryImage:Request<{id:string;shot:string;revision:string;model?:ModelChoice},string>;
   generate: Request<Generation, string>;
@@ -156,7 +156,6 @@ export type AssistantRequests = {
   agentRoster: Request<{},AgentIdentity[]>;
   currentAgentThread: Request<{id:string},string>;
   agentProfile: Request<{id:string},Agent>;
-  memoryStatus: Request<{},MemoryStatus>;
   agentModels: Request<{id?:string},AgentModelState>;
   saveAgentModels: Request<{id:string} & AgentModelEdits,string>;
   saveAgentIdentity: Request<Required<AgentIdentity> & {revision:number},string>;

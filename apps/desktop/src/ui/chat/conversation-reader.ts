@@ -58,6 +58,7 @@ export class ConversationReader {
         agentThread:update.agentThread,atCapacity:update.atCapacity};
     }
     if (generation!==this.generation) return;
+    if (previous && previous.thread===thread && isDraftAddress(thread)) data={...data,recentModel:previous.data.recentModel};
     this.previous={thread,before,data};
     this.pageDirty=false;
     this.dirty.clear();

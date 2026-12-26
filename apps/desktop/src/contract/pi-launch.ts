@@ -6,7 +6,7 @@ export type PiVariable = { id: string; name: string } & (
 );
 
 export type Harness = "Codex" | "Claude" | "Pi";
-export type PiLaunchSettings = { binary?:string; managed?:boolean; revision: string; registry: string; variables: PiVariable[] };
+export type PiLaunchSettings = { binary?:string; resolvedBinary?:string; managed?:boolean; revision: string; registry: string; variables: PiVariable[] };
 export type PiLaunchChange =
   | { action:"managed"; managed:boolean }
   | { action:"binary"; binary:string }

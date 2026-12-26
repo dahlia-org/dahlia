@@ -1,6 +1,7 @@
 import type { RegisterReviewer, ReviewVerdict } from "../contract/provider";
 
 const unavailable={decision:"ask",cause:"unavailable"} as const;
+type ReviewAuth=string|null|undefined|{host:string;service:string;apiKey:string};
 
 function verdictOf(value:unknown):ReviewVerdict {
   if (!value || typeof value!=="object" || !("decision" in value)) return unavailable;
@@ -17,17 +18,17 @@ export class PiReviews {
   private sequence=0;
   private ended=false;
 
-  constructor(register:RegisterReviewer,send:(message:object)=>void,key:(provider:string)=>Promise<string|null|undefined>,validate:()=>void) {
+  constructor(register:RegisterReviewer,send:(message:object)=>void,key:(provider:string,model:string)=>Promise<ReviewAuth>,validate:()=>void) {
     register(async action=>{
       if (this.ended) return unavailable;
       validate();
-      const apiKey=await key(action.model.provider);
+      const auth=await key(action.model.provider,action.model.model);
       if (this.ended) return unavailable;
       validate();
       return new Promise<ReviewVerdict>(resolve=>{
         const reviewRequest=++this.sequence;
         this.pending.set(reviewRequest,resolve);
-        try { send({reviewRequest,action,apiKey}); }
+        try { send({reviewRequest,action,...(auth && typeof auth==="object" ? {unity:auth} : {apiKey:auth})}); }
         catch { this.pending.delete(reviewRequest); resolve(unavailable); }
       });
     });

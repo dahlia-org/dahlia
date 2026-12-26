@@ -23,6 +23,7 @@ type Source = NonNullable<ReturnType<CalendarSourceFactory>>;
 type Context = {
   store: Pick<Store,"assistant"|"preferences">; agent?:Agent; thread:string; target:ChatTarget; defaults:Model; selected:Model;
   signal:AbortSignal; reviews:ToolReviews; beforeSend:()=>void;
+  calendarRoute?:{host:string;service:string};
 };
 
 function ensureCurrent(context:Context,source:Source) {
@@ -42,7 +43,9 @@ export function calendarTools(context:Context,source:Source) {
   const policy=chatToolPolicy(agent);
   const definitions=enabled.filter(item=>allowsAgentTool(policy,item.name));
   if (!definitions.length) return;
-  const destination=`${selected.provider} / ${selected.model}`;
+  const route=context.calendarRoute;
+  if (!route && selected.provider==="Pi" && selected.model.startsWith("unity-")) return;
+  const destination=route ? `Dahlia / ${route.host} / ${route.service}` : `${selected.provider} / ${selected.model}`;
   const validate=()=>ensureCurrent(context,source);
   let calls=0, pending=false, stopped=false;
   const tools:ToolAccess={definitions,async execute(name,args) {

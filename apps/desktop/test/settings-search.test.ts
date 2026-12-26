@@ -10,6 +10,9 @@ test("settings navigation covers each page once and opens the parent before its 
   expect(settingsGroups.find(group=>group.title==="エージェント")?.pages[0]).toBe("providers");
   const roots = settingsGroups.flatMap(group => group.pages);
   expect(roots).toHaveLength(19);
+  expect(roots).not.toContain("memory");
+  expect(restoredCategory("memory")).toBe("general");
+  expect(matchingCategories("MCP インポート").map(item=>item.id)).toEqual(["connections"]);
   expect(roots).not.toContain("models");
   expect(matchingCategories("モデルの表示設定").map(item=>item.id)).toEqual(["providers"]);
   expect(Object.keys(settingPages).sort()).toEqual(roots.flatMap(root => detailPages[root] ?? [root]).sort());
@@ -55,7 +58,8 @@ test("settings search matches all words, localized aliases and width variants", 
   for (const query of ["プラグイン", "npm Git", "Pi prompts", "plugin packages"]) expect(ids(query)).toEqual(["plugins"]);
   for (const query of ["npm レジストリ", "Pi registry"]) expect(ids(query)).toEqual(["runtime"]);
   for (const query of ["Pi 環境変数","environment variables"]) expect(ids(query)).toEqual(["providers","runtime"]);
-  for (const query of ["Claude 環境変数","Codex binary path"]) expect(ids(query)).toEqual(["providers"]);
+  for (const query of ["Claude Subscription","ChatGPT Subscription","Pi binary path"]) expect(ids(query)).toEqual(["providers"]);
+  expect(ids("Codex binary path")).toEqual([]);
   expect(ids("会議検知")).toEqual(["general","calendar"]);
   expect(ids("microphone notifications")).toEqual(["general","calendar"]);
   expect(ids("chat file access")).toEqual(["chat"]);

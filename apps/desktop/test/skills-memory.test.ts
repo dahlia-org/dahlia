@@ -95,8 +95,9 @@ test("Dreaming uses only completed private turns before 04:00 and protects later
     return "answer";
   });
   const {assistant:chat}=store;
-  store.preferences.save({...store.preferences.read(),profile:"sensitive",dreamProvider:"provider",dreamModel:"memory-model"});
-  const agent=chat.saveAgent({id:"",name:"係",soul:"private",skills:[],memory:emptyMemory,dreaming:true,paused:false,revision:0,language:"日本語"});
+  store.preferences.save({...store.preferences.read(),profile:"sensitive"});
+  const agent=chat.saveAgent({id:"",name:"係",soul:"private",skills:[],memory:emptyMemory,dreaming:true,paused:false,revision:0,language:"日本語",
+    unattended:{expected:null,choice:{provider:"provider",model:"memory-model",thinking:"medium"}}});
   const request={id:agent,scope:"agent",operation:"chat",prompt:"initial"} as const;
   let busy=true;
   const reviews:string[]=[];
@@ -151,7 +152,62 @@ test("Dreaming uses only completed private turns before 04:00 and protects later
   } finally { setSystemTime(); }
 });
 
-test("Dreaming waits for its own model instead of using the chat default",async()=>{
+test("each Agent runs at its own local minute, at most once a day, with its automation model",async()=>{
+  using fixture=new LibraryFixture();
+  const {store}=fixture;
+  const api=assistantRequests(store,async()=>"reply");
+  const create=(name:string,dreamTime:string)=>store.assistant.saveAgent({
+    id:"",name,dreamTime,soul:"",skills:[],memory:emptyMemory,dreaming:true,paused:false,revision:0,language:"日本語",
+    unattended:{expected:null,choice:{provider:"provider",model:name,thinking:"low"}},
+  });
+  const late=create("late","19:15"),early=create("early","07:42");
+  const time=(hour:number,minute:number)=>new Date(2026,11,20,hour,minute).getTime();
+  const sent:string[]=[];
+  const runner=new Automation(store,{complete:async input=>{
+    input.beforeSend?.();
+    expect(input.thinking).toBe("low");
+    expect(JSON.parse(input.prompt).dialogue[0].text).toBe(input.model);
+    sent.push(input.model);
+    return "[]";
+  }},()=>"idle",()=>{},()=>{});
+  try {
+    setSystemTime(time(6,0));
+    for (const [id,prompt] of [[late,"late"],[early,"early"]] as const)
+      await api.generate({id,scope:"agent",operation:"chat",prompt});
+    await runner.tick(time(7,41));
+    expect(sent).toEqual([]);
+    await runner.tick(time(7,42));
+    expect(sent).toEqual(["early"]);
+    setSystemTime(time(8,0));
+    store.assistant.saveAgent({...store.assistant.agent(early),dreamTime:"09:00"});
+    await api.generate({id:early,scope:"agent",operation:"chat",prompt:"early"});
+    await runner.tick(time(19,14));
+    expect(sent).toEqual(["early"]);
+    await runner.tick(time(19,15));
+    expect(sent).toEqual(["early","late"]);
+    expect(fixture.reopen().assistant.agent(early).dreamTime).toBe("09:00");
+  } finally {setSystemTime();}
+});
+
+test("moving the first memory review later retains yesterday's pending turns",async()=>{
+  using fixture=new LibraryFixture();
+  const {store}=fixture;
+  const api=assistantRequests(store,async()=>"answer");
+  const id=store.assistant.saveAgent({id:"",name:"係",soul:"",skills:[],memory:emptyMemory,dreaming:true,dreamTime:"04:00",
+    paused:false,revision:0,language:"日本語",unattended:{expected:null,choice:{provider:"provider",model:"memory"}}});
+  try {
+    setSystemTime(new Date(2026,11,19,6));
+    await api.generate({id,scope:"agent",operation:"chat",prompt:"yesterday"});
+    setSystemTime(new Date(2026,11,20,3));
+    store.assistant.saveAgent({...store.assistant.agent(id),dreamTime:"09:00"});
+    const sent:string[]=[];
+    const runner=new Automation(store,{complete:async input=>{sent.push(input.prompt);return "[]";}},()=>"idle",()=>{},()=>{});
+    await runner.tick(new Date(2026,11,20,9).getTime());
+    expect(sent[0]).toContain("yesterday");
+  } finally {setSystemTime();}
+});
+
+test("Dreaming waits for the Agent automation model instead of using the chat default",async()=>{
   using fixture = new LibraryFixture();
   const {store} = fixture;
   const cutoff=new Date(2026,11,20,4).getTime();
@@ -163,9 +219,9 @@ test("Dreaming waits for its own model instead of using the chat default",async(
     setSystemTime(cutoff-10);
     await api.generate({id:agent,scope:"agent",operation:"chat",prompt:"remember this"});
     await runner.tick(cutoff+10);
-    expect(store.preferences.read()).toMatchObject({provider:"fixture",model:"mock",memoryReview:true,dreamModel:""});
+    expect(store.preferences.read()).toMatchObject({provider:"fixture",model:"mock"});
     expect(sent).toBeEmpty();
-    store.preferences.save({...store.preferences.read(),dreamProvider:"provider",dreamModel:"memory-model"});
+    store.assistant.saveModels(agent,{unattended:{expected:null,choice:{provider:"provider",model:"memory-model"}}});
     await runner.tick(cutoff+20);
     expect(sent).toMatchObject([{provider:"provider",model:"memory-model"}]);
     expect(sent[0]!.prompt).toContain("remember this");

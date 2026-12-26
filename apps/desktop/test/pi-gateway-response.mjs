@@ -28,8 +28,12 @@ export async function gatewayReply(url,request) {
   }
   const route=routes.find(([id])=>body.model===`system.ai.${id}`);
   if (!route || url.pathname!==`/ai-gateway/${route[1]}` || !body.stream) throw new Error("Wrong model endpoint");
-  if (route[1]==="anthropic/v1/messages") return events([
-    {type:"message_start",message:{id:"msg_fixture",type:"message",role:"assistant",content:[],model:body.model,usage:{input_tokens:4,output_tokens:0}}},
+  return modelReply(route[1]==="anthropic/v1/messages",body.model,text);
+}
+
+export function modelReply(anthropic,model,text) {
+  if (anthropic) return events([
+    {type:"message_start",message:{id:"msg_fixture",type:"message",role:"assistant",content:[],model,usage:{input_tokens:4,output_tokens:0}}},
     {type:"content_block_start",index:0,content_block:{type:"text",text:""}},
     {type:"content_block_delta",index:0,delta:{type:"text_delta",text}},
     {type:"content_block_stop",index:0},
@@ -40,7 +44,7 @@ export async function gatewayReply(url,request) {
   const part={type:"output_text",text:"",annotations:[]};
   const item={...message,content:[{...part,text}],status:"completed"};
   return events([
-    {type:"response.created",response:{id:"resp_fixture",status:"in_progress",model:body.model}},
+    {type:"response.created",response:{id:"resp_fixture",status:"in_progress",model}},
     {type:"response.output_item.added",output_index:0,item:message},
     {type:"response.content_part.added",output_index:0,content_index:0,part},
     {type:"response.output_text.delta",output_index:0,content_index:0,delta:text},

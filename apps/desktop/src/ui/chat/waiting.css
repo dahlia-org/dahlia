@@ -15,7 +15,7 @@
 .waiting-number { font-variant-numeric:tabular-nums; color:var(--sub); width:18px; text-align:center }
 .waiting-body { min-width:0; flex:1 }
 .waiting-meta { flex-wrap:wrap; color:var(--sub); font-size:max(11px,.8rem); margin-bottom:2px }
-.waiting-meta bdi { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.waiting-meta bdi { overflow-wrap:anywhere; min-width:0 }
 .waiting-text { white-space:pre-wrap; user-select:text; overflow-wrap:anywhere; font-size:var(--control); max-height:5.6em; overflow:auto; line-height:1.4 }
 .waiting-actions { gap:1px; flex:none }
 .chat .chat-queue form { padding:3px 0; flex-direction:row; align-items:center; gap:4px; justify-content:flex-end; flex-wrap:wrap }

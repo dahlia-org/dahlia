@@ -18,12 +18,12 @@ export function updateModelPreferences(previous:Preferences, patch:Partial<Prefe
   return next;
 }
 
-export function disconnectModels(current:Preferences, host:string) {
+export function disconnectModels(current:Preferences, provider:string, model?:string) {
+  const matches=(owner:string,id:string)=>owner===provider && (model===undefined || model===id);
   const patch:Partial<Preferences> = {};
-  if (current.dreamProvider===host) patch.memoryReview=false;
-  if (current.provider===host) patch.provider=patch.model="";
-  for (const key of ["summary","summaryFallback","image","imageFallback","dream","task"] as const) {
-    if (current[`${key}Provider`]===host) patch[`${key}Provider`]=patch[`${key}Model`]="";
+  if (matches(current.provider,current.model)) patch.provider=patch.model="";
+  for (const key of ["summary","summaryFallback","image","imageFallback","task","review"] as const) {
+    if (matches(current[`${key}Provider`],current[`${key}Model`])) patch[`${key}Provider`]=patch[`${key}Model`]="";
   }
   return Object.keys(patch).length ? updateModelPreferences(current,patch) : current;
 }

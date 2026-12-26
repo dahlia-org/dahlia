@@ -33,7 +33,7 @@ function Review({settings, select}: {settings: Preferences; select: (step: Setup
   const values = {
     recording: `${translate(sources[settings.source])} · ${settings.recognition.automatic ? translate("自動判定") : locale}`,
     permissions: translate("アクセス権を確認"),
-    providers: [settings.enableCodex && "Codex",settings.enableClaude && "Claude",settings.enablePi && "Pi"].filter(Boolean).join(", ") || translate("オフ"),
+    providers: translate("AI アカウントを確認"),
     calendar: settings.calendar ? calendarName(settings.calendarSource) : translate("オフ"),
   };
   return <div className="setup-review">{setupSteps.map(step => {
@@ -54,7 +54,7 @@ export function SetupGuide({progress, settings, children, pending, status, error
   const previous = setupSteps[index - 1];
   const next = setupSteps[index + 1];
   const {title, detail} = steps[step];
-  const optional = step === "providers" && !settings?.enableCodex && !settings?.enableClaude && !settings?.enablePi || step === "calendar" && !settings?.calendar;
+  const optional = step === "providers" && !settings?.enablePi || step === "calendar" && !settings?.calendar;
 
   useLayoutEffect(() => { dialog.current?.showModal(); }, []);
   useLayoutEffect(() => { heading.current?.focus({preventScroll:true}); }, [step]);

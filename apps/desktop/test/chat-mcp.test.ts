@@ -6,10 +6,32 @@ import { chatMcp } from "../src/main/chat-mcp";
 import { MeetingReadBudget } from "../src/main/meeting-tools";
 import { operationOutcome } from "../src/main/operation-summary";
 import { LibraryFixture } from "./fixtures/library";
-import { assistantRequests } from "./fixtures/assistant";
+import { assistantRequests, assistantService } from "./fixtures/assistant";
+import { Assistant } from "../src/main/assistant";
+import { connections } from "../src/main/connections";
 import { initial } from "./fixtures/agent-conversation";
 
 const server="dahlia";
+
+test("persistent MCP discovery coexists with explicit services but never live transcripts",async()=>{
+  for (const live of [true,false]) {
+    using fixture=new LibraryFixture();
+    const {store,id,root}=fixture;
+    let discoveries=0;
+    const done=Promise.withResolvers<void>();
+    const {provider,errors}=assistantService(store,async()=>{done.resolve();return "Done";});
+    const registry=connections(root,"",()=>false,root);
+    const service=new Assistant(store,provider,()=>{},{errors,media:{preview:async()=>""},connections:{
+      ...registry,environment:async()=>({}),servers:()=>{discoveries++;return [];},
+    }});
+    const api=service.requests(()=>{});
+    const extra=live ? {followTranscript:true as const} : {external:{host:"fixture.cloud.databricks.com",service:"system.ai.test"}};
+    await api.sendChat({id,prompt:"Check",...extra});
+    await done.promise;
+    await Bun.sleep(0);
+    expect(discoveries).toBe(live ? 0 : 1);
+  }
+});
 const name="transcript.segment.finalized";
 const speech=(text:string,startMs=0)=>({source:"mic" as const,startMs,endMs:startMs+500,text});
 

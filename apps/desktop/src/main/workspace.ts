@@ -18,7 +18,7 @@ export function workspaceRequests(store: Pick<Store,"workspace"|"preferences"|"l
   return {
     workspaceId: () => store.workspace,
     overview: () => {
-      const settings = store.preferences.read();
+      const settings = store.preferences.chatSettings();
       const {calendar, detail, model} = settings;
       const summary = summaryPlan(settings).primary;
       return {

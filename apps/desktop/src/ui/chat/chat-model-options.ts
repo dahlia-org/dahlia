@@ -2,14 +2,39 @@ import { sameModel } from "../../contract/generation-models";
 import type { ModelOption } from "../../contract/model-visibility";
 import { thinkingLevels, type ModelChoice, type Thinking } from "../../contract/provider";
 import { modelDisplayName } from "../model-name";
+import { isGateway } from "../../contract/gateway";
 
 export const modelPageSize=40;
 
-export function chatModelOptions(catalog:ModelOption[],custom?:ModelChoice) {
+export function accountID({workspace,provider}:ModelOption) {
+  return workspace ? `unity:${workspace}` : `provider:${provider}`;
+}
+
+export function modelAccounts(items:ModelOption[]) {
+  const accounts=new Map<string,{label:string;host?:string;logo?:string;models:ModelOption[]}>();
+  for (const item of items) {
+    if (item.hidden) continue;
+    const {workspace,provider}=item;
+    const id=accountID(item);
+    let account=accounts.get(id);
+    if (!account) {
+      const host=workspace ?? (isGateway(provider) ? provider : undefined);
+      const label=workspace ? "Databricks" : host ? "Pi Gateway" : provider==="openai-codex" ? "ChatGPT" :
+        provider==="anthropic" ? "Claude" : provider;
+      const logo=host ? "Databricks" : provider==="openai-codex" || provider==="anthropic" ? provider : undefined;
+      account={label,host,logo,models:[]};
+      accounts.set(id,account);
+    }
+    account.models.push(item);
+  }
+  return accounts;
+}
+
+export function chatModelOptions(catalog:ModelOption[],custom?:ModelChoice,favorites=0) {
   const visible=catalog.filter(item=>!item.hidden);
   if (!custom) return visible;
   const index=visible.findIndex(item=>sameModel(item,custom));
-  if (index>=modelPageSize) visible.unshift(...visible.splice(index,1));
+  if (index>=modelPageSize) visible.splice(Math.min(favorites,modelPageSize-1),0,...visible.splice(index,1));
   return visible;
 }
 
@@ -24,20 +49,14 @@ export function chatModelChoice(item:ModelOption,previous?:ModelChoice):ModelCho
     ? {provider,model,thinking:previous.thinking} : {provider,model};
 }
 
-export function modelDisambiguation(items:ModelOption[]) {
-  const providers=new Map<string,Set<string>>();
-  const repeated=new Set<string>();
-  for (const item of items) {
-    const name=modelDisplayName(item);
-    const seen=providers.get(name) ?? new Set<string>();
-    if (seen.has(item.provider)) repeated.add(name);
-    seen.add(item.provider);
-    providers.set(name,seen);
-  }
-  return (item:ModelOption)=>{
-    const name=modelDisplayName(item);
-    const multiple=(providers.get(name)?.size ?? 0)>1;
-    if (repeated.has(name)) return multiple ? `${item.provider} / ${item.model}` : item.model;
-    return multiple ? item.provider : undefined;
-  };
+export function modelAccountLabel(item:ModelOption,accounts:ReturnType<typeof modelAccounts>) {
+  const account=accounts.get(accountID(item));
+  if (!account) return;
+  const {host,label,models}=account;
+  const short=host?.split(".")[0];
+  const duplicate=host && [...accounts.values()].some(other=>other!==account && other.host?.split(".")[0]===short);
+  const source=duplicate ? `${label} · ${host}` : short ?? label;
+  const name=modelDisplayName(item);
+  return models.some(other=>!sameModel(other,item) && modelDisplayName(other)===name)
+    ? `${source} · ${item.service ?? item.model}` : source;
 }

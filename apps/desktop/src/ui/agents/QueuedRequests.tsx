@@ -2,7 +2,7 @@ import { ListOrdered } from "lucide-react";
 import type { QueuedRequest, Task } from "../../contract/tasks";
 import { ConfirmButton } from "../ConfirmButton";
 import { language, translate } from "../language";
-import { modelLabel } from "../reasoning";
+import { useDestinationLabel } from "../model-catalog";
 import "./queued-requests.css";
 
 type Props={task:Task;items:QueuedRequest[];paused:boolean;busy:boolean;cancel:(runId:string)=>void};
@@ -17,6 +17,7 @@ function waitingFor(task:Task,paused:boolean) {
 }
 
 export function QueuedRequests({task,items,paused,busy,cancel}:Props) {
+  const modelLabel=useDestinationLabel();
   return <section className="queued-requests" aria-label={translate("送信待ちの追加依頼")}>
     <div><ListOrdered aria-hidden="true"/><strong>{translate("送信待ち · {0} 件",items.length)}</strong>
       <span>{waitingFor(task,paused)}</span></div>

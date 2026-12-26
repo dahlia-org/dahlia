@@ -7,6 +7,7 @@ const keywords = {
   general: `表示言語 日本語 英語 display language english japanese 音声 保存期間 retention ${meetingNotifications}`,
   workspace: "回答言語 出力言語 output language",
   connectors: "外部 MCP サービス 接続を管理 一覧を更新 直接追加 external services connectors manage connections",
+  connections: "Databricks MCP Unity Gateway アカウント ワークスペース モデル サーバー インポート CLI Codex Claude Code Pi import account workspace",
   runtime: "Pi 内蔵 Bun インストール npm レジストリ 取得先 環境変数 キーチェーン registry environment variables managed runtime",
   chat: "チャットのファイル Chat files 手動タスクのモデル Manual task model AI チャット 実行中の追加送信 待機列 追加指示 Queue Steer chat follow-up クラッシュのあとにチャットを続ける 再起動 復帰 再開 crash restart resume AI 審査モデル 承認 auto review approval OpenJev 事前審査 トリアージ triage カスタム指示 instructions ファイルアクセス 作業フォルダ 追加の許可 アクセス権 読み取りのみ 読み書き セキュリティ 文書 file access working folder directory read write security",
   vision: "画像解析 スクリーンショット 文字認識 Apple Vision OCR screenshots ライブ Canvas vision fallback model",
@@ -18,10 +19,9 @@ const keywords = {
   calendar: `アカウント 接続 解除 予定表 選択 複数 取得元 カレンダーソース 絞り込み 終日 不在 未回答 仮承諾 辞退 通話リンク 参加者 自動録音 Mac Google Drive Calendar Sources select calendars filters all day invitations ${meetingNotifications}`,
   meetingLinks: "カレンダー 通話リンク 開く アプリ ブラウザ 参加 既定 Google Meet Zoom Microsoft Teams Slack macOS default browser app join conference",
   permissions: "Mac の音声 権限 許可 マイク 画面収録 撮影 カレンダー システム設定 システムオーディオ privacy permissions system audio microphone screen recording",
-  providers: "モデルの表示設定 候補 非表示 モデルの API キー model visibility hidden models model API keys AI と接続 AI connections プロバイダーアカウントを追加 再ログイン Codex App Server Claude Agent SDK Pi SDK 内蔵 Bun 管理版 インストール アンインストール uninstall パス 実行ファイル 環境変数 binary path environment variables provider accounts add ログイン サブスクリプション ChatGPT OpenAI Anthropic Claude Databricks Unity Gateway ワークスペース URL 詳細設定 Advanced Settings workspace",
+  providers: "モデルの表示設定 候補 非表示 モデルの API キー model visibility hidden models model API keys AI と接続 AI connections プロバイダーアカウントを追加 再ログイン Pi SDK 内蔵 Bun 管理版 インストール アンインストール uninstall パス 実行ファイル 環境変数 binary path environment variables provider accounts add ログイン サブスクリプション ChatGPT Subscription OpenAI Anthropic Claude Databricks Unity Gateway ワークスペース URL 詳細設定 Advanced Settings workspace",
   generation: "生成と要約 AI 代替モデル フォールバック 推論強度 要約生成 自動要約 要約スタイル 詳細度 簡潔 標準 講演 セッション イベント時系列 指示 summary fallback model reasoning effort",
   profile: "AI チャット 自己紹介 外部テキストファイル 要約 profile",
-  memory: "AI Agent モデル 自動整理 推論強度 記憶 共有 対話 Dreaming memory sharing chats",
   skills: "マイスキル 組み込み 作成 保存 履歴 復元 固定 ロック 保管 skills learn",
   plugins: "Pi npm Git チャット スキル プロンプト パッケージ インストール 追加 削除 実行環境 Web アクセス Web 検索 出典 API キー Node.js pi-web-access skills prompts packages install plugins chat web search API keys",
   mcp: "Local MCP 外部 AI Mac アクセス 読み取り 書き込み 更新 クライアント 登録 公開範囲 配信スキル Claude Codex mcp.json access permissions skills registration",
@@ -34,8 +34,8 @@ export type Category = SettingsPage;
 export const settingsGroups = [
   {title:"アプリ", hidden:true, pages:["general","appearance","permissions"]},
   {title:"ミーティング", pages:["recording","calendar","meetingLinks"]},
-  {title:"エージェント", pages:["providers","chat","profile","memory","skills","plugins","connectors","runtime"]},
-  {title:"データと接続", pages:["backup","storage","search","mcp"]},
+  {title:"エージェント", pages:["providers","chat","profile","skills","plugins","connectors","runtime"]},
+  {title:"データと接続", pages:["connections","backup","storage","search","mcp"]},
   {title:"サポート", hidden:true, pages:["diagnostics"]},
 ] as const satisfies readonly {title:string;hidden?:boolean;pages:readonly Category[]}[];
 

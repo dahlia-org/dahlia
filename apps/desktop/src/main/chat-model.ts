@@ -1,7 +1,7 @@
 import { waitForModels, thinkingLevels, type Model, type ModelChoice, type ProviderRuntime } from "../contract/provider";
 
 export async function chatModel(runtime:Pick<ProviderRuntime,"models">, choice:ModelChoice, needsVision=false,signal?:AbortSignal):Promise<ModelChoice> {
-  const load=()=>runtime.models(false,choice.provider);
+  const load=()=>runtime.models(false,choice.provider,false,choice.model);
   return requireModel(await (signal ? waitForModels(signal,load) : load()),choice,needsVision);
 }
 

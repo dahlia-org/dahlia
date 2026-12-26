@@ -7,9 +7,10 @@ import { allowsMeetingTool, allowsUnboundServices, availableMeetingTools, chatTo
 import { meetingAccessDescription } from "../meeting-access";
 import type { ModelChoice } from "../../contract/provider";
 import { sameModel } from "../../contract/generation-models";
-import { modelName } from "../reasoning";
-import { ChatModel } from "./ChatModel";
+import { destinationLabel, resolveDestination } from "../reasoning";
+import { ChatModel, type useChatCatalog } from "./ChatModel";
 import { ApprovalPicker } from "./ApprovalPicker";
+import { AutoReviewDialog } from "../AutoReviewDialog";
 import { ComposerAdd } from "./ComposerAdd";
 import type { ApprovalMode } from "../../contract/tool-review";
 import { ImageAttachments } from "./ChatImages";
@@ -34,6 +35,7 @@ type Props = {
   pending:boolean; running:boolean; working:boolean; atCapacity?:boolean; configure?:()=>void;
   defaultModel?:ModelChoice; choice?:ModelChoice; materials:DraftController; calendarEnabled?:boolean; newChat:boolean;
   previousModel?:ModelChoice;
+  models:ReturnType<typeof useChatCatalog>;
   fresh:boolean; newSession:(value:boolean)=>void; canCompact:boolean;
   waiting:boolean; responding:boolean; steering:boolean; mode:FollowUpMode;
   approval?:ApprovalMode; workerLimit?:ApprovalMode; changeApproval:(mode:ApprovalMode)=>Promise<void>;
@@ -42,8 +44,9 @@ type Props = {
 };
 
 export function ChatComposer({api,changes,target,agent,thread,field,prompt,edit,fail,pending,running,working,configure,send,defaultModel,choice,materials,fresh,newSession,calendarEnabled,newChat,
-  previousModel,waiting,responding,steering,mode,canCompact,atCapacity,approval,workerLimit,changeApproval,stop}:Props) {
+  models,previousModel,waiting,responding,steering,mode,canCompact,atCapacity,approval,workerLimit,changeApproval,stop}:Props) {
   const [stopping,setStopping]=useState(false);
+  const [reviewOpen,setReviewOpen]=useState(false);
   const attached=materials.value.references;
   const [picking,setPicking] = useState(false);
   const [search,setSearch] = useState<ManualQuestion["searchMeetings"]>(false);
@@ -71,10 +74,11 @@ export function ChatComposer({api,changes,target,agent,thread,field,prompt,edit,
   const available=steering && !services.blocked && canSteer({...target,prompt,external,followTranscript,searchMeetings:search,freshSession:fresh || undefined});
   const steer=followUpMode(mode,reverse,available)==="steer";
   const pictures = useImageDraft(materials,inputDisabled || textOnly || organizing);
-  const destination = learning ? defaultModel : choice ?? defaultModel;
+  const destination = choice ?? defaultModel;
+  const unresolved=destination && !resolveDestination(destination,models.catalog);
   const sendLabel=working ? translate("タスクの終了待ち") : learning ? translate("手順の提案を依頼") : compacting ? translate("会話を圧縮") : target.scope ? translate("質問を送信") : translate("会議の内容と質問を送信");
   const hasImages = !!pictures.images.length;
-  const blocked = disabled || services.blocked || !!atCapacity || pictures.preparing || !!pictures.error || picking || ((textOnly || organizing) && (fresh || !!attached.length || hasImages)) ||
+  const blocked = disabled || unresolved || services.blocked || !!atCapacity || pictures.preparing || !!pictures.error || picking || ((textOnly || organizing) && (fresh || !!attached.length || hasImages)) ||
     (compacting && !canCompact) || (hasImages ? !destination : !prompt.trim() && !attached.length);
   useEffect(()=>observeWorkspace(changes,change=>{if (change.kind==="skills") refresh();}),[changes]);
 
@@ -107,7 +111,7 @@ export function ChatComposer({api,changes,target,agent,thread,field,prompt,edit,
         followTranscript,searchMeetings:!textOnly && canSearch && search || undefined,freshSession:fresh || undefined},followUpMode(mode,opposite,available)==="steer");
       if (saved) {
         resetPermissions();
-        if (attached.length || hasImages || materials.value.choice!==undefined) await materials.change({action:"clear"});
+        if (!textOnly && (attached.length || hasImages || materials.value.choice!==undefined)) await materials.change({action:"clear"});
         field.current?.focus();
       }
     } finally { posting.current=false; }
@@ -137,7 +141,7 @@ export function ChatComposer({api,changes,target,agent,thread,field,prompt,edit,
     data-unsaved={!!attached.length || hasImages || pictures.preparing || undefined} onSubmit={event=>{event.preventDefault();void submit();}}>
     {!learning && previousModel && destination && !sameModel(previousModel,destination) &&
       <div className="model-switch" role="status">
-        <bdi>{modelName(previousModel)}</bdi> → <strong><bdi>{modelName(destination)}</bdi></strong>
+        <bdi>{destinationLabel(previousModel,models.catalog)}</bdi> → <strong><bdi>{destinationLabel(destination,models.catalog)}</bdi></strong>
       </div>}
     {fresh && <div className="fresh-session" role="status"><RefreshCw/><span>{textOnly ? translate("このコマンドを使うにはセッションの切り替えを取り消してください。")
       : translate("次の質問から新しいセッションを開始します。これまでの発言は送りません。")}</span>
@@ -158,13 +162,15 @@ export function ChatComposer({api,changes,target,agent,thread,field,prompt,edit,
     </button>}
     <QuestionField field={field} disabled={inputDisabled} prompt={prompt} meeting={!target.scope} skills={choices} plugins={plugins} preview={command => preview({command,viaSlash:true})}
       edit={editQuestion} command={command} send={submit} canCompact={canCompact && !fresh}/>
-    <ImageAttachments draft={pictures} disabled={inputDisabled} textOnly={textOnly || organizing} destination={destination && `${destination.provider} / ${destination.model}`}/>
+    <ImageAttachments draft={pictures} disabled={inputDisabled} textOnly={textOnly || organizing} destination={destination && destinationLabel(destination,models.catalog)}/>
     <ChatReferences thread={thread} meetings={!!target.scope} disabled={disabled} api={api} items={attached} change={references=>materials.change({action:"references",references})} expanded={picking} toggle={setPicking} removeOnly={textOnly || organizing}/>
-    {learning && !defaultModel && <small>{translate("モデルを選び、同じメニューで「チャットの既定にする」を選択してください。")}</small>}
+    {learning && !destination && <small>{translate("チャット入力欄でモデルを選択してください。")}</small>}
     {learning && <small>{translate("入力と現在のセッションの直近40件までを送ります。スキルは確認後に保存されます。")}</small>}
     {compacting && <small role="status">{canCompact ? translate("前の要約とその後の発言を最大40件送ります。元の履歴は残り、次の質問から要約を使います。") : translate("回答のある会話で使えます。")}</small>}
     <div className="composer-actions">
     {!organizing && <ComposerAdd pictures={pictures} references={attached.length} meetings={!!target.scope} pick={()=>setPicking(true)}
+      discard={!thread && !prompt && !fresh && !attached.length && !hasImages && !pictures.preparing && materials.value.choice
+        ? ()=>void materials.change({action:"model",choice:null}) : undefined}
       disabled={disabled} inputDisabled={inputDisabled} textOnly={textOnly} canCompact={canCompact && !fresh}
       skills={choices} refresh={refresh} plugins={plugins} command={command} preview={command=>preview({command,viaSlash:false})}>
       {canFollow && <label className="transcript-permission"><input type="checkbox" checked={follow} disabled={disabled} onChange={event=>setFollow(event.target.checked)}/>
@@ -182,10 +188,10 @@ export function ChatComposer({api,changes,target,agent,thread,field,prompt,edit,
         : <small>{translate("エージェントのツール制限により、外部サービスは利用できません。")}</small>}
     </ComposerAdd>}
     {destination && !textOnly && !organizing && approval && !workerLimit &&
-      <ApprovalPicker mode={approval} disabled={inputDisabled} change={changeApproval}/>}
-    {learning && defaultModel ? <small>{translate("/learn の送信先：{0}",`${defaultModel.provider} / ${defaultModel.model}`)}</small>
-      : <ChatModel api={api} changes={changes} label={translate("この会話のモデル")} current={defaultModel} custom={choice} disabled={disabled || running || waiting}
-        change={choice=>materials.change({action:"model",choice})} setDefault={(choice,previous)=>api.setChatDefault({choice,previous})}/>}
+      <ApprovalPicker mode={approval} disabled={inputDisabled} change={changeApproval} openReview={()=>setReviewOpen(true)}/>}
+    {learning && destination && <small>{translate("/learn の送信先：{0}",destinationLabel(destination,models.catalog))}</small>}
+    <ChatModel models={models} label={translate("この会話のモデル")} current={defaultModel} custom={choice} disabled={disabled || running || waiting}
+      change={choice=>materials.change({action:"model",choice})}/>
     {stop && (inputDisabled || (!prompt.trim() && !attached.length && !hasImages)) ? <button className="primary composer-send" type="button" disabled={stopping}
         onClick={()=>{setStopping(true);void stop().finally(()=>setStopping(false));}}><Square aria-hidden fill="currentColor"/><span>{translate("中止")}</span></button>
       : !destination ? <button className="primary" disabled={disabled || !configure}><SlidersHorizontal/>{translate("AI を設定")}</button>
@@ -194,5 +200,7 @@ export function ChatComposer({api,changes,target,agent,thread,field,prompt,edit,
           onClick={event=>void submit(event.metaKey)}>{steer ? <ArrowUp/> : <ListPlus/>}<span>{steer ? translate("追加指示") : translate("待機列に追加")}</span></button>
       : <button className="primary composer-send" disabled={blocked} aria-description={sendLabel}><ArrowUp aria-hidden/><span>{sendLabel}</span></button>}
     </div>
-  </form></>;
+  </form>
+  {reviewOpen && <AutoReviewDialog api={api} close={()=>setReviewOpen(false)}/>}
+  </>;
 }

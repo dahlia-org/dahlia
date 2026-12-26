@@ -29,6 +29,7 @@ type ChatToolsStore = Pick<Store,"assistant"|"preferences"|"tasks"|"threadRuns"|
 type Context = {
   budget:MeetingReadBudget;
   followTranscript?:true;
+  calendarRoute?:{host:string;service:string};
   files?: ChatFileSession;
   web?: WebSessionFactory;
   store:ChatToolsStore; agent?:Agent; thread:string; defaults:Model; signal:AbortSignal; runtime:Pick<ProviderRuntime,"models">;

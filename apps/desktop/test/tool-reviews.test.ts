@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { ToolReviews } from "../src/main/tool-reviews";
+import { reviewAction } from "../src/main/chat-approval";
 
 const selection={host:"fixture.cloud.databricks.com",service:"system.ai.google_drive"};
 const reviewer={provider:"test",model:"review"};
@@ -13,7 +14,9 @@ test("without a review model, auto review asks the user and never calls the revi
   await Bun.sleep(0);
   expect(called).toBe(false);
   const card=reviews.current!;
-  expect(card).toMatchObject({kind:"external",fallback:"unconfigured"});
+  if (card.kind!=="external") throw new Error("Missing external confirmation");
+  expect(card).toMatchObject({kind:"external",owner:"Pi",fallback:"unconfigured"});
+  expect(reviewAction(card)?.input).toMatchObject({...selection,owner:"Pi"});
   reviews.decide(card.id,true);
   expect(await pending).toBe(true);
 });

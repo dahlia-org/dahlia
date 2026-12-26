@@ -21,6 +21,7 @@ function decode(settings: PiLaunchSettings & {piPath?:string},harness:Harness): 
   const binary=harness==="Pi" ? settings.piPath : settings.binary;
   if (settings.managed!==undefined && (harness!=="Pi" || typeof settings.managed!=="boolean")) throw new Error();
   return {...(binary!==undefined && {binary:binaryPath(binary)}),...(settings.managed!==undefined && {managed:settings.managed}),
+    ...(settings.resolvedBinary && {resolvedBinary:binaryPath(settings.resolvedBinary)}),
     revision, registry: npmRegistry(registry), variables: rows};
 }
 

@@ -52,6 +52,8 @@ export function SettingsDialog({workspace, initial, pages, close, pending, statu
   const [selected, select] = useState<Category>(initial.page);
   const matches = matchingCategories(query);
   const active = matches.find(item => item.id === selected) ?? matches[0];
+  const [visitedAccounts,setVisitedAccounts]=useState(false);
+  useEffect(()=>{if (active?.id==="providers") setVisitedAccounts(true);},[active?.id]);
   const showGuide = matchesSetupGuide(query);
   const guideTitle = translate(resume ? "初期設定を再開" : "初期設定ガイド");
 
@@ -180,7 +182,7 @@ export function SettingsDialog({workspace, initial, pages, close, pending, statu
             setQuery("");
             choose(page);
           }}/>}
-          {(id === active?.id || !["recording","permissions","meetingLinks","subtitles","memory","search","storage","backup","diagnostics","chat","plugins"].includes(id)) && pages[id]}
+          {(id === active?.id || id==="providers" && visitedAccounts || !["recording","permissions","meetingLinks","subtitles","search","storage","backup","diagnostics","chat","plugins","providers","connections"].includes(id)) && pages[id]}
         </section>)}
       </form>
     </div>}

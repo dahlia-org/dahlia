@@ -242,7 +242,14 @@ test("automatic tasks never use the chat default, and explicit retry picks up th
   expect(task.error).toContain(unattendedModelMissing);
   expect(task.executionModel).toBeNull();
   store.assistant.saveModels(agent,{unattended:{expected:null,choice}});
-  store.tasks.changeTask({id:task.id,agent,action:"retry",revision:task.revision});
+  const retry={id:task.id,agent,action:"retry" as const,revision:task.revision};
+  expect(()=>store.tasks.changeTask({...retry,expected:task.retryDestination})).toThrow("送信先");
+  const expected=store.tasks.inbox(agent).tasks[0]!.retryDestination;
+  expect(expected).toMatchObject(choice);
+  store.tasks.changeTask({...retry,expected});
+  store.tasks.models.observeConnection(()=>1);
+  expect(()=>store.tasks.models.resolve(task)).toThrow("送信先");
+  store.tasks.models.observeConnection(()=>0);
   store.assistant.saveModels(agent,{unattended:{expected:choice,choice:null}});
   expect(store.tasks.inbox(agent).tasks[0]?.executionModel).toEqual(choice);
   await service.tick(at);

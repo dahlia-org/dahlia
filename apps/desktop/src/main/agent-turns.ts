@@ -71,7 +71,7 @@ export class AgentTurns {
     const {turns}=this.store.assistant;
     const target={scope:"agent",id} as const;
     if (!turns.takeGreeting(id,thread)) return;
-    const matches=()=>this.greetingConnection(request)===connection && sameModel(request,this.store.preferences.read());
+    const matches=()=>this.greetingConnection(request)===connection && sameModel(request,this.store.preferences.chatSettings());
     if (!matches() || !turns.matches({agent:id,thread,last:null},revision)) {
       this.rememberGreetingFailure(thread,"changed");
       this.services.changed({kind:"conversation",target,thread});

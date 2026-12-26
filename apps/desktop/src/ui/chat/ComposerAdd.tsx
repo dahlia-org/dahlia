@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from "react";
-import { ChevronRight, ImagePlus, MessagesSquare, NotebookText, Plus, SquareSlash } from "lucide-react";
+import { ChevronRight, ImagePlus, MessagesSquare, NotebookText, Plus, SquareSlash, Trash2 } from "lucide-react";
 import { chatImageLimits } from "../../contract/assistant";
 import type { PluginCommand } from "../../contract/chat-plugins";
 import { translate } from "../language";
@@ -10,12 +10,13 @@ import "./composer-add.css";
 type Props={
   pictures:ReturnType<typeof useImageDraft>; references:number; meetings:boolean; pick:()=>void;
   disabled:boolean; inputDisabled:boolean; textOnly:boolean; canCompact:boolean;
+  discard?:()=>void;
   skills:{name:string;label:string}[]; refresh:()=>void; plugins:PluginCommand[];
   command:(name:string)=>void; preview:(item:PluginCommand)=>void; children:ReactNode;
 };
 
 export function ComposerAdd({pictures,references,meetings,pick,disabled,inputDisabled,textOnly,canCompact,
-  skills,refresh,plugins,command,preview,children}:Props) {
+  skills,refresh,plugins,command,preview,children,discard}:Props) {
   const {button,popup,close}=useComposerPopover();
   const field=useRef<HTMLInputElement>(null);
   const label=translate("追加");
@@ -50,6 +51,8 @@ export function ComposerAdd({pictures,references,meetings,pick,disabled,inputDis
         </select>
       </label>
       {!textOnly && <div className="composer-access">{children}</div>}
+      {discard && <button className="quiet" type="button" disabled={disabled} onClick={()=>{close();discard();}}>
+        <Trash2 aria-hidden/>{translate("下書きを破棄")}</button>}
     </div>
   </>;
 }

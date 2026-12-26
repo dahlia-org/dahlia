@@ -1,8 +1,72 @@
 import { expect, test } from "bun:test";
 import type { ModelOption } from "../src/contract/model-visibility";
-import { chatModelChoice, chatModelOptions, modelDisambiguation, modelPageSize, reasoningSteps } from "../src/ui/chat/chat-model-options";
+import { chatModelChoice, chatModelOptions, modelAccounts, modelAccountLabel, modelPageSize, reasoningSteps } from "../src/ui/chat/chat-model-options";
+import { modelDisplayName } from "../src/ui/model-name";
+import { destinationLabel, modelDetail, resolveDestination } from "../src/ui/reasoning";
+import { favoriteModels } from "../src/ui/HarnessTabs";
+import { searchModels } from "../src/ui/model-search";
 
 const option:ModelOption = {provider:"primary", model:"opus", name:"Claude Opus 5.5", levels:["max","off","low","low"]};
+
+test("account tabs separate managed workspaces and Pi credentials without an all-models tab",()=>{
+  const workspace="demo.cloud.databricks.com";
+  const first={provider:"Pi",model:"unity-first",workspace,service:"system.ai.gpt-test"};
+  const second={...first,workspace:"other.cloud.databricks.com",model:"unity-second"};
+  const tabs=[...modelAccounts([first,second,{provider:workspace,model:first.service},
+    {provider:"anthropic",model:"opus"},{provider:"openai-codex",model:"gpt"},{...option,hidden:true}]).values()];
+  expect(tabs.map(tab=>tab.label)).toEqual(["Databricks","Databricks","Pi Gateway","Claude","ChatGPT"]);
+  expect(tabs[0].models).toEqual([first]);
+  expect(tabs[1].models).toEqual([second]);
+});
+
+test("stars promote visible models before pagination without changing selection or catalog order",()=>{
+  const models=Array.from({length:45},(_,i)=>({...option,model:`m${i}`}));
+  const favorites=new Set(["primary/m43","primary/m2","missing/model"]);
+  const ordered=favoriteModels(models,favorites,false);
+  expect(ordered.count).toBe(2);
+  expect(ordered.models.slice(0,3)).toEqual([models[2],models[43],models[0]]);
+  const page=chatModelOptions(ordered.models,models[39],ordered.count).slice(0,modelPageSize);
+  expect(page).toContain(models[39]);
+  expect(page[0]).toBe(models[2]);
+  expect(favoriteModels(models,favorites,true).models).toEqual([models[2],models[43]]);
+  expect(favoriteModels(models,favorites,true,models[39]).models).toEqual([models[39],models[2],models[43]]);
+  expect(favoriteModels(models,favorites,true,models[43]).models).toEqual([models[2],models[43]]);
+  expect(favoriteModels(models,new Set(),true,models[39]).models).toEqual([models[39]]);
+  expect(favorites.has("primary/m39")).toBe(false);
+  expect(models[0].model).toBe("m0");
+  expect(favoriteModels(models,new Set(),false).models).toEqual(models);
+});
+
+test("send disclosures resolve hidden Unity choices by identity or withhold confirmation",()=>{
+  const choice={provider:"Pi",model:`unity-${crypto.randomUUID()}`,thinking:"high"} as const;
+  const hidden={...choice,workspace:"demo.cloud.databricks.com",service:"system.ai.gpt-test",hidden:true};
+  const other={...hidden,model:"unity-other",workspace:"demo.gcp.databricks.com"};
+  expect(destinationLabel(choice,[other,hidden])).toContain(`Dahlia / ${hidden.workspace} / ${hidden.service}`);
+  for (const catalog of [undefined,[],[other],[{...hidden,service:""}],[{...hidden,workspace:""}]]) {
+    expect(resolveDestination(choice,catalog)).toBeUndefined();
+    expect(destinationLabel(choice,catalog)).not.toContain(choice.model);
+  }
+});
+
+test("Unity choices keep short display names and search by workspace without showing internal route IDs",()=>{
+  const first={provider:"Pi",model:"unity-first",name:"claude-opus-4-5",service:"system.ai.claude-opus-4-5",workspace:"first.cloud.databricks.com"};
+  const second={...first,model:"unity-second",workspace:"second.azuredatabricks.net"};
+  expect(modelDisplayName(first)).toBe("Claude Opus 4.5");
+  expect(modelDisplayName({...first,name:"Opus"})).toBe("Opus");
+  expect(modelAccountLabel(first,modelAccounts([first]))).toBe("first");
+  expect(modelAccountLabel(second,modelAccounts([first,second]))).toBe("second");
+  const samePrefix={...second,workspace:"first.gcp.databricks.com"};
+  const accounts=modelAccounts([first,samePrefix]);
+  expect(modelAccountLabel(first,accounts)).toContain(first.workspace);
+  expect(modelAccountLabel(samePrefix,accounts)).toContain(samePrefix.workspace);
+  const legacy={provider:first.workspace,model:first.service,name:first.name};
+  const owners=modelAccounts([first,legacy]);
+  expect(modelAccountLabel(first,owners)).toBe(`Databricks · ${first.workspace}`);
+  expect(modelAccountLabel(legacy,owners)).toBe(`Pi Gateway · ${first.workspace}`);
+  expect(modelDetail(first,modelDisplayName(first))).toBe(`Dahlia / ${first.workspace} / ${first.service}`);
+  expect(modelDetail(legacy,modelDisplayName(legacy))).toBe(`Pi / ${first.workspace} / ${first.service}`);
+  expect(searchModels([first,second],"second system.ai.claude-opus")).toEqual([second]);
+});
 
 test("the selected chat model stays on the first page without revealing hidden models or reordering the catalog",()=>{
   const preceding=Array.from({length:modelPageSize},(_,index)=>({...option,model:`model-${index}`}));
@@ -28,11 +92,9 @@ test("keeping a model preserves valid effort; changing model or provider resets 
   expect(chatModelChoice({...option,model:"alternate"},original)).toEqual({provider:"primary",model:"alternate"});
 });
 
-test("the list qualifies only ambiguous display names with provider or model IDs", () => {
+test("the header distinguishes repeated model names within one account", () => {
   const second = {...option,provider:"secondary"};
   const alias = {...option,model:"alternate"};
-  expect(modelDisambiguation([option])(option)).toBeUndefined();
-  expect(modelDisambiguation([option,second])(option)).toBe("primary");
-  expect(modelDisambiguation([option,alias])(alias)).toBe("alternate");
-  expect(modelDisambiguation([option,alias,second])(alias)).toBe("primary / alternate");
+  expect(modelAccountLabel(option,modelAccounts([option,second]))).toBe("primary");
+  expect(modelAccountLabel(alias,modelAccounts([option,alias,second]))).toBe("primary · alternate");
 });

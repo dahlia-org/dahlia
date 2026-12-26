@@ -1,11 +1,11 @@
 import { realpath } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { RuntimeUnavailable } from "../contract/provider";
-import { cliPath } from "./harnesses";
+import { homedir } from "node:os";
 
 // Dahlia's worker imports the SDK from the installation owning the selected CLI.
 export async function externalPi(binary="") {
-  const command=Bun.which(binary || "pi",{PATH:cliPath()});
+  const command=Bun.which(binary || "pi",{PATH:[process.env.PATH,join(homedir(),".local/bin"),"/opt/homebrew/bin","/usr/local/bin"].filter(Boolean).join(":")});
   if (!command) throw new RuntimeUnavailable("Pi の実行ファイルが見つかりません。");
   try {
     const entry=await realpath(command);

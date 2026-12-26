@@ -1,5 +1,5 @@
 import { mcpReply, readerReply } from "./pi-mcp-response.mjs";
-import { gatewayReply, gatewayServices } from "./pi-gateway-response.mjs";
+import { gatewayReply, gatewayServices, modelReply } from "./pi-gateway-response.mjs";
 
 let sent=0;
 let truncated=false;
@@ -21,13 +21,37 @@ async function classify(request) {
   return Response.json({answers:{kind:{probabilities:{connected,others:1-connected}},has_secret:{noul:0}}});
 }
 
+globalThis.WebSocket = class { constructor() { throw new Error("Only fixture SSE is available"); } };
 globalThis.fetch = async (input,init) => {
   const request = new Request(input,init);
   const url=new URL(request.url);
+  if (url.href==="https://auth.openai.com/oauth/token" || url.href==="https://platform.claude.com/v1/oauth/token") {
+    const form=url.host==="auth.openai.com" ? Object.fromEntries(new URLSearchParams(await request.text())) : await request.json();
+    if (form.code!=="fixture" || !form.code_verifier || form.grant_type!=="authorization_code") throw new Error("Unexpected OAuth exchange");
+    const payload=Buffer.from(JSON.stringify({"https://api.openai.com/auth":{chatgpt_account_id:"fixture"}})).toString("base64url");
+    const provider=url.host==="auth.openai.com" ? "openai-codex" : "anthropic";
+    return Response.json({access_token:`fixture.${payload}.${provider}`,refresh_token:"fixture",expires_in:3600});
+  }
+  if (url.host==="chatgpt.com" || url.host==="api.anthropic.com") {
+    const anthropic=url.host==="api.anthropic.com",provider=anthropic ? "anthropic" : "openai-codex";
+    const auth=request.headers.get("authorization") ?? request.headers.get("x-api-key");
+    if (!auth?.endsWith(`.${provider}`)) throw new Error("Wrong Pi subscription");
+    const body=request.headers.get("content-encoding")==="zstd"
+      ? JSON.parse(new TextDecoder().decode(Bun.zstdDecompressSync(await request.bytes()))) : await request.json();
+    return modelReply(anthropic,body.model,`reply from ${provider}`);
+  }
+  if (url.origin==="https://review.cloud.databricks.com" && url.pathname==="/ai-gateway/anthropic/v1/messages") {
+    const body=await request.json();
+    if (request.headers.get("authorization")!=="Bearer review-fixture" || body.model!=="system.ai.claude-haiku-5-5" ||
+        !JSON.stringify(body).includes("Planned tool call (untrusted):")) throw new Error("Incorrect Unity reviewer");
+    reviewCalls++;
+    return modelReply(true,body.model,JSON.stringify({outcome:"allow",risk_level:"low",rationale:"fixture review"}));
+  }
   if (url.origin==="https://fixture.cloud.databricks.com") {
     if (request.redirect!=="error") throw new Error("Unexpected redirect policy");
     if (url.pathname==="/oidc/v1/token") return Response.json({access_token:"test-access",refresh_token:"test-refresh",expires_in:3600});
-    if (request.headers.get("authorization")!=="Bearer test-access") throw new Error("Missing fixture authorization");
+    const modelOnly=process.env.DAHLIA_TEST_MCP==="same-host" && url.pathname.endsWith("/codex/v1/responses");
+    if (request.headers.get("authorization")!==`Bearer ${modelOnly ? "model-only" : "test-access"}`) throw new Error("Missing fixture authorization");
     if (url.pathname==="/api/2.0/preview/scim/v2/Me") return Response.json({id:"930@34",userName:"fixture@example.com"});
     if (url.pathname==="/api/2.1/unity-catalog/volumes/demo.notes.user_data_930") {
       return Response.json({volume_type:"MANAGED",owner:"fixture@example.com"});
@@ -78,6 +102,11 @@ globalThis.fetch = async (input,init) => {
     return {id:"test",object:"chat.completion.chunk",choices:[{index:0,delta,finish_reason}]};
   }
   const prompt=messages.filter(item=>item.role==="user").flatMap(({content})=>typeof content==="string" ? content : content.map(part=>part.text)).join("\n");
+  if (prompt.includes("会議の要点・スキル選択")) {
+    const context=JSON.stringify(messages);
+    if (!context.includes("EXPLICIT_SKILL_MARKER") || context.includes("UNSELECTED_SKILL_MARKER") ||
+        context.includes("<available_skills>") || tools?.length) throw new Error("Unexpected skill context or tools");
+  }
   if (process.env.DAHLIA_TEST_MCP==="reader") return stream(readerReply(messages,tools,chunk));
   if (prompt.includes("Planned tool call (untrusted):")) {
     reviewCalls++;

@@ -81,6 +81,17 @@ test("smart routing offers only visible models on the current provider",async()=
   expect(await workerRouting(active,"chat",{models},{"chat/analysis":false,"chat/current":false})).toBeUndefined();
 });
 
+test("smart routing identifies visible Unity services across workspaces",async()=>{
+  const choices=["one","two"].map(id=>({provider:"Pi",model:`unity-${id}`,name:"GPT Test",
+    workspace:`${id}.cloud.databricks.com`,service:"system.ai.gpt-test"}));
+  const routing=await workerRouting(active,"Pi",{models:async()=>choices});
+  for (const choice of choices) {
+    expect(routing?.instructions).toContain(choice.workspace);
+    expect(routing?.instructions).toContain(choice.name);
+    expect(routing?.instructions).toContain(choice.model);
+  }
+});
+
 test("paused, restricted or opted-out agents do not load a catalog for routing",async()=>{
   let calls=0;
   const runtime={models:async()=>{calls++;return models();}};

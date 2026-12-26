@@ -3,7 +3,7 @@ import type { ThreadMessage, ThreadReview, ThreadReviewRoute, ThreadSummary } fr
 import { threadExcerpt, threadRunActive } from "../../contract/thread-runs";
 import { helperLabel } from "../agents/task-label";
 import { language, translate } from "../language";
-import { modelLabel } from "../reasoning";
+import { useDestinationLabel } from "../model-catalog";
 import { isOwnMessage, threadOriginLabel } from "./thread-origin";
 import "./thread-review.css";
 
@@ -33,6 +33,7 @@ function speaker(message:ThreadMessage) {
 }
 
 function ThreadRoute({route}:{route:ThreadReviewRoute}) {
+  const modelLabel=useDestinationLabel();
   const {parent,destination,model,recipient}=route;
   return <div className="thread-review-route">
     <div><small>{translate("依頼元")}</small><bdi>{parent || translate("新しい会話")}</bdi></div>
@@ -45,6 +46,7 @@ function ThreadRoute({route}:{route:ThreadReviewRoute}) {
 }
 
 export function ThreadDetails({review}:{review:ThreadReview}) {
+  const modelLabel=useDestinationLabel();
   const format=new Intl.DateTimeFormat(language(),{dateStyle:"medium",timeStyle:"short"});
   if (review.action==="send" || review.action==="launch") return <div className="thread-review">
     {review.action==="launch" ? <strong><bdi>{review.title}</bdi></strong> : <Summary item={review.item} format={format}/>}

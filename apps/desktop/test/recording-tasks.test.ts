@@ -115,7 +115,7 @@ test("a follow-up changes the run mode but preserves the automatic origin across
   store.tasks.dispatch(900_000);
   const task=store.tasks.claim()!;
   store.tasks.finish(task,{error:"offline"});
-  store.tasks.changeTask({id:task.id,agent,action:"retry"});
+  store.tasks.changeTask({id:task.id,agent,action:"retry",expected:store.tasks.models.automaticRetry(agent)});
   expect(store.tasks.claim({mode:"manual"})).toBeNull();
   const retried=store.tasks.claim()!;
   store.tasks.finish(retried,{body:"報告"});

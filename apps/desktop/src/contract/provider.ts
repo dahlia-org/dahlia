@@ -4,7 +4,7 @@ import type { IntakeConnection, ServiceSelection } from "./gateway";
 export const thinkingLevels = ["off","minimal","low","medium","high","xhigh","max"] as const;
 export type Thinking = typeof thinkingLevels[number];
 export type ModelChoice = {provider:string; model:string; thinking?:Thinking};
-export type Model = {provider: string; model: string; name?:string; vision?:boolean; levels?:Thinking[]; defaultVisible?:boolean};
+export type Model = {provider: string; model: string; name?:string; workspace?:string; service?:string; vision?:boolean; levels?:Thinking[]; defaultVisible?:boolean};
 
 // Cancel only this caller's wait. Other turns may share the catalog request.
 export async function waitForModels(signal:AbortSignal,load:()=>Promise<Model[]>):Promise<Model[]> {
@@ -69,7 +69,7 @@ export interface ProviderRuntime {
   activeVersion():Promise<string>;
   managedInstalled():Promise<boolean>;
   uninstall(revision:string):Promise<void>;
-  models(refresh?:boolean,requiredProvider?:string,piOnly?:boolean): Promise<Model[]>;
+  models(refresh?:boolean,requiredProvider?:string,piOnly?:boolean,requiredModel?:string): Promise<Model[]>;
   credential(provider: string, key: string|null): Promise<void>;
 }
 

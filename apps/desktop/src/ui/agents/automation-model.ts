@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { sameChoice, type AgentModelEdit, type AgentModelEdits, type AgentModelKind, type AgentModelState } from "../../contract/agent-model";
 import type { Client } from "../../contract/api";
-import type { ModelChoice } from "../../contract/provider";
+import type { Model, ModelChoice } from "../../contract/provider";
 import { translate } from "../language";
-import { modelLabel } from "../reasoning";
+import { destinationLabel } from "../reasoning";
 import { latestRequest, observeWorkspace } from "../workspace-changes";
 
-export function automationLabel(state:AgentModelState,kind:AgentModelKind) {
+export function automationLabel(state:AgentModelState,kind:AgentModelKind,catalog:Model[]|undefined) {
   const choice=state[kind];
-  if (choice) return modelLabel(choice);
+  if (choice) return destinationLabel(choice,catalog);
   return kind==="intake" ? translate("取り込み元ごとに選択") : translate("未選択");
 }
 
