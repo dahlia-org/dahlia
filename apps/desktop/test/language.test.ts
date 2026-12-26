@@ -4,7 +4,7 @@ import { afterEach, expect, test } from "bun:test";
 import { displayLanguage } from "../src/contract/appearance";
 import { projectLabel, english, requestError, setLanguage, translate } from "../src/ui/language";
 import { group } from "../src/ui/time";
-import { shellLanguage } from "../src/main/shell-language";
+import { prototypeDatabaseRecovery, shellLanguage } from "../src/main/shell-language";
 
 afterEach(() => setLanguage("ja"));
 
@@ -26,6 +26,17 @@ test("request failures translate known messages without rewriting details from a
   expect(requestError(new Error(String(failure)))).toBe("Could not open the event in Calendar.");
   expect(requestError("constructor")).toBe("constructor");
   expect(requestError(new Error("Calendar: 123"))).toBe("Calendar: 123");
+});
+
+test.each([undefined, "0123456789abcdef"])("startup explains recovery in both languages for profile %s", profile => {
+  const message = prototypeDatabaseRecovery(profile);
+  const [ja, en] = message.split("\n\n");
+  const step = profile ? "bun run dev --reset-db" : "~/Library/Application Support/Dahlia Bun";
+  expect(ja).toContain(step);
+  expect(ja).toContain("旧ビルド");
+  expect(en).toContain(step);
+  expect(en).toContain("earlier build");
+  expect(message).not.toContain(profile ? "Application Support" : "--reset-db");
 });
 
 test("native labels follow the main window's system language unless explicitly overridden", () => {

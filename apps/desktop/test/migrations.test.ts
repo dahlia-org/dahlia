@@ -16,12 +16,12 @@ const profile = developmentProfile("/worktree/a/apps/desktop");
 test("initialization is atomic and reopening preserves the workspace and search revision", () => {
   using db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys=ON; PRAGMA max_page_count=10");
-  expect(() => migrate(db, "development")).toThrow();
+  expect(() => migrate(db)).toThrow();
   expect(db.query("SELECT name FROM sqlite_schema").all()).toEqual([]);
   expect(db.query("PRAGMA user_version").get()).toEqual({user_version:0});
   expect(db.query("PRAGMA application_id").get()).toEqual({application_id:0});
   db.exec("PRAGMA max_page_count=10000");
-  migrate(db, "development");
+  migrate(db);
   expect(db.query("PRAGMA user_version").get()).toEqual({user_version:1});
   expect(db.query("PRAGMA integrity_check").get()).toEqual({integrity_check:"ok"});
   expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
@@ -29,7 +29,7 @@ test("initialization is atomic and reopening preserves the workspace and search 
   const initial = workspaces.all();
   expect(initial).toEqual([{id:expect.any(String),personal:1}]);
   db.exec("UPDATE search_revision SET value=5");
-  migrate(db, "development");
+  migrate(db);
   expect(workspaces.all()).toEqual(initial);
   expect(db.query("SELECT value FROM search_revision").get()).toEqual({value:5});
 });
@@ -37,12 +37,12 @@ test("initialization is atomic and reopening preserves the workspace and search 
 test.each([0,1,2,94])("prototype database v%i is left intact", version => {
   using db = new Database(":memory:");
   db.exec(`CREATE TABLE meetings(title TEXT); INSERT INTO meetings VALUES('keep'); PRAGMA user_version=${version}`);
-  expect(() => migrate(db, "development")).toThrow("--reset-db");
+  expect(() => migrate(db)).toThrow(PrototypeDatabaseError);
   expect(db.query("PRAGMA user_version").get()).toEqual({user_version:version});
   expect(db.query("SELECT * FROM meetings").all()).toEqual([{title:"keep"}]);
 });
 
-test.each([undefined, profile])("legacy recovery targets the opened profile %s without modifying its data", selected => {
+test.each([undefined, profile])("legacy profile %s rejects startup without modifying its data", selected => {
   const home = temporaryDirectory();
   const root = join(home, dataFolder(selected));
   mkdirSync(root, {recursive:true});
@@ -53,21 +53,16 @@ test.each([undefined, profile])("legacy recovery targets the opened profile %s w
   }
   const open = () => new Store(root,undefined,home);
   expect(open).toThrow(PrototypeDatabaseError);
-  if (selected) expect(open).toThrow("bun run dev --reset-db");
-  else {
-    expect(open).toThrow("~/Library/Application Support/Dahlia Bun");
-    expect(open).toThrow(/^(?!.*--reset-db).*退避/);
-  }
   using db = new Database(path,{readonly:true});
   expect(db.query("SELECT title FROM meetings").get()).toEqual({title:"keep"});
 });
 
 test("a newer Dahlia database requires an app update", () => {
   using db = new Database(":memory:");
-  migrate(db, "development");
+  migrate(db);
   db.exec("PRAGMA user_version=2");
-  expect(() => migrate(db, "standard")).not.toThrow(PrototypeDatabaseError);
-  expect(() => migrate(db, "development")).toThrow("新しいバージョン");
+  expect(() => migrate(db)).not.toThrow(PrototypeDatabaseError);
+  expect(() => migrate(db)).toThrow("新しいバージョン");
   expect(db.query("PRAGMA user_version").get()).toEqual({user_version:2});
 });
 

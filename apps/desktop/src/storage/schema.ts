@@ -4,23 +4,19 @@ import chat from "./schema/chat.sql" with { type: "text" };
 import tasks from "./schema/tasks.sql" with { type: "text" };
 import search from "./schema/search.sql" with { type: "text" };
 import { createSearchTriggers } from "./search-schema";
-import { dataFolder } from "./directory";
 
 const applicationId = 0x44484c41; // DHLA distinguishes this schema from prototype databases that also used v1.
 const schemaVersion = 1;
 
 export class PrototypeDatabaseError extends Error {}
 
-export function migrate(db: Database, profile: "standard" | "development") {
+export function migrate(db: Database) {
   const version = db.query<{user_version: number}, []>("PRAGMA user_version").get()!.user_version;
   const id = db.query<{application_id: number}, []>("PRAGMA application_id").get()!.application_id;
   if (id === applicationId && version === schemaVersion) return;
   if (id === applicationId && version > schemaVersion) throw new Error("このデータベースには新しいバージョンの Dahlia Bun が必要です。");
   if (id !== 0 || version !== 0 || db.query("SELECT 1 FROM sqlite_schema LIMIT 1").get()) {
-    const recovery = profile === "development"
-      ? "この worktree の apps/desktop で bun run dev --reset-db を実行してください。"
-      : `~/${dataFolder()} フォルダを別の場所に退避してから再起動してください。`;
-    throw new PrototypeDatabaseError(`旧試作版のデータベースです。Dahlia Bun を終了し、${recovery}`);
+    throw new PrototypeDatabaseError("Incompatible prototype database");
   }
   db.transaction(() => {
     db.exec(library);

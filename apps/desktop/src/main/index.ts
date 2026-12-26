@@ -53,7 +53,7 @@ import { listenLocal } from "../platform/local-socket";
 import { localMCP } from "./local-mcp";
 import { recordingTray } from "./tray";
 import { applicationMenu } from "./application-menu";
-import { shellLanguage } from "./shell-language";
+import { prototypeDatabaseRecovery, shellLanguage } from "./shell-language";
 import { revealWindow } from "./reveal-window";
 import { mainWindowFrame } from "./main-window-frame";
 import { MeetingErrors } from "./meeting-errors";
@@ -130,8 +130,10 @@ const {root,store,provider,launch,registry} = withDataDirectory(homedir(), root 
   try {
     store = new Store(root,connection.id,homedir());
   } catch (error) {
-    if (profile === undefined && error instanceof PrototypeDatabaseError) {
-      void Utils.showMessageBox({type:"warning",title:"Dahlia Bun",message:error.message});
+    if (error instanceof PrototypeDatabaseError) {
+      const message = prototypeDatabaseRecovery(profile);
+      if (profile === undefined) void Utils.showMessageBox({type:"warning",title:"Dahlia Bun",message});
+      else console.error(message);
     }
     throw error;
   }

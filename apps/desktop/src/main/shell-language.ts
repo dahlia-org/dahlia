@@ -1,4 +1,16 @@
 import type { Appearance, DisplayLanguage } from "../contract/appearance";
+import { dataFolder } from "../storage/directory";
+
+// The display language lives in the database that failed to open.
+export function prototypeDatabaseRecovery(profile: string | undefined) {
+  if (profile !== undefined) {
+    return "旧試作版のデータを退避して新しく始めるには、Dahlia Bun を終了し、この worktree の apps/desktop で bun run dev --reset-db を実行してください。旧データを開くには対応する旧ビルドが必要です。\n\n" +
+      "To archive the old prototype data and start fresh, quit Dahlia Bun. In this worktree’s apps/desktop directory, run “bun run dev --reset-db”. To open the old data, use the matching earlier build.";
+  }
+  const folder = `~/${dataFolder()}`;
+  return `旧試作版のデータです。新しく始めるには Dahlia Bun を終了し、${folder} フォルダ全体を退避してから再起動してください。旧データを開くには対応する旧ビルドが必要です。\n\n` +
+    `This data is from an earlier prototype. To start fresh, quit Dahlia Bun, move the entire ${folder} folder aside, then reopen the app. To open the old data, use the matching earlier build.`;
+}
 
 const english = {
   "Dahlia Bun について": "About Dahlia Bun",
