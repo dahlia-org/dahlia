@@ -619,6 +619,7 @@ export const assistant = {
   "ホームフォルダもゴミ箱に移す": "Also move the home folder to the Trash",
   "ホームには役割、メモリー、作業ファイルが含まれます。ファイルを戻しても Agent の設定は復元されません。": "The home folder contains instructions, memory, and work files. Restoring the files won’t restore the agent settings.",
   "すべての Agent": "All agents",
+  "すべてのエージェント": "All agents",
   "Agent のページ": "Agent pages",
   "Agent が見つかりません。": "Agent not found.",
   "未読 {0} 件": "{0} unread",

@@ -27,7 +27,7 @@ export async function exerciseAgentDock(
     const center=toggle.top+toggle.height/2;
     if (getComputedStyle(await find('.agent-panel-tabs')).boxShadow!=='none') throw new Error('Unexpected Agent panel header divider');
     const tabs=panel.querySelectorAll<HTMLElement>('.agent-panel-tabs [role=tab]');
-    if (panel.getBoundingClientRect().top!==0 || tabs.length!==3) throw new Error('Missing full-height Agent panel');
+    if (panel.getBoundingClientRect().top!==0 || tabs.length!==2) throw new Error('Missing full-height Agent panel');
     for (const tab of tabs) {
       const rect=tab.getBoundingClientRect();
       const label=tab.querySelector('.truncate');
@@ -47,21 +47,11 @@ export async function exerciseAgentDock(
   press(divider,'Home');
   await waitFor(()=>divider.ariaValueNow==='320');
   if (localStorage.getItem('chat-dock-width')!==personalWidth) throw new Error('Shared panel width');
-  const filter='.agent-dock .agent-filters button';
-  await click(filter,'未読');
-  await click('.panel-task-summary','今回のタスク');
-  await find('.panel-task .agent-task[data-unread=true]','模擬レポート');
-  await find('.panel-task .agent-task button','結果を開く');
-  await click('.agent-dock .agent-task-toolbar > button','タスクを依頼');
-  await find(`${dialog} .agent-sharing input:not(:checked)`);
-  await cancel();
-  press(await find('#agent-panel-tasks'),'ArrowRight');
-  await focused('#agent-panel-events[aria-selected=true]');
   await checkPanelHeader();
   if (document.querySelector('.event-timeline .agent-filters')) throw new Error('Unexpected event filters');
   await click('.agent-dock .event-line','今回のタスク');
   await find('.agent-dock .event-detail','模擬レポート');
-  await find('#agent-panel-tasks .agent-count','1');
+  await find('.agent-section .agent-count','1');
   press(await find('#agent-panel-events'),'ArrowRight');
   await focused('#agent-panel-settings[aria-selected=true]');
   await click('.schedule-link:enabled');
@@ -139,7 +129,7 @@ export async function exerciseAgentDock(
     await focused(`[data-detail="${title}"]`);
   }
   press(await find('#agent-panel-settings'),'Home');
-  await find(`${filter}[aria-pressed=true]`,'未読');
+  await focused('#agent-panel-events[aria-selected=true]');
   toggle();
   await find('.dock-toggle[aria-expanded=false]');
   toggle();
@@ -164,9 +154,6 @@ export async function exerciseAgentDock(
   split.style.maxWidth=maximum;
   await waitFor(()=>split.clientWidth>=720);
   toggle();
-  await click('#agent-panel-tasks');
-  await click(filter,'すべて');
-  await find('.panel-task-summary','今回のタスク');
   if (!input.isConnected || input.value!=='パネルを開いてもこのまま' || document.querySelector('.chat-dock')) {
     throw new Error('Agent panel replaced the conversation or its draft');
   }
@@ -179,5 +166,19 @@ export async function exerciseAgentDock(
   await click('.agent-heading .agent-settings');
   await focused('#agent-panel-settings[aria-selected=true]');
   if (!input.isConnected) throw new Error('Agent conversation replaced');
-  await click('#agent-panel-tasks');
+  await click('.agent-heading .agent-section','受信箱');
+  await find('.agents > .agent-tasks .panel-task-summary','今回のタスク');
+  if (document.querySelector('.agent-dock,.agents .composer')) throw new Error('Agent tasks did not replace chat');
+  await click('.agent-tasks .agent-filters button','未読');
+  await find('.agent-tasks .agent-filters [aria-pressed=true]','未読');
+  await click('.panel-task-summary','今回のタスク');
+  await find('.panel-task .agent-task[data-unread=true]','模擬レポート');
+  await find('.panel-task .agent-task button','結果を開く');
+  await click('.agents .agent-task-toolbar > button','タスクを依頼');
+  await find(`${dialog} .agent-sharing input:not(:checked)`);
+  await cancel();
+  await click('button[aria-label="戻る"]');
+  await find('.agent-tasks .agent-filters [aria-pressed=true]','すべて');
+  await click('button[aria-label="戻る"]');
+  await find(composer);
 }

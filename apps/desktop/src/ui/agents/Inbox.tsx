@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Inbox as InboxIcon, Plus } from "lucide-react";
 import type { Client } from "../../contract/api";
 import type { Agent } from "../../contract/assistant";
-import type { InboxFilter } from "../../contract/tasks";
 import { translate } from "../language";
 import type { AgentPlace } from "../navigation";
 import { useInbox } from "./agent-data";
@@ -11,7 +10,8 @@ import { TaskRow } from "./TaskRow";
 import { PanelTask } from "./PanelTask";
 import { InboxItems } from "./InboxItems";
 
-const filters = {all: "すべて", unread: "未読", active: "進行中", resolved:"完了・見送り"} as const;
+const filters=[["all","すべて"],["unread","未読"],["active","進行中"],["resolved","完了・見送り"]] as const;
+
 type Props = {
   api: Client; changes: EventTarget; agents: Agent[]; current?: Agent; settings?: () => void;
   place: Extract<AgentPlace, {section: "inbox"}>; visit: (place: AgentPlace) => void;
@@ -29,13 +29,14 @@ export function Inbox({api, changes, agents, current, place, settings, visit}: P
     : filter === "active" ? translate("進行中のタスクはありません") : translate("受信箱は空です")}</b></div>;
   return <section className="details agent-tasks">
     <div className="agent-task-toolbar">
-      <div className="agent-filters">
-        {(Object.keys(filters) as InboxFilter[]).map(key => <button key={key} aria-pressed={key === filter}
-          onClick={() => visit({...place, filter: key, before: undefined})}>{translate(filters[key])}</button>)}
+      <div className="agent-filters" role="group" aria-label={translate("絞り込み")}>
+        {filters.map(([key,label])=><button key={key} value={key} aria-pressed={filter===key}
+          onClick={()=>{if (filter!==key) visit({...place,filter:key,before:undefined});}}>{translate(label)}</button>)}
       </div>
-      {current?.paused && <small>{translate("自動実行は停止中")}</small>}
-      {current && (current.paused ? <button onClick={settings}>{translate("自動実行を設定")}</button>
-        : <button className="primary" onClick={() => setAssigning(true)}><Plus/>{translate("タスクを依頼")}</button>)}
+      {current && (current.paused ? <div className="inbox-automation">
+        <small>{translate("自動実行は停止中")}</small>
+        <button onClick={settings}>{translate("自動実行を設定")}</button>
+      </div> : <button className="primary" onClick={() => setAssigning(true)}><Plus/>{translate("タスクを依頼")}</button>)}
     </div>
     {!!page?.pendingRecordings && <small role="status">{translate("録音の通知 {0} 件をタスクに登録できていません。自動で再試行します。",page.pendingRecordings)}</small>}
     {showItems ? <InboxItems key={`${agent}:${filter==="resolved"}`} agent={agent} api={api} changes={changes} directory={directory} visit={visit} resolved={filter==="resolved"} empty={empty}/> : empty}

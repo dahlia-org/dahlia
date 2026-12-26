@@ -34,7 +34,8 @@ export function AgentSidebar({place,visit,dialogue,otherSelected}:Props) {
     <div id="sidebar-agents" hidden={!expanded}>
       {error && !place && <button className="agent-retry" onClick={retry} aria-description={error}>{translate("再試行")}</button>}
       {roster?.map(agent=><AgentRowActions agent={agent} key={agent.id}>
-        <button type="button" aria-current={!otherSelected && agent.id===place?.agent} aria-description={agent.name} onClick={()=>visit({page:"ai",agent:agent.id})}>
+        <button type="button" aria-current={!otherSelected && agent.id===place?.agent} aria-description={agent.name}
+          onClick={()=>visit(place?.section==="inbox" ? {...place,agent:agent.id,before:undefined} : {page:"ai",agent:agent.id})}>
           <AgentAvatar profile={agent}/><bdi className="truncate">{agent.name}</bdi>
           {agent.id===place?.agent && dialogue?.activity && <Clock3 aria-label={translate(dialogue.activity==="running" ? "実行中" : "待機中")}/>}
           {agent.id===place?.agent && dialogue?.unreadReply && <i className="reply-dot" role="img" aria-label={translate("未読")}/>}

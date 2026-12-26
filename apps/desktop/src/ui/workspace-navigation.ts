@@ -31,7 +31,7 @@ export function useWorkspaceNavigation(api: NavigationClient, changes: EventTarg
   const [threadVisit, changeThread] = useState(0);
   const [jump, setJump] = useState<Jump>();
   const {state, selection, open, close, saved, loadError, retryLoad} = useWorkspaceData(api, changes, workspace, report);
-  const {dock,split,showTasks}=useWorkspaceDock(state ? dockKind(place,tab) : undefined);
+  const {dock,split}=useWorkspaceDock(state ? dockKind(place,tab) : undefined);
   const [switching, setSwitching] = useState(false);
   const revision = useRef(0);
   const navigating = useRef(false);
@@ -106,29 +106,20 @@ export function useWorkspaceNavigation(api: NavigationClient, changes: EventTarg
       const stack=direction ? await restorableHistory(history,direction,place,retainedDraft(api,workspace,placement.detached)) : history;
       let target=direction ? stack[direction].at(-1) : destination;
       if (!target) {setHistory(stack);return;}
-      const inbox=target.page==="ai" && target.section==="inbox" ? target.agent : undefined;
-      if (inbox) {
-        if (place.page==="ai" && place.agent===inbox && dockKind(place,tab)==="agent") {
-          showTasks();
-          return true;
-        }
-        target={page:"ai",agent:inbox};
-      }
       if (target.page==="ai" && target.agent && (!target.section || target.section==="chat") && target.thread===undefined) {
         target={...target,thread:await api.currentAgentThread({id:target.agent})};
       }
       const chat=chatLocation(target);
-      if (chat && !inbox && !direction && !windowAction && placement.detached(chat)) return placement.open(chat);
+      if (chat && !direction && !windowAction && placement.detached(chat)) return placement.open(chat);
       const saved = await flush();
       if (saved === "failed") return;
       const previous = place.page === "meeting"
         ? {...place, id: draft && saved === "idle" ? undefined : selection.current, tab,
           thread:tab==="chat" ? place.thread : undefined,position:tab==="chat" ? place.position : undefined} : place;
       const next = target.page === "meeting" ? await selectMeeting(target) : target;
-      if (chat && (inbox || direction || windowAction==="reclaim")) await api.reclaimChat(chat);
+      if (chat && (direction || windowAction==="reclaim")) await api.reclaimChat(chat);
       if (next.page !== "meeting") close();
       setHistory(remember(stack, previous, next, direction));
-      if (inbox) showTasks();
       setPlace(next);
       if (!direction && next.page === "ai" && place.page !== "ai") setSidebarTab("chat");
       if (window.innerWidth <= 650) setSidebar(false);

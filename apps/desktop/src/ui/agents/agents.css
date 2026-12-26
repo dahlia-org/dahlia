@@ -1,14 +1,29 @@
 .agents { overflow:auto; padding-bottom:12px }
 .agents h2 { font-size:1.28rem; font-weight:650; letter-spacing:-.025em }
 .agent-heading,.agent-task-toolbar,.agent-task-meta,.agent-filters { display:flex; align-items:center; gap:6px }
-.agent-heading { flex:none; min-width:0; margin-bottom:8px; padding-bottom:12px; border-bottom:1px solid var(--line); color:var(--color-foreground); font-size:var(--control) }
-.agents:has(> .details.chat) .agent-heading { width:min(100%,var(--chat-width,736px)); margin-inline:auto }
-.agent-heading .agent-switcher { margin-left:-6px }
+.agent-heading { flex:none; min-width:0; color:var(--color-foreground); font-size:var(--control) }
+.agents > .agent-heading { width:min(100%,var(--chat-width,736px)); margin:0 auto 8px; padding-bottom:12px; border-bottom:1px solid var(--line) }
+.agents > .agent-heading .agent-switcher { margin-left:-6px }
+.workspace-bar > .agent-bar { container-type:inline-size; flex:1; min-width:0; margin-left:0 }
+.agent-bar .agent-heading { gap:4px; white-space:normal; pointer-events:none }
+.agent-bar .agent-heading > * { pointer-events:auto }
+.agent-bar .agent-switcher + .agent-section { margin-inline-start:auto }
+.agent-bar .agent-crumb { height:28px; font-size:inherit; letter-spacing:normal }
+.agent-bar .agent-crumb .agent-avatar { --avatar-size:21px }
+.agent-switcher:has(> .agent-location) { flex:none; margin-left:-6px }
+.agent-bar .agent-location { display:flex; align-items:center; flex:none; gap:6px; height:28px; font:inherit; color:var(--sub); white-space:nowrap }
+.agent-bar .agent-location svg:first-child { color:var(--color-primary) }
+.agent-location + .agent-list { max-width:200px }
+.agent-heading span[aria-hidden] { color:var(--sub); font-weight:400 }
 .agent-switcher { min-width:0 }
 .agent-switcher > button { max-width:100%; padding:0 6px; gap:4px; letter-spacing:-.025em; line-height:1.4; font-size:1.6rem; font-weight:650 }
 .agent-switcher > button span,.agent-list button span:not(.agent-count,.agent-avatar) { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
 .agent-switcher > button svg { color:var(--sub); width:14px }
-.agent-heading .agent-settings { margin-inline-start:auto; flex:none; padding:4px 7px; color:var(--sub) }
+.agent-heading :is(.agent-section,.agent-settings) { flex:none; padding:4px 6px; color:var(--sub); white-space:nowrap }
+@container (max-width:360px) {
+  .agent-section > span:not(.agent-count) { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden }
+  .agent-bar .agent-heading { gap:2px }
+}
 .agent-heading .agent-settings svg { width:18px; height:18px }
 .agent-crumb .agent-avatar { --avatar-size:28px; margin-inline-end:4px }
 .agent-switcher > button[aria-expanded=true],.agent-list > [aria-current=true] { background:var(--tint); color:var(--color-primary) }
@@ -19,6 +34,13 @@
 .agent-count { display:inline-flex; justify-content:center; align-items:center; flex:none; min-width:18px; height:18px; padding-inline:5px; border-radius:9px; font-size:11px; font-weight:600; font-variant-numeric:tabular-nums; background:var(--color-primary); color:var(--color-primary-foreground) }
 .agents .agent-tasks { width:min(100%,780px); margin-inline:auto; gap:0 }
 .agent-task-toolbar { justify-content:space-between; margin:6px 0 12px; flex-wrap:wrap }
+.agent-tasks .agent-task-toolbar { row-gap:10px; flex:none }
+.inbox-automation { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+.agent-tasks .agent-filters button { min-height:28px }
+@container (max-width:26rem) {
+  .agent-tasks .agent-filters { width:100% }
+  .agent-tasks .agent-filters button[aria-pressed] { flex:auto; padding-inline:5px }
+}
 .agent-filters { padding:3px; border-radius:10px; background:var(--color-muted); gap:2px; max-width:100%; flex-wrap:wrap }
 .agent-filters button[aria-pressed] { padding:4px 12px; font-size:var(--secondary); border:0; color:var(--sub); border-radius:7px }
 .agent-filters button[aria-pressed=true] { background:var(--surface); box-shadow:0 1px 4px #10102420; color:var(--color-foreground); font-weight:600 }
@@ -88,7 +110,7 @@
 .template-schedules input { flex:none; margin-top:3px }
 .template-schedules small { color:var(--sub) }
 @container (max-width:35rem) {
-  .agent-switcher > .agent-crumb { font-size:1.35rem }
+  .agents .agent-switcher > .agent-crumb { font-size:1.35rem }
 }
 @container (max-width:26rem) {
   .agents .details.chat { padding-block:9px 0; gap:7px }

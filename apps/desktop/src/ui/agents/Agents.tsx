@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import type { Client } from "../../contract/api";
 import type { AgentDestination } from "../../contract/setting-navigation";
 import type { ThreadShelf } from "../chat/thread-shelf";
@@ -14,15 +15,16 @@ import { AgentViewEditor } from "./AgentViewEditor";
 import { useAgentViews } from "./useAgentViews";
 import { Inbox } from "./Inbox";
 type Props = {
+  bar: HTMLDivElement|null;
   shelf?:ThreadShelf; api: Client; changes: EventTarget; workspace: string; configureChat?: () => void;
   place: AgentPlace; visit: (place: AgentPlace) => void;
   editAgent?:AgentDestination | {agent:string}; handled:()=>void; dock?:WorkspaceDock;
   resolveThread: (thread: string) => void;
 };
 
-export function Agents({api,shelf, changes, workspace, configureChat, place, visit, resolveThread,editAgent,handled,dock}: Props) {
+export function Agents({bar,api,shelf, changes, workspace, configureChat, place, visit, resolveThread,editAgent,handled,dock}: Props) {
   const settings=useRef<()=>void>(null);
-  const {agents, error, retry, edit:setEditor} = useAgentDirectory();
+  const {agents, error, retry, edit:setEditor, showAgentSettings} = useAgentDirectory();
   const current = agents?.find(agent => agent.id === place.agent);
   useEffect(()=>{
     if (!editAgent || !agents) return;
@@ -38,14 +40,16 @@ export function Agents({api,shelf, changes, workspace, configureChat, place, vis
   const missing = place.agent && !current;
   const panelOpen=!!current && dock?.kind==="agent" && dock.open;
   const obscured=panelOpen && dock.overlay;
+  const heading=<AgentHeading key={place.agent} api={api} place={place} visit={visit} shelf={shelf}
+    settings={()=>current && place.section==="inbox" ? showAgentSettings(current.id) : settings.current?.()}/>;
   return <><div className="panel agents" inert={obscured}>
-    <AgentHeading key={place.agent} api={api} place={place} visit={visit} shelf={shelf} settings={()=>settings.current?.()}/>
+    {bar ? createPortal(obscured ? null : heading,bar) : heading}
     {error && <div className="actions" role="alert">{error}<button onClick={retry}>{translate("再試行")}</button></div>}
     {views.failure && <div className="actions" role="alert">{views.failure}<button onClick={views.dismiss}>{translate("閉じる")}</button></div>}
     {views.editing && <AgentViewEditor initial={views.editing.initial} save={views.save} close={views.close}/>}
     {missing ? <p className="empty">{agents ? translate("Agent が見つかりません。") : translate("読み込み中…")}</p>
       : place.section === "inbox" ? <Inbox key={`${place.agent}:${place.filter}:${place.before}`} api={api} changes={changes}
-          agents={agents ?? []} place={place} visit={visit}/>
+          agents={agents ?? []} current={current} settings={()=>current && setEditor({agent:current,focus:"agent.automation"})} place={place} visit={visit}/>
       : (place.section === "views" || place.section === "view") && current ? <AgentViews key={current.id} id={current.id} name={current.name}
           changes={changes} api={api} views={views} path={place.section==="view" ? place.path : undefined}/>
       : <Chat key={`${place.agent}:${thread ?? ""}:${position ?? ""}`} api={api} workspace={workspace} changes={changes} id={current?.id ?? ""} position={position}
@@ -55,7 +59,7 @@ export function Agents({api,shelf, changes, workspace, configureChat, place, vis
   </div>
   {obscured && <button type="button" className="agent-panel-backdrop" tabIndex={-1} onClick={dock.toggle}
     aria-label={translate("Agent パネルを閉じる")}/>}
-  {current && dock?.kind==="agent" && <AgentDock settings={settings} key={`${current.id}:${dock.taskRequest}`} dock={dock} api={api} changes={changes} agent={current}
+  {current && dock?.kind==="agent" && <AgentDock settings={settings} key={current.id} dock={dock} api={api} changes={changes} agent={current}
     visit={visit}/>}
   </>;
 }

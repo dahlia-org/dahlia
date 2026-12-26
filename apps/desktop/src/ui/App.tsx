@@ -41,6 +41,7 @@ export function App({api, changes, workspace}: Props) {
   useDisplayLanguage();
   const [notice, setNotice] = useState("");
   const [shelf,publish]=useState<ThreadShelf>();
+  const [agentBar,setAgentBar]=useState<HTMLDivElement|null>(null);
   const searchSession = useRef<SearchLocation>({filter: {}});
   const errors = useWindowErrors();
   const [shooting, setShooting] = useState(false);
@@ -117,7 +118,7 @@ export function App({api, changes, workspace}: Props) {
         guide={setup.completed ? undefined : showSetup} resume={!!setup.resume}/>;
       case "projects": return <Projects key={place.id} place={place} change={navigation.changeProjectView} {...links}
         create={project => visit({page: "meeting", project})}/>;
-      case "ai": return <Agents shelf={shelf} workspace={state.workspace} api={api} changes={changes} place={place} visit={visit}
+      case "ai": return <Agents bar={agentBar} shelf={shelf} workspace={state.workspace} api={api} changes={changes} place={place} visit={visit}
         editAgent={editAgent} handled={handled} dock={navigation.dock}
         resolveThread={navigation.resolveThread}
         configureChat={state.generation.chatConfigured ? undefined : openAISettings}/>;
@@ -148,6 +149,7 @@ export function App({api, changes, workspace}: Props) {
       select={(id, tab, query, shot) => visit({page: "meeting", id, tab, query, shot})} create={() => navigate()}/>
     <ChatPlacement.Provider value={navigation.placement}><main>
       <div className="toolbar workspace-bar electrobun-webkit-app-region-drag">
+        {place.page==="ai" && (place.agent || place.section==="inbox") && <div className="agent-bar" ref={setAgentBar}/>}
         {state && <SummaryActivity api={api} act={act} state={state} open={id=>visit({page:"meeting",id,tab:"summary"})}/>}
         <ReviewShortcuts api={api} changes={changes} visit={chat=>visit(chatPlace(chat))} report={errors.report}/>
         <UpdateButton api={api} changes={changes} report={errors.report}/>

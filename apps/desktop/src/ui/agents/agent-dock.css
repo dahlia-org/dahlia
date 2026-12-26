@@ -7,8 +7,6 @@ button.agent-panel-backdrop,button.agent-panel-backdrop:hover { position:absolut
 .agent-panel-content:focus-visible { outline-offset:-3px }
 .agent-panel-content .agent-tasks { width:100%; gap:0; min-height:100%; padding-block:12px 0 }
 .agent-dock .agent-task-toolbar { margin:0; gap:10px; padding-bottom:12px; align-items:center }
-.agent-dock .agent-filters { width:100%; background:var(--color-muted); display:grid; grid-template-columns:repeat(4,auto) }
-.agent-dock .agent-filters button[aria-pressed] { padding:5px 3px; white-space:normal; line-height:1.35; align-self:stretch }
 .agent-dock .agent-task-toolbar > button:not(.automation-status) { font-size:var(--secondary); padding:5px 9px; margin-left:auto }
 .agent-dock .agent-task-toolbar > button svg { height:14px; width:14px }
 .agent-dock .agent-task { padding:14px 0; gap:7px; grid-template-columns:minmax(0,1fr); font-size:var(--control) }
@@ -33,5 +31,4 @@ button.agent-panel-backdrop,button.agent-panel-backdrop:hover { position:absolut
   .agent-panel-tabs { padding-left:7px; gap:2px }
   .agent-panel-tabs button { font-size:var(--secondary); padding-inline:5px }
   .agent-panel-content { padding-inline:12px }
-  .agent-dock .agent-filters { grid-template-columns:repeat(2,1fr) }
 }
