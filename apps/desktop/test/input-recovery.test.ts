@@ -33,7 +33,7 @@ printf 8 > ${source}-1.start
 echo '{"source":"${source}","text":"resumed"}'
 cat >/dev/null
 `,{mode:0o700});
-  store.preferences.save({...store.preferences.read(),autoTranscribe:false});
+  store.preferences.save({...store.preferences.read(),live:true,autoTranscribe:false});
   const app=new Meetings(store,new Media(helper),()=>{});
   const main=recordingRequests(app,store),panel=recordingControls(app);
   await main.record({id});
@@ -72,7 +72,7 @@ test("duplicate input recovery is rejected, stop wins and late acknowledgements 
   const {store,id}=fixture;
   const media=new Media("unused");
   const attempts:AudioInput[]=[];
-  store.preferences.save({...store.preferences.read(),autoTranscribe:false,subtitleSource:"mic"});
+  store.preferences.save({...store.preferences.read(),live:true,autoTranscribe:false,subtitleSource:"mic"});
   const done=Promise.withResolvers<void>();
   media.record=async(_dir,_settings,{ready,caption,trackFailed,resumed})=>{
     ready(done.resolve,{resume:async input=>{ attempts.push(input); }});

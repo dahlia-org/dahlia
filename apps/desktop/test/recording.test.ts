@@ -153,6 +153,7 @@ else
 fi
 `, {mode:0o700});
   const store = new Store(root);
+  store.preferences.save({...store.preferences.read(),live:true});
   const media = new Media(helper);
   media.screenshot = async () => { throw new Error("denied"); };
   const events: string[] = [];

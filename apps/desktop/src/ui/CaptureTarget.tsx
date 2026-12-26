@@ -70,10 +70,14 @@ export function CaptureTarget({api, job, act}: Props) {
       </PopoverContent>
     </Popover>
     <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
-      <DropdownMenuTrigger ref={trigger} className="capture-choice" data-target={automatic?.target ?? "off"} aria-label={translate("撮影対象を選択")} aria-description={label}>
+      <DropdownMenuTrigger ref={trigger}
+        onPointerDown={event=>{ if (event.button === 0) event.preventDefault(); }}
+        onClick={event=>{ if (!event.ctrlKey) setOpen(value=>!value); }}
+        className="capture-choice" data-target={automatic?.target ?? "off"} aria-label={translate("撮影対象を選択")} aria-description={label}>
         <span className="truncate">{label}</span><ChevronsUpDown/>
       </DropdownMenuTrigger>
       <DropdownMenuContent className="capture-menu" align="end" sideOffset={4} collisionPadding={8}
+        onPointerDownOutside={event=>{ if (trigger.current?.contains(event.target as Node)) event.preventDefault(); }}
         onCloseAutoFocus={event=>{
           if (trigger.current?.ariaExpanded === "true") event.preventDefault();
         }}>
