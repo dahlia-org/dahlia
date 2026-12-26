@@ -18,6 +18,10 @@ export type ProjectPlace = {page:"projects"; id?:string; month?:number; day?:num
 export type SchedulePlace = {page:"schedule"; day:number; occurrence?:Occurrence};
 export type Place = {page:"home"} | SchedulePlace | AgentPlace | ProjectPlace | {page:"meeting";id?:string;occurrence?:Occurrence;project?:string;tab?:string;query?:string;recording?:string;shot?:string;thread?:string;position?:number};
 
+export function inboxPlace(place:AgentPlace | undefined, agent?:string):AgentPlace {
+  return {page:"ai",section:"inbox",agent,filter:place?.section==="inbox" ? place.filter : undefined};
+}
+
 export function chatPlace({thread,target,position}:Pick<ChatHit,"thread"|"target"|"position">):Place {
   if (!target.scope) return {page:"meeting",id:target.id,tab:"chat",thread,position};
   return {page:"ai",agent:target.scope==="agent" ? target.id : undefined,thread,position};

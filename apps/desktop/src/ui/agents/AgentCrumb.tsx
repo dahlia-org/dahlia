@@ -2,11 +2,11 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ChevronsUpDown } from "lucide-react";
 
 type Props={
-  icon?:ReactNode; label:string; title:string;
+  icon?:ReactNode; label:string; title:string; triggerClass?:string;
   children:(close:()=>void)=>ReactNode;
 };
 
-export function AgentCrumb({icon,label,title,children}:Props) {
+export function AgentCrumb({icon,label,title,triggerClass="agent-crumb",children}:Props) {
   const id=useId();
   const trigger=useRef<HTMLButtonElement>(null);
   const popup=useRef<HTMLDivElement>(null);
@@ -50,7 +50,7 @@ export function AgentCrumb({icon,label,title,children}:Props) {
       buttons[next]?.focus();
     });
   }}>
-    <button type="button" ref={trigger} className="agent-crumb" aria-description={title} aria-expanded={expanded} aria-controls={id}
+    <button type="button" ref={trigger} className={triggerClass} aria-description={title} aria-expanded={expanded} aria-controls={id}
       popoverTarget={id} onClick={event=>{
         event.preventDefault();
         if (popup.current?.matches(":popover-open")) close();

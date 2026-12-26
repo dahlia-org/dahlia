@@ -2,13 +2,16 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { dockLayout, dockWidth, type DockKind } from "./layout";
 import { pendingDockEdit } from "./pending-edit";
 
-export type WorkspaceDock={taskRequest:number;kind:DockKind;available:number;overlay:boolean;open:boolean;toggle:()=>void};
+export type WorkspaceDock={kind:DockKind;available:number;overlay:boolean;open:boolean;toggle:()=>void};
+
+export function agentOverlay(dock:WorkspaceDock | undefined, hasAgent:boolean) {
+  return hasAgent && dock?.kind==="agent" && dock.open && dock.overlay ? dock : undefined;
+}
 
 export function useWorkspaceDock(kind:DockKind | undefined) {
   const split=useRef<HTMLDivElement>(null);
   const previousFocus=useRef<HTMLElement | null>(null);
   const [available,measure]=useState(0);
-  const [taskRequest,requestTasks]=useState(0);
   const [chat,setChat]=useState(false);
   const [agent,setAgent]=useState<boolean>();
   useLayoutEffect(()=>{
@@ -34,13 +37,13 @@ export function useWorkspaceDock(kind:DockKind | undefined) {
       if (open && pendingDockEdit()) return;
       if (!open) {
         const active=document.activeElement;
-        previousFocus.current=active instanceof HTMLElement && split.current?.contains(active)
+        previousFocus.current=active instanceof HTMLElement && (split.current?.contains(active) || active.closest(".agent-heading"))
           ? active : document.querySelector(".dock-toggle");
       } else if (!overlay) previousFocus.current=null;
       setAgent(!open);
     }
     if (kind==="chat") setChat(!open);
   }
-  const dock:WorkspaceDock | undefined=kind && {taskRequest,kind,available,overlay,open,toggle};
-  return {split,dock,showTasks:()=>{setAgent(true);requestTasks(value=>value+1);}};
+  const dock:WorkspaceDock | undefined=kind && {kind,available,overlay,open,toggle};
+  return {split,dock};
 }

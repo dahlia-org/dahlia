@@ -1,5 +1,14 @@
 import { expect, test } from "bun:test";
 import { clampDockWidth, dockKind, dockLayout } from "../src/ui/dock/layout";
+import { agentOverlay } from "../src/ui/dock/useWorkspaceDock";
+
+test("an open narrow Bot dock obscures navigation only while its Bot is available",()=>{
+  const dock={kind:"agent",available:660,open:true,overlay:true,toggle:()=>{}} as const;
+  expect(agentOverlay(dock,false)).toBeUndefined();
+  expect(agentOverlay(dock,true)).toBe(dock);
+  expect(agentOverlay({...dock,open:false},true)).toBeUndefined();
+  expect(agentOverlay({...dock,overlay:false},true)).toBeUndefined();
+});
 
 test("personal and agent panels are mutually exclusive and never duplicate the main chat",()=>{
   expect(dockKind({page:"home"},"text")).toBe("chat");

@@ -28,7 +28,7 @@ export async function exerciseMemory(
   await find('.editor-fields small','全 Bot の自動整理を停止中');
   (await find('.agent-panel-settings [data-detail="Memory"]')).click();
   await find('.memory-options .agent-instructions','MEMORY.md');
-  (await find('#agent-panel-tasks')).click();
+  (await find('#agent-panel-events')).click();
   await open();
   await find('.memory-scope li','対話のみ');
   (await find(`${review}:not(:checked)`)).click();
