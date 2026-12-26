@@ -15,6 +15,7 @@ import { DockToggle } from "./dock/SideDock";
 import { ReviewShortcuts } from "./chat/ReviewShortcuts";
 import type { MainDestination } from "../contract/chat-window";
 import { Agents } from "./agents/Agents";
+import { AgentHeading } from "./agents/AgentHeading";
 import { AgentDirectory } from "./agents/AgentDirectory";
 import { useAgentLink } from "./agents/useAgentLink";
 import { Home } from "./Home";
@@ -42,7 +43,7 @@ export function App({api, changes, workspace}: Props) {
   useDisplayLanguage();
   const [notice, setNotice] = useState("");
   const [shelf,publish]=useState<ThreadShelf>();
-  const [agentBar,setAgentBar]=useState<HTMLDivElement|null>(null);
+  const agentSettings=useRef<()=>void>(null);
   const searchSession = useRef<SearchLocation>({filter: {}});
   const errors = useWindowErrors();
   const [shooting, setShooting] = useState(false);
@@ -52,6 +53,10 @@ export function App({api, changes, workspace}: Props) {
   const setup = useSetupProgress(workspace);
   const {state, page, place, sidebar, navigate, visit, projects, openRecording, saveError, flush} = navigation;
   const viewing = place.page === "meeting";
+  const agentBar=place.page==="ai" && (!!place.agent || place.section==="inbox");
+  const {dock}=navigation;
+  const heading=state && place.page==="ai" && <AgentHeading key={place.agent} api={api} place={place} visit={visit} shelf={shelf}
+    settings={()=>place.agent && place.section==="inbox" ? showAgentSettings(place.agent) : agentSettings.current?.()}/>;
   const meetingProject = state?.metadata ? state.metadata.projectId : page?.initialProject;
   const job = state?.job;
   const recordable = state && !job && !navigation.detail.switching;
@@ -120,7 +125,7 @@ export function App({api, changes, workspace}: Props) {
         guide={setup.completed ? undefined : showSetup} resume={!!setup.resume}/>;
       case "projects": return <Projects key={place.id} place={place} change={navigation.changeProjectView} {...links}
         create={project => visit({page: "meeting", project})}/>;
-      case "ai": return <Agents bar={agentBar} shelf={shelf} workspace={state.workspace} api={api} changes={changes} place={place} visit={visit}
+      case "ai": return <Agents heading={!agentBar && heading} settings={agentSettings} workspace={state.workspace} api={api} changes={changes} place={place} visit={visit}
         editAgent={editAgent} handled={handled} dock={navigation.dock}
         resolveThread={navigation.resolveThread}
         configureChat={state.generation.chatConfigured ? undefined : openAISettings}/>;
@@ -151,7 +156,7 @@ export function App({api, changes, workspace}: Props) {
       select={(id, tab, query, shot) => visit({page: "meeting", id, tab, query, shot})} create={() => navigate()}/>
     <ChatPlacement.Provider value={navigation.placement}><main>
       <div className="toolbar workspace-bar electrobun-webkit-app-region-drag">
-        {place.page==="ai" && (place.agent || place.section==="inbox") && <div className="agent-bar" ref={setAgentBar}/>}
+        {agentBar && <div className="agent-bar">{!(dock?.kind==="agent" && dock.open && dock.overlay) && heading}</div>}
         {state && (viewing || place.page === "projects" || place.page === "home") &&
           <Breadcrumbs api={api} state={state} meeting={viewing ? page : undefined}
             projectId={viewing ? meetingProject : place.page === "projects" ? place.id : undefined}
