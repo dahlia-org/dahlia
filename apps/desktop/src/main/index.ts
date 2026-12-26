@@ -139,7 +139,7 @@ const {root,store,provider,launch,registry} = withDataDirectory(homedir(), root 
   }
   const registry=connections(root,resolve("../Resources/dahlia"),Utils.openExternal);
   const provider=new ManagedPi(resolve("bun"),resolve("../Resources/pi"),root,new GenerationSlots(),launch,modelKeys(nativeHelper,profile),
-    ()=>changed({kind:"preferences",providerAccounts:true}),connection,{get piEnabled(){return store.preferences.read().enablePi;}},registry);
+    ()=>changed({kind:"preferences",providerAccounts:true}),connection,registry);
   return {root,store,provider,launch,registry};
 }, profile);
 const plugins = chatPlugins(store.plugins, pluginDownloader(resolve("bun"), launch.registry), () => changed({kind:"plugins"}));
@@ -347,6 +347,7 @@ function refreshPreferences(previous:Preferences,next:Preferences) {
   changed({kind:"preferences"});
 }
 const preferences = preferenceRequests({
+  workspaceNames:registry.workspaceNames,
   providerChanged:(previous,next)=>{
     assistant.preferencesChanged(previous,next);
     changed({kind:"preferences"});
@@ -417,9 +418,6 @@ const recordingSetupControls = recordingSetupRequests(meetings,store.preferences
   changed({kind:"preferences"});
 },speech);
 const measureStorage = storageUsage(()=>storageBytes(root,databaseName));
-function enablePi() {
-  if (!store.preferences.read().enablePi) return preferences.setProviderPreference({key:"enablePi",value:true,previous:false});
-}
 const accountRequests=accountSetup({launch,pi:provider,changed:()=>provider.launchChanged()});
 const rpc = BrowserView.defineRPC<API>({
   maxRequestTime:20_000,
@@ -450,10 +448,7 @@ const rpc = BrowserView.defineRPC<API>({
           const {previous,next}=store.preferences.disconnectUnity(removed);
           refreshPreferences(previous,next);
           changed({kind:"agents"});
-        } else if (input.action==="syncModels") {
-          if (input.onboarding===true) await enablePi();
-          changed({kind:"preferences"});
-        } else if (input.action==="model") changed({kind:"preferences"});
+        } else if (input.action==="syncModels" || input.action==="model" || input.action==="rename") changed({kind:"preferences"});
         return result;
       },
       piLaunchSettings:({harness="Pi"})=>{
@@ -498,7 +493,6 @@ const rpc = BrowserView.defineRPC<API>({
       signedIn:async()=>await provider.installed() ? provider.signedIn() : [],
       signIn:async({provider:name})=>{
         await provider.signIn(name,Utils.openExternal);
-        await enablePi();
         if (!(await provider.models(true,name)).some(item=>item.provider===name))
           throw new Error("モデルを取得できません。接続と利用権限を確認してください。");
       },

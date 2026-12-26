@@ -17,7 +17,7 @@ function sections(active:ReactNode, settled:ReactNode) {
   return <>{active}{settled && <div className="thread-tail">{settled}</div>}</>;
 }
 
-function PersonalThreads({api, changes, workspace, visit}:Props) {
+function PersonalThreads({api, changes, workspace, visit, shelf}:Props) {
   const [threads, load] = useState<Thread[]>();
   const [error, fail] = useState("");
   const [draftError, failDraft] = useState("");
@@ -33,7 +33,7 @@ function PersonalThreads({api, changes, workspace, visit}:Props) {
     return () => { stop(); request.cancel(); };
   }, [api, changes]);
   if (!threads && !error) return <p className="notice" role="status">{translate("読み込み中…")}</p>;
-  return <ThreadDirectory api={api} target={personal} threads={threads ?? []} drafts={{...drafts, canCreate:true}}
+  return <ThreadDirectory api={api} target={personal} threads={threads ?? []} drafts={{...drafts, canCreate:true, buttonOnly:shelf?.target.scope==="agent"}}
     disabled={false} error={error || draftError} open={(thread, position) => visit({page:"ai", thread, position})} renderSidebar={sections}/>;
 }
 
@@ -43,6 +43,7 @@ export function ChatSidebar(props:Props) {
   return <>
     <AgentSidebar place={place} visit={visit} dialogue={history?.dialogue} otherSelected={history?.otherSelected}/>
     {shelf && history ? <ThreadDirectory api={api} {...shelf} threads={history.threads} key={`${shelf.target.scope}:${shelf.target.id}`}
-      renderSidebar={sections}/> : <PersonalThreads {...props}/>}
+      renderSidebar={shelf.target.scope==="agent" ? (active,settled)=><>{active}{settled}</> : sections}/> : null}
+    {(!shelf || shelf.target.scope==="agent") && <PersonalThreads {...props}/>}
   </>;
 }

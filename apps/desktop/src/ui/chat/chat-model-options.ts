@@ -1,8 +1,8 @@
 import { sameModel } from "../../contract/generation-models";
-import type { ModelOption } from "../../contract/model-visibility";
+import { duplicateWorkspaceLabels, type ModelOption } from "../../contract/model-visibility";
 import { thinkingLevels, type ModelChoice, type Thinking } from "../../contract/provider";
 import { modelDisplayName } from "../model-name";
-import { isGateway } from "../../contract/gateway";
+import { defaultWorkspaceName, isGateway } from "../../contract/gateway";
 
 export const modelPageSize=40;
 
@@ -11,7 +11,8 @@ export function accountID({workspace,provider}:ModelOption) {
 }
 
 export function modelAccounts(items:ModelOption[]) {
-  const accounts=new Map<string,{label:string;host?:string;logo?:string;models:ModelOption[]}>();
+  const accounts=new Map<string,{label:string;host?:string;short?:string;logo?:string;models:ModelOption[]}>();
+  const labels=new Map<string,string>();
   for (const item of items) {
     if (item.hidden) continue;
     const {workspace,provider}=item;
@@ -22,10 +23,15 @@ export function modelAccounts(items:ModelOption[]) {
       const label=workspace ? "Databricks" : host ? "Pi Gateway" : provider==="openai-codex" ? "ChatGPT" :
         provider==="anthropic" ? "Claude" : provider;
       const logo=host ? "Databricks" : provider==="openai-codex" || provider==="anthropic" ? provider : undefined;
-      account={label,host,logo,models:[]};
+      account={label,host,short:host && (item.workspaceName ?? defaultWorkspaceName(host)),logo,models:[]};
       accounts.set(id,account);
+      if (account.short) labels.set(id,account.short);
     }
     account.models.push(item);
+  }
+  for (const id of duplicateWorkspaceLabels(labels)) {
+    const account=accounts.get(id)!;
+    account.short=`${account.label} · ${account.host}`;
   }
   return accounts;
 }
@@ -52,10 +58,8 @@ export function chatModelChoice(item:ModelOption,previous?:ModelChoice):ModelCho
 export function modelAccountLabel(item:ModelOption,accounts:ReturnType<typeof modelAccounts>) {
   const account=accounts.get(accountID(item));
   if (!account) return;
-  const {host,label,models}=account;
-  const short=host?.split(".")[0];
-  const duplicate=host && [...accounts.values()].some(other=>other!==account && other.host?.split(".")[0]===short);
-  const source=duplicate ? `${label} · ${host}` : short ?? label;
+  const {short,label,models}=account;
+  const source=short ?? label;
   const name=modelDisplayName(item);
   return models.some(other=>!sameModel(other,item) && modelDisplayName(other)===name)
     ? `${source} · ${item.service ?? item.model}` : source;

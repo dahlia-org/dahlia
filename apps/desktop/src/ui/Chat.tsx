@@ -195,6 +195,9 @@ export function Chat({api,id,scope,changes,initialThread,position,workspace,wind
     {data.greetingStatus==="changed" && <p role="status" className="chat-disclosure">{translate("設定または会話が変わったため、最初のメッセージは依頼しませんでした。")}</p>}
     {data.greetingStatus==="failed" && <p role="status" className="chat-disclosure">{translate("最初のメッセージを取得できませんでした。ここから直接話しかけられます。")}</p>}
     {error && <p role="alert">{error}</p>}
+    {selected?.archived && scope==="personal" && !placement?.standalone && !expand &&
+      <button className="quiet" disabled={locked || running || !!selected.activity}
+        onClick={()=>void run(api.updateThread({...target,thread:selected.id,archived:false}))}>{translate("復元")}</button>}
     <WaitingList outbox={outbox} running={running} catalog={models.catalog}/>
     {temporary && <small role="status" className="chat-disclosure">{translate("保存領域に書き込めません。下書きはアプリ終了まで保持します。")}</small>}
     {review && thread ? <ToolConfirmation key={review.id} request={review} noticeModel={data.agentTurn==="notice" ? data.agentTurnModel : undefined}
@@ -212,7 +215,6 @@ export function Chat({api,id,scope,changes,initialThread,position,workspace,wind
         defaultModel={initialModel} choice={choice ?? undefined} materials={materials} atCapacity={data.atCapacity} calendarEnabled={data.calendarEnabled}
         pending={pending || outbox.loading || materials.loading || !data.approval || !!thread && !selected} running={running} working={working} waiting={waiting}
         canCompact={!!data.canCompact} responding={responding} steering={outbox.steeringAvailable} mode={data.followUp ?? "queue"}/>}
-    {!latest ? <small className="chat-disclosure">{translate("モデルには現在のセッションの直近40件までを送ります。")}</small>
-      : agent && !worker && !selected?.archived && <small className="chat-disclosure">{translate("この Bot のメモリーをモデルと共有します。")}</small>}
+    {!latest && <small className="chat-disclosure">{translate("モデルには現在のセッションの直近40件までを送ります。")}</small>}
   </section></ModelCatalog.Provider>;
 }

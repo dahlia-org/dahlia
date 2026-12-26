@@ -16,7 +16,7 @@ export type AgentPlace = {page: "ai"; agent?: string} & (
 );
 export type ProjectPlace = {page:"projects"; id?:string; month?:number; day?:number; offset?:number; query?:string; sort?:"name" | "latest"; ascending?:boolean};
 export type SchedulePlace = {page:"schedule"; day:number; occurrence?:Occurrence};
-export type Place = {page:"home"} | SchedulePlace | AgentPlace | ProjectPlace | {page:"meeting";id?:string;occurrence?:Occurrence;project?:string;tab?:string;query?:string;recording?:string;shot?:string;thread?:string;position?:number};
+export type Place = {page:"home"} | {page:"workspace"} | SchedulePlace | AgentPlace | ProjectPlace | {page:"meeting";id?:string;occurrence?:Occurrence;project?:string;tab?:string;query?:string;recording?:string;shot?:string;thread?:string;position?:number};
 
 export function inboxPlace(place:AgentPlace | undefined, agent?:string):AgentPlace {
   return {page:"ai",section:"inbox",agent,filter:place?.section==="inbox" ? place.filter : undefined};

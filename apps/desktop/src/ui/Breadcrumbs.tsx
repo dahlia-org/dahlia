@@ -1,13 +1,16 @@
 import { FileText, LayoutGrid } from "lucide-react";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useState } from "react";
 import type { Client, State } from "../contract/api";
 import { unassigned } from "../contract/library";
+import { Crumb } from "./Crumb";
 import { projectLabel, translate } from "./language";
+import { ProjectQuery } from "./projects/ProjectQuery";
 import { ProjectMark } from "./projects/ProjectMark";
 import { ProjectMeetingList } from "./projects/ProjectMeetingList";
 
 type Props = {
-  api: Pick<Client, "projectMeetings">;
+  openWorkspace: () => void;
+  api: Pick<Client, "projectMeetings" | "projectActivity">;
   state: Pick<State, "projects" | "libraryRevision">;
   projectId?: string | null;
   meeting?: {id: string; title: string} | null;
@@ -15,89 +18,61 @@ type Props = {
   select: (id: string) => void;
 };
 
-function Crumb({icon, label, heading, children, wide}: {
-  icon: ReactNode; label: string; heading: string; children: ReactNode; wide?: boolean;
-}) {
-  const id = useId();
-  const trigger = useRef<HTMLButtonElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
-  const hovering = useRef(false);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const cancel = () => clearTimeout(timer.current);
-  useEffect(() => cancel, []);
-  useLayoutEffect(() => {
-    if (!open) return;
-    const dismiss = () => panel.current?.hidePopover();
-    window.addEventListener("resize", dismiss);
-    return () => window.removeEventListener("resize", dismiss);
-  }, [open]);
-  function leave() {
-    cancel();
-    if (hovering.current) timer.current = setTimeout(() => panel.current?.hidePopover(), 180);
-  }
-  return <>
-    <button ref={trigger} popoverTarget={id} aria-expanded={open} className="electrobun-webkit-app-region-no-drag" onPointerEnter={event => {
-      cancel();
-      if (!open && event.pointerType === "mouse") timer.current = setTimeout(() => {
-        hovering.current = true;
-        panel.current?.showPopover();
-      }, 300);
-    }} onPointerLeave={leave} onClick={event => {
-      cancel();
-      if (hovering.current) event.preventDefault();
-      hovering.current = false;
-    }}>
-      {icon}<bdi className="truncate">{label}</bdi>
-    </button>
-    <div id={id} ref={panel} popover="auto" role="group" aria-label={heading} data-wide={wide}
-      className="crumb-menu electrobun-webkit-app-region-no-drag rounded-xl border border-input bg-background text-foreground shadow-lg"
-      onToggle={event => {
-        setOpen(event.newState === "open");
-        if (event.newState === "closed") { hovering.current = false; return; }
-        const rect = trigger.current!.getBoundingClientRect();
-        const menu = event.currentTarget;
-        menu.style.top = `${rect.bottom + 5}px`;
-        menu.style.left = `${Math.max(10, Math.min(rect.left, innerWidth - menu.offsetWidth - 10))}px`;
-      }}
-      onPointerEnter={cancel} onPointerLeave={leave}
-      onClick={event => { if ((event.target as Element).closest("button.row")) event.currentTarget.hidePopover(); }}>
-      {open && <><h3>{heading}</h3>{children}</>}
-    </div>
-  </>;
-}
-
-function MeetingOptions({api, state, id, select}: Pick<Props, "api" | "state" | "select"> & {id: string}) {
+function MeetingOptions({api, state, id, select, meeting}: Pick<Props, "api" | "state" | "select" | "meeting"> & {id: string}) {
   const [offset, page] = useState(0);
-  return <ProjectMeetingList api={api} revision={state.libraryRevision} id={id} offset={offset} page={page} select={select}/>;
+  return <ProjectMeetingList menu current={meeting?.id} api={api} revision={state.libraryRevision} id={id} offset={offset} page={page} select={select}/>;
 }
 
-export function Breadcrumbs({api, state, projectId, meeting, projects, select}: Props) {
+export function Breadcrumbs({api, state, projectId, meeting, projects, select, openWorkspace}: Props) {
   const project = state.projects.find(item => item.id === projectId);
-  const id = project?.id ?? unassigned;
   const workspace = translate("ワークスペース");
-  const showProjects = project || (!meeting && !projectId && state.projects.length > 0);
-  const options = state.projects.map(item => <button key={item.id} className="row" onClick={() => projects(item.id)}>
-    <ProjectMark appearance={item.appearance}/><bdi className="truncate">{projectLabel(item.name)}</bdi>
-  </button>);
-  const openMeeting = (next: string) => { if (next !== meeting?.id) select(next); };
+  const meetings = translate("ミーティング");
+  function list(id:string) {
+    return <>{id!==unassigned && <h3>{meetings}</h3>}<MeetingOptions meeting={meeting} key={id} api={api} state={state} id={id} select={next=>{if (next!==meeting?.id) select(next);}}/></>;
+  }
+  function contents() {
+    return <>
+      <h3>{translate(state.projects.length ? "プロジェクト" : "ミーティング")}</h3>
+      {!!state.projects.length && <ProjectQuery revision={state.libraryRevision} load={()=>api.projectActivity({})}>{activity=>{
+        const populated=new Set(activity.filter(item=>item.count>0).map(item=>item.id));
+        return state.projects.map(item=>{
+          const icon=<ProjectMark appearance={item.appearance}/>;
+          const label=projectLabel(item.name);
+          const open=()=>projects(item.id);
+          const current=item.id===project?.id;
+          if (!populated.has(item.id)) return <button key={item.id} className="row" aria-current={current} onClick={open}>
+            {icon}<bdi className="truncate">{label}</bdi>
+          </button>;
+          return <Crumb key={item.id} nested triggerClass="row" menuClass="crumb-menu"
+            current={current} navigate={open} icon={icon} label={label} title={meetings}>
+            {()=>list(item.id)}
+          </Crumb>;
+        });
+      }}</ProjectQuery>}
+      {list(unassigned)}
+    </>;
+  }
+  const workspaceRow=<Crumb nested triggerClass="row" menuClass="crumb-menu" icon={<LayoutGrid/>} label={workspace} title={workspace} navigate={openWorkspace}>
+    {contents}
+  </Crumb>;
   return <nav className="breadcrumbs" aria-label={translate("パンくず")}>
-    <Crumb wide icon={<LayoutGrid/>} label={workspace} heading={workspace}>
-      {!showProjects && options}
-      <h3>{translate("ミーティング")}</h3>
-      <MeetingOptions api={api} state={state} id={unassigned} select={openMeeting}/>
+    <Crumb triggerClass="path" menuClass="crumb-menu" icon={<LayoutGrid/>} label={workspace} title={workspace} navigate={openWorkspace}>
+      {()=><><h3>{workspace}</h3>{state.projects.length ? workspaceRow : <ProjectQuery revision={state.libraryRevision}
+        load={()=>api.projectMeetings({id:unassigned,offset:0})}>{({items})=>items.length ? workspaceRow :
+          <button className="row" onClick={openWorkspace}><LayoutGrid/>{workspace}</button>}
+      </ProjectQuery>}</>}
     </Crumb>
-    {showProjects && <>
+    {project && <>
       <span aria-hidden>/</span>
-      <Crumb icon={<ProjectMark appearance={project?.appearance}/>} heading={translate("プロジェクト")}
-        label={project ? projectLabel(project.name) : translate("プロジェクト")}>
-        {options}
+      <Crumb triggerClass="path" menuClass="crumb-menu" icon={<ProjectMark appearance={project.appearance}/>}
+        title={translate("プロジェクト")} label={projectLabel(project.name)} navigate={()=>projects(project.id)}>
+        {contents}
       </Crumb>
     </>}
     {meeting && <>
       <span aria-hidden>/</span>
-      <Crumb wide icon={<FileText/>} label={meeting.title.trim() || translate("新しいミーティング")} heading={translate("ミーティング")}>
-        <MeetingOptions key={id} api={api} state={state} id={id} select={openMeeting}/>
+      <Crumb triggerClass="path" menuClass="crumb-menu" icon={<FileText/>} label={meeting.title.trim() || translate("新しいミーティング")} title={meetings}>
+        {project ? ()=>list(project.id) : contents}
       </Crumb>
     </>}
   </nav>;

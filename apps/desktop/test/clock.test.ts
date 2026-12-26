@@ -1,6 +1,6 @@
 import { afterEach, expect, setSystemTime, test } from "bun:test";
 import { setLanguage } from "../src/ui/language";
-import { elapsed, relativeTime } from "../src/ui/time";
+import { clock, elapsed, relativeTime, replyTime } from "../src/ui/time";
 import { visibleClock } from "../src/ui/useClock";
 
 test("transcript timestamps keep hours while short timers stay compact", () => {
@@ -65,5 +65,15 @@ test("reply ages switch at minutes, hours and a day and follow the current langu
     expect(relativeTime(start,start+3_599_999)).toBe(format.format(-59,"minute"));
     expect(relativeTime(start,start+3_600_000)).toBe(format.format(-1,"hour"));
     expect(relativeTime(start,start+86_400_000)).toBe(new Date(start).toLocaleDateString(locale,{month:"numeric",day:"numeric"}));
+  }
+});
+
+test("chat reply labels switch from time to date at local midnight",()=>{
+  const reply=new Date(2026,11,31,23,59).getTime();
+  for (const locale of ["ja","en"] as const) {
+    setLanguage(locale);
+    expect(replyTime(reply,reply+1000)).toBe(clock(reply));
+    expect(replyTime(reply,reply+60000)).toBe("2026-12-31");
+    expect(replyTime(new Date(2026,0,3,0,1).getTime(),reply)).toBe("2026-01-03");
   }
 });

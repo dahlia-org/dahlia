@@ -7,6 +7,7 @@ import type { PendingRecording } from "../contract/media";
 import { PendingRecordings } from "./PendingRecordings";
 import { ArchivedEdits } from "./recovery/ArchivedEdits";
 import type { Meeting } from "../contract/library";
+import { ProjectQuery } from "./projects/ProjectQuery";
 import { ProjectMark } from "./projects/ProjectMark";
 import { Upcoming } from "./calendar/Upcoming";
 import { date } from "./time";
@@ -18,6 +19,26 @@ function Meetings({items,select}:{items:Meeting[];select:Links["select"]}) {
   return items.length ? items.map(item=><button key={item.id} className="row recent-meeting" onClick={()=>select(item.id)}>
     <CalendarDays/><bdi className="truncate">{item.title}</bdi><small>{date(item.created)}</small><ChevronRight/>
   </button>) : <p className="notice">{translate("まだ会議はありません。")}</p>;
+}
+
+function ProjectList({items,projects}:{items:State["projects"];projects:Links["projects"]}) {
+  return <section><div className="actions"><h3>{translate("プロジェクト")}</h3><button className="quiet" onClick={()=>projects()}>{translate("すべてのプロジェクト")}<ArrowRight/></button></div>
+        {items.length ? items.map(item=><button key={item.id} className="row" onClick={()=>projects(item.id)}>
+          <ProjectMark appearance={item.appearance}/><bdi className="truncate">{projectLabel(item.name)}</bdi><ChevronRight/></button>) :
+          <button className="quiet" onClick={()=>projects()}><FolderPlus/>{translate("プロジェクトを作成")}</button>}</section>;
+}
+
+export function Workspace({api,state,projects,select}:Links) {
+  return <section className="panel details library workspace-overview" aria-label={translate("ワークスペース")}>
+    <header><h2>{translate("ワークスペース")}</h2></header>
+    <ProjectList items={state.projects} projects={projects}/>
+    <section>
+      <h3>{translate("最近更新したミーティング")}</h3>
+      <ProjectQuery revision={state.libraryRevision} load={()=>api.recents({})}>
+        {recent=><Meetings items={recent.meetings} select={select}/>}
+      </ProjectQuery>
+    </section>
+  </section>;
 }
 
 function formatBytes(bytes:number) {
@@ -95,10 +116,7 @@ export function Home({api,state,select,projects,openInbox,openNote,openSettings,
       {empty ? <div className="actions dashboard-setup">
         {setup || <button className="quiet" onClick={openSettings}><SlidersHorizontal/>{translate("録音と文字起こしの設定")}</button>}
         <button className="quiet" onClick={checkAccess}><KeyRound/>{translate("アクセス権を確認")}</button>
-      </div> : <section><div className="actions"><h3>{translate("プロジェクト")}</h3><button className="quiet" onClick={()=>projects()}>{translate("すべてのプロジェクト")}<ArrowRight/></button></div>
-        {recent.projects.length ? recent.projects.map(item=><button key={item.id} className="row" onClick={()=>projects(item.id)}>
-          <ProjectMark appearance={item.appearance}/><bdi className="truncate">{projectLabel(item.name)}</bdi><ChevronRight/></button>) :
-          <button className="quiet" onClick={()=>projects()}><FolderPlus/>{translate("プロジェクトを作成")}</button>}</section>}
+      </div> : <ProjectList items={recent.projects} projects={projects}/>}
     </>}
   </section>;
 }

@@ -17,8 +17,7 @@ export async function exerciseAgentViews(
     if (document.querySelectorAll('.agent-heading').length!==1) throw new Error('Duplicate agent heading');
     if (agentPage()?.querySelector('script,form,img,[onclick],[href]')) throw new Error('Active agent view content');
   }
-  await click('.agent-crumb');
-  await click(`${list} button`,'ホームとビュー');
+  window.smokeBot.views();
   await click('.view-library button:enabled','ビューを追加');
   await waitFor(()=>!!document.activeElement?.matches(`${add} input[name=ja]`));
   await type(`${add} input[name=ja]`,'一覧');
@@ -36,14 +35,13 @@ export async function exerciseAgentViews(
   const chat=await find('.agent-crumb','記録係');
   await find('.chat');
   key(chat,'ArrowDown');
-  const first=await find(`${list} > button`,'チャット');
+  const first=await find(`${list} > button`,'記録係');
   await waitFor(()=>document.activeElement===first);
   key(first,'Escape');
   await waitFor(()=>document.activeElement===chat && !document.querySelector(list) && chat.getAttribute('aria-expanded')==='false');
   localStorage.removeItem('smoke-agent');
   localStorage.removeItem('smoke-agent-count');
-  await click('.agent-crumb');
-  await click(`${list} button`,'ホームとビュー');
+  window.smokeBot.views();
   await click('.view-library .view-row button[aria-description="別ウィンドウで開く"]');
   await click('.agent-crumb');
   await click(`${list} button`,'記録係');
@@ -51,8 +49,7 @@ export async function exerciseAgentViews(
   await waitFor(()=>localStorage.getItem('smoke-agent')==='ready');
   await openCopiedLink();
   if (!chat.isConnected || !document.querySelector('.chat')) throw new Error('Detached view replaced the chat');
-  await click('.agent-crumb');
-  await click(`${list} button`,'ホームとビュー');
+  window.smokeBot.views();
   await click('.view-library .view-select','一覧');
   await checkList();
   await click('.window-navigation button[aria-label="戻る"]:enabled');
@@ -66,11 +63,10 @@ export async function exerciseAgentViews(
   await find('.agent-document .agent-link[data-status=copied]');
   await click('.agent-document button','戻る');
   await checkList();
-  await click('.agent-crumb');
-  await click(`${list} .agent-link`);
-  await find(`${list} .agent-link[data-status=copied]`);
+  await window.smokeBot.copy();
+  key(await find('.agent-location'),'ArrowDown');
   await click(`${list} > button`,'チャット');
-  if ((await find('.agent-crumb','チャット')).innerText.trim()!=='チャット') throw new Error('Unexpected chat title');
+  if ((await find('.agent-location','チャット')).innerText.trim()!=='チャット') throw new Error('Unexpected chat title');
   await openCopiedLink();
   await find('.agent-crumb','記録係');
   await find('.chat');

@@ -73,7 +73,7 @@ export async function exerciseChatDock(
     throw new Error('Panel navigation changed meeting, main history, sidebar or references');
   }
   await click('.chat-dock .expand-chat:enabled');
-  await find('.agent-crumb','チャット');
+  await find('.agent-location','チャット');
   await waitFor(()=>document.querySelector<HTMLTextAreaElement>('.workspace-page .composer textarea:enabled')?.value==='個人の下書き');
   if (document.querySelector('.chat-dock,.dock-toggle')) throw new Error('Two personal chat editors');
   await click('.window-navigation [aria-label="戻る"]:enabled');

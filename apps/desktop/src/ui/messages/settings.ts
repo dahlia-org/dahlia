@@ -1,4 +1,7 @@
 export const settings = {
+  "ワークスペース名":"Workspace name",
+  "ワークスペース名を変更":"Rename workspace",
+  "ワークスペース名は「/」や制御文字を含めず、64文字以内で入力してください。":"Use up to 64 characters without slashes or control characters for the workspace name.",
   "詳細設定":"Advanced settings",
   "AI アカウント":"AI accounts",
   "このアプリには Databricks の OAuth クライアント ID が設定されていません。":"This build has no registered Databricks OAuth client ID.",
@@ -52,7 +55,6 @@ export const settings = {
   "管理版の Pi を確認できません。":"Could not verify the managed Pi installation.",
   "Pi の実行ファイルが見つかりません。":"Could not find the Pi executable.",
   "Pi SDK を含む npm 版の pi 実行ファイルを指定してください。":"Choose the pi executable from an npm installation that includes the Pi SDK.",
-  "設定の「AI アカウント」で Pi を有効にしてください。":"Enable Pi under Settings → AI accounts.",
   "信頼できる実行ファイルの絶対パスを指定します。空欄で自動検出します。":"Enter the absolute path to a trusted executable. Leave blank for automatic detection.",
   "起動設定は個別に保存され、次回の起動から反映されます。":"Launch settings save separately and apply to new processes.",
   "未検出":"Not detected",

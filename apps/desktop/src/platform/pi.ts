@@ -134,7 +134,7 @@ export class ManagedPi implements IntakeProvider, ProviderRuntime {
   private savingCredential=false;
 
   constructor(private bun:string, private resources:string, private root:string, private slots:GenerationScheduler, private launch:Launch, private keys:ModelKeys,
-    private accountChanged:()=>void=()=>{},private connection?:{readonly id:string|undefined;rotate():void},private settings?:{readonly piEnabled:boolean},
+    private accountChanged:()=>void=()=>{},private connection?:{readonly id:string|undefined;rotate():void},
     private unity?:{models():UnityModel[];auth:{token(host:string):Promise<string>}}) {
     this.runtime = join(root,"runtime","pi",this.version);
     this.profile = join(root,"providers","pi");
@@ -322,20 +322,13 @@ export class ManagedPi implements IntakeProvider, ProviderRuntime {
     this.accountChanged();
   }
 
-  private requirePi() {
-    if (this.settings?.piEnabled===false) throw new RuntimeUnavailable("設定の「AI アカウント」で Pi を有効にしてください。");
-  }
-
   async models(refresh=false,requiredProvider?:string,_piOnly=false,_requiredModel?:string) {
     if (requiredProvider && harnessName({provider:requiredProvider})!=="Pi") throw new RuntimeUnavailable("Pi のモデルを選び直してください。");
-    if (requiredProvider) this.requirePi();
-    if (this.settings?.piEnabled===false) return [];
     if (!await this.installed()) {
       if (!requiredProvider) return [];
       throw new RuntimeUnavailable(this.managed ? "設定で Pi をインストールしてください。" : "Pi の実行ファイルが見つかりません。");
     }
     const catalog=await this.listModels(refresh);
-    this.requirePi();
     if (requiredProvider && requiredProvider!=="Pi" && !catalog.keyProviders && usesKeychain(requiredProvider)) throw new RuntimeUnavailable("キーチェーンを確認できません。");
     return catalog.models;
   }
@@ -463,7 +456,6 @@ export class ManagedPi implements IntakeProvider, ProviderRuntime {
     if (route) input={...input,provider:gatewayHost(route.host),model:serviceName(route.service)};
     const guard=this.accountGuard();
     const checkAccount=()=>{
-      this.requirePi();
       if (route && !this.unity?.models().includes(route)) throw new ModelUnavailable("Unity Gateway のモデルを再選択してください。");
       guard();
     };

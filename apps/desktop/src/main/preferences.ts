@@ -12,6 +12,7 @@ import { requireLanguageChanges, type SpeechDirectory } from "./speech-directory
 
 type Services = {
   speech?:SpeechDirectory;
+  workspaceNames?:()=>Record<string,string>|undefined;
   preferences: PreferenceStore;
   meetingApplications: MeetingApplications;
   runtime: ProviderRuntime & {readonly connectionId?:string};
@@ -52,7 +53,7 @@ async function validateModels(runtime: Services["runtime"], previous: Preference
 }
 
 export function preferenceRequests({
-  preferences, runtime, chooseProfile, confirmShorterRetention, googleStatus, providerChanged, didSave, meetingApplications, speech, checkVolume,
+  preferences, runtime, workspaceNames, chooseProfile, confirmShorterRetention, googleStatus, providerChanged, didSave, meetingApplications, speech, checkVolume,
 }: Services): Handlers<PreferenceRequests> {
   function requireUnchanged(previous: Preferences) {
     const current = preferences.read();
@@ -84,7 +85,7 @@ export function preferenceRequests({
       return selected;
     },
     setProviderPreference: async ({key,value,previous}) => {
-      if (!["enablePi","modelVisibility"].includes(key)) throw new Error("設定値を確認してください。");
+      if (key!=="modelVisibility") throw new Error("設定値を確認してください。");
       const {previous:before,next} = preferences.edit(current=>{
         if (JSON.stringify(current[key])!==JSON.stringify(previous)) throw new Error("設定が変更されました。設定を開き直してください。");
         return {next:validatePreferences({...current,[key]:value}),agents:[],result:undefined};
@@ -129,7 +130,7 @@ export function preferenceRequests({
       preferences.save(settings,connection);
       await didSave(previous, settings);
     },
-    models: async ({refresh,piOnly}) => modelCatalog(await runtime.models(refresh===true,undefined,piOnly===true),preferences.read().modelVisibility),
+    models: async ({refresh,piOnly}) => modelCatalog(await runtime.models(refresh===true,undefined,piOnly===true),preferences.read().modelVisibility,workspaceNames?.()),
     uninstallPi: ({revision}) => runtime.uninstall(revision),
   };
 }

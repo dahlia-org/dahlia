@@ -27,7 +27,7 @@ exec ${quote(bun)} --preload ${quote(resolve("test/pi-response.mjs"))} "$@"
   let routes:UnityModel[]=[{id:"unity-test",host:"fixture.cloud.databricks.com",service:"system.ai.gpt-6-luna",harness:"Pi"}];
   const pi=new ManagedPi(wrapper,join(resources,"pi"),root,new GenerationSlots(),
     {read:()=>({managed:true}),registry:()=>"",environment:async()=>({})},
-    {accounts:async()=>[],get:async()=>null,set:unused,remove:unused},undefined,undefined,undefined,
+    {accounts:async()=>[],get:async()=>null,set:unused,remove:unused},undefined,undefined,
     {models:()=>routes,auth:{token:unused}});
   await pi.install();
   const [luna]=await pi.models();

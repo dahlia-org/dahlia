@@ -15,7 +15,7 @@
 .ai-list button.ai-row > svg { color:var(--sub) }
 .ai-identity,.ai-row > strong { flex:1; min-width:0; overflow-wrap:anywhere }
 .ai-row strong { font-weight:550 }
-.ai-identity bdi { display:block; margin-top:3px; font-size:var(--secondary); color:var(--sub); user-select:text }
+.ai-identity > bdi { display:block; margin-top:3px; font-size:var(--secondary); color:var(--sub); user-select:text }
 .ai-row .ai-connected {
   display:inline-flex; align-items:center; gap:4px; flex:none; color:light-dark(#127151,#88dfb7);
   padding:3px 8px; border-radius:100px; background:light-dark(#eaf7f0,#16392e); font-size:var(--secondary);
@@ -33,6 +33,7 @@
 .ai-confirm p { margin-block:12px 20px }
 .ai-confirm .actions { justify-content:end }
 .ai-address { display:flex; flex-wrap:wrap; align-items:end; gap:10px; padding:0 16px 16px }
+.ai-address > bdi { flex-basis:100%; color:var(--sub); font-size:var(--secondary) }
 .ai-address label { flex:1 1 190px; min-width:0; font-size:var(--secondary) }
 .ai-address input { display:block; width:100%; font-size:var(--control); margin-top:5px; padding:7px 10px; border-radius:8px; border:1px solid var(--line) }
 .ai-accounts [role=alert] { color:var(--red); flex-basis:100% }

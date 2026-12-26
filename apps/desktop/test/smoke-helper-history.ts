@@ -5,8 +5,7 @@ export async function exerciseHelperHistory(
   sourceName:string,
 ) {
   const click=async (selector:string,text?:string)=>(await find(selector,text)).click();
-  await click('.agent-crumb');
-  await click('.agent-list:popover-open button','会話履歴');
+  await click('.thread-bar .history-trigger:enabled');
   const picker=await find('.thread-picker[open]');
   const toggle=await find('.thread-picker .helper-branch .related-toggle[aria-expanded=false]');
   const branch=toggle.closest('.helper-branch')!;
@@ -33,6 +32,6 @@ export async function exerciseHelperHistory(
   await click('.thread-picker .helper-open','旅程の点検');
   await click('.helper-reader[open] .helper-back',sourceName);
   await waitFor(()=>!picker.isConnected && !document.querySelector('.helper-reader'));
-  await find('.agents .composer');
+  await find('.composer');
   await find('.chat .helper-open','旅程の点検');
 }

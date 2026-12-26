@@ -2,8 +2,11 @@ export async function exerciseMemory(
   find:(selector:string,text?:string)=>Promise<HTMLElement>,
   waitFor:(check:()=>boolean)=>Promise<void>,
 ) {
-  const disclosure='.chat .chat-disclosure';
-  await find(disclosure,'メモリー');
+  async function checkComposer() {
+    const chat=await find('.agents .chat:has(.composer)');
+    if (chat.querySelector('.composer + .chat-disclosure')) throw Error('Unexpected Bot chat footer');
+  }
+  await checkComposer();
   (await find('.agent-sidebar-row [aria-label="記録係 の操作"]')).click();
   (await find('.agent-row-menu:popover-open button','Bot の設定')).click();
   const time=await find('.agent-panel-settings .agent-dream-time input[type=time]') as HTMLInputElement;
@@ -14,5 +17,5 @@ export async function exerciseMemory(
   (await find('.agent-panel-settings [data-detail="Memory"]')).click();
   await find('.memory-options .agent-instructions','MEMORY.md');
   (await find('#agent-panel-events')).click();
-  await find(disclosure,'メモリー');
+  await checkComposer();
 }

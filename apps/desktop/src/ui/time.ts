@@ -1,7 +1,14 @@
 import { language, translate } from "./language";
+import { localDate } from "./search/search-dates";
+
 export const phases = { starting: "録音準備中", recording: "録音中", stopping: "保存中", transcribing: "文字起こし中" } as const;
 export const date = (ms: number) => new Date(ms).toLocaleString(language(), { dateStyle: "medium", timeStyle: "short" });
 export const clock = (ms: number) => new Date(ms).toLocaleTimeString(language(), {timeStyle:"short"});
+
+export function replyTime(timestamp:number, now:number) {
+  const day=localDate(timestamp);
+  return day===localDate(now) ? clock(timestamp) : day;
+}
 
 const relative = new Map<string, Intl.RelativeTimeFormat>();
 

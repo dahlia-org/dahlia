@@ -9,11 +9,12 @@ export type Connection={id:string;name:string;enabled:Harness[]} & (
   | {source:Source;endpoint:string}
 );
 export type UnityModel={host:string;service:string;harness:Harness;id:string;vision?:boolean};
-export type Connections={accounts:string[];toolAccounts:string[];servers:Connection[];models:UnityModel[]};
+export type Connections={accounts:string[];workspaceNames?:Record<string,string>;toolAccounts:string[];servers:Connection[];models:UnityModel[]};
 export type ConnectionAction=
   | {action:"read"|"cancel"}
-  | {action:"login";host:string;tools?:boolean;service?:string}
-  | {action:"syncModels";host:string;onboarding?:boolean}
+  | {action:"login";host:string;workspaceName?:string;tools?:boolean;service?:string}
+  | {action:"rename";host:string;workspaceName:string}
+  | {action:"syncModels";host:string}
   | {action:"logout";host:string;tools?:boolean}
   | {action:"add";host:string;service:string}
   | {action:"model";host:string;service:string;harness:"Pi"}

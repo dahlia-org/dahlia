@@ -3,16 +3,15 @@
 .workspace-bar > * svg { width:15px; height:15px }
 .workspace-bar > :first-child { margin-left:auto }
 .workspace-bar > .breadcrumbs { display:flex; align-items:center; gap:3px; min-width:0; margin:0 auto 0 0 }
-.breadcrumbs > button { min-width:28px; max-width:22ch; gap:5px; padding:5px 6px; border-radius:6px }
-.breadcrumbs > button:last-of-type { max-width:60ch }
+.breadcrumbs > .crumb > button { min-width:28px; max-width:22ch; gap:5px; padding:5px 6px; border-radius:6px }
+.breadcrumbs > .crumb:last-child > button { max-width:60ch }
 .breadcrumbs button[aria-expanded=true] { background:var(--hover); color:var(--color-foreground) }
 .breadcrumbs svg { flex:none }
 .breadcrumbs .project-mark { width:15px; height:15px; background:none }
 .breadcrumbs .project-mark svg { width:100%; height:100% }
-.crumb-menu { inset:auto; margin:0; width:min(300px,90vw); max-height:min(420px,calc(100dvh - 72px)); overflow:auto; padding:6px; font-size:13px; white-space:normal }
-.crumb-menu[data-wide] { width:min(420px,90vw) }
-.crumb-menu h3 { color:var(--sub); font-size:12px; padding:5px 10px }
-.crumb-menu .row { padding:5px 9px; min-height:30px }
+.crumb-menu,.agent-list { font-size:13px; inset:auto; margin:0; width:min(300px,90vw); max-height:min(420px,calc(100dvh - 72px)); overflow:auto; padding:6px; white-space:normal }
+.crumb-menu h3 { color:var(--sub); font-size:12px; padding:5px 9px }
+.crumb-menu .row,.agent-list > button,.agent-list .agent-parent { padding:5px 9px; min-height:30px; margin:1px 0; width:100%; justify-content:flex-start; text-align:left }
 .filters button[aria-expanded=true],.filters .filter-tag { color:var(--color-primary); background:var(--tint) }
 .workspace-bar .app-update { background:var(--tint); color:var(--color-primary); font-weight:600 }
 .workspace-bar .app-update:hover { background:var(--color-primary); color:var(--color-primary-foreground) }
@@ -100,10 +99,10 @@ aside .row[aria-current=true] small { color:inherit }
 .panel.details.library { padding:0 clamp(20px,4vw,54px) 30px; overflow:auto; overflow-wrap:anywhere; gap:0 }
 .library header { align-items:center; margin-block:26px 22px }
 .library header .actions { align-self:center }
-.home.library > header { margin:0 0 22px; gap:10px; align-items:flex-start }
-.home header h2 { line-height:30px; font-size:1.45rem }
+:is(.home,.workspace-overview).library > header { margin:0 0 22px; gap:10px; align-items:flex-start }
+:is(.home,.workspace-overview) header h2 { line-height:30px; font-size:1.45rem }
 .home header .primary { min-height:30px; padding:4px 12px; margin-left:auto }
-.home > * { flex-shrink:0 }
+:is(.home,.workspace-overview) > * { flex-shrink:0 }
 .dashboard-summary { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
 @container (width < 33rem) {
   .dashboard-summary { grid-template-columns:minmax(0,1fr) }
@@ -125,8 +124,8 @@ aside .row[aria-current=true] small { color:inherit }
 .storage-breakdown div,.storage-breakdown dt { display:flex; align-items:center; gap:9px }
 .storage-breakdown i { flex:none; width:9px; height:9px; border-radius:50% }
 .storage-breakdown dd { margin-left:auto; white-space:nowrap; color:var(--color-foreground); font-variant-numeric:tabular-nums }
-.home > section > h3,.home > section > .actions h3 { color:var(--color-foreground); font-size:1rem }
-.home > section > .notice { color:var(--sub); font-size:var(--control) }
+:is(.home,.workspace-overview) > section > h3,:is(.home,.workspace-overview) > section > .actions h3 { color:var(--color-foreground); font-size:1rem }
+:is(.home,.workspace-overview) > section > .notice { color:var(--sub); font-size:var(--control) }
 .dashboard-setup { margin-top:20px; padding-top:12px; border-top:1px solid var(--line) }
 .library h2 { font-size:1.65rem; font-weight:650; letter-spacing:-.03em }
 .library h3 { margin-right:auto; font-size:var(--control); font-weight:600; color:var(--sub) }
@@ -151,3 +150,9 @@ aside .row[aria-current=true] small { color:inherit }
 .details .quiet { border-color:transparent; color:var(--sub); font-size:var(--control) }
 .details .primary { border-color:transparent; color:var(--color-primary-foreground); background:var(--color-primary) }
 .details .primary:enabled:hover { background-color:var(--color-primary); filter:brightness(1.1) }
+.breadcrumbs > .crumb { min-width:0 }
+.breadcrumbs .path { width:100% }
+.crumb-menu .row[aria-current=true] { background:var(--tint) }
+.crumb-menu .project-meetings .row { flex-wrap:nowrap }
+.crumb-menu .project-meetings .row bdi { flex-basis:auto }
+.crumb-menu .row > svg:last-child,.agent-list .agent-parent > svg:last-child { margin-left:auto }

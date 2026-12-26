@@ -13,7 +13,7 @@ import { claude } from "../src/platform/claude";
 
 const input={provider:"Codex",model:"fixture",prompt:"hello",system:"system"};
 test("local harnesses are opt-in and never substitute for Pi accounts",async()=>{
-  const runtime=new Harnesses(()=>({enablePi:false,enableCodex:false,enableClaude:false}));
+  const runtime=new Harnesses(()=>({enableCodex:false,enableClaude:false}));
   expect(await runtime.models(false)).toEqual([]);
   for (const provider of ["Codex","Claude"]) {
     expect(()=>runtime.complete({...input,provider},new AbortController().signal)).toThrow();
@@ -83,7 +83,7 @@ test("canceled background turns release slots while shared model discovery conti
   const gate=Promise.withResolvers<Record<string,string>>();
   let requests=0;
   const launch={read:()=>({binary:process.execPath}),environment:()=>{requests++;return gate.promise;}};
-  const runtime=new Harnesses(()=>({enablePi:false,enableCodex:true,enableClaude:false}),{Codex:launch,Claude:launch});
+  const runtime=new Harnesses(()=>({enableCodex:true,enableClaude:false}),{Codex:launch,Claude:launch});
   const controller=new AbortController();
   const {signal}=controller;
   const turns=Promise.allSettled(Array.from({length:generationLimit},()=>slots.run(signal,{background:true},
@@ -124,7 +124,7 @@ for await(const line of console) {
   }
 }`);
     await chmod(binary,0o700);
-    const runtime=new Harnesses(()=>({enablePi:false,enableClaude:false,enableCodex:true}),{
+    const runtime=new Harnesses(()=>({enableClaude:false,enableCodex:true}),{
       Codex:{read:()=>({binary}),environment:async()=>({DAHLIA_TEST_MARKER:"codex"})},
       Claude:{read:()=>({}),environment:async()=>{throw Error();}},
     });
@@ -133,7 +133,7 @@ for await(const line of console) {
     const onDispatch=()=>{dispatches++;};
     const unused=async()=>{throw Error("Unexpected Pi access");};
     const provider=new ManagedPi(process.execPath,dir,dir,new GenerationSlots(),{registry:()=>"",environment:unused},
-      {accounts:unused,get:unused,set:unused,remove:unused},undefined,undefined,runtime);
+      {accounts:unused,get:unused,set:unused,remove:unused});
     await expect(provider.complete({...input,background:true,thinking:"low",onDispatch},AbortSignal.timeout(3000))).rejects.toThrow("Pi");
     expect(dispatches).toBe(0);
     expect(process.env.DAHLIA_TEST_MARKER).toBeUndefined();
@@ -182,7 +182,7 @@ test("queued greetings and either end of a mixed thread require the same session
 
 test("a broken launch can be skipped for browsing but blocks generation for that harness",async()=>{
   const launch={read:()=>({binary:process.execPath}),environment:async()=>{throw Error("unavailable");}};
-  const runtime=new Harnesses(()=>({enablePi:false,enableCodex:true,enableClaude:true}),{Codex:launch,Claude:launch});
+  const runtime=new Harnesses(()=>({enableCodex:true,enableClaude:true}),{Codex:launch,Claude:launch});
   expect(await runtime.models(false)).toEqual([]);
   for (const key of ["Codex","Claude"] as const) await expect(runtime.catalog(key)).rejects.toThrow(key);
 });
@@ -202,12 +202,10 @@ test("discovery failure never sends the primary input to a fallback",async()=>{
 });
 
 test("old Codex and Claude routes cannot dispatch or silently switch to a Pi subscription",async()=>{
-  const launch={read:()=>({binary:process.execPath}),environment:async()=>{throw Error("unavailable");}};
-  const harnesses=new Harnesses(()=>({enablePi:false,enableCodex:true,enableClaude:true}),{Codex:launch,Claude:launch});
   const unused=async()=>{throw Error("Unexpected Pi access");};
   const model={id:`unity-${crypto.randomUUID()}`,host:"models.cloud.databricks.com",service:"system.ai.gpt-test",harness:"Codex" as const};
   const runtime=new ManagedPi(process.execPath,"","",new GenerationSlots(),{registry:()=>"",environment:unused},
-    {accounts:unused,get:unused,set:unused,remove:unused},undefined,undefined,harnesses,
+    {accounts:unused,get:unused,set:unused,remove:unused},undefined,undefined,
     {auth:{token:unused},models:()=>[model]});
   const choice={provider:"Codex",model:model.id};
   await expect(chatModel(runtime,choice)).rejects.toThrow("Pi");

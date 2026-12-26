@@ -4,10 +4,9 @@ import { requestError, translate } from "../language";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Client } from "../../contract/api";
 import type { Model } from "../../contract/provider";
-import { modelCatalog } from "../../contract/model-visibility";
+import { modelCatalog, type ModelVisibility } from "../../contract/model-visibility";
 import type { Gateway } from "../../contract/gateway";
 import { volumeHost } from "../../contract/volume";
-import type { Preferences, ProviderPreference } from "../../contract/preferences";
 import { Skills } from "../Skills";
 import { AutoReviewDialog } from "../AutoReviewDialog";
 import { RecordingInputs } from "../RecordingInputs";
@@ -138,16 +137,16 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
   useEffect(()=>{
     if (!draft) return;
     setModels(undefined);
-    if (!installed || !draft.base.enablePi) return;
+    if (!installed) return;
     void reload().catch(reason=>setError(requestError(reason)));
     return modelRequest.cancel;
-  },[api,installed,draft?.base.enablePi]);
+  },[api,installed,!!draft]);
 
-  function saveProvider<K extends ProviderPreference>(key:K,value:Preferences[K]) {
+  function saveVisibility(value:ModelVisibility) {
     if (!draft || busy || connecting) return;
     void perform(translate("保存中…"),async()=>{
-      const saved=await api.setProviderPreference({key,value,previous:draft.base[key]});
-      autosave.applied(current=>({...current,[key]:saved}));
+      const saved=await api.setProviderPreference({key:"modelVisibility",value,previous:draft.base.modelVisibility});
+      autosave.applied(current=>({...current,modelVisibility:saved}));
     });
   }
 
@@ -195,14 +194,12 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
         <fieldset className="details harness-config" disabled={!!pending} aria-labelledby="harness-title">
           <div className="harness-heading">
             <h2 id="harness-title">Pi SDK · {installed ? version : translate("未検出")}</h2>
-            <input type="checkbox" role="switch" aria-label={translate("{0} を使用","Pi")} checked={edit.settings.enablePi}
-              onChange={event=>saveProvider("enablePi",event.target.checked)}/>
           </div>
           <HarnessLaunch setBusy={setLaunchBusy} revision={providerRevision} api={api} harness="Pi"
             runtime={{managed,managedInstalled,installed,removed:()=>setManagedInstalled(false)}}
             changed={()=>{syncRuntime(n=>n+1);refreshModels();}}/>
-          {edit.settings.enablePi && installed && <ModelVisibilitySettings loading={!models || loadingModels} catalog={catalog} visibility={edit.settings.modelVisibility}
-            disabled={!!pending} update={modelVisibility=>saveProvider("modelVisibility",modelVisibility)} refresh={refreshModels}/>}
+          {installed && <ModelVisibilitySettings loading={!models || loadingModels} catalog={catalog} visibility={edit.settings.modelVisibility}
+            disabled={!!pending} update={saveVisibility} refresh={refreshModels}/>}
         </fieldset>
         {installed && <>
           <ModelKeys api={api} catalog={catalog} disabled={!!pending} lock={setProviderConnecting} reload={reload}/>

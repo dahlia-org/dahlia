@@ -172,7 +172,7 @@ export async function exerciseAgentDock(
   toggle();
   await waitFor(()=>!document.querySelector('.agent-dock'));
   await find('.agent-crumb .agent-avatar[data-mascot="K2"]');
-  if (document.querySelector('.view-crumb,.agents .thread-bar,aside .thread-create')) throw new Error('Unexpected agent chat controls');
+  if (document.querySelector('.view-crumb,.agents .thread-bar') || document.querySelectorAll('aside .thread-create').length!==1) throw new Error('Unexpected agent chat controls');
   press(window,'N',{metaKey:true,shiftKey:true});
   await click('.agent-heading .agent-settings');
   await focused('#agent-panel-settings[aria-selected=true]');

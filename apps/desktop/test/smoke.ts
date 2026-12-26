@@ -130,7 +130,9 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
       const answer=await find('.chat article[data-unread]',body);
       observer.observe(answer);
       await waitFor(()=>intersection.startsWith('true:') && answer.getBoundingClientRect().height>0);
-      const unread=()=>answer.hasAttribute('data-unread') && document.querySelector('.thread-bar .history-trigger')?.getAttribute('aria-description')==='未読';
+      const unread=()=>answer.hasAttribute('data-unread') && (location.pathname==='/index.html'
+        ? !!document.querySelector('.workspace-bar .agent-crumb .reply-dot')
+        : document.querySelector('.thread-bar .history-trigger')?.getAttribute('aria-description')==='未読');
       if (!unread()) throw new Error('Unfocused window acknowledged an answer');
       visible=false;
       document.dispatchEvent(new Event('visibilitychange'));
@@ -196,6 +198,13 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
       (await find('.work-toggle[aria-expanded=false][aria-description="操作 1 件"]')).click();
       await find('.chat-operation[data-state=completed] summary','会話を検索');
       localStorage.setItem('smoke-related-window','answered');
+      return;
+    }
+    const helperSource=localStorage.getItem('smoke-helper-history');
+    if (helperSource) {
+      await actions.exerciseHelperHistory(find,type,waitFor,helperSource);
+      localStorage.removeItem('smoke-helper-history');
+      (await find('.move-chat[aria-label="メインに戻す"]:enabled')).click();
       return;
     }
     if (localStorage.getItem('smoke-agent-window')==='open') {
@@ -392,11 +401,10 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
   if (audio) await actions.exerciseMcpPage(find,waitFor,type);
   await tab('要約');
   window.dispatchEvent(new KeyboardEvent('keydown',{key:'3',ctrlKey:true,cancelable:true}));
-  await find(".agent-crumb","チャット");
+  await find(".agent-location","チャット");
   const chatPanel=await find('.agents > .details.chat');
-  const heading=await find('.agents > .agent-heading');
-  if (chatPanel.querySelector('.thread-bar') || heading.clientWidth!==chatPanel.clientWidth ||
-      getComputedStyle(heading).borderBottomStyle==='none') throw Error('Unexpected new chat heading');
+  await find('.workspace-bar .agent-crumb','新しいチャット');
+  if (chatPanel.querySelector('.thread-bar') || document.querySelector('.agents > .agent-heading')) throw Error('Duplicate new chat heading');
   const personalPrompt='textarea[aria-label="質問"]:enabled';
   if (!audio) {
     await find('.new-chat b','質問を下書きする');
@@ -414,7 +422,7 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
   (await find('.window-navigation button[aria-label="戻る"]:enabled')).click();
   await actions.exerciseChatDock(find,waitFor,tab,type);
   window.dispatchEvent(new KeyboardEvent('keydown',{key:'3',ctrlKey:true,cancelable:true}));
-  await find(".agent-crumb","チャット");
+  await find(".agent-location","チャット");
   const prompt = await find(personalPrompt) as HTMLTextAreaElement;
   if (!audio) {
     prompt.dispatchEvent(new KeyboardEvent('keydown', {key:'Enter', metaKey:true, bubbles:true}));
@@ -445,10 +453,16 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
     await find(`${popup} .model-star[aria-pressed=false]`);
     if (tabs.textContent?.trim()) throw new Error("Expected icon-only accounts");
     await find(`${popup} .model-option .ai-logo[data-provider="Databricks"]`);
-    await find(`${popup} .model-identity small`,"fixture.cloud.databricks.com");
+    const subtitle=await find(`${popup} .model-identity small bdi`,"fixture");
+    if (subtitle.textContent!=="fixture") throw Error("Expected short workspace name, got "+subtitle.textContent);
     await find(`${popup} .chat-model-list .chat-model-heading`,"お気に入り");
     await find(`${popup} .chat-reasoning .chat-model-heading`,"推論強度");
-    (await find(`${popup} .account-option[aria-label="Databricks · fixture.cloud.databricks.com"]`)).click();
+    const accountTab=await find(`${popup} .account-option[aria-label="Databricks · fixture.cloud.databricks.com"]`);
+    accountTab.focus();
+    accountTab.dispatchEvent(new MouseEvent("mouseover",{bubbles:true}));
+    await wait(30);
+    if (accountTab.dataset.hint!=="fixture" || list.querySelector(".model-source")) throw Error("Account preview replaced favorites heading");
+    accountTab.click();
     await find(`${popup} .account-option[aria-pressed=true]`);
     await find(`${popup} .chat-model-list .chat-model-heading`,"Databricks");
     await find(`${popup} .model-source`,"fixture");
@@ -500,7 +514,7 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
     await actions.newChat(find,type,waitFor);
     await actions.exerciseChatFiles(find,type,waitFor);
   }
-  await agents(find,type,waitFor,audio,packageIntake,actions.memory,actions.exerciseAgentDock,actions.exerciseAgentSidebar,actions.exerciseHelperHistory);
+  await agents(find,type,waitFor,audio,packageIntake,actions.memory,actions.exerciseAgentDock,actions.exerciseAgentSidebar);
   await intake(find,type,waitFor,audio);
   await actions.exerciseAgentViews(find,type,waitFor,agentPage);
   (await find('#sidebar-meetings')).click();

@@ -18,9 +18,7 @@ export function cliPath() {
 
 export class Harnesses {
   private cache=new Map<Key,Promise<Model[]>>();
-  constructor(private settings:()=>Pick<Preferences,"enableCodex"|"enableClaude"|"enablePi">,private launches?:Record<Key,Launch>) {}
-
-  get piEnabled() { return this.settings().enablePi; }
+  constructor(private settings:()=>Pick<Preferences,"enableCodex"|"enableClaude">,private launches?:Record<Key,Launch>) {}
 
   invalidate(key:Key) { this.cache.delete(key); }
 

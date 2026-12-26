@@ -394,6 +394,34 @@ test("model and MCP workspaces stay independent after restart and logout",async(
   } finally { rmSync(root,{recursive:true,force:true}); }
 });
 
+test("Databricks display names survive re-login and restart without replacing model routes",async()=>{
+  const root=mkdtempSync(join(tmpdir(),"dahlia-names-"));
+  const auth=new Databricks(root,withTokenLock,vault());
+  auth.login=async()=>{};
+  auth.logout=async()=>true;
+  const load=()=>connections(root,"",()=>false,root,auth,vault(),auth);
+  try {
+    const app=load(),change=app.handlers.connections;
+    await change({action:"login",host,workspaceName:"  分析用  "});
+    expect(app.workspaceNames()).toEqual({[host]:"分析用"});
+    await change({action:"model",host,service:"system.ai.claude-opus-5",harness:"Pi"});
+    const routes=app.models();
+    await change({action:"rename",host,workspaceName:"team"});
+    expect(app.models()).toBe(routes);
+    await change({action:"login",host});
+    expect(load().workspaceNames()).toEqual({[host]:"team"});
+    for (const workspaceName of ["test/name","a".repeat(65),"abc\nxyz","\u202Eabc"]) {
+      await expect(change({action:"rename",host,workspaceName})).rejects.toThrow("ワークスペース名");
+    }
+    await expect(change({action:"rename",host:"other.azuredatabricks.net",workspaceName:"unknown"})).rejects.toThrow();
+    await change({action:"rename",host,workspaceName:" "});
+    expect(load().workspaceNames()?.[host]).toBeUndefined();
+    await change({action:"rename",host,workspaceName:"team"});
+    await change({action:"logout",host});
+    expect(load().workspaceNames()?.[host]).toBeUndefined();
+  } finally {rmSync(root,{recursive:true,force:true});}
+});
+
 test("AI account discovery uses only the selected workspace, filters Pi models and keeps saved route IDs",async()=>{
   const root=mkdtempSync(join(tmpdir(),"dahlia-catalog-")),keys=vault();
   const other="tools.azuredatabricks.net";

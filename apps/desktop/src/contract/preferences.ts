@@ -17,10 +17,10 @@ export type McpConfigRequest = {
   mcpConfig: Request<{client:McpClient; write:boolean; copy?:boolean}, {registration:string; error?:string}>;
 };
 
-export type ProviderPreference = "enablePi" | "modelVisibility";
+export type ProviderPreference = "modelVisibility";
 
 export type PreferenceRequests = {
-  setProviderPreference: Request<{key:ProviderPreference; value:boolean|ModelVisibility; previous:boolean|ModelVisibility},boolean|ModelVisibility>;
+  setProviderPreference: Request<{key:ProviderPreference; value:ModelVisibility; previous:ModelVisibility},ModelVisibility>;
   speechCatalog: Request<{}, SpeechCatalog & {verified:boolean; choices:string[]}>;
   meetingApplications: Request<{}, MeetingApplication[]>;
   settings: Request<{}, {preferences: Preferences; installed: boolean; managedInstalled:boolean; managed:boolean; version: string}>;
@@ -31,11 +31,11 @@ export type PreferenceRequests = {
 };
 
 export type Preferences = Appearance & MenuBarPreferences & CalendarPreferences & MeetingLinkPreferences & RecordingPreferences &
-  AIPreferences & SearchPreferences & NotificationPreferences & {enableCodex:boolean; enableClaude:boolean; enablePi:boolean; mcp: McpAccess; backupLocation: BackupLocation; modelVisibility:ModelVisibility};
+  AIPreferences & SearchPreferences & NotificationPreferences & {enableCodex:boolean; enableClaude:boolean; mcp: McpAccess; backupLocation: BackupLocation; modelVisibility:ModelVisibility};
 
 export const defaultPreferences: Preferences = {
   ...defaultAppearance, ...defaultMenuBar, ...defaultCalendar, ...defaultMeetingLinks, ...defaultRecording, ...defaultAI, ...defaultSearch,
-  enableCodex:false, enableClaude:false, enablePi:true, mcp: "off", backupLocation: "mac", meetingDetection:true, notificationPresentation: "systemNotification", modelVisibility:{},
+  enableCodex:false, enableClaude:false, mcp: "off", backupLocation: "mac", meetingDetection:true, notificationPresentation: "systemNotification", modelVisibility:{},
 };
 
 export function validatePreferences(input: Preferences): Preferences {

@@ -31,7 +31,7 @@ export function useWorkspaceNavigation(api: NavigationClient, changes: EventTarg
   const [threadVisit, changeThread] = useState(0);
   const [jump, setJump] = useState<Jump>();
   const {state, selection, open, close, saved, loadError, retryLoad} = useWorkspaceData(api, changes, workspace, report);
-  const {dock,split}=useWorkspaceDock(state ? dockKind(place,tab) : undefined);
+  const {dock,split}=useWorkspaceDock(state ? dockKind(place,tab) : undefined, place.page==="ai" ? place.agent : undefined);
   const [switching, setSwitching] = useState(false);
   const revision = useRef(0);
   const navigating = useRef(false);

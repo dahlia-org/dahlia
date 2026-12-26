@@ -16,7 +16,7 @@ const pageSize=25;
 
 type Props={
   agentThread?:string; group:ThreadGroup; rows:Thread[]; selected?:Thread; marked?:Set<string>; disabled:boolean;
-  hits?:Map<string,ChatHit>; sidebar:boolean; hideEmpty:boolean; drafts?:DraftDirectory; clear:()=>void; openDraft:(thread:string)=>void;
+  hits?:Map<string,ChatHit>; sidebar:boolean; supplemental:boolean; drafts?:DraftDirectory; clear:()=>void; openDraft:(thread:string)=>void;
   choose:(row:Thread,visible:Thread[],event:MouseEvent)=>void;
   branch?:(row:Thread)=>ReactNode;
   move:(row:Thread)=>void; menu:(row:Thread,event:MouseEvent)=>void;
@@ -39,19 +39,19 @@ function DraftOption({row,current,disabled,open}:{row:DraftRow;current:boolean;d
   </div>;
 }
 
-export function ThreadSection({agentThread,group,rows,selected,marked,disabled,hits,sidebar,hideEmpty,drafts,clear,openDraft,choose,move,menu,branch}:Props) {
+export function ThreadSection({agentThread,group,rows,selected,marked,disabled,hits,sidebar,supplemental,drafts,clear,openDraft,choose,move,menu,branch}:Props) {
   const {button,expanded,toggle,onKeyDown}=useThreadDisclosure(group,sidebar,!!hits,clear);
   const [limit,more]=useState(pageSize);
   const start=useNewDraft(openDraft);
   const settled=group==="settled";
-  const heading=translate(headings[group]);
+  const heading=supplemental ? translate("Bot の{0}",translate(headings[group])) : translate(headings[group]);
   const action=settled ? translate("チャットに戻す") : translate("対応済みにする");
   const unsent=drafts?.items ?? [];
   const showCount=!sidebar || group!=="chat" || !expanded;
   const visible=hits ? rows : rows.slice(0,Math.max(0,limit-unsent.length));
   const remaining=rows.length-visible.length+Math.max(0,unsent.length-limit);
   const hiddenUnread=rows.some((row,index)=>(!expanded || index>=visible.length) && hasUnread(row));
-  if (!rows.length && !unsent.length && (hideEmpty || !sidebar || group==="archived")) return null;
+  if (!rows.length && !unsent.length && (supplemental || !sidebar || group==="archived")) return null;
   return <section className="thread-section" data-group={group} onKeyDown={onKeyDown}>
     <h3><button ref={button} className="quiet" aria-expanded={expanded} onClick={toggle}>
       {sidebar && heading}<ChevronRight aria-hidden/>{!sidebar && heading}{hiddenUnread && <i className="reply-dot" role="img" aria-label={translate("未読")}/>}
@@ -59,7 +59,7 @@ export function ThreadSection({agentThread,group,rows,selected,marked,disabled,h
       {showCount && <span className="thread-count">{sidebar ? rows.length : rows.length+unsent.length}</span>}
     </button>
     {sidebar && drafts?.canCreate && <button className="quiet thread-create" disabled={disabled} aria-label={translate("新しい会話")}
-      aria-description={translate("新しい会話 (⇧⌘N)")} onClick={start}><SquarePen/></button>}</h3>
+      aria-description={drafts.buttonOnly ? undefined : translate("新しい会話 (⇧⌘N)")} onClick={start}><SquarePen/></button>}</h3>
     {expanded && unsent.slice(0,limit).map(row=><DraftOption key={row.thread} row={row} current={row.thread===drafts?.current}
       disabled={disabled} open={openDraft}/>)}
     {expanded && visible.map(row=>{
