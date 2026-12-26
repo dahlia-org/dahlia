@@ -19,7 +19,7 @@ test("the recording panel edits only its four fields, preserving other changes a
   const {panel,notifications}=setup(fixture);
   const preferences=fixture.store.preferences;
   const expected=await panel.recordingSetup({});
-  expect(expected).toEqual({source:"both",microphone:"",live:true,subtitleLocale:"",locale:"ja-JP",captureDisplay:false,liveCanvas:false,analyzeCaptures:false,
+  expect(expected).toEqual({source:"both",microphone:"",live:false,subtitleLocale:"",locale:"ja-JP",captureDisplay:false,liveCanvas:false,analyzeCaptures:false,
     captionLocales:["ja-JP","en-US"]});
   const updated={...preferences.read(),language:"English",retentionDays:7};
   preferences.save(updated);
@@ -28,9 +28,9 @@ test("the recording panel edits only its four fields, preserving other changes a
   const saved=await panel.configureRecording({expected,choices:extra});
   expect(saved).toEqual({...expected,...choices});
   expect(await panel.microphones({})).toEqual([]);
-  await panel.configureRecording({expected:saved,choices:{...choices,live:false}});
+  await panel.configureRecording({expected:saved,choices:{...choices,live:true}});
   expect(notifications).toEqual(["preferences","preferences"]);
-  expect(fixture.reopen().preferences.read()).toEqual({...updated,...choices,live:false});
+  expect(fixture.reopen().preferences.read()).toEqual({...updated,...choices,live:true});
 });
 
 test("Canvas defaults require explicit confirmation of the current vision destination",async()=>{

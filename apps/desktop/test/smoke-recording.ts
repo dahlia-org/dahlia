@@ -246,7 +246,7 @@ export async function exerciseCapture(
   const target = ".capture-choice";
   const captions = 'section[aria-label="ライブ字幕"] p';
   async function choose(name:string) {
-    (await find(target)).dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true,cancelable:true}));
+    (await find(target)).click();
     (await find('.capture-menu [role=menuitemradio]',name)).click();
     await waitFor(()=>!document.querySelector('.capture-menu'));
   }
