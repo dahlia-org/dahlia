@@ -10,9 +10,10 @@ export async function bundleCli(contents:string,profile?:string) {
     target:"bun",outdir:join(contents,"Resources"),minify:true});
   if (!result.success) throw new AggregateError(result.logs,"Cannot build dahlia");
   const path=join(contents,"Resources/dahlia");
-  await Bun.write(path,`#!/bin/zsh -f
+  await Bun.write(path,`#!/bin/sh
 set -eu
-cd "\${0:A:h}"
+launcher=$(/usr/bin/readlink -f "$0")
+cd "\${launcher%/*}"
 exec ../MacOS/bun --no-install --no-env-file ./dahlia.js ${profile ? `--dev-profile ${profile} ` : ""}"$@"
 `);
   await chmod(path,0o755);
