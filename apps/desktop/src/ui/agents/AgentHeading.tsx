@@ -4,6 +4,7 @@ import type { Client } from "../../contract/api";
 import { ThreadPicker } from "../chat/ThreadPicker";
 import type { ThreadShelf } from "../chat/thread-shelf";
 import { ChatPlacement } from "../chat/window-placement";
+import { agentOverlay, type WorkspaceDock } from "../dock/useWorkspaceDock";
 import { translate } from "../language";
 import type { AgentPlace } from "../navigation";
 import { useAgentDirectory } from "./AgentDirectory";
@@ -14,13 +15,14 @@ import { AgentCrumb } from "./AgentCrumb";
 
 const sections=[["chat","チャット",MessageCircle],["inbox","受信箱",Inbox]] as const;
 
-type Props={api:Client;place:AgentPlace;visit:(place:AgentPlace)=>void;shelf?:ThreadShelf;settings:()=>void};
+type Props={api:Client;place:AgentPlace;visit:(place:AgentPlace)=>void;shelf?:ThreadShelf;settings:()=>void;dock?:WorkspaceDock};
 
-export function AgentHeading({api,place,visit,shelf,settings}:Props) {
+export function AgentHeading({api,place,visit,shelf,settings,dock}:Props) {
   const {agents,counts}=useAgentDirectory();
   const current=agents?.find(agent=>agent.id===place.agent);
   const [history,browse]=useState(false);
   const placement=useContext(ChatPlacement);
+  if (agentOverlay(dock,!!current)) return null;
   const matches=current ? shelf?.target.scope==="agent" && shelf.target.id===current.id
     : !place.agent && shelf?.target.scope==="personal" && !shelf.selected;
   const chat=matches && (!place.section || place.section==="chat") ? shelf : undefined;

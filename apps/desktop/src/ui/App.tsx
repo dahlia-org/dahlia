@@ -54,8 +54,7 @@ export function App({api, changes, workspace}: Props) {
   const {state, page, place, sidebar, navigate, visit, projects, openRecording, saveError, flush} = navigation;
   const viewing = place.page === "meeting";
   const agentBar=place.page==="ai" && (!!place.agent || place.section==="inbox");
-  const {dock}=navigation;
-  const heading=state && place.page==="ai" && <AgentHeading key={place.agent} api={api} place={place} visit={visit} shelf={shelf}
+  const heading=state && place.page==="ai" && <AgentHeading key={place.agent} api={api} place={place} visit={visit} shelf={shelf} dock={navigation.dock}
     settings={()=>place.agent && place.section==="inbox" ? showAgentSettings(place.agent) : agentSettings.current?.()}/>;
   const meetingProject = state?.metadata ? state.metadata.projectId : page?.initialProject;
   const job = state?.job;
@@ -156,7 +155,7 @@ export function App({api, changes, workspace}: Props) {
       select={(id, tab, query, shot) => visit({page: "meeting", id, tab, query, shot})} create={() => navigate()}/>
     <ChatPlacement.Provider value={navigation.placement}><main>
       <div className="toolbar workspace-bar electrobun-webkit-app-region-drag">
-        {agentBar && <div className="agent-bar">{!(dock?.kind==="agent" && dock.open && dock.overlay) && heading}</div>}
+        {agentBar && <div className="agent-bar">{heading}</div>}
         {state && (viewing || place.page === "projects" || place.page === "home") &&
           <Breadcrumbs api={api} state={state} meeting={viewing ? page : undefined}
             projectId={viewing ? meetingProject : place.page === "projects" ? place.id : undefined}

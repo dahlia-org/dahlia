@@ -2,7 +2,7 @@ import { useEffect, type ReactNode, type RefObject } from "react";
 import type { Client } from "../../contract/api";
 import type { AgentDestination } from "../../contract/setting-navigation";
 import { Chat } from "../Chat";
-import type { WorkspaceDock } from "../dock/useWorkspaceDock";
+import { agentOverlay, type WorkspaceDock } from "../dock/useWorkspaceDock";
 import { translate } from "../language";
 import type { AgentPlace } from "../navigation";
 import { useAgentDirectory } from "./AgentDirectory";
@@ -34,8 +34,8 @@ export function Agents({heading,settings,api, changes, workspace, configureChat,
   const thread = "thread" in place ? place.thread : undefined;
   const position = "position" in place ? place.position : undefined;
   const missing = place.agent && !current;
-  const panelOpen=!!current && dock?.kind==="agent" && dock.open;
-  const obscured=panelOpen && dock.overlay;
+  const overlay=agentOverlay(dock,!!current);
+  const obscured=!!overlay;
   return <><div className="panel agents" inert={obscured}>
     {heading}
     {error && <div className="actions" role="alert">{error}<button onClick={retry}>{translate("再試行")}</button></div>}
@@ -51,7 +51,7 @@ export function Agents({heading,settings,api, changes, workspace, configureChat,
           visitInbox={current ? () => visit({page:"ai",agent:current.id,section:"inbox"}) : undefined}
           resolveThread={resolveThread} visitThread={(id,match) => visit({page: "ai", agent: current?.id, thread: id, position:match})}/>}
   </div>
-  {obscured && <button type="button" className="agent-panel-backdrop" tabIndex={-1} onClick={dock.toggle}
+  {overlay && <button type="button" className="agent-panel-backdrop" tabIndex={-1} onClick={overlay.toggle}
     aria-label={translate("Bot パネルを閉じる")}/>}
   {current && dock?.kind==="agent" && <AgentDock settings={settings} key={current.id} dock={dock} api={api} changes={changes} agent={current}
     visit={visit}/>}

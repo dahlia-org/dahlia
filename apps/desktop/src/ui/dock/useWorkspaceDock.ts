@@ -4,6 +4,10 @@ import { pendingDockEdit } from "./pending-edit";
 
 export type WorkspaceDock={kind:DockKind;available:number;overlay:boolean;open:boolean;toggle:()=>void};
 
+export function agentOverlay(dock:WorkspaceDock | undefined, hasAgent:boolean) {
+  return hasAgent && dock?.kind==="agent" && dock.open && dock.overlay ? dock : undefined;
+}
+
 export function useWorkspaceDock(kind:DockKind | undefined) {
   const split=useRef<HTMLDivElement>(null);
   const previousFocus=useRef<HTMLElement | null>(null);
