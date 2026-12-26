@@ -133,18 +133,17 @@ test("history permits local dismissal while waiting; only an overdue notice expo
   } finally {setSystemTime();}
 });
 
-test("no waiting with automatic transcription off; v70 notifications keep their original availability",()=>{
+test("no waiting with automatic transcription off; notifications after restart keep their original availability",()=>{
   using fixture=new LibraryFixture();
   const {store,id}=fixture;
   const agent=store.assistant.saveAgent(active);
   store.tasks.schedule({...afterTranscript,agent});
   const recording=stopWithDraft(store,id,false);
   expect(store.tasks.signals.list(agent,0,20)).toMatchObject([{recording}]);
-  const upgraded=execute(fixture,`ALTER TABLE recordings DROP COLUMN batch_completed_at;
-    ALTER TABLE recording_signals DROP COLUMN wait_until; PRAGMA user_version=70`);
-  expect(upgraded.tasks.signals.list(agent,0,20)).toMatchObject([{recording}]);
-  stopWithDraft(upgraded,id);
-  expect(upgraded.tasks.signals.list(agent,0,20)).toHaveLength(1);
+  const reopened=fixture.reopen();
+  expect(reopened.tasks.signals.list(agent,0,20)).toMatchObject([{recording}]);
+  stopWithDraft(reopened,id);
+  expect(reopened.tasks.signals.list(agent,0,20)).toHaveLength(1);
 });
 
 test("each subscription captures metadata once, no task or transcript, and subsequent recordings use transcript offsets",async()=>{

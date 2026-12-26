@@ -12,6 +12,11 @@ func searchAnalyzerKeepsSourceOffsetsAfterNormalization() throws {
     #expect(verb.word == "話す")
     #expect(String(decoding: Array(source.utf8)[Int(verb.start) ..< Int(verb.end)], as: UTF8.self) == "話し")
     #expect(try analyzer.tokenize("").isEmpty)
+    let prefix = String(repeating: "🪷 ", count: 200) + "\0 "
+    let last = try #require(analyzer.tokenize(prefix + "Ｌｉｎｄｅｒａ").last)
+    #expect(last.word == "lindera")
+    #expect(Int(last.start) == prefix.utf8.count)
+    #expect(Int(last.end) == prefix.utf8.count + "Ｌｉｎｄｅｒａ".utf8.count)
 }
 
 @Test

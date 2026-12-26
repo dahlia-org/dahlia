@@ -26,7 +26,7 @@ export function updateSummary(store: SummaryStore, args: Args, changed: (id:stri
     if (result.changed) changed(id, "meeting");
     return {...content(result), structuredContent:result};
   }
-  store.published.meeting(id);
+  store.published.requireVisibleMeeting(id);
   const body = string(args.body);
   const base = args.base === null ? null : string(args.base);
   const page = store.documents.save({id, kind:"summary", base, body}, "Local MCP");

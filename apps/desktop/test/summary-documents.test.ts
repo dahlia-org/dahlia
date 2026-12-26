@@ -108,7 +108,7 @@ test("invalid structures and unavailable images cannot partially update a meetin
   }
   expect(store.library.metadata(id).labels).toBeUndefined();
   expect(store.documents.read(key)).toEqual(page);
-  expect(store.published.meeting(id).title).toBe("朝会");
+  expect(store.published.findMeeting(id)?.title).toBe("朝会");
 });
 
 test("only manual Markdown exports add meeting descriptions and tags to the meeting body", () => {
@@ -146,7 +146,7 @@ test("metadata edits and promoting a previous version invalidate old corrections
   expect(restored.history).toEqual(current.history);
   expect(restored.source).toEqual(source);
   expect(summaries.read(id).structured_summary?.action_items).toEqual([{title:"確認", assignee:""}]);
-  expect(store.published.meeting(id)).toMatchObject({title:"再訂正", description:"手動の説明", tags:["維持"]});
+  expect(store.published.findMeeting(id)).toMatchObject({title:"再訂正", description:"手動の説明", tags:["維持"]});
   expect(() => summaries.correct(id, latest.summary_version, document)).toThrow();
 });
 
@@ -191,7 +191,7 @@ test("backup remaps summary screenshots, keeps hidden references private and rea
   expect(store.summaryDocuments.read(restored).structured_summary!.sections[0]!.blocks.at(-1)).toMatchObject({screenshot_id:copy});
   expect(store.documents.read({...key, id:restored}).body).toBe(original.body);
   expect(store.library.metadata(restored).labels!.revision).not.toBe(store.library.metadata(id).labels!.revision);
-  expect(store.published.meeting(restored)).toMatchObject({description:document.description, tags:["ＡＢＣ", "予算案"]});
+  expect(store.published.findMeeting(restored)).toMatchObject({description:document.description, tags:["ＡＢＣ", "予算案"]});
   const {rewrite,downgrade} = backupFixture(root,generation);
   await rewrite("UPDATE summary_documents SET payload=json_set(payload,'$.sections[0].blocks[8].screenshot_id','missing')");
   await expect(store.backups.restore(generation)).rejects.toThrow();

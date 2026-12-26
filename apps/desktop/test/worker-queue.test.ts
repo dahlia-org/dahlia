@@ -1,10 +1,7 @@
 import { expect, test } from "bun:test";
-import { Database } from "bun:sqlite";
-import { join } from "node:path";
 import { taskDestinationChanged } from "../src/contract/tasks";
 import { Automation } from "../src/main/automation";
 import { taskDispatch } from "../src/main/task-dispatch";
-import { databaseName, Store } from "../src/storage/store";
 import { conversation, initial } from "./fixtures/agent-conversation";
 import { LibraryFixture } from "./fixtures/library";
 
@@ -201,18 +198,11 @@ test("a decision blocks the queue, events reach just the approved run, and sugge
   await chat.finish();
 });
 
-test("v61 upgrades preserve the active request, and a queued input never switches accounts on restart",async()=>{
+test("a queued input never switches accounts on restart",async()=>{
   using fixture=new LibraryFixture();
   const agent=fixture.store.assistant.saveAgent(active);
   const task_id=fixture.store.tasks.assign({agent,prompt:"Plan"});
-  fixture.store.close();
-  const old=new Database(join(fixture.root,databaseName));
-  old.exec(`DROP TRIGGER preserve_later_worker_resolution; DROP TRIGGER release_worker_input_text;
-    DROP TABLE worker_queue; ALTER TABLE tasks DROP COLUMN runToken;
-    ALTER TABLE worker_dispatches DROP COLUMN steerState; ALTER TABLE worker_dispatches DROP COLUMN steerText;
-    PRAGMA user_version=61`);
-  old.close();
-  const store=fixture.store=new Store(fixture.root);
+  const store=fixture.reopen();
   const chat=await conversation(store,agent);
   const receipt=await chat.approve("thread_send",follow(task_id,"Private"));
   store.tasks.finish(store.tasks.claim()!,{body:"Original"});

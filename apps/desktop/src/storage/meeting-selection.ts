@@ -2,13 +2,29 @@ import type { Database } from "bun:sqlite";
 import type { LibraryRequests } from "../contract/library";
 import { meetingChange, requireMeetingSelection, type MeetingChange, type SelectedMeeting } from "../contract/meeting-selection";
 
+export function isMeetingVisible(db: Database, workspace: string, meeting: string) {
+  return !!db.query(`SELECT 1 FROM meetings m LEFT JOIN meeting_info i ON i.meeting=m.id
+    WHERE m.id=? AND m.workspace=? AND coalesce(i.trashed,0)=0`).get(meeting,workspace);
+}
+
 type Row = Pick<SelectedMeeting, "id" | "title" | "created"> & {favorite: number; trashed: number; projectId: string | null};
+
+function selectedRows(db: Database, workspace: string, ids: string[]) {
+  return db.query<Row, [string, string]>(`SELECT m.id,m.title,m.created,i.favorite,i.trashed,m.project_id AS projectId
+    FROM json_each(?) selection JOIN meetings m ON m.id=selection.value
+    LEFT JOIN meeting_info i ON i.meeting=m.id WHERE m.workspace=? ORDER BY selection.key`).all(JSON.stringify(ids), workspace);
+}
+
+export function projectMemberships(db: Database, workspace: string, ids: string[]) {
+  if (!ids.length) return [];
+  const rows = selectedRows(db, workspace, ids);
+  if (rows.length !== ids.length || rows.some(row => row.trashed)) throw new Error("Unavailable meeting");
+  return rows.map(({id, title, created, projectId}) => ({id, title, created, projectId}));
+}
 
 export function reviewMeetings(db: Database, workspace: string, ids: string[]): SelectedMeeting[] {
   requireMeetingSelection(ids);
-  const rows = db.query<Row, [string, string]>(`SELECT m.id,m.title,m.created,i.favorite,i.trashed,m.project_id AS projectId
-    FROM json_each(?) selection JOIN meetings m ON m.id=selection.value
-    LEFT JOIN meeting_info i ON i.meeting=m.id WHERE m.workspace=? ORDER BY selection.key`).all(JSON.stringify(ids), workspace);
+  const rows = selectedRows(db, workspace, ids);
   if (rows.length !== ids.length) throw new Error("会議が見つかりません。");
   return rows.map(row => ({...row, favorite: !!row.favorite, trashed: !!row.trashed}));
 }

@@ -35,10 +35,11 @@ final class SearchAnalyzer {
     deinit { dahlia_lindera_delete(handle) }
 
     func tokenize(_ text: String) throws -> [Token] {
+        var input = text
         var tokens: [Token] = []
         let status = withUnsafeMutablePointer(to: &tokens) { output in
-            Data(text.utf8).withUnsafeBytes { bytes in
-                dahlia_lindera_tokenize(handle, bytes.bindMemory(to: UInt8.self).baseAddress, UInt(bytes.count), output) {
+            input.withUTF8 { bytes in
+                dahlia_lindera_tokenize(handle, bytes.baseAddress, UInt(bytes.count), output) {
                     context, word, length, start, end in
                     guard let context, let word, start >= 0, end >= start else { return 1 }
                     let buffer = UnsafeBufferPointer(start: word, count: Int(length))

@@ -18,20 +18,6 @@ function inputDigest(previous:string,body:string,images:Uint8Array[]=[]) {
   return hash.digest("hex");
 }
 
-export function migrateChatRestarts(db:Database) {
-  db.transaction(()=>db.exec(`CREATE TABLE IF NOT EXISTS chat_restarts(
-    attempt TEXT PRIMARY KEY NOT NULL REFERENCES chat_attempts(attempt) ON UPDATE CASCADE ON DELETE CASCADE,
-    position INTEGER NOT NULL, through INTEGER NOT NULL, binding TEXT NOT NULL, steering INTEGER NOT NULL DEFAULT 0,
-    job TEXT UNIQUE REFERENCES thread_runs(id) ON DELETE CASCADE
-  );
-  CREATE TABLE IF NOT EXISTS chat_restart_events(
-    thread TEXT NOT NULL REFERENCES threads(id) ON DELETE CASCADE, previous TEXT PRIMARY KEY NOT NULL,
-    attempt TEXT UNIQUE NOT NULL, position INTEGER NOT NULL, created INTEGER NOT NULL
-  );
-  CREATE INDEX IF NOT EXISTS chat_restart_history ON chat_restart_events(thread,position,created);
-  PRAGMA user_version=67`))();
-}
-
 export class ChatRestarts {
   constructor(private db:Database) {}
 

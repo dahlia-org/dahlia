@@ -8,23 +8,6 @@ const emptyNotice=`status='running' AND anchor IS NULL AND NOT EXISTS(
 type WorkEntry=Pick<ChatWork,"attempt"|"count"|"status"> & {anchor:number;question:number|null;started:number;finished:number|null};
 type OperationRow=Pick<ChatOperation,"position"|"name"|"status"> & {summary:string|null};
 
-export function migrateChatWork(db:Database) {
-  db.transaction(()=>db.exec(`CREATE TABLE IF NOT EXISTS chat_work(
-      attempt TEXT PRIMARY KEY NOT NULL, thread TEXT NOT NULL REFERENCES threads(id) ON DELETE CASCADE,
-      question INTEGER, anchor INTEGER, started INTEGER NOT NULL, finished INTEGER,
-      status TEXT NOT NULL CHECK(status IN ('running','answered','failed','cancelled','interrupted'))
-    );
-    CREATE INDEX IF NOT EXISTS chat_work_by_message ON chat_work(thread,anchor);
-    CREATE INDEX IF NOT EXISTS chat_work_running ON chat_work(thread) WHERE status='running';
-    CREATE TABLE IF NOT EXISTS chat_operations(
-      position INTEGER PRIMARY KEY, attempt TEXT NOT NULL REFERENCES chat_work(attempt) ON DELETE CASCADE,
-      name TEXT NOT NULL, summary TEXT,
-      status TEXT NOT NULL CHECK(status IN ('running','completed','failed','declined','interrupted'))
-    );
-    CREATE INDEX IF NOT EXISTS operations_by_attempt ON chat_operations(attempt,position);
-    PRAGMA user_version=70`))();
-}
-
 export function startWork(db:Database,{thread,attempt}:ChatAttempt,position:number|null,started=Date.now()) {
   db.run(`INSERT INTO chat_work(attempt,thread,question,anchor,started,status) VALUES(?,?,?,?,?,'running')`,
     [attempt,thread,position,position,started]);

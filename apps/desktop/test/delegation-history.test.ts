@@ -1,7 +1,5 @@
-import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
-import { join } from "node:path";
-import { databaseName, Store } from "../src/storage/store";
+import { Store } from "../src/storage/store";
 import { LibraryFixture } from "./fixtures/library";
 
 const personal={id:"",scope:"personal"} as const;
@@ -66,7 +64,7 @@ test("when the parent fails, a stopped helper stays on its question across later
   expect(messages[0]?.helpers?.[0]).toMatchObject({started:null,finished:expect.any(Number),status:"cancelled"});
 });
 
-test("v68 restores only exact matches, preserving older unplaced tasks without invented timestamps",()=>{
+test("cancelled tasks retain their own reply and timestamps after restart",()=>{
   using fixture=new LibraryFixture();
   const {store}=fixture;
   const first=assign(store);
@@ -76,18 +74,12 @@ test("v68 restores only exact matches, preserving older unplaced tasks without i
   const second=assign(store,thread);
   store.delegations.cancel(thread,second.id);
   store.assistant.finishQuestion(personal,second.question,"Later answer");
-  store.close();
-  const database=new Database(join(fixture.root,databaseName));
-  try {
-    database.exec(`DROP INDEX delegated_by_anchor; ALTER TABLE delegated_tasks DROP COLUMN anchor;
-      ALTER TABLE delegated_tasks DROP COLUMN started; ALTER TABLE delegated_tasks DROP COLUMN finished; PRAGMA user_version=68`);
-  } finally { database.close(); }
-  fixture.store=new Store(fixture.root);
+  fixture.reopen();
   const {assistant,delegations}=fixture.store;
   expect(delegations.list(thread).items.map(item=>item.id)).toEqual([second.id,first.id]);
-  expect(delegations.details(thread,first.id)).toMatchObject({prompt:"Private task",started:null,finished:null});
+  expect(delegations.details(thread,first.id)).toMatchObject({prompt:"Private task",started:null,finished:expect.any(Number)});
   assistant.markChatRead({...personal,...second.question});
   const {messages}=assistant.conversationDetail(personal,thread);
-  expect(messages.map(message=>message.helpers?.[0]?.id)).toEqual([undefined,undefined,undefined,second.id]);
-  expect(messages[3]?.helpers?.[0]).toMatchObject({started:null,finished:null});
+  expect(messages.map(message=>message.helpers?.[0]?.id)).toEqual([undefined,first.id,undefined,second.id]);
+  expect(messages[3]?.helpers?.[0]).toMatchObject({started:null,finished:expect.any(Number)});
 });

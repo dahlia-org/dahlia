@@ -47,6 +47,25 @@ test("the last 30 local calendar days are fixed, paged and enforced even for dir
   await expect(call("create_project",{workspace_id:"other",name:"draft"})).rejects.toThrow();
 });
 
+test("project review preserves requested order and exposes only review fields",async()=>{
+  using fixture=new LibraryFixture();
+  const {store}=fixture;
+  const second=crypto.randomUUID(), created=Date.now()-2000;
+  store.materialize({id:second,title:"確認",created,note:"private note"});
+  const {id,project,call}=setup(fixture);
+  store.library.organize({id:second,projectId:project,favorite:true});
+  const {meetings}=await call("query_meetings");
+  expect(meetings[1]).toEqual({id:second,title:"確認",created,created_at:new Date(created).toISOString(),project_id:project});
+  expect(await call("get_meetings",{meeting_ids:[second,id]})).toEqual([
+    {...meetings[1],summary:""},{...meetings[0],summary:"予算を確認"},
+  ]);
+  for (const meeting of [second,id]) store.library.organize({id:meeting,trashed:true});
+  expect(await call("query_meetings")).toEqual({meetings:[],next_cursor:null});
+  for (const meeting of [second,crypto.randomUUID()]) {
+    await expect(call("get_meetings",{meeting_ids:[meeting]})).rejects.toThrow("Unavailable meeting");
+  }
+});
+
 test("project reviews pin the proposal, recheck membership and names, and never inherit a denial",async()=>{
   using fixture=new LibraryFixture();
   const {store}=fixture;

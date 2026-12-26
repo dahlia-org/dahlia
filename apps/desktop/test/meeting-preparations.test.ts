@@ -1,13 +1,11 @@
 import { expect, test } from "bun:test";
-import { Database } from "bun:sqlite";
-import { join } from "node:path";
 import { emptyMemory } from "../src/contract/assistant";
 import type { CalendarEntry } from "../src/contract/calendar";
 import { templates } from "../src/contract/agents";
 import { Calendar } from "../src/main/calendar";
 import { Automation } from "../src/main/automation";
 import { nextRun } from "../src/storage/schedules";
-import { databaseName, type Store } from "../src/storage/store";
+import type { Store } from "../src/storage/store";
 import { automaticModel, configureModel } from "./fixtures/assistant";
 import { LibraryFixture } from "./fixtures/library";
 
@@ -158,7 +156,7 @@ test("pausing during a calendar read holds work until a fresh recheck, without b
   expect(JSON.parse(prompts[1]!).upcoming).toBeUndefined();
 });
 
-test("v26 restores schedule ownership and rejects changed recording triggers before sending", () => {
+test("paused and deleted schedules cannot send after restart", () => {
   using fixture = new LibraryFixture();
   const {store, id} = fixture;
   const agent = store.assistant.saveAgent({...blank, initialSchedules:[{...prep,trigger:"started"},weekly]});
@@ -167,11 +165,7 @@ test("v26 restores schedule ownership and rejects changed recording triggers bef
   store.tasks.recordings.drain();
   store.tasks.changeSchedule({...review!, action:"run"});
   store.tasks.changeSchedule({...review!, action:"pause"});
-  store.close();
-  const old = new Database(join(fixture.root,databaseName));
-  old.exec("DROP VIEW held_tasks; DROP TABLE task_schedules; PRAGMA user_version=26");
-  old.run("UPDATE schedules SET trigger='finished' WHERE id=?",[started!.id]);
-  old.close();
+  store.tasks.changeSchedule({...started!,action:"delete"});
   const {tasks} = fixture.reopen();
   expect(tasks.claim()).toBeNull();
   expect(tasks.inbox(agent).tasks.map(task => task.hold)).toEqual(["paused","revoked"]);

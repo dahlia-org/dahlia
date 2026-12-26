@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { Database } from "bun:sqlite";
 import { mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -47,15 +46,10 @@ function reopen() {
   return store.recordings.transcriptions;
 }
 
-test("v23 interrupted attempts preserve their fixed language without enabling downloads", () => {
+test("interrupted attempts preserve their fixed language without enabling downloads", () => {
   const recording = finish();
   store.recordings.beginTranscription(id, recording, {...store.preferences.recording(), locale:"fr-FR"});
-  store.close();
-  const old = new Database(join(root, "dahlia-electrobun.sqlite"));
-  old.exec("ALTER TABLE transcription_attempts DROP COLUMN language_detection; PRAGMA user_version=23");
-  old.close();
-  store = new Store(root);
-  expect(store.recordings.transcriptions.failure(recording)).toMatchObject({status:"interrupted", locale:"fr-FR", languageDetection:"off"});
+  expect(reopen().failure(recording)).toMatchObject({status:"interrupted", locale:"fr-FR", languageDetection:"off"});
 });
 
 test("manual detection uses the selected languages without enabling automatic detection for new recordings",async()=>{

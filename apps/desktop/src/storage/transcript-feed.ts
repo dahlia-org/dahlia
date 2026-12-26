@@ -1,6 +1,7 @@
 import type { Database } from "bun:sqlite";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { isMeetingVisible } from "./meeting-selection";
 
 type Session = {id:string;start:number;revision:string|null;last:number|null};
 type Entry = {id:string;source:string|null;start:number;end:number|null;text:string};
@@ -25,8 +26,7 @@ export class TranscriptFeed {
   constructor(private db:Database,private workspace:string,private root:string) {}
 
   snapshot(meeting:string) {
-    if (!this.db.query(`SELECT 1 FROM meetings m LEFT JOIN meeting_info i ON i.meeting=m.id
-      WHERE m.id=? AND m.workspace=? AND coalesce(i.trashed,0)=0`).get(meeting,this.workspace)) return;
+    if (!isMeetingVisible(this.db,this.workspace,meeting)) return;
     const sessions=this.db.query<Session,[string]>(`SELECT r.id,coalesce(r.started,r.created) start,t.current_revision revision,
       (SELECT max(rowid) FROM live_utterances WHERE recording=r.id) last FROM recordings r
       LEFT JOIN transcripts t ON t.recording=r.id WHERE r.meeting=? ORDER BY r.created,r.rowid`).all(meeting);

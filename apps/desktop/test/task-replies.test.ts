@@ -1,10 +1,7 @@
 import { expect, test } from "bun:test";
-import { Database } from "bun:sqlite";
-import { join } from "node:path";
 import { emptyMemory } from "../src/contract/assistant";
 import { Automation } from "../src/main/automation";
 import { taskResult } from "../src/main/task-result";
-import { databaseName } from "../src/storage/store";
 import { configureModel } from "./fixtures/assistant";
 import { LibraryFixture } from "./fixtures/library";
 
@@ -107,7 +104,7 @@ test("dismissal is local, and a late reply cannot replace a retried follow-up", 
   expect(assistant.conversations(target,thread!).messages.map(item => item.body)).toEqual(["Check","Draft?","More","Success"]);
 });
 
-test("v24 migration links only the original worker pair, not subsequent private chat", () => {
+test("task history includes only the original worker pair, not subsequent private chat", () => {
   using fixture = new LibraryFixture();
   const {store} = fixture;
   const agent = store.assistant.saveAgent(initial);
@@ -115,13 +112,8 @@ test("v24 migration links only the original worker pair, not subsequent private 
   store.tasks.finish(store.tasks.claim()!,{body:"Result"});
   const {thread} = store.tasks.inbox(agent).tasks[0]!;
   store.assistant.append({id:agent,scope:"agent"}, thread!, "user", "Private");
-  store.close();
-  const old = new Database(join(fixture.root,databaseName));
-  old.exec(`DROP INDEX task_messages; DROP INDEX tasks_by_thread; ALTER TABLE messages DROP COLUMN task;
-    ALTER TABLE tasks DROP COLUMN notice; ALTER TABLE tasks DROP COLUMN revision; PRAGMA user_version=24`);
-  old.close();
   const {tasks} = fixture.reopen();
   expect(tasks.inbox(agent).tasks[0]).toMatchObject({id,thread,preview:"Result",notice:"report"});
-  tasks.reply({agent,id,revision:0,action:"followUp",prompt:"Again"});
+  tasks.reply({agent,id,revision:tasks.inbox(agent).tasks[0]!.revision,action:"followUp",prompt:"Again"});
   expect(tasks.history(tasks.claim()!)?.map(item => item.body)).toEqual(["Request","Result"]);
 });

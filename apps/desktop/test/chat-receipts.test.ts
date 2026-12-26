@@ -1,8 +1,6 @@
-import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
-import { join } from "node:path";
 import { type ChatTarget, emptyMemory } from "../src/contract/assistant";
-import { databaseName, Store } from "../src/storage/store";
+import { Store } from "../src/storage/store";
 import { hasUnread } from "../src/ui/chat/thread-selection";
 import { readableFraction, replyReceipt } from "../src/ui/chat/reply-receipt";
 import { LibraryFixture } from "./fixtures/library";
@@ -145,14 +143,10 @@ test("failed runs and task replies leave the last manual receipt and task decisi
   expect(tasks.counts().total).toBe(1);
 });
 
-test("v43 upgrade preserves old replies without inventing unread history",()=>{
+test("reopening preserves old replies without inventing unread history",()=>{
   using fixture=new LibraryFixture();
   const thread=fixture.store.assistant.append(personal,undefined,"assistant","Old answer");
-  fixture.store.close();
-  const database=new Database(join(fixture.root,databaseName));
-  database.exec("DROP INDEX unread_replies; ALTER TABLE messages DROP COLUMN unread_reply; PRAGMA user_version=43");
-  database.close();
-  fixture.store=new Store(fixture.root);
+  fixture.reopen();
   expect(fixture.store.assistant.conversationDetail(personal,thread).messages[0]?.body).toBe("Old answer");
   expect(fixture.store.assistant.thread(personal,thread)?.unreadReply).toBeUndefined();
   const receipt=answer(fixture.store,personal,thread);

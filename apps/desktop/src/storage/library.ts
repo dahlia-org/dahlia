@@ -7,7 +7,7 @@ import type { SearchWeights } from "../contract/search";
 import { searchMeetings, type SearchOptions } from "./meeting-search";
 import { searchTags } from "./search-facets";
 import type { SearchIndex } from "./search-index";
-import { organizeMeetings, reviewMeetings } from "./meeting-selection";
+import { organizeMeetings, projectMemberships, reviewMeetings } from "./meeting-selection";
 import { readLabels, saveLabels } from "./meeting-labels";
 import { deleteProject, readProjects, setProjectPin, writeProject } from "./projects";
 import { projectActivity, projectMeetings, projectMonth } from "./project-meetings";
@@ -159,6 +159,10 @@ export class Library {
     return { favorite: !!row?.favorite, trashed: !!row?.trashed, participants: row?.participants ?? "", projectId: row?.projectId ?? null,
       event: event ? {...event,invited:event.invited ?? undefined} : undefined,
       labels:readLabels(this.db, id) };
+  }
+
+  projectMemberships(ids: string[]) {
+    return projectMemberships(this.db, this.workspace, ids);
   }
 
   reviewMeetings(ids: string[]) {

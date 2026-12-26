@@ -1,10 +1,12 @@
 import { expect, test } from "bun:test";
+import { Database } from "bun:sqlite";
 import { appendFileSync, existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Meetings } from "../src/main/meetings";
 import { recordingControls, recordingRequests } from "../src/main/recording-requests";
 import { Media } from "../src/platform/media";
-import { Store } from "../src/storage/store";
+import { databaseName, Store } from "../src/storage/store";
+import { LiveTranscript } from "../src/storage/live-transcript";
 import { speechFollow } from "../src/ui/speech-follow";
 import { createMeeting, temporaryDirectories, waitFor } from "./fixtures/meetings";
 
@@ -178,6 +180,33 @@ test("long speech is never split or discarded at the live page text budget", () 
   expect(middle.lines.map(line => line.text)).toEqual([words[1]]);
   expect(store.live.page(recording,{direction:"after",position:middle.lines[0]!.position})).toEqual(last);
   store.close();
+});
+
+test("failed journal batches roll back together and replay exactly once on recovery", () => {
+  const root = temporaryDirectory(), store = new Store(root), id = createMeeting(store,"復旧");
+  const {recording,directory} = store.beginRecording(id);
+  store.close();
+  const file = join(directory,"speech.ndjson");
+  const texts = ["保存済み","未保存","失敗","続き"];
+  const entries = texts.map((text,i) => JSON.stringify({sequence:i+1,line:{source:"mic",text,startMs:i,endMs:i+1}})+"\n");
+  {
+    using db = new Database(join(root,databaseName));
+    const live = new LiveTranscript(db);
+    const read = live.follow(recording,directory);
+    writeFileSync(file,entries[0]!);
+    expect(read()).toBeTrue();
+    db.exec(`CREATE TEMP TRIGGER fail_line BEFORE INSERT ON live_utterances
+      WHEN NEW.text='失敗' BEGIN SELECT RAISE(ABORT,'disk full'); END`);
+    appendFileSync(file,entries.slice(1).join("")+'{"count":4}\n');
+    expect(read).toThrow("disk full");
+    expect(read()).toBeFalse();
+    expect(live.page(recording).lines.map(line=>line.text)).toEqual([texts[0]]);
+  }
+  const reopened = new Store(root);
+  const revision = reopened.details(id).recordings[0]!.revisions[0]!;
+  expect(reopened.lines(id,revision.id).lines.map(line=>line.text)).toEqual(texts);
+  expect(existsSync(file)).toBeFalse();
+  reopened.close();
 });
 
 test("restart replays journal suffix once, including a line split across reads", () => {

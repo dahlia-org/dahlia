@@ -1,6 +1,4 @@
 import { expect, test } from "bun:test";
-import { Database } from "bun:sqlite";
-import { join } from "node:path";
 import { initialRule, intakeChanged, unavailableSource } from "../src/contract/intake";
 import type { Completion } from "../src/contract/provider";
 import { IntakeCoordinator } from "../src/main/intake/coordinator";
@@ -186,21 +184,15 @@ test("intake intersects the registered namespace, package allowlist and both wor
   await expect(api.assignIntake({...target(fixture,disabled),assignment})).rejects.toThrow("event_record");
 });
 
-test("v51 sources migrate without losing their checkpoint or becoming package sources",()=>{
+test("standalone sources reopen without losing their checkpoint or becoming package sources",()=>{
   using fixture=new LibraryFixture();
   const agent=fixture.store.assistant.saveAgent({...initial,paused:false});
   const {intake}=fixture.store.tasks;
   const id=intake.save({...assignment,agent,rule:initialRule(connection.service),enabled:true},now);
   const attempt=intake.begin(now)!;
   intake.finish(attempt,{status:"success",items:[],observed:1,response:"done"},now+1);
-  fixture.store.close();
-  const db=new Database(join(fixture.root,"dahlia-electrobun.sqlite"));
-  db.exec(`DROP TABLE intake_tool_calls; ALTER TABLE intake_sources DROP COLUMN keepToolDetails;
-    DROP INDEX intake_binding; ALTER TABLE intake_sources DROP COLUMN bindingState;
-    ALTER TABLE intake_sources DROP COLUMN packageKey; PRAGMA user_version=51`);
-  db.close();
-  const migrated=fixture.reopen().tasks.intake;
-  expect(migrated.get(agent,id)).toMatchObject({since:now,enabled:true,keepToolDetails:false,connection,destination});
-  expect(migrated.get(agent,id).binding).toBeUndefined();
-  expect(migrated.history({agent,id})[0]).toMatchObject({response:"done",toolCount:0,detailsCount:0});
+  const reopened=fixture.reopen().tasks.intake;
+  expect(reopened.get(agent,id)).toMatchObject({since:now,enabled:true,keepToolDetails:false,connection,destination});
+  expect(reopened.get(agent,id).binding).toBeUndefined();
+  expect(reopened.history({agent,id})[0]).toMatchObject({response:"done",toolCount:0,detailsCount:0});
 });

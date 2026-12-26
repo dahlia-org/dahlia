@@ -62,7 +62,7 @@ export class Store {
       this.db.exec("PRAGMA locking_mode = EXCLUSIVE; PRAGMA foreign_keys = ON; PRAGMA secure_delete = ON;");
       this.db.run("BEGIN EXCLUSIVE");
       this.db.run("COMMIT");
-      migrate(this.db, root);
+      migrate(this.db);
       this.live = new LiveTranscript(this.db);
       this.workspace = this.db.query<{id: string}, []>("SELECT id FROM workspaces WHERE personal = 1").get()!.id;
       this.feed = new TranscriptFeed(this.db,this.workspace,root);

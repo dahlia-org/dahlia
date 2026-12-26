@@ -1461,11 +1461,12 @@ if (audio) {
   if (reviewed?.instructions!=='議事録の根拠を示す' || store.library.projectActivity().some(entry=>entry.id===reviewed.id && entry.count)) throw new Error('Incorrect project changes');
   console.log('PASS: review a selected summary → remove project scope → organize 30 days → approve instructions → decline assignment → reopened SQLite');
   const thread = store.assistant.conversations(personal).threads.find(item=>item.title==='再送を確認')?.id;
+  const choice = thread && store.assistant.threadModel(personal,thread);
   if (!thread || store.assistant.conversations(personal,thread).messages.length!==4 ||
       store.assistant.chatContext(personal,thread).recap!=='区切り後の要点' || store.assistant.chatContext(personal,thread).history.length ||
       store.assistant.conversations(personal,thread).messages[2].images?.count!==1 ||
       store.assistant.modelHistory(personal,thread).map(item=>item.body).join()!=='区切り後の質問,区切りを確認しました' ||
-      store.assistant.threadModel(personal,thread)) throw new Error('Chat session or model reset not persisted');
+      !choice || choice.provider!=='test' || choice.model!=='test' || choice.thinking!==undefined) throw new Error('Chat session or selected model not persisted');
   const guide=store.assistant.conversations(personal,thread).messages[1]?.work?.[0];
   if (!guide || guide.count!==1 || store.assistant.work.page(thread,guide.attempt).items[0]?.input?.topic!=='summaries') throw new Error('Lost guide action on retry');
   const queued=store.assistant.conversations(personal).threads.find(item=>item.title==='待機列を検証')?.id;

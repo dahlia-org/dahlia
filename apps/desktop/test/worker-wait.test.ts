@@ -1,11 +1,8 @@
 import { expect, test } from "bun:test";
-import { Database } from "bun:sqlite";
-import { join } from "node:path";
 import { Automation } from "../src/main/automation";
 import { GenerationSlots } from "../src/main/generation-slots";
 import { ToolReviews } from "../src/main/tool-reviews";
 import { WorkerWaits } from "../src/main/worker-waits";
-import { databaseName, Store } from "../src/storage/store";
 import { conversation, initial } from "./fixtures/agent-conversation";
 import { LibraryFixture } from "./fixtures/library";
 
@@ -169,20 +166,4 @@ test("stopping the parent or changing the connection releases a wait without tou
     expect(store.tasks.supervision.run(chat.id,{id:task_id}).status).toBe("pending");
     await chat.finish();
   }
-});
-
-test("v57 records retain their history without authorizing a legacy receipt to launch a worker",async()=>{
-  using fixture=new LibraryFixture();
-  const {store}=fixture;
-  const chat=await conversation(store,store.assistant.saveAgent(active));
-  const {task_id}=await chat.approve("thread_launch",launch);
-  await chat.finish();
-  store.close();
-  const old=new Database(join(fixture.root,databaseName));
-  old.exec("ALTER TABLE tasks DROP COLUMN runNumber; ALTER TABLE worker_dispatches DROP COLUMN runId; PRAGMA user_version=57");
-  old.close();
-  const {supervision}=(fixture.store=new Store(fixture.root)).tasks;
-  const [item]=supervision.links(chat.id,chat.thread);
-  expect(item).toMatchObject({id:task_id,title:launch.message,status:"pending"});
-  expect(supervision.claimRequested(chat.thread,chat.id,item!.runId)).toBeNull();
 });

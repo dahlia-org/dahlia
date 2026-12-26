@@ -56,12 +56,12 @@ function candidatePage(db: Database, workspace: string, filter: Filter, options:
   const {attendee = "", projectName = ""} = options;
   const {series, favorite, trash, from = -8640000000000000, until = 8640000000000000} = filter;
   const projects = projectSelection(filter);
-  const candidates = db.query<Candidate, (string | number)[]>(`
-    SELECT m.rowid position,m.id,m.title,m.created,CASE WHEN ?15 THEN labels.tags END tags FROM meetings m
+  const candidates = db.query<Candidate, (string | number | null)[]>(`
+    SELECT m.rowid position,m.id,m.title,m.created,CASE WHEN ?14 THEN labels.tags END tags FROM meetings m
     LEFT JOIN meeting_info i ON i.meeting=m.id LEFT JOIN calendar_links c ON c.meeting=m.id
     LEFT JOIN meeting_labels labels ON labels.meeting=m.id
     WHERE m.workspace=?1 AND coalesce(i.trashed,0)=?2 AND (?3=0 OR i.favorite=1)
-      AND m.created>=?4 AND m.created<?5 AND (?6='' OR c.series=?6)
+      AND m.created>=?4 AND (m.created,m.rowid)<(?5,?11) AND (?6='' OR c.series=?6)
       AND (?8='' OR (c.attendees IS NULL AND instr(lower(c.participants),lower(?8))) OR EXISTS (
         SELECT 1 FROM json_each(c.attendees) person WHERE instr(lower(json_extract(person.value,'$.email')),lower(?8))
           OR instr(lower(json_extract(person.value,'$.displayName')),lower(?8))))
@@ -69,11 +69,13 @@ function candidatePage(db: Database, workspace: string, filter: Filter, options:
       AND (?9='' OR EXISTS(SELECT 1 FROM projects p WHERE p.id=m.project_id AND p.workspace=?1 AND p.name=?9 COLLATE NOCASE))
       AND (?10='' OR instr(lower(m.title),lower(?10)) OR instr(lower(c.title),lower(?10))
         OR instr(lower(labels.description),lower(?10)) OR EXISTS(SELECT 1 FROM json_each(labels.tags) WHERE instr(lower(value),lower(?10))))
-      AND (m.created,m.rowid) < (?11,?12) ORDER BY m.created DESC,m.rowid DESC LIMIT ?13 OFFSET ?14`);
+      ORDER BY m.created DESC,m.rowid DESC LIMIT ?12 OFFSET ?13`);
   const literal = options.simple ? filter.query?.trim() ?? "" : "";
-  const params = [workspace, Number(!!trash), Number(!!favorite), from, until, series ?? "", projects, attendee, projectName, literal];
+  const params = [series ?? "", projects, attendee, projectName, literal];
+  // A null rowid excludes the entire upper-bound timestamp on the first page.
   return (limit: number, offset = 0, after?: Candidate) =>
-    candidates.all(...params, after?.created ?? until, after?.position ?? 0, limit, offset, Number(!!filter.tags?.length));
+    candidates.all(workspace, Number(!!trash), Number(!!favorite), from, after?.created ?? until, ...params,
+      after?.position ?? null, limit, offset, Number(!!filter.tags?.length));
 }
 
 export function* searchBatches(db: Database, workspace: string, filter: Filter = {}, options: SearchOptions = {},

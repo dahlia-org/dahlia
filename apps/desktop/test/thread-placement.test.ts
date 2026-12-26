@@ -1,8 +1,5 @@
 import { expect, setSystemTime, test } from "bun:test";
-import { Database } from "bun:sqlite";
-import { join } from "node:path";
 import type { Thread } from "../src/contract/assistant";
-import { databaseName, Store } from "../src/storage/store";
 import { extendSelection, placementMarks } from "../src/ui/chat/thread-selection";
 import { initial } from "./fixtures/agent-conversation";
 import { assistantRequests } from "./fixtures/assistant";
@@ -118,17 +115,13 @@ test("selection anchors never cross sections, support reversed ranges and skip b
   expect(placementMarks([{...rows[0]!,archived:true}])).toEqual([]);
 });
 
-test("opening a v39 profile preserves readable archived history and makes existing chats active",()=>{
+test("reopening preserves readable archived history and makes existing chats active",()=>{
   using fixture=new LibraryFixture();
   const {assistant}=fixture.store;
   const thread=assistant.append(personal,undefined,"user","old");
   assistant.update({...personal,thread,archived:true});
   assistant.append(personal,undefined,"user","active");
-  fixture.store.close();
-  const database=new Database(join(fixture.root,databaseName));
-  database.exec("ALTER TABLE threads DROP COLUMN restored; ALTER TABLE threads DROP COLUMN settled; PRAGMA user_version=39");
-  database.close();
-  fixture.store=new Store(fixture.root);
+  fixture.reopen();
   const page=fixture.store.assistant.conversations(personal,thread);
   expect(page.threads.map(row=>[row.archived,row.settled])).toEqual([[false,false],[true,false]]);
   expect(page.messages[0]?.body).toBe("old");

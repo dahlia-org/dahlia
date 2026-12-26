@@ -22,16 +22,13 @@ export function projectRevision(project:Project) {
   return Bun.SHA256.hash(JSON.stringify([project.id,project.name,project.instructions]),"hex");
 }
 
-type ProjectStore = Pick<Store,"workspace"|"library"|"requireMeeting">;
+type ProjectStore = Pick<Store,"workspace"|"library">;
 
-export function planAssignment(store:Pick<ProjectStore,"library"|"requireMeeting">,remove:boolean,args:Args) {
-  const id=string(args.meeting_id);
-  store.requireMeeting(id);
-  const metadata=store.library.metadata(id);
+export function planAssignment(currentProjectId:string|null,remove:boolean,args:Args) {
   const expectedProjectId=args.expected_project_id===null && !remove ? null : string(args.expected_project_id);
-  if (metadata.trashed || metadata.projectId!==expectedProjectId) throw new Error("Invalid membership");
+  if (currentProjectId!==expectedProjectId) throw new Error("Invalid membership");
   const projectId=remove ? null : string(args.project_id);
-  return {id,projectId,expectedProjectId,modified:projectId!==expectedProjectId};
+  return {projectId,expectedProjectId,modified:projectId!==expectedProjectId};
 }
 
 export function planProject(store:Pick<ProjectStore,"library">,name:string,args:Args) {
@@ -60,7 +57,9 @@ export function projectTool(store:ProjectStore,changed:(id:string,kind:"projects
   }
   if (!canEdit) throw new Error("Project editing disabled");
   if (name.endsWith("_meeting_project_assignment")) {
-    const {id,projectId,expectedProjectId,modified}=planAssignment(store,name.startsWith("remove_"),args);
+    const id=string(args.meeting_id);
+    const meeting=library.projectMemberships([id])[0]!;
+    const {projectId,expectedProjectId,modified}=planAssignment(meeting.projectId,name.startsWith("remove_"),args);
     library.organize({id,projectId,expectedProjectId});
     if (modified) changed(id,"meeting");
     return content({changed:modified,changed_meeting_ids:modified ? [id] : [],project_id:projectId});

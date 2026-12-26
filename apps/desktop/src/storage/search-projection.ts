@@ -1,23 +1,19 @@
 import type { Database } from "bun:sqlite";
 import type { SearchAnalyzer } from "../contract/search-dictionary";
 import type { DocumentKind, IndexSlot } from "./search-schema";
+import { digestText, FieldPostings, partitionFor } from "./search-postings";
 import { indexSource } from "./search-sources";
 
 type Job = {kind: DocumentKind; target: string; ticket: string};
-type Field = {name: string; digest: string; words: string; positions: Uint8Array};
-
-export const digestText = (text: string) => new Bun.CryptoHasher("sha256").update(text).digest("hex");
-export const partitions = Array.from({length: 32}, (_, index) => index.toString(16).padStart(2, "0"));
-export const postingBytes = 3 * Uint32Array.BYTES_PER_ELEMENT;
-export const encodeWord = (word: string) => Buffer.from(word).toString("hex");
+type ChangedField = {name: string; digest: string; text: string};
+const chunkSize = 8192;
 
 function* chunks(text: string) {
-  const size = 8192;
   for (let start = 0; start < text.length;) {
-    let end = Math.min(start + size, text.length);
+    let end = Math.min(start + chunkSize, text.length);
     if (end < text.length) {
       const boundary = text.lastIndexOf("\n", end - 1);
-      if (boundary > start + size / 2) end = boundary + 1;
+      if (boundary > start + chunkSize / 2) end = boundary + 1;
       else if (text.charCodeAt(end) >= 0xdc00 && text.charCodeAt(end) <= 0xdfff) end--;
     }
     yield text.slice(start, end);
@@ -25,26 +21,23 @@ function* chunks(text: string) {
   }
 }
 
-async function analyze(name: string, text: string, digest: string, partition: string, analyzer: SearchAnalyzer, signal: AbortSignal): Promise<Field> {
-  const words = new Map<string, number>();
-  const offsets: number[] = [];
-  let base = 0;
-  for (const chunk of chunks(text)) {
-    const [tokens] = await analyzer.tokenize([chunk], signal);
-    const length = Buffer.byteLength(chunk);
-    for (const {word, start, end} of tokens!) {
-      if (!word || start < 0 || end <= start || end > length) continue;
-      const existing = words.get(word);
-      if (existing !== undefined) offsets[existing + 2]!++;
-      else {
-        words.set(word, offsets.length);
-        offsets.push(base + start, base + end, 1);
+async function analyzeFields(fields: ChangedField[], target: string, analyzer: SearchAnalyzer, signal: AbortSignal) {
+  const partition = partitionFor(target);
+  const results = [];
+  const batch = fields.reduce((size, field) => size + field.text.length, 0) <= chunkSize
+    ? await analyzer.tokenize(fields.map(field => field.text), signal) : undefined;
+  for (const [index, {name, digest, text}] of fields.entries()) {
+    const postings = new FieldPostings();
+    if (batch) postings.add(text, batch[index]!);
+    else {
+      for (const chunk of chunks(text)) {
+        const [tokens] = await analyzer.tokenize([chunk], signal);
+        postings.add(chunk, tokens!);
       }
     }
-    base += length;
+    results.push({name, digest, ...postings.encode(partition)});
   }
-  const terms = Array.from(words.keys(), word => partition + encodeWord(word));
-  return {name, digest, words: terms.join(" "), positions: new Uint8Array(Uint32Array.from(offsets).buffer)};
+  return results;
 }
 
 export class SearchProjection {
@@ -78,17 +71,17 @@ export class SearchProjection {
   async update(job: Job, load: () => Promise<SearchAnalyzer>, signal: AbortSignal, beforeWrite: () => Promise<void>) {
     const {db, slot} = this;
     const {kind, target, ticket} = job;
-    const partition = partitions[Number(Bun.SHA256.hash(target)[0]) % partitions.length]!;
     const previous = db.query<{rowid: number; field: string; digest: string}, [string, string]>(
       `SELECT id AS rowid,field,digest FROM search_spans${slot} WHERE kind=? AND target=?`).all(kind, target);
     const stale = new Map(previous.map(row => [row.field, row]));
-    const next: Field[] = [];
+    const changed: ChangedField[] = [];
     for (const [name, text] of Object.entries(indexSource(db, kind, target) ?? {})) {
       if (!text) continue;
       const digest = digestText(text);
       if (stale.get(name)?.digest === digest) stale.delete(name);
-      else next.push(await analyze(name, text, digest, partition, await load(), signal));
+      else changed.push({name, text, digest});
     }
+    const next = changed.length ? await analyzeFields(changed, target, await load(), signal) : [];
     await beforeWrite();
     signal.throwIfAborted();
     db.transaction(() => {

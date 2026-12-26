@@ -1,10 +1,8 @@
 import { expect, test } from "bun:test";
-import { Database } from "bun:sqlite";
 import { existsSync, linkSync, mkdirSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { allowsMeetingTool } from "../src/contract/agent-tools";
 import { defaultAvatar } from "../src/contract/agent-avatar";
-import { databaseName, Store } from "../src/storage/store";
 import { agentPackages } from "../src/main/agent-packages";
 import { collectPackageFiles, readAgentPackage } from "../src/platform/agent-archive";
 import { parsePackage } from "../src/storage/agent-package/contents";
@@ -132,16 +130,12 @@ test("export includes reviewed assets and explicitly attached skills, not work, 
   await expect(api.reviewAgentPackage({agent, language:"ja"})).rejects.toThrow("変更");
 });
 
-test("v55 restores package appearance, preserves old clients and rejects malformed or stale edits atomically", async () => {
+test("reopening restores package appearance, preserves old clients and rejects malformed or stale edits atomically", async () => {
   using fixture = new LibraryFixture();
   const {api} = setup(fixture);
   const {token} = (await api.reviewAgentPackage({language:"en"}))!;
   const id = await api.importAgentPackage({token,name:"Minutes",selected:[]});
-  fixture.store.close();
-  const db = new Database(join(fixture.root,databaseName));
-  db.exec("ALTER TABLE agents DROP COLUMN avatar; ALTER TABLE agents DROP COLUMN color; PRAGMA user_version=55");
-  db.close();
-  fixture.store = new Store(fixture.root);
+  fixture.reopen();
   const {assistant} = fixture.store;
   const previous = assistant.agent(id);
   expect(previous).toMatchObject({avatar:"mascot:M1",color:"#b8d9e8"});

@@ -10,65 +10,32 @@ const sources = [
   ["shot_info", "shot", "image", "caption,hidden"], ["shot_edits", "shot", "image", "recognized_text"],
 ] as const;
 
-export function migrateSearchIndex(db: Database) {
-  db.transaction(() => {
-    db.exec(`CREATE TABLE IF NOT EXISTS search_generations(
-      slot INTEGER PRIMARY KEY CHECK(slot IN (0,1)), active INTEGER NOT NULL, system TEXT, user TEXT
-    );
-    CREATE UNIQUE INDEX IF NOT EXISTS current_search_generation ON search_generations(active) WHERE active=1;
-    CREATE TABLE IF NOT EXISTS search_preference(id INTEGER PRIMARY KEY CHECK(id=1), system TEXT);
-    CREATE TABLE IF NOT EXISTS search_jobs(
-      slot INTEGER NOT NULL REFERENCES search_generations(slot) ON DELETE CASCADE,
-      kind TEXT NOT NULL, target TEXT NOT NULL, ticket TEXT NOT NULL DEFAULT (hex(randomblob(8))),
-      attempts INTEGER NOT NULL DEFAULT 0, UNIQUE(slot,kind,target)
-    );
-    CREATE INDEX IF NOT EXISTS pending_search ON search_jobs(slot,attempts);`);
-    for (const [table, key, kind, fields] of sources) {
-      for (const event of ["INSERT", `UPDATE OF ${fields}`, "DELETE"]) {
-        const row = event === "DELETE" ? "old" : "new";
-        db.exec(`CREATE TRIGGER IF NOT EXISTS search_${table}_${event.split(" ")[0]} AFTER ${event} ON ${table}
-          BEGIN INSERT INTO search_jobs(slot,kind,target)
-            SELECT slot,'${kind}',${row}.${key} FROM search_generations WHERE true
-            ON CONFLICT(slot,kind,target) DO UPDATE SET attempts=0,ticket=excluded.ticket; END`);
-      }
+export function createSearchTriggers(db: Database) {
+  for (const [table, key, kind, fields] of sources) {
+    for (const event of ["INSERT", `UPDATE OF ${fields}`, "DELETE"]) {
+      const row = event === "DELETE" ? "old" : "new";
+      db.exec(`CREATE TRIGGER search_${table}_${event.split(" ")[0]} AFTER ${event} ON ${table}
+        BEGIN INSERT INTO search_jobs(slot,kind,target)
+          SELECT slot,'${kind}',${row}.${key} FROM search_generations WHERE true
+          ON CONFLICT(slot,kind,target) DO UPDATE SET attempts=0,ticket=excluded.ticket; END`);
     }
-    db.exec("PRAGMA user_version=76");
-  })();
-}
-
-export function migrateSearchPostings(db: Database) {
-  db.transaction(() => {
-    const active = db.query<DictionarySelection & {slot: IndexSlot}, []>("SELECT slot,system,user FROM search_generations WHERE active=1").get();
-    if (active) initializeIndex(db, active.slot, active, true);
-    db.exec(`CREATE TABLE IF NOT EXISTS search_revision(id INTEGER PRIMARY KEY CHECK(id=1), value INTEGER NOT NULL);
-      INSERT OR IGNORE INTO search_revision(id,value) VALUES(1,0);`);
-    db.exec("PRAGMA user_version=77");
-  })();
-}
-
-export function migrateSearchRevisions(db: Database) {
-  db.transaction(() => {
-    if (!db.query("SELECT 1 FROM pragma_table_info('search_revision') WHERE name='source'").get()) {
-      db.exec("ALTER TABLE search_revision ADD COLUMN source INTEGER NOT NULL DEFAULT 0");
+  }
+  for (const [table, , , fields] of sources) {
+    const extra = table === "meeting_info" ? ",trashed" : table === "calendar_links" ? ",series,participants" : "";
+    for (const event of ["INSERT", `UPDATE OF ${fields}${extra}`, "DELETE"]) {
+      const name = `revision_${table}_${event.split(" ")[0]}`;
+      db.exec(`CREATE TRIGGER ${name} AFTER ${event} ON ${table}
+        BEGIN UPDATE search_revision SET value=value+1,source=source+1 WHERE id=1; END`);
     }
-    db.exec(`DROP TRIGGER IF EXISTS revision_search_jobs_INSERT;
-      DROP TRIGGER IF EXISTS revision_search_jobs_UPDATE;
-      CREATE TRIGGER IF NOT EXISTS revision_search_jobs_DELETE AFTER DELETE ON search_jobs
-        WHEN EXISTS(SELECT 1 FROM search_generations WHERE slot=old.slot AND active=1)
-        BEGIN UPDATE search_revision SET value=value+1 WHERE id=1; END`);
-    for (const [table, , , fields] of sources) {
-      const extra = table === "meeting_info" ? ",trashed" : table === "calendar_links" ? ",series,participants" : "";
-      for (const event of ["INSERT", `UPDATE OF ${fields}${extra}`, "DELETE"]) {
-        const name = `revision_${table}_${event.split(" ")[0]}`;
-        db.exec(`DROP TRIGGER IF EXISTS ${name}; CREATE TRIGGER ${name} AFTER ${event} ON ${table}
-          BEGIN UPDATE search_revision SET value=value+1,source=source+1 WHERE id=1; END`);
-      }
-    }
-    db.exec(`DROP TRIGGER IF EXISTS revision_search_generations_UPDATE;
-      CREATE TRIGGER revision_search_generations_UPDATE AFTER UPDATE OF active ON search_generations
-        BEGIN UPDATE search_revision SET value=value+1,source=source+1 WHERE id=1; END;
-      PRAGMA user_version=78`);
-  })();
+  }
+  for (const event of ["INSERT", "UPDATE", "DELETE"]) {
+    const row = event === "DELETE" ? "old" : "new";
+    db.exec(`CREATE TRIGGER search_meeting_labels_${event} AFTER ${event} ON meeting_labels BEGIN
+      UPDATE search_revision SET value=value+1,source=source+1 WHERE id=1;
+      INSERT INTO search_jobs(slot,kind,target) SELECT slot,'meeting',${row}.meeting FROM search_generations WHERE true
+        ON CONFLICT(slot,kind,target) DO UPDATE SET attempts=0,ticket=excluded.ticket;
+    END`);
+  }
 }
 
 export function discardIndex(db: Database, slot: IndexSlot) {

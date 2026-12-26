@@ -1,12 +1,10 @@
 import { expect, test } from "bun:test";
-import { Database } from "bun:sqlite";
 import { join } from "node:path";
 import type { OpenAnalyzer, SearchAnalyzer } from "../src/contract/search-dictionary";
 import { LibraryFixture, testImage } from "./fixtures/library";
 import { localMCP } from "../src/main/local-mcp";
 import { queryMeetings } from "../src/main/meeting-tools";
 import { queryScreenshots } from "../src/main/mcp-images";
-import { databaseName, Store } from "../src/storage/store";
 import { defaultWeights } from "../src/contract/search";
 
 const initial = {system: null, user: null};
@@ -20,24 +18,42 @@ const tokenize: SearchAnalyzer["tokenize"] = async fields => fields.map(text =>
   }));
 const open: OpenAnalyzer = async () => ({tokenize, close() {}});
 
-test("v76 requeues old postings without replacing the active dictionary, pending selection or source", async () => {
+test("reopening preserves the active dictionary, pending selection or source", async () => {
   using fixture = new LibraryFixture();
   const {store, id} = fixture;
   store.searchIndex.start(open);
   await store.searchIndex.rebuild(custom, signal());
   store.searchIndex.select("pending");
-  store.close();
-  const old = new Database(join(fixture.root, databaseName));
-  try {
-    old.exec("UPDATE search_spans1 SET positions=zeroblob(8); PRAGMA user_version=76");
-  } finally { old.close(); }
-  fixture.store = new Store(fixture.root);
+  fixture.reopen();
   const index = fixture.store.searchIndex;
   index.start(open);
   expect(index.selection()).toEqual(custom);
   expect(index.preferred()).toBe("pending");
   expect((await index.query("朝会"))?.lookup(id, "title", "朝会")).toMatchObject({term: "朝会", counts: [1]});
   expect(fixture.store.details(id).meeting?.note).toBe("予算");
+});
+
+test("short fields share an analyzer request but keep separate offsets and visibility", async () => {
+  using fixture = new LibraryFixture();
+  const {store, id} = fixture;
+  const title = "🌸 予算案", note = "決めた 予算案 予算案";
+  store.edit({id, title, note});
+  const requests: string[][] = [];
+  store.searchIndex.start(async () => ({async tokenize(fields) {
+    requests.push(fields);
+    return tokenize(fields);
+  }, close() {}}));
+  const hits = await store.searchIndex.query("予算");
+  expect(requests.filter(fields => fields.includes(title) || fields.includes(note))).toEqual([[title, note]]);
+  expect(hits?.lookup(id, "title", title)).toMatchObject({index: 3, counts: [1]});
+  expect(hits?.lookup(id, "note", note)).toMatchObject({index: 4, counts: [2]});
+  expect((await store.searchIndex.query("予算", "published"))?.lookup(id, "note", note)).toBeUndefined();
+
+  const long = "a".repeat(8191) + "🌸 予算案";
+  store.edit({id, title, note: long});
+  const updated = await store.searchIndex.query("予算");
+  expect(updated?.lookup(id, "note", long)).toMatchObject({term: "予算案", index: 8194, counts: [1]});
+  expect(requests.every(fields => fields.join("").length <= 8192)).toBe(true);
 });
 
 test("a prefix sums frequencies across distinct words and chunks and keeps the first matching span", async () => {

@@ -1,8 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { Database } from "bun:sqlite";
-import { join } from "node:path";
 import { emptyMemory } from "../src/contract/assistant";
-import { databaseName } from "../src/storage/store";
 import { LibraryFixture } from "./fixtures/library";
 
 const original = process.env.TZ;
@@ -69,14 +66,10 @@ test("spring gaps use the first valid minute and repeated times fire once",()=>{
   expect(tasks.findSchedule(schedule.agent,id).due).toBe(Date.parse("2026-11-02T01:30-08:00"));
 });
 
-test("v30 preserves an overdue timer, coalesces missed weekdays and does not move the next fire on a manual run",()=>{
+test("reopening preserves an overdue timer, coalesces missed weekdays and does not move the next fire on a manual run",()=>{
   using fixture = new LibraryFixture();
   const schedule = owner(fixture);
   const id = fixture.store.tasks.schedule({...schedule,trigger:"weekday"},Date.parse("2026-01-01T08:00+09:00"));
-  fixture.store.close();
-  const old = new Database(join(fixture.root,databaseName));
-  old.exec("DROP TABLE schedule_clocks; PRAGMA user_version=30");
-  old.close();
   const {tasks} = fixture.reopen();
   const now = Date.parse("2026-12-20T16:00+09:00");
   tasks.dispatch(now);
