@@ -39,7 +39,7 @@ test("meeting subscriptions round-trip without changing a signal into a transcri
 
 function entries() {
   const files = new Map<string, Uint8Array>();
-  files.set("agent.json", encodeDefinition(config));
+  files.set("bot.json", encodeDefinition(config));
   files.set("SOUL.md", encoder.encode("会議を記録"));
   files.set("skills/agenda/SKILL.md", encoder.encode("---\nname: agenda\ndescription: Action items\n---\nCheck due dates."));
   files.set("views/index.html", encoder.encode("<script>throw new Error()</script>"));
@@ -54,7 +54,7 @@ function setup(fixture: LibraryFixture) {
   for (const [path, data] of entries()) writeFileSync(join(source, path), data);
   const changes:string[] = [];
   const controller = agentPackages({root:fixture.root, assistant:fixture.store.assistant, helper:"unused", idle:()=>{},
-    chooseSource:async () => source, chooseDirectory:async () => undefined, changed:id => changes.push(id), show:()=>{}});
+    chooseSource:async () => source, readUrl:async () => { throw new Error("unused"); }, chooseDirectory:async () => undefined, changed:id => changes.push(id), show:()=>{}});
   return {source, api:controller.requests, changes};
 }
 
@@ -162,7 +162,7 @@ test("unknown package images and colors never reach the renderer as paths or sty
   using fixture = new LibraryFixture();
   const {source,api} = setup(fixture);
   const identity = {...config.identity, avatar:"https://example.invalid/image",color:"var(--red)"};
-  writeFileSync(join(source,"agent.json"),encodeDefinition({...config,identity}));
+  writeFileSync(join(source,"bot.json"),encodeDefinition({...config,identity}));
   const review = (await api.reviewAgentPackage({language:"en"}))!;
   expect(review).toMatchObject(defaultAvatar(config.id));
   const id = await api.importAgentPackage({token:review.token,name:"Other",selected:[]});
@@ -198,7 +198,7 @@ test("invalid manifests, path aliases, private paths and filesystem links are re
     expect(() => parsePackage(entries().set(path, encoder.encode("no")))).toThrow();
   }
   for (const change of [{id:".."}, {schemaVersion:1}, {tools:{}}, {tools:{...policy, allowed:false}}, {skills:["missing"]}]) {
-    expect(() => parsePackage(entries().set("agent.json", encoder.encode(JSON.stringify({...config,...change}))))).toThrow();
+    expect(() => parsePackage(entries().set("bot.json", encoder.encode(JSON.stringify({...config,...change}))))).toThrow();
   }
   symlinkSync(join(source,"skills"), join(source,"views/other"));
   await expect(collectPackageFiles(source,["views/other/agenda/SKILL.md"], true)).rejects.toThrow();
@@ -210,7 +210,7 @@ test("invalid manifests, path aliases, private paths and filesystem links are re
 test("omitted and null allowlists keep profile tools but empty allowlists disable them", () => {
   for (const allowed of [undefined,null,[]]) {
     const manifest=encoder.encode(JSON.stringify({...config,tools:{...policy,allowed}}));
-    const tools=parsePackage(entries().set("agent.json",manifest)).definition.tools;
+    const tools=parsePackage(entries().set("bot.json",manifest)).definition.tools;
     expect(allowsMeetingTool(tools,"query_meetings")).toBe(allowed==null);
     expect(allowsMeetingTool(tools,"query_projects")).toBe(false);
   }
@@ -243,7 +243,7 @@ test("calendar sources stay opt-in, preserve compound timing and never infer sum
     {...sourceBase,id:"series",name:"Summaries",options:{includeSeriesSummaries:true}},
     {...sourceBase,id:"skip",name:"Not selected",dailyAt:"10:00",options:{}},
   ]};
-  writeFileSync(join(source,"agent.json"),encodeDefinition({...config,automation}));
+  writeFileSync(join(source,"bot.json"),encodeDefinition({...config,automation}));
   const review=(await api.reviewAgentPackage({language:"en"}))!;
   expect(review.inactive).toEqual([]);
   expect(review.schedules).toMatchObject([
@@ -268,6 +268,6 @@ test("packages reject ambiguous or invalid calendar grants before review",()=>{
     {leadHours:24,dailyAt:"07:00",options:{includeSeriesSummaries:true}},
     {leadHours:24,options:{acceptedOnly:true,includeSeriesSummaries:true}}]) {
     const automation={schedules:[],sources:[{...base,...input}]};
-    expect(()=>parsePackage(entries().set("agent.json",encodeDefinition({...config,automation})))).toThrow();
+    expect(()=>parsePackage(entries().set("bot.json",encodeDefinition({...config,automation})))).toThrow();
   }
 });

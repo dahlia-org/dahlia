@@ -25,7 +25,7 @@ export function WorkerTools({agent, change, open}: {agent: Agent; open?:()=>void
   }
   const count=translate("チャット · {0}/{1}",available.length,meetingSearchNames.length);
   if (open) return <button type="button" className="quiet" data-detail="tools" onClick={open}>
-    <Wrench aria-hidden/>{translate("エージェントのツール")}<small>{count}</small><ChevronRight aria-hidden/>
+    <Wrench aria-hidden/>{translate("Bot のツール")}<small>{count}</small><ChevronRight aria-hidden/>
   </button>;
   return <section className="worker-tools" data-setting="agent.workerDeniedTools">
     <header>{translate("会議の読み取り")}<small role="status">{count}</small></header>
@@ -54,7 +54,7 @@ export function WorkerTools({agent, change, open}: {agent: Agent; open?:()=>void
       <small>{translate("カンマで区切ります。* は任意の文字列に一致します。禁止は許可より優先されます。")}</small>
       <small>{translate("外部取り込みの読み取りも制限できます。例：mcp__gmail__list_*")}</small>
       {denied.length>0 && <small role="status">{translate("禁止設定がある間は、チャットで外部 MCP を選択できません。")}</small>}
-      {!canRecordIntake(agent.bundle?.tools,denied) && <small role="status">{translate("event_record が禁止されています。保存すると、この Agent の取り込み元はすべて停止します。")}</small>}
+      {!canRecordIntake(agent.bundle?.tools,denied) && <small role="status">{translate("event_record が禁止されています。保存すると、この Bot の取り込み元はすべて停止します。")}</small>}
     </div>}
   </section>;
 }

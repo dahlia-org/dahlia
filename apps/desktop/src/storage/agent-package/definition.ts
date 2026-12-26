@@ -14,7 +14,7 @@ export type Definition = {
   connectors:Connector[]; tools:AgentToolPolicy; skills:string[]; automation:{sources:Source[]; schedules:Timer[]}; views:AgentView[];
 };
 
-export const invalid = () => new Error("Agent の定義、ファイル構成、容量を確認してください。形式は schema 2 のみ対応しています。");
+export const invalid = () => new Error("Bot の定義、ファイル構成、容量を確認してください。Dahlia の schema 2 と Orca Bots の schema 1 に対応しています。");
 
 function key(value: string) {
   if (typeof value !== "string" || !/^[a-z0-9_-]{1,100}$/.test(value)) throw invalid();

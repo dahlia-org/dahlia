@@ -87,14 +87,14 @@ export function AgentEditor({api, changes, initial, focus, close, saved, remove,
   const dreaming=<AgentDreaming panel={!!panel} api={api} changes={changes} agent={agent} edit={edit}/>;
   const memory=<AgentMemory compact={!!panel} agent={agent} edit={edit} startEditing={focus==="agent.memory"}/>;
   const actions=<div className="package-actions">
-        <button type="button" className="quiet" disabled={dirty} onClick={prepare}><PackageOpen/>{loading ? translate("読み込み中…") : translate("パッケージを書き出す…")}</button>
+        <button type="button" className="quiet" disabled={dirty} onClick={()=>prepare()}><PackageOpen/>{loading ? translate("読み込み中…") : translate("パッケージを書き出す…")}</button>
         <button type="button" className="quiet editor-remove" disabled={dirty} onClick={remove}>
-          {translate("Agent を削除…")}</button>
+          {translate("Bot を削除…")}</button>
       </div>;
   if (panel) return <AgentDockSettings page={panel.page} open={panel.open}
     skills={<FolderSkills api={api} id={initial.id} name={initial.name} detail={panel.page==="skills"} open={()=>panel.open("skills")}/>}
     {...{profile,soul,automation,tools,dreaming,memory,actions,disabled,dirty,save,close,error,loading}}/>;
-  return <EditorDialog focus={focus} title={translate("Agent の設定")} submit={translate("Agent を保存")}
+  return <EditorDialog focus={focus} title={translate("Bot の設定")} submit={translate("Bot を保存")}
     disabled={disabled} busy={loading} dirty={dirty} close={close} save={save} error={error}>
     {profile}{soul}<AgentSkills {...{api,changes,focus,agent,edit,setError}}/>{tools}{automation}{dreaming}{memory}{actions}
   </EditorDialog>;
@@ -113,7 +113,7 @@ function AgentSkills({api,changes,focus,agent,edit,setError}:Pick<Props,"api"|"c
   </label>;
   return <>
       {agent.bundle ? <PackagePolicy {...agent.bundle}/> : (focus==="agent.allowedTools" || focus==="agent.disallowedTools") &&
-        <small tabIndex={-1} data-setting={focus}>{translate("この Agent にはパッケージによるツール制限はありません。")}</small>}
+        <small tabIndex={-1} data-setting={focus}>{translate("この Bot にはパッケージによるツール制限はありません。")}</small>}
       <details className="agent-skill-list">
         <summary>{translate("スキル")} · {agent.skills.length}</summary>
         {help}{choices.map(row)}

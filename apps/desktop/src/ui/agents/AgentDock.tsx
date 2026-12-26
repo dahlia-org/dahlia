@@ -39,7 +39,7 @@ function PanelTabs({active,select,overlay}:{active:Tab;select:(tab:Tab)=>void;ov
     select(tabs[next][0]);
     event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next].focus();
   }
-  return <div ref={list} className="agent-panel-tabs" role="tablist" aria-label={translate("Agent パネル")} onKeyDown={navigate}>
+  return <div ref={list} className="agent-panel-tabs" role="tablist" aria-label={translate("Bot パネル")} onKeyDown={navigate}>
     {tabs.map(([key,label,Icon])=><button type="button" key={key} id={`agent-panel-${key}`} role="tab"
       aria-label={translate(label)}
       aria-selected={active===key}
@@ -84,11 +84,11 @@ export function AgentDock({api,settings,changes,agent,dock,visit}:Props) {
     <PanelTabs active={tab} select={open} overlay={dock.overlay}/>
     <div key={`${active}:${events.filter}:${events.before}`} className="agent-panel-content" role="tabpanel"
       id="agent-panel-content" aria-labelledby={`agent-panel-${tab}`} tabIndex={0}>
-      {detail && <nav className="agent-settings-path" aria-label={translate("Agent の設定")}>
+      {detail && <nav className="agent-settings-path" aria-label={translate("Bot の設定")}>
         <button type="button" className="quiet" onClick={()=>open("settings")}>
           <ChevronLeft aria-hidden/>{translate("設定")}
         </button>
-        <span aria-hidden>/</span><strong aria-current="page">{detail==="schedules" ? translate("自動実行") : detail==="skills" ? translate("スキル") : detail==="tools" ? translate("エージェントのツール") : detail}</strong>
+        <span aria-hidden>/</span><strong aria-current="page">{detail==="schedules" ? translate("自動実行") : detail==="skills" ? translate("スキル") : detail==="tools" ? translate("Bot のツール") : detail}</strong>
       </nav>}
       {active==="events" ? <EventTimeline agent={agent} place={events} api={api} changes={changes} visit={navigate}/>
         : active==="schedules" ? <Schedules agent={agent} api={api} changes={changes} visit={navigate}

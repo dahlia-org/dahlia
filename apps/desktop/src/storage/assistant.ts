@@ -80,7 +80,7 @@ export class AssistantStore {
   agent(id:string) {
     const agent = this.db.query<AgentRow, [string, string]>(`SELECT ${agentFields} FROM agents WHERE workspace=? AND id=?`)
       .get(this.workspace, id);
-    if (!agent) throw new Error("Agent が見つかりません。");
+    if (!agent) throw new Error("Bot が見つかりません。");
     return readAgent(agent);
   }
 
@@ -93,7 +93,7 @@ export class AssistantStore {
   installPackage(id: string, input: PackageInstall) {
     return this.db.transaction(() => {
       installDefinition(this.db, input, draft => this.writeAgent(draft, {newID:id}));
-      if (this.home(id).sync().length) throw new Error("Agent ホームを確認してください。");
+      if (this.home(id).sync().length) throw new Error("Bot ホームを確認してください。");
       return id;
     })();
   }
@@ -142,11 +142,11 @@ export class AssistantStore {
 
   private checkedName(id:string,input:string,previous?:string) {
     const name=input.trim();
-    if (!name) throw new Error("Agent の名前と言語を確認してください。");
+    if (!name) throw new Error("Bot の名前と言語を確認してください。");
     if (name===previous) return name;
     if (name.length>80) throw new Error("名前は80文字以内で入力してください。");
     if (this.db.query("SELECT 1 FROM agents WHERE workspace=? AND name=? AND id<>?").get(this.workspace,name,id)) {
-      throw new Error("同じ名前の Agent がいます。別の名前を入力してください。");
+      throw new Error("同じ名前の Bot がいます。別の名前を入力してください。");
     }
     return name;
   }
@@ -159,7 +159,7 @@ export class AssistantStore {
       const next=this.checkedName(id,name,previous.name);
       if (!this.db.run(`UPDATE agents SET name=?,avatar=?,color=?,revision=revision+1
         WHERE workspace=? AND id=? AND revision=?`,[next,appearance.avatar,appearance.color,this.workspace,id,revision]).changes) {
-        throw new Error("Agent の設定が変更されました。開き直してください。");
+        throw new Error("Bot の設定が変更されました。開き直してください。");
       }
       if (previous.name!==next) this.turns.renameCurrent(id,next);
     })();
@@ -176,7 +176,7 @@ export class AssistantStore {
     const saved=this.db.transaction(()=>{
       const schedules = input.initialSchedules ?? [];
       if (!Array.isArray(schedules) || schedules.length > 10 || (input.id && schedules.length)) {
-        throw new Error("新規 Agent の予定を確認してください。");
+        throw new Error("新規 Bot の予定を確認してください。");
       }
       const previous=input.id ? this.agent(input.id) : undefined;
       const id=this.writeAgent(input,{previousName:previous?.name});
@@ -209,7 +209,7 @@ export class AssistantStore {
     if (typeof dreaming!=="boolean") throw new Error("自動整理の設定を確認してください。");
     const headings = memory.split("\n").filter(line=>/^#{1,2}\s/.test(line));
     if (!language.trim() || typeof soul!=="string" || typeof paused!=="boolean") {
-      throw new Error("Agent の名前と言語を確認してください。");
+      throw new Error("Bot の名前と言語を確認してください。");
     }
     if ([...memory].length>8000 || headings.join("\n")!=="# MEMORY.md\n## Facts\n## Preferences\n## Commitments") {
       throw new Error("メモリーは 4 つの見出しを残し、8,000 文字以内で入力してください。");
@@ -222,7 +222,7 @@ export class AssistantStore {
       bindSkillFolders(this.db,[{agent:id,name:next}]);
     } else if (!this.db.run(`UPDATE agents SET name=?,soul=?,skills=?,memory=?,remember=?,dreaming=?,paused=?,language=?,revision=revision+1
       WHERE workspace=? AND id=? AND revision=?`,[...values,this.workspace,id,revision]).changes) {
-      throw new Error("Agent の設定が変更されました。開き直してください。");
+      throw new Error("Bot の設定が変更されました。開き直してください。");
     }
     if (previousName && previousName!==next) this.turns.renameCurrent(id,next);
     if (appearance) this.db.run("UPDATE agents SET avatar=?,color=? WHERE id=?",[appearance.avatar,appearance.color,id]);

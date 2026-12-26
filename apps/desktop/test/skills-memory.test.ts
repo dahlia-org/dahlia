@@ -43,7 +43,7 @@ test("learning proposes a skill without granting tools or saving until confirmed
   const original=await api.skillVersion({name:draft.name,revision:1});
   await api.saveSkill({...original,revision:2});
   await api.saveAgent({id:"",...templates[0]!,skills:["user:agenda"],memory:emptyMemory,dreaming:false,paused:true,revision:0,language:"日本語"});
-  expect(()=>api.saveSkill({...draft,revision:3,archived:true})).toThrow("Agent");
+  expect(()=>api.saveSkill({...draft,revision:3,archived:true})).toThrow("Bot");
   expect((await api.mySkills({}))[0]!.revision).toBe(3);
 });
 

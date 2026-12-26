@@ -172,14 +172,14 @@ export function ChatComposer({api,changes,target,agent,thread,field,prompt,edit,
       {target.scope && (canSearch ? <label><input type="checkbox" checked={!!search} disabled={disabled} onChange={event=>setSearch(event.target.checked)}/>
         {translate("今回だけ全会議の読み取りを許可")}<small>{meetingAccessDescription(meetingTools)}
           {!external && allowsMeetingTool(policy,"get_meeting_transcript") && translate("（回答中に確定する発話を含む）")}</small></label>
-        : <small>{translate("この Agent は会議検索を利用できません。")}</small>)}
+        : <small>{translate("この Bot は会議検索を利用できません。")}</small>)}
       {target.scope && canSearch && search && allowsMeetingTool(policy,"get_meeting_canvas") && <label>
         <input type="checkbox" checked={search==="withCanvas"} disabled={disabled} onChange={event=>setSearch(event.target.checked ? "withCanvas" : true)}/>
         {allowsMeetingTool(policy,"update_meeting_canvas") ? translate("キャンバスの読み取りと更新も許可") : translate("キャンバスの読み取りも許可")}
       </label>}
       {followTranscript ? <small>{translate("外部 MCP を使うには、新しい発話の読み取りを取り消してください。")}</small>
         : servicesAllowed ? <ServicePicker picker={services} disabled={disabled} interactive={target.scope!=="agent"}/>
-        : <small>{translate("エージェントのツール制限により、外部サービスは利用できません。")}</small>}
+        : <small>{translate("Bot のツール制限により、外部サービスは利用できません。")}</small>}
     </ComposerAdd>}
     {destination && !textOnly && !organizing && approval && !workerLimit &&
       <ApprovalPicker mode={approval} disabled={inputDisabled} change={changeApproval}/>}

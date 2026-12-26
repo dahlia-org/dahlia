@@ -4,7 +4,7 @@ macOS の同梱テンプレートと外部の定義は同じ形式を使う。�
 
 ## 形式と所有権
 
-編集・Git 管理用のフォルダは `agent.json`、`SOUL.md`、`skills/<名前>/`、`views/` を持つ。単一パッケージは標準の `.tar.gz` で、同じファイル構成をルートに置く。フォルダを1階層含む tar.gz も取り込める。定義ファイル名は `agent.json` だけを受け付ける。Finder が付与する `__MACOSX/`・`.DS_Store`・`._*` は読み飛ばす。
+編集・Git 管理用のフォルダは `agent.json`、`SOUL.md`、`skills/<名前>/`、`views/` を持つ。単一パッケージは標準の `.tar.gz` で、同じファイル構成をルートに置く。フォルダを1階層含む tar.gz も取り込める。定義ファイル名は `agent.json` だけを受け付ける（Electrobun 版は[後述](#electrobun-版dahlia-bots)）。Finder が付与する `__MACOSX/`・`.DS_Store`・`._*` は読み飛ばす。
 
 manifest の `schemaVersion` は 2。トップレベルは `id`・`version`・`identity`・`connectors`・`tools`・`skills`・`automation`・`views` とする。
 
@@ -57,3 +57,23 @@ manifest の `schemaVersion` は 2。トップレベルは `id`・`version`・`i
 相対パスとトップレベルの保存先を制限し、リンク、隠しパス、`node_modules`、未宣言のスキル、未対応の schema version を拒否する。manifest は出力する整形済み JSON で256 KiBまでとし、入力ファイル自体にも同じ上限を適用する。ファイルは最大256件、1件4 MiB（スキルの補助ファイルは1 MiB）、合計16 MiB。フォルダの深さは16階層までとする。SOUL と Markdown は UTF-8。tar.gz の読み取りは24 MiBまで、ディレクトリとメタデータを含む entry は最大1,024件。共通の tar/gzip ストリームで内容をメモリーに読み取り、tar ヘッダーと gzip の CRC・終端を確認する。POSIX ustar・PAX と GNU の長いパスを扱う。ヘッダー・パディングを含む展開量は20 MiBまでとする。ファイル単位と合計の上限は展開後にも適用する。定義の256 KiBはファイル合計とは別枠とする。リンク、パスの重複、不正な相対パスを拒否し、検証前にディスクへ展開しない。取り込み時にコード、依存のインストール、View のコマンドを実行しない。新規ホームの準備後に DB へ公開し、失敗時は今回作成したホームだけを清掃する。既存ホームは採用・上書きしない。
 
 View の登録は起動許可ではなく、アプリ型 View は既存の起動ごとの確認を維持する。エージェントの停止・スケジュールやソースの無効化・削除、View の登録解除は既存の設定画面から行う。Agent を削除しても分析ファイルは既存の保持規約に従う。
+
+## Electrobun 版（Dahlia Bots）
+
+Electrobun 版は Agent を Bot と呼び、取り込み・書き出し・ホームの定義ファイル名を `bot.json` に揃える。書き出しは Dahlia の schema 2 を使う。既存の `agent.json` は読み込まず、自動移行もしない。Swift 版は `agent.json` だけを受け付ける。
+
+旧ホームの `agent.json` にだけ登録したビューは、一覧にも書き出しにも含まれない。引き継ぐ場合はアプリを終了してホームをバックアップし、`bot.json` がまだなければ同じホーム内で `agent.json` を `bot.json` にコピーする。すでに `bot.json` がある場合は上書きせず、必要なビューだけを再登録する。
+
+ローカルの `.tar.gz` と Orca の共有 URL は同じ構成を読み込む。`dev.orca.bot-sharing/bot.json` に定義、ルートに `SOUL.md` と `skills/<名前>/` を置く。配布用の `dev.orca.bot-sharing/manifest.json` は省略できる。ルートの `bot.json` でも schema 1 なら Orca Bots の定義として読む。両方の定義を含む場合は拒否する。schema 2 に変換してから上記と同じ検証を行い、新しい schema は拒否する。
+
+| Orca Bots | Dahlia |
+| --- | --- |
+| `name`・`purpose` | `identity.name`・`identity.summary.en` |
+| `avatar.mascot`・`avatar.color` | 同じマスコット ID と `#rrggbb` の色だけ `identity.avatar`・`identity.color` |
+| `skills`・`skills/<名前>/` | `skills` と専用スキル |
+| `connectors` | 必須の MCP connector（表示のみ） |
+| `schedules` | 毎日・平日・曜日指定の固定時刻は cron または RRULE、15分以上の相対間隔は時刻指定のない RRULE のみ対応。予定名は1行80文字、指示は500文字まで（UTF-16単位）。毎時0分などの cron は相対間隔に変換しない |
+
+`tools`（MCP）、`eventSuggestions`、`memory`、`avatar.png`、`outfit`、未知のフィールド、未宣言のファイル、変換できない予定、タイムゾーン、チャット以外の送信先は追加しない。確認画面の「追加しない内容」に種類ごとに表示する。予定はこの Mac の時刻で実行する。`setupNote` は信頼しない文字列として「提供元のメモ」に表示する。接続・ツール・権限は自動で追加しない。定義だけの JSON は空の `SOUL.md` で作成する。
+
+URL は HTTPS だけを受け付け、リダイレクトは5回まで、各回 HTTPS とする。`https://share.orca.dev/bots/share/<ID>` は公開 API `https://share.onorca.dev/v1/bot-shares/<ID>` で現在の版を確認し、`download-grants` が発行した `https://storage.googleapis.com` の URL から取得する。大きさと SHA-256 が版の情報と一致しない場合は拒否する。その他の URL は `.tar.gz` または JSON として24 MiBまで読む。取得後はファイルと同じ確認・トークン・作成の流れを使う。

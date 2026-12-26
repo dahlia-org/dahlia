@@ -6,7 +6,7 @@ export const manualModelMissing="「設定」→「チャット」で手動タ�
 export function requireManualModel(choice:ModelChoice) {
   if (!choice.provider || !choice.model) throw new Error(manualModelMissing);
 }
-export const unattendedModelMissing="Agent の設定で自動実行のモデルを選択してください。";
+export const unattendedModelMissing="Bot の設定で自動実行のモデルを選択してください。";
 export type AgentModelKind=typeof agentModelKinds[number];
 export type AgentModelState = Record<AgentModelKind,ModelChoice | null> & {defaultModel:ModelChoice | null; accountRevision?:number};
 export type AgentModelEdit = {expected:ModelChoice | null; choice:ModelChoice | null};

@@ -47,7 +47,7 @@ export function Agents({bar,api,shelf, changes, workspace, configureChat, place,
     {error && <div className="actions" role="alert">{error}<button onClick={retry}>{translate("再試行")}</button></div>}
     {views.failure && <div className="actions" role="alert">{views.failure}<button onClick={views.dismiss}>{translate("閉じる")}</button></div>}
     {views.editing && <AgentViewEditor initial={views.editing.initial} save={views.save} close={views.close}/>}
-    {missing ? <p className="empty">{agents ? translate("Agent が見つかりません。") : translate("読み込み中…")}</p>
+    {missing ? <p className="empty">{agents ? translate("Bot が見つかりません。") : translate("読み込み中…")}</p>
       : place.section === "inbox" ? <Inbox key={`${place.agent}:${place.filter}:${place.before}`} api={api} changes={changes}
           agents={agents ?? []} current={current} settings={()=>current && setEditor({agent:current,focus:"agent.automation"})} place={place} visit={visit}/>
       : (place.section === "views" || place.section === "view") && current ? <AgentViews key={current.id} id={current.id} name={current.name}
@@ -58,7 +58,7 @@ export function Agents({bar,api,shelf, changes, workspace, configureChat, place,
           resolveThread={resolveThread} visitThread={(id,match) => visit({page: "ai", agent: current?.id, thread: id, position:match})}/>}
   </div>
   {obscured && <button type="button" className="agent-panel-backdrop" tabIndex={-1} onClick={dock.toggle}
-    aria-label={translate("Agent パネルを閉じる")}/>}
+    aria-label={translate("Bot パネルを閉じる")}/>}
   {current && dock?.kind==="agent" && <AgentDock settings={settings} key={current.id} dock={dock} api={api} changes={changes} agent={current}
     visit={visit}/>}
   </>;

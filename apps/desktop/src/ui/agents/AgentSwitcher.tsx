@@ -3,7 +3,7 @@ import { Check, Inbox, MessageCircle } from "lucide-react";
 import type { Agent } from "../../contract/assistant";
 import type { InboxCounts } from "../../contract/tasks";
 import { translate } from "../language";
-import type { AgentPlace } from "../navigation";
+import { inboxPlace, type AgentPlace } from "../navigation";
 import { AgentAvatar } from "./AgentAvatar";
 import { AgentCrumb } from "./AgentCrumb";
 import { Unread } from "./Unread";
@@ -15,13 +15,13 @@ type Props = {
 };
 
 export function AgentSwitcher({agents,current,counts,inbox,visit,children}:Props) {
-  const root=inbox ? translate("すべてのエージェント") : translate("チャット");
+  const root=inbox ? translate("すべての Bot") : translate("チャット");
   const RootIcon=inbox ? Inbox : MessageCircle;
   const label=current?.name ?? (inbox?.agent ? translate("読み込み中…") : root);
   function select(agent?:string) {
-    visit(inbox ? {...inbox,agent,before:undefined} : {page:"ai",agent});
+    visit(inbox ? inboxPlace(inbox,agent) : {page:"ai",agent});
   }
-  return <AgentCrumb icon={current && <AgentAvatar profile={current}/>} label={label} title={inbox ? translate("エージェント") : translate("対話相手")}>
+  return <AgentCrumb icon={current && <AgentAvatar profile={current}/>} label={label} title={inbox ? translate("Bots") : translate("対話相手")}>
     {close=><>
       <button onClick={()=>{close();select();}}><RootIcon/>{root}{!current && <Check/>}</button>
       {!inbox && !current && <button onClick={()=>{close();visit({page:"ai",section:"inbox"});}}>

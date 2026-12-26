@@ -47,6 +47,10 @@ export class PreferenceStore {
       if (stored.agentMemory!==true) stored.memoryReview=false;
       delete stored.agentMemory;
     }
+    if (stored && Object.hasOwn(stored,"colorTheme")) {
+      if (!Object.hasOwn(stored,"lightColorTheme")) stored.lightColorTheme = stored.colorTheme;
+      if (!Object.hasOwn(stored,"darkColorTheme")) stored.darkColorTheme = stored.colorTheme;
+    }
     return validatePreferences({...defaultPreferences,...stored});
   }
 
@@ -83,7 +87,7 @@ export class PreferenceStore {
 
   private writeAgent(agent:AgentPreference) {
     const previous = this.agentPreference(agent.id);
-    if (!previous || previous.id!==agent.id || !agent.language.trim()) throw new Error("Agent が見つかりません。");
+    if (!previous || previous.id!==agent.id || !agent.language.trim()) throw new Error("Bot が見つかりません。");
     if (agent.language!==previous.language) this.db.run(`UPDATE agents SET language=?,revision=revision+1
       WHERE workspace=? AND id=?`,[agent.language,this.workspace,agent.id]);
     for (const kind of agentModelKinds) {

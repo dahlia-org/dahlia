@@ -32,7 +32,7 @@ export function chatSteering(store: Pick<Store,"assistant"|"preferences"|"librar
         if (images) await chatModel(runtime,destination,true);
         if (signal.aborted) return false;
         beforeSend();
-        if (input.references && !input.scope && input.references.some(item=>item.kind!=="thread")) throw new Error("個人または Agent のチャットで参照してください。");
+        if (input.references && !input.scope && input.references.some(item=>item.kind!=="thread")) throw new Error("個人または Bot のチャットで参照してください。");
         const references=input.references && resolveReferences(store,input.references,input.thread);
         const prompt=JSON.stringify({request:input.prompt,context:{references}});
         store.assistant.restarts.steering(question);

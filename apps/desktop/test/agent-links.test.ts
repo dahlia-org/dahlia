@@ -66,7 +66,7 @@ test("A document link still opens after a rename and a broken view registration,
   const href=agentLink({id:agent,path});
   assistant.saveAgent({...assistant.agent(agent),name:"New name"});
   const home=assistant.home(agent);
-  writeFileSync(join(home.path,"agent.json"),"not JSON");
+  writeFileSync(join(home.path,"bot.json"),"not JSON");
   writeFileSync(join(home.path,path),"# Report");
   const opened:string[]=[];
   const links=agentLinks({requireAgent:target=>assistant.agent(target),notify:()=>{throw new Error("Unexpected navigation");},

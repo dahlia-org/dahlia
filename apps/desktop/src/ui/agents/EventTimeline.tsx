@@ -52,7 +52,7 @@ function PendingSignal({api,agent,changes,id,visit}:Props & {id:string}) {
   if (!page) return <p role="status">{translate("読み込み中…")}</p>;
   return <><SignalDetails events={[page.event]}/>
     <RelatedTasks items={page.related} open={thread=>visit({page:"ai",agent:agent.id,thread})}/>
-    <ConfirmButton label={translate("対応済みにする")} message={translate("この合図を Agent の未対応一覧から外します。関連するタスクや受信箱の項目は変わりません。")}
+    <ConfirmButton label={translate("対応済みにする")} message={translate("この合図を Bot の未対応一覧から外します。関連するタスクや受信箱の項目は変わりません。")}
       disabled={busy} accept={()=>void close()}/>
     {failure && <p role="alert">{failure}</p>}
   </>;

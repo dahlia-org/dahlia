@@ -1,7 +1,7 @@
 import type { Database } from "bun:sqlite";
 import type { TaskModels } from "./task-models";
 import type { ModelChoice } from "../contract/provider";
-import type { Schedule, ScheduleInput } from "../contract/tasks";
+import { validateScheduleName, type Schedule, type ScheduleInput } from "../contract/tasks";
 import { nextRun, resetClock } from "./schedule-clock";
 import { validatePrompt } from "./task-replies";
 import { scheduledEvent, type AgentEventKind } from "../contract/agent-events";
@@ -16,9 +16,7 @@ function timing(input:ScheduleInput) {
 
 export function validateSchedule(input: ScheduleInput, now: number) {
   validatePrompt(input.prompt);
-  if (input.name !== undefined && (typeof input.name !== "string" || input.name.length > 80 || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(input.name))) {
-    throw new Error("予定名は80文字以内の1行で入力してください。");
-  }
+  validateScheduleName(input.name);
   return nextRun(input, now);
 }
 

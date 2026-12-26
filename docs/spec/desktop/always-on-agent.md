@@ -21,7 +21,7 @@ Agent（日本語の画面では「エージェント」）は、ユーザーが
 
 ### Agent のホーム
 
-ホームを Agent とワーカーの cwd にする。`AGENTS.md`・`SOUL.md`・`MEMORY.md`・`agent.json` は直下に置く。
+ホームを Agent とワーカーの cwd にする。`AGENTS.md`・`SOUL.md`・`MEMORY.md`・`agent.json`（Electrobun 版は [`bot.json`](agent-packages.md#electrobun-版dahlia-bots)）は直下に置く。
 通常の入力、下書き、コード、完成した成果物は `work/`、詳細な記憶は `memory/<topic>.md` に置く。
 配下の分類はガイドであり、下書きと完成品の区分や完了時の移動は強制しない。必要なフォルダだけを作る。
 `agent.json` の `views` と `views/` は表示の入口に使い、根拠やユーザーの訂正の唯一の保存先にしない。

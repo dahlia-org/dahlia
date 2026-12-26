@@ -204,6 +204,6 @@ export function Chat({api,id,scope,changes,initialThread,position,workspace,wind
         pending={pending || outbox.loading || materials.loading || !data.approval || !!thread && !selected} running={running} working={working} waiting={waiting}
         canCompact={!!data.canCompact} responding={responding} steering={outbox.steeringAvailable} mode={data.followUp ?? "queue"}/>}
     {!latest ? <small className="chat-disclosure">{translate("モデルには現在のセッションの直近40件までを送ります。")}</small>
-      : agent && !worker && !selected?.archived && <small className="chat-disclosure">{translate("この Agent のメモリーをモデルと共有します。")}</small>}
+      : agent && !worker && !selected?.archived && <small className="chat-disclosure">{translate("この Bot のメモリーをモデルと共有します。")}</small>}
   </section>;
 }

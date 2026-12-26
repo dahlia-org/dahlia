@@ -24,8 +24,8 @@ export async function exerciseMemory(
   await save();
   await find(disclosure,'メモリー');
   (await find('.agent-sidebar-row [aria-label="記録係 の操作"]')).click();
-  (await find('.agent-row-menu:popover-open button','Agent の設定')).click();
-  await find('.editor-fields small','全 Agent の自動整理を停止中');
+  (await find('.agent-row-menu:popover-open button','Bot の設定')).click();
+  await find('.editor-fields small','全 Bot の自動整理を停止中');
   (await find('.agent-panel-settings [data-detail="Memory"]')).click();
   await find('.memory-options .agent-instructions','MEMORY.md');
   (await find('#agent-panel-events')).click();

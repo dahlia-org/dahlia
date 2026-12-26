@@ -304,8 +304,22 @@ export async function exerciseSettings(
   await find(`${page} [data-setting="agents.registry"]`, "既定の取得先");
   await find(`${page} [data-setting="agents.environment"]`, "設定済み：0 件");
   await category("外観");
-  (await find(`${page} button`, "ライト")).click();
+  (await find(`${page} [data-setting="appearance.theme"] label`, "ライト")).click();
   await waitFor(() => document.documentElement.dataset.theme === "light");
+  (await find(`${page} [data-setting="appearance.colorTheme"] button`, "Grove")).click();
+  await waitFor(() => document.documentElement.dataset.colorTheme === "grove");
+  (await find(`${page} input[name=darkColorTheme][value=rose]`)).click();
+  await find(`${page} input[name=darkColorTheme][value=rose]:checked`);
+  if (document.documentElement.dataset.colorTheme !== "grove") throw new Error("Dark palette changed light mode");
+  for (const name of ["theme","lightColorTheme","darkColorTheme"]) {
+    const radio = await find(`${page} input[name="${name}"]:checked`);
+    const caption = document.createRange();
+    const label = radio.closest("label")!;
+    caption.selectNodeContents(label.lastChild!);
+    const text = name==="theme" ? caption.getBoundingClientRect() : label.getBoundingClientRect();
+    const anchor = radio.getBoundingClientRect();
+    if (anchor.top > text.top + 1 || anchor.bottom < text.bottom - 1) throw new Error(`Missing focus anchor for ${name}`);
+  }
   await category("一般");
   await previewEnglish();
   await category("Runtime Environment");
@@ -444,7 +458,8 @@ export async function exerciseSettings(
   (await find(`${notices} button`,"操作できるポップアップ")).click();
   await find(`${notices} small`,"画面共有");
   await category("外観");
-  (await find(`${page} button`, "ダーク")).click();
+  (await find(`${page} [data-setting="appearance.theme"] label`, "ダーク")).click();
+  await waitFor(() => document.documentElement.dataset.theme === "dark" && document.documentElement.dataset.colorTheme === "rose");
   await type(`${page} input[type=range]`, '16');
   const sidebar = (await find(`${page} label`, 'サイドバー')).querySelector('select')!;
   sidebar.value = 'compact';

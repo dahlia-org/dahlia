@@ -28,10 +28,10 @@ export function AgentHeading({api,place,visit,shelf,settings}:Props) {
   const inbox=place.section==="inbox" ? place : undefined;
   const views=place.section==="views" || place.section==="view";
   const [section,label,SectionIcon]=inbox ? sections[1] : sections[0];
-  return <nav className="agent-heading electrobun-webkit-app-region-no-drag" aria-label={translate("Agent のページ")}>
+  return <nav className="agent-heading electrobun-webkit-app-region-no-drag" aria-label={translate("Bot のページ")}>
     {(current || inbox) && <>
       {views ? <span className="agent-location"><FolderOpen aria-hidden/>{translate("ホームとビュー")}</span>
-        : <AgentCrumb triggerClass="agent-location" icon={<SectionIcon aria-hidden/>} label={translate(label)} title={translate("Agent のページ")}>
+        : <AgentCrumb triggerClass="agent-location" icon={<SectionIcon aria-hidden/>} label={translate(label)} title={translate("Bot のページ")}>
           {close=>sections.map(([key,name,Icon])=><button key={key} aria-current={key===section} onClick={()=>{
             close();
             if (key!==section) visit({page:"ai",agent:place.agent,section:key});
@@ -54,7 +54,7 @@ export function AgentHeading({api,place,visit,shelf,settings}:Props) {
       : <button className="agent-section" onClick={()=>visit({page:"ai",agent:current.id,section:"inbox"})}>
           <Inbox/><span>{translate("受信箱")}</span><Unread count={counts.byAgent[current.id]}/>
         </button>)}
-    {current && <button className="agent-settings" aria-label={translate("Agent の設定")} onClick={settings}>
+    {current && <button className="agent-settings" aria-label={translate("Bot の設定")} onClick={settings}>
       <Settings2 aria-hidden/>
     </button>}
     {history && chat && <ThreadPicker api={api} {...chat} close={()=>browse(false)}/>}

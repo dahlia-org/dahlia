@@ -18,6 +18,7 @@ import { Agents } from "./agents/Agents";
 import { AgentDirectory } from "./agents/AgentDirectory";
 import { useAgentLink } from "./agents/useAgentLink";
 import { Home } from "./Home";
+import { Breadcrumbs } from "./Breadcrumbs";
 import { Projects } from "./projects/Projects";
 import { MeetingDetail } from "./MeetingDetail";
 import { TranscriptionNotice } from "./PendingRecordings";
@@ -51,6 +52,7 @@ export function App({api, changes, workspace}: Props) {
   const setup = useSetupProgress(workspace);
   const {state, page, place, sidebar, navigate, visit, projects, openRecording, saveError, flush} = navigation;
   const viewing = place.page === "meeting";
+  const meetingProject = state?.metadata ? state.metadata.projectId : page?.initialProject;
   const job = state?.job;
   const recordable = state && !job && !navigation.detail.switching;
   const startQuickRecording = recordable ? () => navigate(undefined,true) : undefined;
@@ -150,6 +152,10 @@ export function App({api, changes, workspace}: Props) {
     <ChatPlacement.Provider value={navigation.placement}><main>
       <div className="toolbar workspace-bar electrobun-webkit-app-region-drag">
         {place.page==="ai" && (place.agent || place.section==="inbox") && <div className="agent-bar" ref={setAgentBar}/>}
+        {state && (viewing || place.page === "projects" || place.page === "home") &&
+          <Breadcrumbs api={api} state={state} meeting={viewing ? page : undefined}
+            projectId={viewing ? meetingProject : place.page === "projects" ? place.id : undefined}
+            projects={projects} select={navigate}/>}
         {state && <SummaryActivity api={api} act={act} state={state} open={id=>visit({page:"meeting",id,tab:"summary"})}/>}
         <ReviewShortcuts api={api} changes={changes} visit={chat=>visit(chatPlace(chat))} report={errors.report}/>
         <UpdateButton api={api} changes={changes} report={errors.report}/>

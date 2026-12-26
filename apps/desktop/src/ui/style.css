@@ -1,4 +1,5 @@
 @import "tailwindcss" source("./");
+@import "./color-themes.css";
 @import "./library.css";
 @import "./projects/appearance.css";
 @import "./projects/projects.css";
@@ -26,14 +27,14 @@
 @source "../../../../packages/ui/src/components/ui/{button,input,tabs}.tsx";
 
 @theme {
-  --color-background: light-dark(#fff,#1b1b23);
-  --color-foreground: light-dark(#222336,#f0eff8);
-  --color-primary: light-dark(#5552b9,#b7b3ff);
-  --color-primary-foreground: light-dark(white,#201f3a);
-  --color-input: light-dark(#e1e2eb,#40404d);
-  --color-muted: light-dark(#f5f5fa,#23232e);
-  --color-muted-foreground: light-dark(#64667b,#b3b3c7);
-  --color-ring: light-dark(#7972da,#a6a4f3);
+  --color-background: var(--theme-background);
+  --color-foreground: var(--theme-foreground);
+  --color-primary: var(--theme-primary);
+  --color-primary-foreground: var(--theme-primary-foreground);
+  --color-input: var(--theme-input);
+  --color-muted: var(--theme-muted);
+  --color-muted-foreground: var(--theme-muted-foreground);
+  --color-ring: var(--theme-ring);
 }
 :root {
   color-scheme: light dark;

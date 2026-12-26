@@ -54,7 +54,7 @@ export class AgentTurnStore {
     const thread=crypto.randomUUID();
     const inserted=this.db.run(`INSERT INTO threads(id,workspace,agent,title,updated,private_dialogue,agent_title)
       SELECT ?,workspace,id,name,?,1,1 FROM agents WHERE workspace=? AND id=?`,[thread,Date.now(),this.workspace,agent]);
-    if (!inserted.changes) throw new Error("Agent が見つかりません。");
+    if (!inserted.changes) throw new Error("Bot が見つかりません。");
     return {agent,thread,last:null};
   }
 

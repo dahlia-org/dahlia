@@ -10,7 +10,7 @@ function moveHome(root: string, id: string, trash: TrashHome) {
   const home = join(parent, id);
   const info = lstatSync(home, {bigint: true});
   if (!lstatSync(parent).isDirectory() || !info.isDirectory() || info.uid !== BigInt(process.getuid!())) {
-    throw new Error("Agent ホームの所有者と場所を確認してください。");
+    throw new Error("Bot ホームの所有者と場所を確認してください。");
   }
   const destination = trash(home, info.dev, info.ino);
   return () => {
@@ -29,7 +29,7 @@ export function removeAgent(db: Database, root: string, workspace: string, input
   try {
     db.transaction(() => {
       if (!db.query("SELECT 1 FROM agents WHERE workspace=? AND id=? AND revision=?").get(workspace, id, revision)) {
-        throw new Error("Agent の設定が変更されました。開き直してください。");
+        throw new Error("Bot の設定が変更されました。開き直してください。");
       }
       if (db.query("SELECT 1 FROM tasks WHERE agent=? AND status IN ('pending','running')").get(id)) {
         throw new Error("実行中または待機中のタスクを完了するか、中止してください。");

@@ -69,7 +69,7 @@ export async function exerciseAgentDock(
   if (document.querySelector('.worker-approval')) throw new Error('Unexpected worker approval setting');
   const content=await find('.agent-panel-content');
   if (content.scrollWidth>content.clientWidth+1 || document.querySelector(dialog)) throw new Error('Invalid inline settings layout');
-  const name=`${panel} input[aria-label="Agent 名"]`;
+  const name=`${panel} input[aria-label="Bot 名"]`;
   for (const value of ['名前の変更','記録係']) {
     (await find(name)).focus();
     await type(name,value);
@@ -90,7 +90,7 @@ export async function exerciseAgentDock(
   const skills='[data-detail="skills"]';
   await find(`section:has(.agent-dreaming) + h3 + section ${skills}`);
   await click('[data-detail=tools]');
-  await find('.agent-settings-path [aria-current=page]','エージェントのツール');
+  await find('.agent-settings-path [aria-current=page]','Bot のツール');
   await find('.worker-meetings input');
   if (document.querySelector(skills)) throw new Error('Tools did not replace settings');
   await click('.agent-settings-path button');

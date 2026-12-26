@@ -18,7 +18,7 @@ export async function exerciseAgentSidebar(
     if (list.querySelectorAll('input').length!==5 || list.scrollWidth>list.clientWidth+1) throw new Error('Invalid template list');
     await click('.agent-templates label','Supervisor');
     await find('.template-preview','予定はありません');
-    await click('.gallery-heading button','空の Agent');
+    await click('.gallery-heading button','空の Bot');
     const blank=await focused(`${editor} ${name}`) as HTMLInputElement;
     if (blank.value || document.querySelector('.browse-templates')) throw new Error('Expected empty non-recursive editor');
     cancel(await find(editor));
@@ -88,7 +88,7 @@ export async function exerciseAgentSidebar(
   first.dispatchEvent(new MouseEvent('contextmenu',{clientX:innerWidth-1,clientY:innerHeight-1,bubbles:true,cancelable:true}));
   const bounds=(await find(menu)).getBoundingClientRect();
   if (bounds.bottom>innerHeight || bounds.right>innerWidth) throw new Error('Clipped agent actions');
-  await click(`${menu} button`,'Agent を削除');
+  await click(`${menu} button`,'Bot を削除');
   const trash=`${editor} input[type=checkbox]`;
   await click(`${trash}:not(:checked)`);
   await find(`${trash}:checked`);
@@ -107,16 +107,16 @@ export async function exerciseAgentSidebar(
     await find(".home");
   }
   await click(actions);
-  await click(`${menu} button`,'Agent の設定');
+  await click(`${menu} button`,'Bot の設定');
   await focused('#agent-panel-settings[aria-selected=true]');
-  await find('.agent-panel-settings .editor-remove','Agent を削除');
+  await find('.agent-panel-settings .editor-remove','Bot を削除');
   if (document.querySelector(editor)) throw Error('Sidebar opened a modal editor');
   await click('.window-navigation button[aria-label="戻る"]:enabled');
   await find(".home");
   await click(inbox);
   await find(`${inbox}[aria-current=true]`);
   await find('.workspace-bar .agent-location:has(svg)','受信箱');
-  await find('.workspace-bar .agent-crumb','すべてのエージェント');
+  await find('.workspace-bar .agent-crumb','すべての Bot');
   await find('.agent-tasks .agent-filters [aria-pressed=true]','すべて');
   await find('.agents .agent-task[data-unread=true]','今回のタスク');
   await click('.window-navigation button[aria-label="戻る"]:enabled');
@@ -127,7 +127,7 @@ export async function exerciseAgentSidebar(
   await find('.workspace-bar .agent-crumb:has(.agent-avatar)','記録係');
   await click('.agent-heading .agent-settings');
   await focused('#agent-panel-settings[aria-selected=true]');
-  await find('.agent-panel-settings .editor-remove','Agent を削除');
+  await find('.agent-panel-settings .editor-remove','Bot を削除');
   await click('.window-navigation button[aria-label="戻る"]:enabled');
   await find('.agent-tasks .agent-filters');
   await find('.workspace-bar .agent-crumb','記録係');
@@ -136,10 +136,17 @@ export async function exerciseAgentSidebar(
   await find('.workspace-bar .agent-crumb','記録係');
   await click('.agent-location','チャット');
   await click('.agent-list:popover-open button','受信箱');
-  await find('.agent-tasks .agent-filters');
+  await click('.agent-tasks .agent-filters button','未読');
+  await find('.agent-tasks .agent-filters [aria-pressed=true]','未読');
+  await click(inbox);
+  await find('.agent-crumb','すべての Bot');
+  await find('.agent-tasks .agent-filters [aria-pressed=true]','未読');
+  await click(`${row} button`,'記録係');
   await click('.agent-crumb','記録係');
-  await click('.agent-list:popover-open button','すべてのエージェント');
-  await click('.agent-crumb','すべてのエージェント');
+  await click('.agent-list:popover-open button','すべての Bot');
+  await find('.agent-crumb','すべての Bot');
+  await find('.agent-tasks .agent-filters [aria-pressed=true]','未読');
+  await click('.agent-crumb','すべての Bot');
   await click('.agent-list:popover-open button','記録係');
   await find('.workspace-bar .agent-crumb','記録係');
   await click('.agent-heading .agent-section','チャット');

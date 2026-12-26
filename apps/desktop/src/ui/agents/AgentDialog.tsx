@@ -28,7 +28,7 @@ export function AgentDialog({target,api,changes,close,created,removed}:Props) {
   if ("create" in target) return <AgentCreation api={api} changes={changes} start={target.create} close={close}
     saved={id=>{close();created(id);}}/>;
   const initial=typeof target.agent==="string" ? profile : target.agent;
-  if (!initial) return <EditorDialog title={translate("Agent の設定")} submit={translate("再試行")} disabled={!error}
+  if (!initial) return <EditorDialog title={translate("Bot の設定")} submit={translate("再試行")} disabled={!error}
     dirty={false} close={close} save={async()=>retry(value=>value+1)} error={error}>
     {!error && <p role="status">{translate("読み込み中…")}</p>}
   </EditorDialog>;
