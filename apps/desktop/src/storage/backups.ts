@@ -12,9 +12,9 @@ import { restoreLabels, restoreStructure } from "./summary-backup";
 
 export const previousCalendar = "meeting,event,series,start,end,url,title,participants";
 export const tables = [
-  ["meetings","id,title,created,note,project_id", "workspace=?"],
+  ["meetings","id,title,created,note,project_id", "workspace=?1"],
   ["meeting_notes","meeting,checkpoint"],
-  ["projects","id,name,instructions", "workspace=?"],
+  ["projects","id,name,instructions", "workspace=?1"],
   ["project_appearances","project,icon,color", "project IN (SELECT id FROM snapshot.projects)"],
   ["meeting_info","meeting,favorite,trashed,participants"],
   ["calendar_links",`${previousCalendar},attendees`],

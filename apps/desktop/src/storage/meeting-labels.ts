@@ -6,6 +6,12 @@ export function decodeLabels(tags: string, description = "") {
   return checkedLabels(description, JSON.parse(tags));
 }
 
+// A damaged tag list must not hide other search matches. Edits and restore still use decodeLabels.
+export function searchableLabels(raw:string, description="") {
+  try { return decodeLabels(raw,description); }
+  catch { return checkedLabels(description,[]); }
+}
+
 export function readLabels(db: Database, id: InputId<"meeting">): SavedLabels | undefined {
   const row = db.query<{description:string; tags:string; revision:string}, [MeetingId]>(
     "SELECT description,tags,revision FROM meeting_labels WHERE meeting=?").get(storageId("meeting",id));

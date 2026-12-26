@@ -26,10 +26,10 @@ export function projectActivity(db: Database, workspace: string) {
 
 export function projectMeetings(db: Database, workspace: string, {id, day, offset}: LibraryRequests["projectMeetings"]["params"]) {
   if (typeof id !== "string" || !id || !Number.isSafeInteger(offset) || offset < 0) throw invalid();
-  const bounds:[]|[number,number] = day === undefined ? [] : [day, endOfRange(day, "day")];
-  const rows = db.query<ProjectMeeting, [string,string|null,number,number] | [string,string|null,number,number,number,number]>(`SELECT id,title,date FROM (${memberships} AND m.project_id IS ?)
-    ${day === undefined ? "" : "WHERE date>=? AND date<?"} ORDER BY date DESC,id DESC LIMIT ? OFFSET ?`)
-    .all(workspace, id === unassigned ? null : id, ...bounds, projectPageSize + 1, offset);
+  const until = day === undefined ? null : endOfRange(day, "day");
+  const rows = db.query<ProjectMeeting, [string,string|null,number|null,number|null,number,number]>(`SELECT id,title,date FROM (${memberships} AND m.project_id IS ?)
+    WHERE ?3 IS NULL OR (date>=?3 AND date<?4) ORDER BY date DESC,id DESC LIMIT ?5 OFFSET ?6`)
+    .all(workspace, id === unassigned ? null : id, day ?? null, until, projectPageSize + 1, offset);
   return {items: rows.slice(0, projectPageSize), more: rows.length > projectPageSize};
 }
 

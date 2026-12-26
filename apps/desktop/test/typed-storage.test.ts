@@ -1,5 +1,6 @@
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
+import { queryMeetings } from "../src/main/meeting-tools";
 import type { LiveTranscript } from "../src/storage/live-transcript";
 import type { Store } from "../src/storage/store";
 import type { InputId, MeetingId, RecordingId, ThreadId } from "../src/contract/ids";
@@ -7,11 +8,10 @@ import { conversationPage, sessionContext } from "../src/storage/conversation-lo
 import { meetingShots } from "../src/storage/image-analysis";
 import { migrate } from "../src/storage/schema";
 import { meetingFields } from "../src/storage/search-sources";
-import { searchTags } from "../src/storage/search-facets";
+import { readLabels } from "../src/storage/meeting-labels";
 import { LibraryFixture } from "./fixtures/library";
 import { savedAudio } from "./fixtures/meetings";
 import { Documents } from "../src/storage/documents";
-import { searchBatches } from "../src/storage/meeting-search";
 import { ImageJobs, checkedImageDestination } from "../src/storage/image-jobs";
 
 type Reject<T extends false> = T;
@@ -66,12 +66,23 @@ test.each(["{", "null", '{"summary":42,"before":20,"after":1}', '{"summary":"bad
     expect(context.history.map(row=>row.body)).toEqual(["question","answer"]);
   });
 
-test("search rejects malformed stored tag arrays", async () => {
-  using db = library();
-  db.run("INSERT INTO meeting_labels VALUES ('m','','[42]','rev')");
-  expect(() => meetingFields(db,"m",false)).toThrow("会議情報");
-  const {id} = db.query<{id:string},[]>("SELECT id FROM workspaces").get()!;
-  await expect(searchTags(db,id,{query:""})).rejects.toThrow("会議情報");
+test.each(['[42]', '["untrusted",42]', '{'])("search skips corrupt tags %s but preserves other matches", async raw => {
+  using fixture=new LibraryFixture();
+  const {store,id,other}=fixture;
+  const db=store["db"];
+  db.run("INSERT INTO meeting_labels VALUES (?,'',?,'rev')",[other,raw]);
+  db.run("INSERT INTO meeting_labels VALUES (?,'',?,'rev')",[id,JSON.stringify(["approved"])]);
+  expect(()=>readLabels(db,other)).toThrow();
+  const {library}=store;
+  for (const simple of [true,false]) {
+    expect(library.search({query:"朝会"},"all",{simple}).items.map(item=>item.id)).toEqual([id]);
+    expect(library.search({query:"approved"},"all",{simple}).items.map(item=>item.id)).toEqual([id]);
+    expect(library.search({query:"untrusted"},"all",{simple}).items).toEqual([]);
+  }
+  expect(library.search({tags:["approved"]}).items.map(item=>item.id)).toEqual([id]);
+  expect((await library.searchTags({query:""})).items).toEqual(["approved"]);
+  const page=await queryMeetings(store,{simple:true,query:"会"},new AbortController().signal);
+  expect(JSON.parse(page.content[0]!.text).meetings).toMatchObject([{id:other,tags:[]},{id,tags:["approved"]}]);
 });
 
 test("stored crops must be a valid unit rectangle", () => {
@@ -93,11 +104,18 @@ test("invalid crop writes leave the original image and version usable", () => {
 });
 
 
-test("SQL search filters check the stored JSON before matching",()=>{
-  using db=library();
-  const workspace=db.query<{id:string},[]>("SELECT id FROM workspaces").get()!.id;
-  db.run("INSERT INTO meeting_labels VALUES ('m','','[42]','rev')");
-  expect(()=>searchBatches(db,workspace,{query:"42"},{simple:true}).next()).toThrow();
+test("attendee search skips malformed lists without falling back to participants",()=>{
+  using fixture=new LibraryFixture();
+  const {store,id,other}=fixture;
+  const db=store["db"];
+  const invite={email:"guest@example.com"};
+  const sql="INSERT INTO calendar_links VALUES (?,?,'',1,2,'','','guest',?)";
+  db.run(sql,[id,id,JSON.stringify([invite])]);
+  db.run(sql,[other,other,JSON.stringify([invite,42])]);
+  const find=()=>store.library.search({},"published",{attendee:"guest"}).items.map(item=>item.id);
+  expect(find()).toEqual([id]);
+  db.run("UPDATE calendar_links SET attendees=NULL WHERE meeting=?",[other]);
+  expect(find()).toEqual([other,id]);
 });
 
 test("Canvas JSON is checked before display and indexing",()=>{

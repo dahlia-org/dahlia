@@ -93,3 +93,19 @@ test("ordinary storage queries cannot use backup or temporary chat tables",()=>{
     expect(()=>check(`db.query<{"1":number}, []>("SELECT 1 FROM ${table}")`)).toThrow("no such table");
   }
 });
+
+test("SQL variants cannot trade binding counts between branches",()=>{
+  const setup=`type Params=[string]|[string,string];
+    const sql=filter ? "SELECT id FROM meetings WHERE id=?" : "SELECT id FROM meetings WHERE id=? AND workspace=?";`;
+  for (const method of ["query","prepare"]) {
+    expect(()=>check(setup+`
+      const statement=db.${method}<{id:string},Params>(sql);
+      if (filter) statement.get("a","b"); else statement.get("a");
+    `)).toThrow("fixed");
+  }
+  expect(()=>check(setup+'db.run<Params>(sql,filter ? ["a","b"] : ["a"])')).toThrow("fixed");
+  expect(check(`
+    if (filter) db.query<{id:string},[string]>("SELECT id FROM meetings WHERE id=?").get("a");
+    else db.query<{id:string},[string,string]>("SELECT id FROM meetings WHERE id=? AND workspace=?").get("a","b");
+  `)).toEqual({calls:2,variants:2});
+});

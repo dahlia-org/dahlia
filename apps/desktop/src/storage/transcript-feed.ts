@@ -34,6 +34,21 @@ export class TranscriptFeed {
     return {workspace:this.workspace,meeting,sessions,version:JSON.stringify(sessions)};
   }
 
+  private *entries(session:Session,order:FeedRange["order"]) {
+    const byTime=order==="saved" ? "" : "start,";
+    if (session.revision) {
+      using statement=this.db.prepare<Entry, [string]>(`SELECT id,source,coalesce(start_ms,0) start,end_ms AS "end",text
+        FROM transcript_segments WHERE revision=? ORDER BY ${byTime}ordinal`);
+      yield* statement.iterate(session.revision);
+    } else {
+      using statement=this.db.prepare<Entry, [number,number,InputId<"recording">]>(`SELECT 'live:'||recording||':'||rowid id,
+        source,start_ms+shift start,end_ms+shift AS "end",text
+        FROM (SELECT rowid,*,CASE WHEN source='mic' THEN ? ELSE ? END shift FROM live_utterances WHERE recording=?)
+        ORDER BY ${byTime}rowid`);
+      yield* statement.iterate(...offsets(this.root,session.id),session.id);
+    }
+  }
+
   page(snapshot:NonNullable<ReturnType<TranscriptFeed["snapshot"]>>,range:FeedRange,limit:number,after?:FeedPosition|string) {
     const {sessions,workspace,meeting}=snapshot;
     const digest=new Bun.CryptoHasher("sha256");
@@ -45,15 +60,8 @@ export class TranscriptFeed {
     if (matches()) resumed=true;
     session: for (const session of sessions) {
       if (!session.revision && session.last===null) continue;
-      const live=!session.revision;
-      const sql=live ? `SELECT 'live:'||recording||':'||rowid id, source, start_ms+shift start,end_ms+shift AS "end",text
-          FROM (SELECT rowid,*,CASE WHEN source='mic' THEN ? ELSE ? END shift FROM live_utterances WHERE recording=?)`
-        : `SELECT id,source,coalesce(start_ms,0) start,end_ms AS "end",text FROM transcript_segments WHERE revision=?`;
-      const order=range.order==="saved" ? (live ? "rowid" : "ordinal") : (live ? "start,rowid" : "start,ordinal");
-      const args:[number,number,string]|[string]=live ? [...offsets(this.root,session.id),session.id] : [session.revision!];
       let duration=0;
-      using statement=this.db.prepare<Entry, [number,number,InputId<"recording">] | [string]>(`${sql} ORDER BY ${order}`);
-      for (const entry of statement.iterate(...args)) {
+      for (const entry of this.entries(session,range.order)) {
         duration=Math.max(duration,entry.start,entry.end ?? 0);
         const seconds=(elapsed+entry.start)/1000;
         if (seconds<range.from || (range.to!==null && seconds>=range.to)) continue;

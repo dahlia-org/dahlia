@@ -4,7 +4,7 @@ import { backupChanged } from "../contract/backups";
 
 type Table = readonly [string, string, string?];
 
-export function pageSize(table:string) {
+function pageSize(table:string) {
   switch (table) {
     case "screenshots": case "shot_edits": return 2;
     case "meetings": case "document_versions": case "meeting_notes": return 32;
@@ -15,14 +15,14 @@ export function pageSize(table:string) {
 function* copyTables(db:Database, workspace:string, tables:readonly Table[]) {
   for (const [table,columns,filter="meeting IN (SELECT id FROM snapshot.meetings)"] of tables) {
     db.run(`CREATE TABLE snapshot.${table} AS SELECT ${columns} FROM main.${table} LIMIT 0`);
-    const values:[]|[string]=filter==="workspace=?" ? [workspace] : [];
     const limit=pageSize(table);
     const insert=`INSERT INTO snapshot.${table}(rowid,${columns}) SELECT rowid,${columns} FROM main.${table}`;
+    // Reserve ?1 for workspace even when a child table is scoped by a snapshot subquery.
     let after:number|bigint|undefined;
     for (;;) {
       const result = after===undefined
-        ? db.run<[string] | []>(`${insert} WHERE ${filter} ORDER BY rowid LIMIT ${limit}`,values)
-        : db.run<[string,number|bigint] | [number|bigint]>(`${insert} WHERE ${filter} AND rowid>? ORDER BY rowid LIMIT ${limit}`,[...values,after]);
+        ? db.run<[string,number]>(`${insert} WHERE ${filter} ORDER BY rowid LIMIT ?2`,[workspace,limit])
+        : db.run<[string,number,number|bigint]>(`${insert} WHERE ${filter} AND rowid>?3 ORDER BY rowid LIMIT ?2`,[workspace,limit,after]);
       yield;
       if (result.changes<limit) break;
       after=result.lastInsertRowid;

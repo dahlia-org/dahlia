@@ -1,4 +1,4 @@
-import { decodeLabels } from "./meeting-labels";
+import { searchableLabels } from "./meeting-labels";
 import type { Database } from "bun:sqlite";
 import { sidebarPageSize, type SearchPage } from "../contract/library";
 import { tagKey } from "../contract/meeting-labels";
@@ -23,7 +23,7 @@ export function selectedTagKeys(tags?: string[]) {
 }
 
 export function hasSelectedTag(encoded: string | null, keys: Set<string>) {
-  return encoded !== null && decodeLabels(encoded).tags.some(tag => keys.has(tagKey(tag)));
+  return encoded !== null && searchableLabels(encoded).tags.some(tag => keys.has(tagKey(tag)));
 }
 
 export async function searchTags(db: Database, workspace: string, input: TagLookup, signal?: AbortSignal): Promise<SearchPage<string>> {
@@ -46,7 +46,7 @@ export async function searchTags(db: Database, workspace: string, input: TagLook
     const rows = labels.all(workspace, Number(!!input.trash), before);
     for (const row of rows) {
       before = row.position;
-      for (const tag of decodeLabels(row.tags).tags) {
+      for (const tag of searchableLabels(row.tags).tags) {
         const key = tagKey(tag);
         if (found.has(key) || !(exact ? exact.has(key) : key.includes(term))) continue;
         if (found.size === sidebarPageSize) return {items: [...found.values()], more: true};

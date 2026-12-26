@@ -4,7 +4,7 @@ import chat from "./schema/chat.sql" with { type: "text" };
 import tasks from "./schema/tasks.sql" with { type: "text" };
 import search from "./schema/search.sql" with { type: "text" };
 import { readAttendees } from "../contract/calendar-attendees";
-import { checkedLabels } from "../contract/meeting-labels";
+import { searchableLabels } from "./meeting-labels";
 import { createSearchTriggers } from "./search-schema";
 
 const applicationId = 0x44484c41; // DHLA distinguishes this schema from prototype databases that also used v1.
@@ -15,13 +15,10 @@ export class PrototypeDatabaseError extends Error {}
 export function migrate(db: Database) {
   // json_each would otherwise consume the stored value before a row decoder can check it.
   db.function("checked_attendees", (raw:string|null)=>{
-    if (raw!==null) readAttendees(raw);
-    return raw;
+    if (raw===null) return null;
+    try { return JSON.stringify(readAttendees(raw)); } catch { return null; }
   });
-  db.function("checked_tags", (raw:string|null)=>{
-    if (raw!==null) checkedLabels("",JSON.parse(raw));
-    return raw;
-  });
+  db.function("checked_tags", (raw:string|null)=>raw===null ? null : JSON.stringify(searchableLabels(raw).tags));
   const version = db.query<{user_version: number}, []>("PRAGMA user_version").get()!.user_version;
   const id = db.query<{application_id: number}, []>("PRAGMA application_id").get()!.application_id;
   if (id === applicationId && version === schemaVersion) return;

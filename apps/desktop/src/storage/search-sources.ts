@@ -1,6 +1,6 @@
 import type { InputId } from "../contract/ids";
 import { canvasData } from "../contract/canvas";
-import { decodeLabels } from "./meeting-labels";
+import { searchableLabels } from "./meeting-labels";
 import type { Database } from "bun:sqlite";
 import type { SearchField } from "../contract/search";
 import type { DocumentKind } from "./search-schema";
@@ -20,7 +20,7 @@ export function meetingFields(db: Database, id: string, published: boolean) {
   if (!fields) return;
   const {description, tags, ...result} = fields;
   if (result.canvas!=null) canvasData(result.canvas);
-  if (tags !== null) result.labels = [description, ...decodeLabels(tags).tags].filter(Boolean).join("\n");
+  if (tags !== null) result.labels = [description, ...searchableLabels(tags).tags].filter(Boolean).join("\n");
   return result;
 }
 

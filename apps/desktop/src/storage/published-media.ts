@@ -1,5 +1,5 @@
 import type { InputId } from "../contract/ids";
-import { decodeLabels } from "./meeting-labels";
+import { searchableLabels } from "./meeting-labels";
 import type { Database } from "bun:sqlite";
 import { readCrop } from "./image-analysis";
 import { imageFormat, screenshotFormats } from "../contract/screenshot-format";
@@ -23,7 +23,7 @@ type MeetingRow = {
 
 function publicMeeting(row:MeetingRow) {
   const status = row.processing ? "PROCESSING_TRANSCRIPT" : row.active || row.segments ? "READY" : "TRANSCRIPT_NOT_FOUND";
-  const labels = row.tags === null ? undefined : decodeLabels(row.tags,row.description ?? "");
+  const labels = row.tags === null ? undefined : searchableLabels(row.tags,row.description ?? "");
   return {id:row.id,meeting_id:row.id,title:row.title,name:row.title,status,created:row.created,created_at:new Date(row.created).toISOString(),
     description:labels?.description ?? "",tags:labels?.tags ?? [],
     is_recording:!!row.active,has_summary:!!row.summary,transcript_segment_count:row.segments,

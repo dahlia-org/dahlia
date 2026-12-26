@@ -4,20 +4,18 @@ import { migrate } from "../src/storage/schema";
 import { ChatIndex, sources as chat } from "../src/storage/chat-index";
 import { initializeIndex, sources as search } from "../src/storage/search-schema";
 import { previousCalendar, tables, restoreStatement } from "../src/storage/backups";
-import { pageSize } from "../src/storage/backup-copy";
 import { postingBytes } from "../src/storage/search-postings";
 import { retained } from "../src/storage/agent-events";
 
-// Enumerate correlated substitutions together, e.g. only rowid is valid for live transcripts.
+// Enumerate correlated substitutions together so each table uses its own columns.
 type Context = Record<string,string>;
 function contexts(file:string): Context[] {
   switch(file) {
     case "chat-index": return [...chat];
     case "search-schema": return search.filter(([,key])=>key==="id").flatMap(([table])=>["0","1"].map(slot=>({table,slot})));
     case "search-projection": case "search-lexicon": return [{slot:"0"},{slot:"1"}];
-    case "transcript-feed": return [{live:"true"},{live:"false"}];
     case "backup-copy": return tables.map(([table,columns,filter="meeting IN (SELECT id FROM snapshot.meetings)"])=>({
-      table,columns,filter,limit:String(pageSize(table)),
+      table,columns,filter,
     }));
     case "backups": return [...tables,["meetings","id,title,created,note"],["calendar_links",previousCalendar]].map(([table,columns])=>{
       const {fields,sql}=restoreStatement(table,columns);
@@ -33,9 +31,7 @@ function expand(node:ts.Expression, checker:ts.TypeChecker, context:Context):str
   if (node.kind===ts.SyntaxKind.NullKeyword) return [];
   if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node)) return values(node.expression);
   if (ts.isConditionalExpression(node)) {
-    const key=node.condition.getText();
-    const test=Object.hasOwn(context,key) ? context[key] : undefined;
-    return test ? values(test==="true"?node.whenTrue:node.whenFalse) : [...values(node.whenTrue),...values(node.whenFalse)];
+    return [...values(node.whenTrue),...values(node.whenFalse)];
   }
   if (ts.isTemplateExpression(node)) {
     let result=[node.head.text];
@@ -87,14 +83,12 @@ function backupSource() {
   return db;
 }
 
-function arities(checker:ts.TypeChecker, type:ts.TypeNode) {
+function arity(checker:ts.TypeChecker, type:ts.TypeNode) {
   const length=checker.getTypeFromTypeNode(type).getProperty("length");
   if (!length) throw new Error("Expected a tuple of SQL parameters");
-  const sizes=checker.getTypeOfSymbol(length);
-  return (sizes.isUnion()?sizes.types:[sizes]).map(size=>{
-    if (!size.isNumberLiteral()) throw new Error("SQL parameters must have a known length");
-    return size.value;
-  });
+  const size=checker.getTypeOfSymbol(length);
+  if (!size.isNumberLiteral()) throw new Error("SQL parameters must have a fixed length. Split statements with different binding counts.");
+  return size.value;
 }
 
 export function checkSql(files=Array.from(new Bun.Glob("src/storage/**/*.ts").scanSync())) {
@@ -128,8 +122,7 @@ export function checkSql(files=Array.from(new Bun.Glob("src/storage/**/*.ts").sc
       const required=row ? checker.getTypeFromTypeNode(row).getProperties()
         .filter(p=>!(p.flags & ts.SymbolFlags.Optional)).map(p=>p.name) : [];
       const restore=name==="backups" && sql.getText()==="sql";
-      const sizes=new Set(params && !restore ? arities(checker,params) : [0]);
-      const found=new Set<number>();
+      const size=params && !restore ? arity(checker,params) : 0;
       const queries=new Set<string>();
       for (const context of contexts(name)) {
         for (const text of expand(sql,checker,context)) {
@@ -138,17 +131,15 @@ export function checkSql(files=Array.from(new Bun.Glob("src/storage/**/*.ts").sc
           if (text.trim().replace(/;$/,"").includes(";")) throw new Error("Expected one SQL statement");
           using statement=db.prepare(text);
           const {paramsCount,columnNames}=statement;
-          if (restore && paramsCount!==Number(context.arity)) throw new Error("Invalid restore field count");
-          found.add(paramsCount);
+          const expected=restore ? Number(context.arity) : size;
+          if (paramsCount!==expected) throw new Error(`Expected ${expected} parameters, SQLite found ${paramsCount}`);
           if (new Set(columnNames).size!==columnNames.length) throw new Error("Duplicate result columns");
           for (const key of required) {
             if (!columnNames.includes(key)) throw new Error("Missing result column "+key);
           }
         }
       }
-      if (!queries.size || !restore && (sizes.size!==found.size || [...sizes].some(n=>!found.has(n)))) {
-        throw new Error(`Expected ${[...sizes]} parameters, SQLite found ${[...found]}`);
-      }
+      if (!queries.size) throw new Error("No SQL variants found");
       calls++;
       variants+=queries.size;
     }

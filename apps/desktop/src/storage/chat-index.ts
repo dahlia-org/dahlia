@@ -65,11 +65,12 @@ export class ChatIndex {
     while (this.refreshPage()) yield [];
     const useIndex=terms.every(term=>Array.from(term).length>=3);
     const expression=terms.map(term=>`"${term.replaceAll('"','""')}"`).join(" OR ");
-    const scan=this.db.query<Document, [number,string] | [number]>(`SELECT rowid position,thread,body FROM chat_documents
-      WHERE rowid>? ${useIndex ? "AND chat_documents MATCH ?" : ""} ORDER BY rowid LIMIT 64`);
+    const scan="SELECT rowid position,thread,body FROM chat_documents WHERE rowid>?";
     let cursor=Number.MIN_SAFE_INTEGER;
     while (true) {
-      const page=useIndex ? scan.all(cursor,expression) : scan.all(cursor);
+      const page=useIndex
+        ? this.db.query<Document, [number,string]>(`${scan} AND chat_documents MATCH ? ORDER BY rowid LIMIT 64`).all(cursor,expression)
+        : this.db.query<Document, [number]>(`${scan} ORDER BY rowid LIMIT 64`).all(cursor);
       yield page;
       if (page.length<64) return;
       cursor=page.at(-1)!.position;
