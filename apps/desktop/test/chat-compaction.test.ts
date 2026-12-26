@@ -1,7 +1,4 @@
 import { expect, test } from "bun:test";
-import { Database } from "bun:sqlite";
-import { join } from "node:path";
-import { databaseName } from "../src/storage/store";
 import { matchingCommands } from "../src/ui/chat/QuestionField";
 import { assistantRequests } from "./fixtures/assistant";
 import { LibraryFixture } from "./fixtures/library";
@@ -121,13 +118,9 @@ test("cancelled, stale and expanded recaps never replace the context",async()=>{
   }
 });
 
-test("upgrading v40 preserves existing messages without inserting a recap",()=>{
+test("reopening preserves existing messages without inserting a recap",()=>{
   using fixture=new LibraryFixture();
   const thread=fixture.store.assistant.append(personal,undefined,"assistant","履歴");
-  fixture.store.close();
-  const old=new Database(join(fixture.root,databaseName));
-  old.exec("DROP INDEX session_boundaries; ALTER TABLE messages DROP COLUMN compaction; PRAGMA user_version=40");
-  old.close();
   const restored=fixture.reopen();
   expect(restored.assistant.chatContext(personal,thread).history.map(message=>message.body)).toEqual(["履歴"]);
   expect(restored.assistant.conversations(personal,thread).messages[0].compaction).toBeUndefined();

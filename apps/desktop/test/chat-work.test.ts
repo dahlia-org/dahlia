@@ -234,7 +234,7 @@ test("only safe tool metadata survives; observing does not change sync calls, pr
   expect(operationOutcome("thread_send",'{"delivery":"queued","message":"private"}')).toEqual({status:"completed",output:{delivery:"queued"}});
 });
 
-test("v69 history has no invented actions or elapsed time after migration",()=>{
+test("history without work metadata preserves the reply after restart",()=>{
   using fixture=new LibraryFixture();
   const {assistant}=fixture.store;
   const target={scope:"agent",id:assistant.saveAgent(initial)} as const;
@@ -242,7 +242,7 @@ test("v69 history has no invented actions or elapsed time after migration",()=>{
   assistant.finishQuestion(target,input,"Old answer");
   fixture.store.close();
   const database=new Database(join(fixture.root,databaseName));
-  try { database.exec("DROP TABLE chat_operations; DROP TABLE chat_work; PRAGMA user_version=69"); }
+  try { database.exec("DELETE FROM chat_operations; DELETE FROM chat_work"); }
   finally { database.close(); }
   fixture.store=new Store(fixture.root);
   const page=fixture.store.assistant.conversationDetail(target,input.thread);

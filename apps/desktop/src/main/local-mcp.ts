@@ -16,7 +16,7 @@ import type { Media } from "../platform/media";
 import { content, text, validCall } from "./tool-input";
 import { canvasTool, readCanvasTool, writeCanvasTool } from "./canvas-tools";
 
-type LocalMcpStore = MeetingSearchStore & Pick<Store,"preferences"|"requireMeeting"|"imageBytes">;
+type LocalMcpStore = MeetingSearchStore & Pick<Store,"preferences"|"imageBytes">;
 
 export function localMCP(store:LocalMcpStore, changed:(id:string,kind:"meeting"|"projects"|"canvas"|"content")=>void, snapshot?:ReturnType<typeof canvasImages>,preview?:Media["preview"]) {
   const call=meetingTools(store);
@@ -118,7 +118,7 @@ export function localMCP(store:LocalMcpStore, changed:(id:string,kind:"meeting"|
                 request.signal.throwIfAborted();
                 const current=store.preferences.read().mcp;
                 if (current==="off" || name===writeCanvasTool.name && !(write && allowsMcpWrites(current))) throw new Error();
-                store.published.meeting(meeting);
+                store.published.requireVisibleMeeting(meeting);
               };
               const {workspace_id,...canvasArgs}=args;
               const board=await canvasTool(store,{check,changed:meeting=>changed(meeting,"canvas"),origin:"Local MCP"},name,canvasArgs);

@@ -16,6 +16,7 @@ import { withDataDirectory } from "../storage/directory";
 import { storageBytes } from "../platform/storage-usage";
 import { storageUsage } from "./storage-usage";
 import { databaseName, Store } from "../storage/store";
+import { PrototypeDatabaseError } from "../storage/schema";
 import { ProviderConnection } from "../storage/provider-connection";
 import { Meetings } from "./meetings";
 import { LiveCanvas } from "./live-canvas";
@@ -63,7 +64,7 @@ import { microphoneTests } from "./microphone-tests";
 import { diagnosticLog } from "./diagnostic-log";
 import { diagnosticFile } from "../platform/diagnostic-file";
 import { audioUsageMonitor } from "./audio-usage";
-import { observeAudioUsage } from "../platform/activity";
+import { observeAudioUsage } from "../platform/audio-activity";
 import { testMicrophone } from "../platform/microphone-test";
 import { SpeechDirectory } from "./speech-directory";
 import { canvasWindows } from "./canvas";
@@ -76,7 +77,7 @@ import { trashAgentHome } from "../platform/agent-trash";
 import { decodePackage } from "../platform/agent-archive";
 import { downloadBot } from "../platform/bot-download";
 import { canvasImages } from "./canvas-image";
-import { ActivityMonitor } from "./activity";
+import { CallMonitor } from "./call-monitor";
 import { appUpdates } from "./updates";
 import { configureWindowControls } from "../platform/window-controls";
 import { sparkle } from "../platform/updates";
@@ -118,14 +119,22 @@ const {changed,imageChanged}:ReturnType<typeof workspaceChanges> = workspaceChan
   interruptReview:id=>automation.interruptReview(id),
   mainWindow:change=>rpc.send.changed(change),
   refreshTray:()=>tray.refresh(),
-  syncActivity:()=>activity.sync(meetings.active,store.preferences.read()),
+  syncCallMonitor:()=>callMonitor.sync(meetings.active,store.preferences.read()),
 });
 const nativeHelper = resolve("DahliaNative");
 const profile = process.env.DAHLIA_DEV_SESSION ? process.env.DAHLIA_DEV_PROFILE ?? "" : undefined;
 const {root,store,provider,launch,registry} = withDataDirectory(homedir(), root => {
   const connection=new ProviderConnection(resolve(root,"providers","pi"));
   const launch = piLaunch(piLaunchStore(root), piSecrets(root));
-  const store=new Store(root,connection.id,homedir());
+  let store: Store;
+  try {
+    store = new Store(root,connection.id,homedir());
+  } catch (error) {
+    if (profile === undefined && error instanceof PrototypeDatabaseError) {
+      void Utils.showMessageBox({type:"warning",title:"Dahlia Bun",message:error.message});
+    }
+    throw error;
+  }
   const registry=connections(root,resolve("../Resources/dahlia"),Utils.openExternal);
   const provider=new ManagedPi(resolve("bun"),resolve("../Resources/pi"),root,new GenerationSlots(),launch,modelKeys(nativeHelper,profile),
     ()=>changed({kind:"preferences",providerAccounts:true}),connection,{get piEnabled(){return store.preferences.read().enablePi;}},registry);
@@ -237,9 +246,9 @@ const notices = new MeetingNotices({
   system:body=>Utils.showNotification({title:"Dahlia Bun",body}), present:nativeMeetingNotice(nativeHelper),
   perform:meetingNoticeActions({store,meetings,recorder:conferenceRecorder,open:openConference,changed:meetingChanged,show:showMeeting}),
 });
-const activity = new ActivityMonitor(nativeHelper,()=>notices.enqueue({kind:"call",key:"call"}),
+const callMonitor = new CallMonitor(nativeHelper,()=>notices.enqueue({kind:"call",key:"call"}),
   recording=>meetings.stop(recording),()=>notices.clearCall());
-activity.sync(undefined,store.preferences.read());
+callMonitor.sync(undefined,store.preferences.read());
 const google=new GoogleAccount(undefined,undefined,googleKeychain(profile));
 const calendarWriter=appleCalendarWriter(nativeHelper);
 const calendar = new Calendar(store,calendarReader(nativeHelper,()=>store.preferences.read(),()=>google.access("calendar")),
@@ -359,7 +368,7 @@ const preferences = preferenceRequests({
     automation.interruptReview();
     if (previous.backupLocation !== next.backupLocation) backups.cancelBackup({});
     meetings.expireAudio();
-    activity.sync(meetings.active, next);
+    callMonitor.sync(meetings.active, next);
     if (previous.customRanking !== next.customRanking || JSON.stringify(previous.searchWeights) !== JSON.stringify(next.searchWeights)) {
       changed({kind:"ranking"});
     }
@@ -574,7 +583,7 @@ Electrobun.events.on("before-quit", event => {
   backups.cancelBackup({});
   provider.volumes.cancel();
   google.shutdown();
-  activity.shutdown();
+  callMonitor.shutdown();
   audioUsage.shutdown();
   notices.shutdown();
   images.shutdown();

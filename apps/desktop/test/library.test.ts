@@ -32,6 +32,18 @@ test("interactive scans yield to recording work and paginate equal dates by matc
   expect([...first.items,...second.items].map(row=>row.id)).toEqual(hits);
 });
 
+test("search includes every tied row across batches and excludes the upper timestamp", async () => {
+  using fixture = new LibraryFixture();
+  const {store} = fixture;
+  const rows = Array.from({length: 65}, (_,i) => ({id:String(i), title:"議題", created:3000 + i%4, note:""}));
+  for (const row of rows) store.materialize(row);
+  const expected = rows.reverse().filter(r => r.created < 3003 && r.created >= 3001)
+    .sort((a,b) => b.created-a.created).map(r => r.id);
+  const filter = {query:"議題", from:3001, until:3003};
+  expect((await store.library.searchInteractive(filter)).items.map(r=>r.id)).toEqual(expected);
+  expect(store.library.search({...filter,offset:16},"published",{simple:true}).items.map(r=>r.id)).toEqual(expected.slice(16));
+});
+
 test("notes preserve the checkpoint, search only projected text and reject divergent writes",async()=>{
   using fixture = new LibraryFixture();
   let {store, id} = fixture;

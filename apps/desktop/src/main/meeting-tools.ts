@@ -46,7 +46,7 @@ export async function queryMeetings(store:MeetingQueryStore, args:Args, signal:A
   signal.throwIfAborted();
   const scope = simple ? "device_metadata" : "device_metadata_and_retained_text_including_tags_calendar";
   return content({workspace:{id:store.workspace,name:"Personal"},search_scope:query ? scope : undefined,
-    meetings:page.items.map(row=>store.published.meeting(row.id)),next_offset:page.more ? offset+limit : undefined,
+    meetings:store.published.meetings(page.items.map(row=>row.id)),next_offset:page.more ? offset+limit : undefined,
     next_cursor:finish(page.more)});
 }
 
@@ -55,11 +55,13 @@ export function meetingTools(store:MeetingToolStore) {
   return (name:string,args:Args)=>{
     if (name==="query_projects") return content(library.projects().map(({id,name})=>({id,name})));
     if (name==="get_meetings") return chatMeetings(store,args);
-    const {id} = store.published.meeting(string(args.meeting_id));
     switch (name) {
       case "get_meeting_transcript": {
+        const id = string(args.meeting_id);
+        const snapshot = store.feed.snapshot(id);
+        if (!snapshot) throw new Error("Unavailable meeting");
         const revision = string(args.revision);
-        if (!store.feed.snapshot(id)?.sessions.some(row=>row.revision===revision)) throw new Error();
+        if (!snapshot.sessions.some(row=>row.revision===revision)) throw new Error();
         return content(store.lines(id,revision,{ordinal:position(args.ordinal),offset:position(args.offset)}));
       }
       default: throw new Error();

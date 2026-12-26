@@ -125,15 +125,14 @@ test("foreign, stale, malformed and future events cannot enqueue a worker or clo
   await chat.finish();
 });
 
-test("a failed dispatch receipt rolls back event handling, attached data and task creation after a v60 upgrade",async()=>{
+test("a failed dispatch receipt rolls back event handling, attached data and task creation",async()=>{
   using fixture=new LibraryFixture();
   const agent=fixture.store.assistant.saveAgent(active);
   const event=reply(fixture.store,agent);
   fixture.store.close();
   const path=join(fixture.root,databaseName);
   const previous=new Database(path);
-  previous.exec(`DROP TRIGGER discard_task_inputs; DROP TABLE task_event_inputs; PRAGMA user_version=60;
-    CREATE TRIGGER refuse_receipt BEFORE INSERT ON worker_dispatches BEGIN SELECT RAISE(ABORT,'Unavailable'); END`);
+  previous.exec(`CREATE TRIGGER refuse_receipt BEFORE INSERT ON worker_dispatches BEGIN SELECT RAISE(ABORT,'Unavailable'); END`);
   previous.close();
   const store=fixture.store=new Store(fixture.root);
   const chat=await conversation(store,agent);

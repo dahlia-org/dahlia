@@ -900,5 +900,7 @@ export async function exerciseAgents(
     if (!markRead || markRead.disabled) throw new Error('Missing train report read control');
     markRead.click();
     await find('.agent-task[data-unread=false]','列車は9時発です');
+    await click('.agent-heading .agent-section','チャット');
+    await find('.agents .composer');
   }
 }

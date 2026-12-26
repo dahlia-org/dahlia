@@ -21,7 +21,7 @@ type Observers = {
   interruptReview:(id?:string)=>void;
   mainWindow:Change;
   refreshTray:()=>void;
-  syncActivity:()=>void;
+  syncCallMonitor:()=>void;
 };
 
 export function workspaceChanges(observers:Observers) {
@@ -63,7 +63,7 @@ export function workspaceChanges(observers:Observers) {
     if (recording.activity===undefined) return;
     notifyObserver("Review",()=>observers.interruptReview(recording.activity));
     notifyObserver("Tray",observers.refreshTray);
-    notifyObserver("Meeting activity",observers.syncActivity);
+    notifyObserver("Meeting activity",observers.syncCallMonitor);
   }
 
   return {changed, imageChanged:(id:string)=>publish({kind:"content",id})};

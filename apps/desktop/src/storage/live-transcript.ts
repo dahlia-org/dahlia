@@ -1,6 +1,6 @@
 import type { Database } from "bun:sqlite";
 import type { ConfirmedCursor, ConfirmedLine, ConfirmedPage, Utterance } from "../contract/media";
-import { appendRevision } from "./schema";
+import { appendTranscriptRevision } from "./transcript-revisions";
 import { SpeechJournal } from "./speech-journal";
 
 export type LiveLine = {position:number;text:string};
@@ -37,7 +37,15 @@ export class LiveTranscript {
 
   follow(recording: string, directory: string) {
     const journal = new SpeechJournal(directory);
-    return () => journal.read(line => this.append(recording, line));
+    const ingest = this.db.transaction(() => journal.read(line => this.append(recording, line)));
+    let active = true;
+    return () => {
+      if (!active) return false;
+      // A rollback leaves the file cursor ahead of SQLite. Reconcile from the start at stop.
+      active = false;
+      active = ingest();
+      return active;
+    };
   }
 
   reconcile(recording: string, journal: SpeechJournal) {
@@ -84,7 +92,7 @@ export class LiveTranscript {
       FROM live_utterances u LEFT JOIN audio_segments a ON a.recording=u.recording AND a.source=u.source AND a.ordinal=0
       WHERE u.recording=? ORDER BY startMs IS NULL,startMs,u.rowid`).all(recording);
     if (!lines.length) return;
-    const revision=appendRevision(this.db,recording,lines,Date.now());
+    const revision=appendTranscriptRevision(this.db,recording,lines,Date.now());
     this.db.run("INSERT INTO live_revisions VALUES (?)",[revision]);
     this.db.run("DELETE FROM live_utterances WHERE recording=?",[recording]);
   }

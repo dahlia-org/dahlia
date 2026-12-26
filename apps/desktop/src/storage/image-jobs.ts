@@ -3,23 +3,6 @@ import type { AIPreferences } from "../contract/ai-preferences";
 import { imagePlan, samePlan } from "../contract/generation-models";
 import type { ImageJobAction, ImageProgress, ShotRevision } from "../contract/media";
 
-export function migrateImageJobs(db:Database) {
-  db.transaction(()=>db.exec(`
-    CREATE TABLE IF NOT EXISTS image_consent(workspace TEXT PRIMARY KEY REFERENCES workspaces(id),since INTEGER NOT NULL,connection TEXT NOT NULL);
-    CREATE TABLE IF NOT EXISTS image_jobs(
-      shot TEXT PRIMARY KEY REFERENCES screenshots(id) ON DELETE CASCADE, token TEXT NOT NULL UNIQUE,
-      stage TEXT NOT NULL CHECK(stage IN ('device','model')), status TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
-      due INTEGER NOT NULL DEFAULT 0, destination TEXT, CHECK(stage='device' OR destination IS NOT NULL)
-    );
-    CREATE INDEX IF NOT EXISTS image_ready ON image_jobs(stage,status,due);
-    CREATE TABLE IF NOT EXISTS shot_analysis(
-      shot TEXT PRIMARY KEY REFERENCES shot_edits(shot) ON DELETE CASCADE, provider TEXT NOT NULL, model TEXT NOT NULL,
-      local_text TEXT NOT NULL, generated_caption TEXT, model_text TEXT NOT NULL
-    );
-    PRAGMA user_version=79;
-  `))();
-}
-
 export function updateImageConsent(db:Database,workspace:string,previous:AIPreferences,next:AIPreferences,connection?:string) {
   const sameModels=samePlan(imagePlan(previous),imagePlan(next));
   if (previous.analyzeCaptures===next.analyzeCaptures && (!next.analyzeCaptures || previous.language===next.language && sameModels)) return;

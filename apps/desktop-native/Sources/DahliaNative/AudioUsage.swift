@@ -7,7 +7,7 @@ struct AudioUsage: Encodable {
 
     mutating func include(_ identifier: String?, input: Bool, output: Bool) {
         guard input || output else { return }
-        let name = identifier.flatMap(CallActivity.context) ?? "other"
+        let name = identifier.flatMap(AudioApps.audioProcessName) ?? "other"
         if input { self.input.insert(name) }
         if output { self.output.insert(name) }
     }

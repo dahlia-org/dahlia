@@ -1,7 +1,7 @@
 import type { Database } from "bun:sqlite";
 import type { DocumentKind, IndexSlot } from "./search-schema";
 import type { IndexedField } from "./search-sources";
-import { digestText, encodeWord, partitions, postingBytes } from "./search-projection";
+import { digestText, encodeWord, partitions, postingBytes, readPosting } from "./search-postings";
 
 type Row = {kind: DocumentKind; target: string; field: IndexedField; digest: string; span: Uint8Array};
 type Hits = {digest: string; start: number; end: number; first: number; counts: number[]};
@@ -12,9 +12,9 @@ export class LexicalMatches {
   constructor(readonly size: number) {}
 
   add(row: Row, index: number) {
-    if (row.span.byteLength !== postingBytes) return;
-    const span = new DataView(row.span.buffer, row.span.byteOffset, postingBytes);
-    const start = span.getUint32(0, true), end = span.getUint32(4, true);
+    const posting = readPosting(row.span);
+    if (!posting) return;
+    const {start, end, count} = posting;
     const key = `${row.field}:${row.target}`;
     let hits = this.fields.get(key);
     if (!hits) {
@@ -24,7 +24,7 @@ export class LexicalMatches {
       hits.start = start;
       hits.end = end;
     }
-    hits.counts[index]! += span.getUint32(8, true);
+    hits.counts[index]! += count;
   }
 
   lookup(id: string, field: IndexedField, text: string | null) {

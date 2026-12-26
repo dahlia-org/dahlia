@@ -65,7 +65,7 @@ export async function exerciseCalendar(
     if (!scope.includes('会議ウィンドウのみ自動撮影') || !scope.includes('ライブ Canvas への送信なし')) throw new Error('Missing join scope');
     button.click();
     await waitFor(()=>document.querySelector<HTMLInputElement>('input.meeting-title')?.value==='製品定例');
-    const capture=await find('.recording-dock .capture-choice[data-target=window]');
+    const capture=await find('.recording-dock .capture-choice[data-target=window]','Mock meeting');
     capture.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true,cancelable:true}));
     (await find('.capture-menu [role=menuitemradio]','未設定')).click();
     await find('.capture-choice[data-target=off]');

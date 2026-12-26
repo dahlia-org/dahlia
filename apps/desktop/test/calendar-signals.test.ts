@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test";
-import { Database } from "bun:sqlite";
 import { join } from "node:path";
 import { emptyMemory } from "../src/contract/assistant";
 import type { CalendarEntry, CalendarLoad } from "../src/contract/calendar";
@@ -8,7 +7,7 @@ import { prepareSchedule } from "../src/main/agent-actions/schedules";
 import { Automation } from "../src/main/automation";
 import { Calendar } from "../src/main/calendar";
 import { agendaNote, dueAgendas } from "../src/storage/calendar-agenda";
-import { databaseName, type Store } from "../src/storage/store";
+import { type Store } from "../src/storage/store";
 import { taskLabel } from "../src/ui/agents/task-label";
 import { automaticModel, configureModel } from "./fixtures/assistant";
 import { LibraryFixture } from "./fixtures/library";
@@ -259,15 +258,11 @@ test("account removal, disconnection and rule edits invalidate unsent notes even
   }
 });
 
-test("v48 clocks keep their original scope; agent rename preserves the rule but chat cannot add calendar access",()=>{
+test("clocks keep their original scope; agent rename preserves the rule but chat cannot add calendar access",()=>{
   using fixture=new LibraryFixture();
   const {agent,id}=create(fixture.store,daily);
   fixture.store.tasks.changeSchedule({agent,id,action:"delete"});
   const timer=fixture.store.tasks.schedule({agent,trigger:"daily",minutes:480,prompt:"Timer"});
-  fixture.store.close();
-  const old=new Database(join(fixture.root,databaseName));
-  old.exec("DROP TABLE calendar_signals; ALTER TABLE schedules DROP COLUMN calendarRule; PRAGMA user_version=48");
-  old.close();
   const store=fixture.reopen();
   expect(store.tasks.findSchedule(agent,timer).calendar).toBeUndefined();
   expect(store.tasks.calendarSignals.needsSnapshot()).toBe(false);

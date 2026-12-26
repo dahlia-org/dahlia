@@ -1,6 +1,9 @@
 import { expect, spyOn, test } from "bun:test";
+import { Database } from "bun:sqlite";
+import { join } from "node:path";
 import { localMCP } from "../src/main/local-mcp";
 import { meetingSearch } from "../src/main/meeting-tools";
+import { databaseName } from "../src/storage/store";
 import { LibraryFixture } from "./fixtures/library";
 
 function populate({store}: LibraryFixture) {
@@ -13,6 +16,33 @@ function populate({store}: LibraryFixture) {
 const search = JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name:"query_meetings",arguments:{query:"朝会"}}});
 const cancel = JSON.stringify({jsonrpc:"2.0",method:"notifications/cancelled",params:{requestId:1}});
 const connect = (controller=new AbortController()) => ({signal:controller.signal,send:()=>{}});
+
+test("published pages preserve rank and reject meetings outside the current visible set", () => {
+  using fixture = new LibraryFixture();
+  const {id, other, root} = fixture;
+  fixture.store.close();
+  {
+    using db = new Database(join(root,databaseName));
+    db.exec(`INSERT INTO workspaces VALUES ('second',0);
+      INSERT INTO meetings(id,workspace,title,created) VALUES ('private','second','非公開',0)`);
+  }
+  const store = fixture.reopen();
+  const {published,library,feed} = store;
+  const tools = meetingSearch(store,new AbortController().signal);
+  library.organize({id,labels:{expected:null,description:"計画",tags:["予算"]}});
+  expect(published.meetings([other,id])).toMatchObject([
+    {id:other,description:"",tags:[]}, {id,description:"計画",tags:["予算"]},
+  ]);
+  expect(published.requireVisibleMeeting(other)).toBe(other);
+  library.organize({id:other,trashed:true});
+  for (const hidden of [other,"private","missing"]) {
+    expect(() => published.requireVisibleMeeting(hidden)).toThrow("Unavailable meeting");
+    expect(() => published.meetings([id,hidden])).toThrow("Unavailable meeting");
+    expect(published.findMeeting(hidden)).toBeUndefined();
+    expect(feed.snapshot(hidden)).toBeUndefined();
+    expect(() => tools.execute("get_meeting_transcript",{meeting_id:hidden,revision:"r"})).toThrow("Unavailable meeting");
+  }
+});
 
 test("literal meeting search skips the dictionary and matches metadata without summary bodies", async () => {
   using fixture = new LibraryFixture();

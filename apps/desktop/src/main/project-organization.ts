@@ -6,7 +6,7 @@ import { planAssignment, planProject, projectRevision, projectTool, projectWrite
 import { pagination, searchPage, string, text, tool, validCall, type Args } from "./tool-input";
 import { declinedAction, type ToolReviews } from "./tool-reviews";
 
-type ProjectOrganizationStore = Pick<Store,"library"|"published"|"documents"|"workspace"|"requireMeeting">;
+type ProjectOrganizationStore = Pick<Store,"library"|"documents"|"workspace">;
 
 type Context = {
   store:ProjectOrganizationStore; signal:AbortSignal; reviews:ToolReviews; beforeSend:()=>void; changed:(change:WorkspaceChange)=>void;
@@ -47,22 +47,22 @@ Propose only evidence-based changes through the tools. Each change needs user ap
     signal.throwIfAborted();
     beforeSend();
   }
-  function meeting(value:unknown) {
-    const {id,title,created,created_at}=store.published.meeting(string(value));
-    if (created<period.from || created>=period.until) throw new Error("Meeting outside review period");
-    return {id,title,created,created_at,project_id:store.library.metadata(id).projectId};
+  function meetingsInPeriod(ids:string[]) {
+    return store.library.projectMemberships(ids).map(({id,title,created,projectId})=>{
+      if (created<period.from || created>=period.until) throw new Error("Meeting outside review period");
+      return {id,title,created,created_at:new Date(created).toISOString(),project_id:projectId};
+    });
   }
   async function read(name:string,args:Args) {
     if (name==="query_meetings") {
       const {limit,offset,next}=searchPage(name,store.workspace,args,30);
       const page=await store.library.searchPublished({...period,offset},{limit},signal);
-      return JSON.stringify({meetings:page.items.map(row=>meeting(row.id)),next_cursor:page.more ? next : null});
+      return JSON.stringify({meetings:meetingsInPeriod(page.items.map(row=>row.id)),next_cursor:page.more ? next : null});
     }
     if (name==="get_meetings") {
       const ids=args.meeting_ids;
       if (!Array.isArray(ids) || !ids.length || ids.length>5 || new Set(ids).size!==ids.length) throw new Error("Invalid meeting selection");
-      return JSON.stringify(ids.map(value=>{
-        const item=meeting(value);
+      return JSON.stringify(meetingsInPeriod(ids.map(string)).map(item=>{
         return {...item,summary:store.documents.read({id:item.id,kind:"summary"}).body};
       }));
     }
@@ -74,8 +74,8 @@ Propose only evidence-based changes through the tools. Each change needs user ap
     return JSON.stringify({workspace_id:store.workspace,projects});
   }
   function assignment(name:string,args:Args):ProjectReview {
-    const item=meeting(args.meeting_id);
-    const plan=planAssignment(store,name.startsWith("remove_"),args);
+    const item=meetingsInPeriod([string(args.meeting_id)])[0]!;
+    const plan=planAssignment(item.project_id,name.startsWith("remove_"),args);
     const titles=new Map(store.library.projects().map(project=>[project.id,project.name]));
     function label(id:string|null) {
       if (id===null) return null;

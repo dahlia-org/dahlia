@@ -2,19 +2,6 @@ import type { Database } from "bun:sqlite";
 import type { TaskSignal } from "../contract/inbox-items";
 import type { RelatedTask } from "../contract/tasks";
 
-export function migrateSignalTasks(db: Database) {
-  db.transaction(()=>db.exec(`
-    CREATE TABLE IF NOT EXISTS signal_tasks(
-      event TEXT PRIMARY KEY NOT NULL REFERENCES agent_events(id) ON DELETE CASCADE,
-      task TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
-      queued TEXT REFERENCES worker_queue(runId) ON DELETE CASCADE
-    );
-    CREATE INDEX IF NOT EXISTS pending_signal_tasks ON signal_tasks(queued) WHERE queued IS NOT NULL;
-    CREATE INDEX IF NOT EXISTS signal_tasks_by_task ON signal_tasks(task);
-    CREATE INDEX IF NOT EXISTS intake_topic ON intake_items(source,topic) WHERE topic IS NOT NULL;
-    PRAGMA user_version=72`))();
-}
-
 export function linkSignals(db: Database, task: string, events: TaskSignal[], queued: string|null=null) {
   for (const event of events) {
     if (event.kind==="reply" || event.kind==="incoming" && !event.topic?.trim()) continue;

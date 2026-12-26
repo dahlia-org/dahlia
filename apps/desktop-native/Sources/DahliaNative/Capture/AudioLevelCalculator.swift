@@ -11,24 +11,25 @@ package enum AudioLevelCalculator {
     }
 
     package static func normalizedLevels(in buffer: AVAudioPCMBuffer) -> [Double] {
-        guard buffer.frameLength > 0,
-              buffer.format.channelCount > 0 else { return [] }
-
         let frameCount = Int(buffer.frameLength)
-        let channelCount = Int(buffer.format.channelCount)
-        switch buffer.format.commonFormat {
+        let format = buffer.format
+        let channelCount = Int(format.channelCount)
+        guard frameCount > 0, channelCount > 0 else { return [] }
+
+        let interleaved = format.isInterleaved
+        switch format.commonFormat {
         case .pcmFormatFloat32:
             guard let channels = buffer.floatChannelData else { return [] }
             return calculateLevels(frameCount: frameCount, channelCount: channelCount) { channel, frame in
-                let samples = buffer.format.isInterleaved ? channels[0] : channels[channel]
-                let index = buffer.format.isInterleaved ? (frame * channelCount) + channel : frame
+                let samples = interleaved ? channels[0] : channels[channel]
+                let index = interleaved ? (frame * channelCount) + channel : frame
                 return Double(samples[index])
             }
         case .pcmFormatInt16:
             guard let channels = buffer.int16ChannelData else { return [] }
             return calculateLevels(frameCount: frameCount, channelCount: channelCount) { channel, frame in
-                let samples = buffer.format.isInterleaved ? channels[0] : channels[channel]
-                let index = buffer.format.isInterleaved ? (frame * channelCount) + channel : frame
+                let samples = interleaved ? channels[0] : channels[channel]
+                let index = interleaved ? (frame * channelCount) + channel : frame
                 return Double(samples[index]) / Double(Int16.max)
             }
         default:

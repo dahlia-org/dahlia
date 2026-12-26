@@ -1,10 +1,7 @@
 import { expect, test } from "bun:test";
-import { Database } from "bun:sqlite";
-import { join } from "node:path";
 import type { Completion, Model } from "../src/contract/provider";
 import { workerRouting } from "../src/main/agent-actions/routing";
 import { Automation } from "../src/main/automation";
-import { databaseName, Store } from "../src/storage/store";
 import { conversation, initial } from "./fixtures/agent-conversation";
 import { LibraryFixture } from "./fixtures/library";
 
@@ -16,15 +13,10 @@ const models = async ():Promise<Model[]>=>[defaults,choice,{...suggested,levels:
 const launch = {client_request_id:"one",message:"Check the totals"};
 const routed = {...launch,model:"analysis",effort:"high"};
 
-test("v54 agents opt in by default; invalid or stale edits cannot reset an opt-out",()=>{
+test("agents opt in by default; invalid or stale edits cannot reset an opt-out",()=>{
   using fixture = new LibraryFixture();
   const id = fixture.store.assistant.saveAgent(active);
-  fixture.store.close();
-  const db = new Database(join(fixture.root,databaseName));
-  db.exec(`ALTER TABLE agents DROP COLUMN smartRouting; ALTER TABLE task_models DROP COLUMN manualDefaultProvider;
-    ALTER TABLE task_models DROP COLUMN manualDefaultModel; PRAGMA user_version=54`);
-  db.close();
-  const store = fixture.store = new Store(fixture.root);
+  const store = fixture.reopen();
   const agent = store.assistant.agent(id);
   expect(agent.smartRouting).toBe(true);
   store.assistant.saveAgent({...agent,smartRouting:false});

@@ -2,39 +2,6 @@ import type { Database } from "bun:sqlite";
 import { agentModelKinds, sameChoice, type AgentModelEdit, type AgentModelEdits, type AgentModelKind } from "../contract/agent-model";
 import type { ModelChoice, Thinking } from "../contract/provider";
 
-export function migrateAgentModels(db:Database) {
-  db.transaction(()=>{
-    if (!db.query("SELECT 1 FROM pragma_table_info('agent_models') WHERE name='kind'").get()) db.exec(`
-      CREATE TABLE scoped_agent_models(
-        agent TEXT NOT NULL REFERENCES agents(id) ON DELETE CASCADE,
-        kind TEXT NOT NULL CHECK(kind IN ('unattended','intake')),
-        provider TEXT NOT NULL CHECK(provider<>''), model TEXT NOT NULL CHECK(model<>''),
-        thinking TEXT CHECK(thinking IN ('off','minimal','low','medium','high','xhigh','max')),
-        PRIMARY KEY(agent,kind)
-      );
-      INSERT INTO scoped_agent_models SELECT agent,'unattended',provider,model,thinking FROM agent_models;
-      DROP TABLE agent_models;
-      ALTER TABLE scoped_agent_models RENAME TO agent_models;
-    `);
-    db.exec("PRAGMA user_version=53");
-  })();
-}
-
-export function migrateModelChoices(db:Database) {
-  db.transaction(()=>{
-    const rows=db.query<{workspace:string;value:string},[]>("SELECT workspace,value FROM preferences").all();
-    for (const {workspace,value} of rows) {
-      let stored:Record<string,unknown>;
-      try { stored=JSON.parse(value); } catch { continue; }
-      if (stored && !stored.summaryModel && (stored.autoSummary || stored.summaryThinking || stored.summaryFallbackModel)) {
-        Object.assign(stored,{autoSummary:false,summaryThinking:"",summaryFallbackProvider:"",summaryFallbackModel:""});
-        db.run("UPDATE preferences SET value=? WHERE workspace=?",[JSON.stringify(stored),workspace]);
-      }
-    }
-    db.exec("PRAGMA user_version=91");
-  })();
-}
-
 export function agentModel(db:Database, workspace:string, id:string, kind:AgentModelKind):ModelChoice | null {
   const row = db.query<{provider:string|null;model:string|null;thinking:Thinking|null},[string,string,string]>(`
     SELECT provider,model,thinking FROM agents LEFT JOIN agent_models ON agent=id AND kind=?

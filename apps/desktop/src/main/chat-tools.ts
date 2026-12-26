@@ -24,7 +24,7 @@ import { chatFileTools } from "./chat-file-tools";
 import type { WebSessionFactory } from "./web-access";
 import { webTools } from "./web-tools";
 
-type ChatToolsStore = Pick<Store,"assistant"|"preferences"|"tasks"|"threadRuns"|"delegations"|"published"|"workspace"|"feed"|"documents"|"library"|"requireMeeting">;
+type ChatToolsStore = Pick<Store,"assistant"|"preferences"|"tasks"|"threadRuns"|"delegations"|"published"|"workspace"|"feed"|"documents"|"library">;
 
 type Context = {
   budget:MeetingReadBudget;
@@ -70,7 +70,7 @@ function canvasAccess({store,target,signal,agent,thread,search,beforeSend,change
       beforeSend();
       if (meeting && meeting!==id || agent && (store.assistant.agent(agent.id).revision!==agent.revision ||
         !store.assistant.directConversation(agent.id,thread))) throw new Error("Canvas unavailable");
-      store.published.meeting(id);
+      store.published.requireVisibleMeeting(id);
     },
   },{meeting,createOnly:createCanvas,readOnly:!allowsMeetingTool(policy,writeCanvasTool.name)});
 }

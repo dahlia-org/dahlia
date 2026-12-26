@@ -1,11 +1,8 @@
 import { afterEach, expect, setSystemTime, test } from "bun:test";
-import { Database } from "bun:sqlite";
-import { join } from "node:path";
 import type { CalendarEntry, RecordingReservation } from "../src/contract/calendar";
 import type { CalendarProvider } from "../src/contract/calendar-selection";
 import { Calendar } from "../src/main/calendar";
 import { selectedEvents } from "../src/main/calendar-reader";
-import { databaseName, Store } from "../src/storage/store";
 import { LibraryFixture } from "./fixtures/library";
 
 afterEach(() => setSystemTime());
@@ -109,22 +106,16 @@ test("a Mac reservation starts independently of slow Google reminders", async ()
   expect(store.library.reservations()).toHaveLength(0);
 });
 
-test("v72 keeps both sources and only recognizes complete Google keys across restarts", () => {
+test("reservation providers persist independently of event key formatting", () => {
   using fixture = new LibraryFixture();
   const google = `google:${"af".repeat(32)}`;
   const mac = `google:${"af".repeat(31)}xz`;
-  fixture.store.close();
-  const db = new Database(join(fixture.root, databaseName));
-  try {
-    db.exec("ALTER TABLE auto_record DROP COLUMN provider; PRAGMA user_version=72");
-    db.run("INSERT INTO auto_record(event,start) VALUES (?,1),(?,2),('event',3)", [google, mac]);
-  } finally { db.close(); }
-  fixture.store = new Store(fixture.root);
   const expected: RecordingReservation[] = [
     { event: google, start: 1, provider: "google" },
     { event: mac, start: 2, provider: "mac" },
     { event: "event", start: 3, provider: "mac" },
   ];
+  for (const item of expected) fixture.store.library.reserve(item,true);
   expect(fixture.store.library.reservations()).toEqual(expected);
   expect(fixture.reopen().library.reservations()).toEqual(expected);
 });

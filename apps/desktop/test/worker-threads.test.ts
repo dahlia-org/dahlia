@@ -1,9 +1,6 @@
 import { expect, test } from "bun:test";
-import { Database } from "bun:sqlite";
-import { join } from "node:path";
 import { emptyMemory } from "../src/contract/assistant";
 import { workerSettled } from "../src/contract/tasks";
-import { databaseName } from "../src/storage/store";
 import { configureModel } from "./fixtures/assistant";
 import { LibraryFixture } from "./fixtures/library";
 
@@ -92,7 +89,7 @@ test("personal continuation pins a task in Chat until explicitly settled again",
   expect(workerSettled(worker())).toBe(true);
 });
 
-test("v28 migration retains archives, ordinary conversations and manually continued tasks", () => {
+test("reopening retains archives, ordinary conversations and manually continued tasks", () => {
   using fixture = new LibraryFixture();
   const {agent, thread, target} = assigned(fixture);
   const {assistant, tasks} = fixture.store;
@@ -104,14 +101,9 @@ test("v28 migration retains archives, ordinary conversations and manually contin
   }
   const archived = assistant.conversations(target).threads.find(item => item.title === "Archived")!;
   assistant.update({...target, thread:archived.id, archived:true});
-  fixture.store.close();
-  const old = new Database(join(fixture.root, databaseName));
-  old.exec(`ALTER TABLE tasks DROP COLUMN placement; ALTER TABLE tasks DROP COLUMN searchGrant;
-    ALTER TABLE agents DROP COLUMN workerDenied; PRAGMA user_version=28`);
-  old.close();
   const {threads} = fixture.reopen().assistant.conversations(target);
   expect(threads.find(item => item.id === ordinary)?.worker).toBeUndefined();
   expect(threads.find(item => item.id === thread)?.worker?.placement).toBe("continued");
   expect(threads.find(item => item.id === archived.id)?.archived).toBe(true);
-  expect(threads.filter(item => workerSettled(item.worker)).map(item => item.title)).toEqual(["Report"]);
+  expect(threads.filter(item => !item.archived && workerSettled(item.worker)).map(item => item.title)).toEqual(["Report"]);
 });

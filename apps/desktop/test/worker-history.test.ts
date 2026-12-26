@@ -1,9 +1,7 @@
 import { expect, test } from "bun:test";
-import { Database } from "bun:sqlite";
-import { join } from "node:path";
 import type { Task, TaskNotice, TaskResolution } from "../src/contract/tasks";
 import { workerTools } from "../src/main/agent-actions/workers";
-import { databaseName, type Store } from "../src/storage/store";
+import { type Store } from "../src/storage/store";
 import { conversation, initial } from "./fixtures/agent-conversation";
 import { LibraryFixture } from "./fixtures/library";
 
@@ -218,16 +216,10 @@ test("a resolution does not cancel an active run, and only an accepted follow-up
   await chat.finish();
 });
 
-test("v56 migration never infers task resolution from a settled report",()=>{
+test("reopening never infers task resolution from a settled report",()=>{
   using fixture=new LibraryFixture();
   const agent=fixture.store.assistant.saveAgent(active);
-  report(fixture.store,agent,"Before migration","Report");
-  fixture.store.close();
-  const old=new Database(join(fixture.root,databaseName));
-  old.exec(`DROP TRIGGER preserve_later_worker_resolution;
-    ALTER TABLE tasks DROP COLUMN resolution;
-    PRAGMA user_version=56`);
-  old.close();
+  report(fixture.store,agent,"Before restart","Report");
   const {tasks}=fixture.reopen();
   expect(tasks.inbox(agent).tasks[0]).toMatchObject({resolution:null,placement:"settled",seen:false});
   expect(tasks.inbox(agent,"resolved").tasks).toHaveLength(0);

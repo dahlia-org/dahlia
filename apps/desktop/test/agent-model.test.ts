@@ -1,10 +1,8 @@
 import { expect, test } from "bun:test";
-import { Database } from "bun:sqlite";
-import { join } from "node:path";
 import type { Completion, Model, ModelChoice } from "../src/contract/provider";
 import { unattendedModelMissing } from "../src/contract/agent-model";
 import { Automation } from "../src/main/automation";
-import { databaseName, Store } from "../src/storage/store";
+import { Store } from "../src/storage/store";
 import { initial } from "./fixtures/agent-conversation";
 import { assistantService, configureModel } from "./fixtures/assistant";
 import { LibraryFixture } from "./fixtures/library";
@@ -74,43 +72,14 @@ for (const change of ["model","connection","beforeSend","restart"] as const) {
   });
 }
 
-test("v46 replies keep their original schedule but never reuse its model or invent a manual connection",async()=>{
+test("reopening preserves the task destination without inventing a default for intake",()=>{
   using fixture=new LibraryFixture();
-  const {store,root}=fixture;
-  configureModel(store);
-  const agent=store.assistant.saveAgent(active);
-  store.tasks.schedule({...timer,agent},0);
-  store.tasks.dispatch(due);
-  const task=store.tasks.claim()!;
-  store.tasks.finish(task,{body:"Result"});
-  store.tasks.reply({id:task.id,revision:task.revision,agent,action:"followUp",prompt:"Next"});
-  store.close();
-  const db=new Database(join(root,databaseName));
-  db.exec(`ALTER TABLE tasks DROP COLUMN runMode; ALTER TABLE task_models DROP COLUMN connection;
-    UPDATE tasks SET origin='manual'; PRAGMA user_version=46`);
-  db.close();
-  const reopened=fixture.store=new Store(root);
-  const sent:Completion[]=[];
-  await runner(reopened,input=>{sent.push(input);return "Done";}).tick(due);
-  expect(sent).toBeEmpty();
-  const reply=reopened.tasks.inbox(agent).tasks[0]!;
-  expect(reply).toMatchObject({status:"failed",origin:"automatic",runMode:"manual",prompt:"Next"});
-  expect(reply.executionModel).toBeUndefined();
-});
-
-test("v52 preserves the task destination without inventing a default for intake",()=>{
-  using fixture=new LibraryFixture();
-  const {store,root}=fixture;
+  const {store}=fixture;
   configureModel(store);
   const id=store.assistant.saveAgent({...active,unattended:{expected:null,choice}});
-  store.close();
-  const db=new Database(join(root,databaseName));
-  db.exec(`CREATE TABLE previous_models AS SELECT agent,provider,model,thinking FROM agent_models;
-    DROP TABLE agent_models; ALTER TABLE previous_models RENAME TO agent_models; PRAGMA user_version=52`);
-  db.close();
-  const migrated=fixture.store=new Store(root);
-  expect(migrated.preferences.agentModels(id)).toEqual({unattended:choice,intake:null,defaultModel:defaults});
-  migrated.assistant.saveModels(id,{intake:{expected:null,choice:defaults}});
+  const reopened=fixture.reopen();
+  expect(reopened.preferences.agentModels(id)).toEqual({unattended:choice,intake:null,defaultModel:defaults});
+  reopened.assistant.saveModels(id,{intake:{expected:null,choice:defaults}});
   expect(fixture.reopen().preferences.agentModels(id)).toMatchObject({unattended:choice,intake:defaults});
 });
 
@@ -256,30 +225,16 @@ test("automatic tasks never use the chat default, and explicit retry picks up th
   expect(sent).toMatchObject([choice]);
 });
 
-test("v42 pending tasks follow the Agent's automatic-run model, and new preparations snapshot it",async()=>{
+test("meeting preparations keep the automatic model selected at dispatch across restart",()=>{
   using fixture = new LibraryFixture();
-  const {store,root} = fixture;
+  const {store} = fixture;
   configureModel(store);
-  const agent = store.assistant.saveAgent(active);
-  store.tasks.schedule({...timer,agent},0);
-  store.tasks.dispatch(due);
-  store.close();
-  const db = new Database(join(root,databaseName));
-  db.exec("DROP TABLE task_models; DROP TABLE agent_models; PRAGMA user_version=42");
-  db.close();
-  const reopened = fixture.store = new Store(root);
-  expect(reopened.preferences.agentModels(agent).unattended).toBeNull();
-  reopened.assistant.saveModels(agent,{unattended:{expected:null,choice:defaults}});
-  reopened.tasks.schedule({...timer,trigger:"preparation",agent},due);
-  expect(reopened.tasks.preparations.dispatch([{event:"next",start:due+1000,series:"series"}],due)).toBe(1);
-  reopened.assistant.saveModels(agent,{unattended:{expected:defaults,choice}});
-  reopened.preferences.save({...reopened.preferences.read(),model:"changed"});
-  const pending = reopened.tasks.inbox(agent).tasks;
-  expect(pending).toHaveLength(2);
-  const old = reopened.tasks.claim()!;
-  const preparation = pending.find(task=>task.id!==old.id)!;
-  expect(pending.find(task=>task.id===old.id)).not.toHaveProperty("executionModel");
-  expect(preparation.executionModel).toEqual(defaults);
-  expect(reopened.tasks.models.resolve(old)).toEqual(choice);
-  expect(reopened.tasks.models.resolve(preparation)).toEqual(defaults);
+  const agent = store.assistant.saveAgent({...active,unattended:{expected:null,choice}});
+  store.tasks.schedule({...timer,trigger:"preparation",agent},due);
+  expect(store.tasks.preparations.dispatch([{event:"next",start:due+1000,series:"series"}],due)).toBe(1);
+  store.assistant.saveModels(agent,{unattended:{expected:choice,choice:defaults}});
+  const {tasks}=fixture.reopen();
+  const preparation = tasks.inbox(agent).tasks[0]!;
+  expect(preparation.executionModel).toEqual(choice);
+  expect(tasks.models.resolve(preparation)).toEqual(choice);
 });

@@ -62,7 +62,8 @@ export class Store {
       this.db.exec("PRAGMA locking_mode = EXCLUSIVE; PRAGMA foreign_keys = ON; PRAGMA secure_delete = ON;");
       this.db.run("BEGIN EXCLUSIVE");
       this.db.run("COMMIT");
-      migrate(this.db, root);
+      const standard = root === join(userHome,dataFolder());
+      migrate(this.db, standard ? "standard" : "development");
       this.live = new LiveTranscript(this.db);
       this.workspace = this.db.query<{id: string}, []>("SELECT id FROM workspaces WHERE personal = 1").get()!.id;
       this.feed = new TranscriptFeed(this.db,this.workspace,root);
@@ -76,7 +77,7 @@ export class Store {
       this.summaryExports = new SummaryExports(this.db, this.workspace);
       this.preferences = new PreferenceStore(this.db, this.workspace);
       this.plugins = new ChatPlugins(this.db);
-      const skillHome=root===join(userHome,dataFolder()) ? userHome : root;
+      const skillHome=standard ? userHome : root;
       this.assistant = new AssistantStore(this.db,this.workspace,root,skillHome);
       const settings=this.preferences.read();
       if (settings.analyzeCaptures || settings.summaryImages) {

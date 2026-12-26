@@ -2,31 +2,6 @@ import type { Database } from "bun:sqlite";
 import type { RecordingSignal } from "../contract/inbox-items";
 import { recordAgentEvent } from "./agent-events";
 
-export function migrateRecordingSignals(db:Database) {
-  db.transaction(()=>db.exec(`
-    CREATE TABLE IF NOT EXISTS recording_signals(
-      event TEXT PRIMARY KEY NOT NULL REFERENCES agent_events(id) ON DELETE CASCADE,
-      schedule TEXT NOT NULL, recording TEXT NOT NULL REFERENCES recordings(id) ON DELETE CASCADE,
-      trigger TEXT NOT NULL CHECK(trigger IN ('started','finished')), instructions TEXT NOT NULL,
-      handled INTEGER, report TEXT REFERENCES agent_items(id) ON DELETE SET NULL,
-      UNIQUE(schedule,recording,trigger)
-    );
-    CREATE INDEX IF NOT EXISTS recording_signal_group ON recording_signals(recording,trigger,handled);
-    PRAGMA user_version=63`))();
-}
-
-export function migrateSignalWaits(db:Database) {
-  db.transaction(()=>{
-    if (!db.query("SELECT 1 FROM pragma_table_info('recording_signals') WHERE name='wait_until'").get()) {
-      db.exec("ALTER TABLE recording_signals ADD COLUMN wait_until INTEGER");
-    }
-    if (!db.query("SELECT 1 FROM pragma_table_info('recordings') WHERE name='batch_completed_at'").get()) {
-      db.exec("ALTER TABLE recordings ADD COLUMN batch_completed_at INTEGER");
-    }
-    db.exec("PRAGMA user_version=71");
-  })();
-}
-
 type Subscription={id:string;agent:string;prompt:string;trigger:string;ended:number|null};
 
 export function captureSignals(db:Database,workspace:string,recording:string,trigger:"started"|"finished",received:number,autoTranscribe:boolean) {

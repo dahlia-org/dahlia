@@ -79,21 +79,22 @@ test("same-time event pages and cursors are isolated by owner and workspace",()=
   finally { db.close(); fixture.store = new Store(fixture.root); }
 });
 
-test("timer and run-now arrivals survive edits and never backfill v45 tasks",()=>{
+test("timer and run-now arrivals survive edits and restart",()=>{
   using fixture = new LibraryFixture();
   const agent = fixture.store.assistant.saveAgent(active);
   const now = Date.now()-1000;
   const id = fixture.store.tasks.schedule({...timer,agent},now-900_000);
   fixture.store.tasks.changeSchedule({agent,id,action:"run"});
-  const {tasks} = editDatabase(fixture,"DROP TABLE agent_events; PRAGMA user_version=45");
-  expect(tasks.events({agent}).events).toEqual([]);
+  const {tasks} = fixture.reopen();
+  expect(tasks.events({agent}).events).toMatchObject([{kind:"run"}]);
   expect(tasks.inbox(agent).tasks).toHaveLength(1);
   expect(tasks.dispatch(now)).toBe(1);
   tasks.changeSchedule({agent,id,action:"run"});
   tasks.schedule({...timer,agent,id,prompt:"New"});
   tasks.changeSchedule({agent,id,action:"delete"});
   expect(tasks.events({agent,filter:"schedules"}).events).toMatchObject([
-    {kind:"run",title:timer.prompt,status:"cancelled"}, {kind:"timer",title:timer.prompt,status:"cancelled"},
+    {kind:"run",title:timer.prompt,status:"cancelled"}, {kind:"run",title:timer.prompt,status:"cancelled"},
+    {kind:"timer",title:timer.prompt,status:"cancelled"},
   ]);
   expect(tasks.events({agent,filter:"meetings"}).events).toEqual([]);
 });

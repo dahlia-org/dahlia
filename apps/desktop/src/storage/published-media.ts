@@ -5,7 +5,8 @@ import { searchTerms } from "../contract/search";
 import type { SearchIndex } from "./search-index";
 import { matchImage } from "./sidebar-search";
 import { RankedPage } from "./search-ranking";
-import { readLabels } from "./meeting-labels";
+import { checkedLabels } from "../contract/meeting-labels";
+import { isMeetingVisible } from "./meeting-selection";
 
 type ImageFilter = {
   project?:string; meeting?:string; shot?:string;
@@ -15,36 +16,51 @@ type ImageRow = {
   id:string; meeting:string; title:string; created:number; elapsed:number|null; caption:string; recognized:string; crop:string|null; position:number;
 };
 type MeetingRow = {
+  description:string|null; tags:string|null;
   id:string; title:string; created:number; active:number; processing:number; segments:number; summary:number; series:string|null; calendar:string|null;
 };
+
+function publicMeeting(row:MeetingRow) {
+  const status = row.processing ? "PROCESSING_TRANSCRIPT" : row.active || row.segments ? "READY" : "TRANSCRIPT_NOT_FOUND";
+  const labels = row.tags === null ? undefined : checkedLabels(row.description ?? "", JSON.parse(row.tags));
+  return {id:row.id,meeting_id:row.id,title:row.title,name:row.title,status,created:row.created,created_at:new Date(row.created).toISOString(),
+    description:labels?.description ?? "",tags:labels?.tags ?? [],
+    is_recording:!!row.active,has_summary:!!row.summary,transcript_segment_count:row.segments,
+    ical_uid:row.series ?? undefined,calendar_title:row.calendar ?? undefined};
+}
 
 export class PublishedMedia {
   constructor(private db: Database, private workspace: string, private index: SearchIndex) {}
 
-  meeting(id:string) {
-    const meeting = this.findMeeting(id);
-    if (!meeting) throw new Error("Unavailable meeting");
-    return meeting;
+  requireVisibleMeeting(id:string) {
+    if (!isMeetingVisible(this.db,this.workspace,id)) throw new Error("Unavailable meeting");
+    return id;
   }
 
   findMeeting(id:string) {
-    const row=this.db.query<MeetingRow,[string,string]>(`
-      SELECT m.id,m.title,m.created,c.series,c.title calendar,
+    return this.visibleMeetings([id])[0];
+  }
+
+  meetings(ids:string[]) {
+    const rows = this.visibleMeetings(ids);
+    if (rows.length !== ids.length) throw new Error("Unavailable meeting");
+    return rows;
+  }
+
+  private visibleMeetings(ids:string[]) {
+    if (!ids.length) return [];
+    return this.db.query<MeetingRow,[string,string]>(`
+      SELECT m.id,m.title,m.created,c.series,c.title calendar,l.description,l.tags,
         EXISTS(SELECT 1 FROM recordings WHERE meeting=m.id AND status='recording' AND ended IS NULL) active,
         EXISTS(SELECT 1 FROM recordings r JOIN transcription_attempts a ON a.recording=r.id
           WHERE r.meeting=m.id AND a.status='running') processing,
         EXISTS(SELECT 1 FROM documents WHERE meeting=m.id AND kind='summary' AND current IS NOT NULL) summary,
         (SELECT count(*) FROM recordings r JOIN transcripts t ON t.recording=r.id
           JOIN transcript_segments s ON s.revision=t.current_revision WHERE r.meeting=m.id) segments
-      FROM meetings m LEFT JOIN meeting_info i ON i.meeting=m.id LEFT JOIN calendar_links c ON c.meeting=m.id
-      WHERE m.workspace=? AND m.id=? AND coalesce(i.trashed,0)=0`).get(this.workspace,id);
-    if (!row) return;
-    const status = row.processing ? "PROCESSING_TRANSCRIPT" : row.active || row.segments ? "READY" : "TRANSCRIPT_NOT_FOUND";
-    const labels = readLabels(this.db, id);
-    return {id:row.id,meeting_id:id,title:row.title,name:row.title,status,created:row.created,created_at:new Date(row.created).toISOString(),
-      description:labels?.description ?? "",tags:labels?.tags ?? [],
-      is_recording:!!row.active,has_summary:!!row.summary,transcript_segment_count:row.segments,
-      ical_uid:row.series ?? undefined,calendar_title:row.calendar ?? undefined};
+      FROM json_each(?) selection CROSS JOIN meetings m ON m.id=selection.value
+      LEFT JOIN meeting_info i ON i.meeting=m.id LEFT JOIN calendar_links c ON c.meeting=m.id
+      LEFT JOIN meeting_labels l ON l.meeting=m.id
+      WHERE m.workspace=? AND coalesce(i.trashed,0)=0 ORDER BY selection.key`).all(JSON.stringify(ids),this.workspace).map(publicMeeting);
   }
 
   private rows(filter: ImageFilter, full: boolean, after?: ImageRow) {
@@ -54,10 +70,10 @@ export class PublishedMedia {
         CASE WHEN ?9 THEN coalesce(e.recognized_text,'') ELSE substr(coalesce(e.recognized_text,''),1,320) END recognized,
         CASE WHEN s.offset_ms IS NOT NULL THEN s.offset_ms/1000.0+
           (coalesce(r.started,r.created)-(SELECT min(coalesce(started,created)) FROM recordings WHERE meeting=s.meeting))/1000.0 END elapsed
-      FROM screenshots s JOIN meetings m ON m.id=s.meeting LEFT JOIN meeting_info i ON i.meeting=m.id
+      FROM screenshots s CROSS JOIN meetings m ON m.id=s.meeting LEFT JOIN meeting_info i ON i.meeting=m.id
         LEFT JOIN recordings r ON r.id=s.recording LEFT JOIN shot_info a ON a.shot=s.id LEFT JOIN shot_edits e ON e.shot=s.id
       WHERE m.workspace=?1 AND coalesce(i.trashed,0)=0 AND coalesce(a.hidden,0)=0
-        AND (?2='' OR s.id=?2) AND (?3='' OR s.meeting=?3)
+        ${shot ? "AND s.id=?2" : ""} ${meeting ? "AND s.meeting=?3" : ""}
         AND (?4='' OR m.project_id=?4)
         AND (?5 IS NULL OR s.created>=?5) AND (?6 IS NULL OR s.created<?6)
         AND (?7 IS NULL OR elapsed>=?7) AND (?8 IS NULL OR elapsed<?8)

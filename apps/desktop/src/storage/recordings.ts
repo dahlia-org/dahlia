@@ -5,7 +5,7 @@ import type { Recording, TranscriptRevision, Utterance } from "../contract/media
 import type { TranscriptionPreferences } from "../contract/recording-preferences";
 import type { LiveTranscript } from "./live-transcript";
 import { AudioRetention, type AudioSnapshot } from "./retention";
-import { appendRevision } from "./schema";
+import { appendTranscriptRevision } from "./transcript-revisions";
 import { segmentFiles } from "./segments";
 import { SpeechJournal } from "./speech-journal";
 import { TranscriptionAttempts } from "./transcription-attempts";
@@ -170,7 +170,7 @@ export class RecordingStore {
       if (audioProblem) throw new Error(audioProblem);
       const verified = typeof input === "string" ? undefined : this.retention.verify(recording,input.audio);
       const completed = Date.now();
-      appendRevision(this.db, recording, lines, completed);
+      appendTranscriptRevision(this.db, recording, lines, completed);
       this.db.run("UPDATE recordings SET batch_completed_at=? WHERE id=?",[completed,recording]);
       this.transcriptions.complete(recording);
       if (verified && audio && !missingTrack && lines.some(line=>line.text.trim())) this.retention.completed(recording,completed,verified);

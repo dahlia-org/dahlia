@@ -17,7 +17,7 @@ function observe(failures:string[] = [], syncNotices?:()=>void) {
     chatWindows:change=>record(change.kind==="meeting" ? `chat:${change.id}` : "chat"),
     canvasWindows:id=>record(`canvas:${id}`), agentViews:()=>record("views"),
     interruptReview:()=>record("review"), mainWindow:change=>record(`window:${change.kind}`),
-    refreshTray:()=>record("tray"), syncActivity:()=>record("activity"),
+    refreshTray:()=>record("tray"), syncCallMonitor:()=>record("activity"),
   });
   return {...changes,events};
 }

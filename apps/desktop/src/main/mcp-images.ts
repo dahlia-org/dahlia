@@ -14,7 +14,7 @@ export async function queryScreenshots(store: Pick<Store,"published"|"workspace"
   const meeting=term(args.meeting_id), query=term(args.query);
   const {elapsedFrom, elapsedUntil} = elapsedRange(args);
   if (!meeting && (elapsedFrom!==undefined || elapsedUntil!==undefined)) throw new Error("Invalid range");
-  if (meeting) store.published.meeting(meeting);
+  if (meeting) store.published.requireVisibleMeeting(meeting);
   const {limit,finish,...page}=indexedSearchPage("query_screenshots",store.workspace,args,20,store.searchIndex);
   const rows = await store.published.searchImages({...page, limit: limit+1, meeting, project: term(args.project_id), elapsedFrom, elapsedUntil}, query, signal);
   return content({workspace:{id:store.workspace,name:"Personal"},search_scope:query ? "device_retained_text" : undefined,
@@ -27,7 +27,7 @@ export async function getScreenshots(store: Pick<Store,"published"|"imageBytes">
   const {include_images:includeImages=true}=args;
   const images=legacy ? true : includeImages;
   if (!Array.isArray(ids) || !ids.length || ids.length>10 || new Set(ids).size!==ids.length || typeof images!=="boolean") throw new Error("Invalid images");
-  const meeting=legacy ? store.published.meeting(string(args.meeting_id)).id : undefined;
+  const meeting=legacy ? store.published.requireVisibleMeeting(string(args.meeting_id)) : undefined;
   const screenshots=[],errors=[],attachments=[];
   const originals:{shot:string;meeting:string;digest:string}[]=[];
   let converted=false;

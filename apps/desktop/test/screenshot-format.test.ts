@@ -45,6 +45,24 @@ test("screenshot metadata reads image bytes only for the returned page", async (
   expect(reads).toBe(0);
 });
 
+test("image search keeps capture order across equal timestamps and rechecks visibility by id", async () => {
+  using fixture = new LibraryFixture();
+  const {store,id,other} = fixture;
+  const shots = Array.from({length: 36}, () => {
+    const shot = store.addShot(id, testImage("jpeg"), 3000);
+    store.documents.annotate({id,shot,caption:"対象",hidden:false});
+    return shot;
+  });
+  const filter = {limit: 5, offset: 31};
+  const result = await store.published.searchImages(filter,"対象",new AbortController().signal);
+  expect(result.map(row=>row.id)).toEqual(shots.slice(0,5).reverse());
+  const shot = shots[0]!;
+  const byId = {shot,limit:1,offset:0};
+  expect(store.published.images({...byId,meeting:other})).toEqual([]);
+  store.documents.annotate({id,shot,caption:"対象",hidden:true});
+  expect(store.published.images(byId)).toEqual([]);
+});
+
 test("stored screenshots and their crops are served with their own media type", () => {
   using fixture = new LibraryFixture();
   const {store, id} = fixture;
