@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import type { WorkspaceChange } from "../src/contract/workspace";
 import type { Model, ModelChoice } from "../src/contract/provider";
 import { assistantService } from "./fixtures/assistant";
 import { LibraryFixture } from "./fixtures/library";
@@ -20,13 +21,19 @@ test("sending from an existing thread refreshes the Canvas destination only when
   const {provider,errors}=assistantService(store,async()=>"OK");
   provider.models=async()=>catalog;
   const updates:(ModelChoice|undefined)[]=[];
-  const service=new Assistant(store,provider,change=>{
-    if (change.kind==="preferences") updates.push(service.canvasDestination);
-  },{errors,media:{preview:async()=>""}});
+  const events:string[]=[];
+  const receive=(change:WorkspaceChange)=>{
+    events.push(change.kind);
+    if (change.kind==="recentChatModel") updates.push(service.canvasDestination);
+  };
+  const service=new Assistant(store,provider,receive,{errors,media:{preview:async()=>""}});
   const api=service.requests(id=>store.requireMeeting(id));
   const thread=await api.sendChat({...target,prompt:"one",choice:custom});
   await Bun.sleep(0);
-  store.assistant.saveChatModel({...target,thread:newDraftAddress()},{provider:"other",model:"plain"});
+  const drafts=new ChatDrafts(({data})=>data,receive,store.assistant);
+  const plain={provider:"other",model:"plain"};
+  await drafts.requests.changeChatDraft({...target,thread:newDraftAddress(),change:{action:"model",choice:plain}});
+  expect(updates).toEqual([custom,plain]);
   updates.length=0;
   await api.sendChat({...target,thread,prompt:"two"});
   expect(updates).toEqual([custom]);
@@ -34,6 +41,7 @@ test("sending from an existing thread refreshes the Canvas destination only when
   await api.sendChat({...target,thread,prompt:"three"});
   await Bun.sleep(0);
   expect(updates).toEqual([custom]);
+  expect(events).not.toContain("preferences");
 });
 
 test("new chats inherit the last manual selection, not a late answer or another thread's settings",async()=>{

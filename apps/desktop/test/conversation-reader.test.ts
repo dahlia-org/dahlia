@@ -56,6 +56,19 @@ test("Agent navigation opens the notification dialogue, never the latest worker,
   expect(await current()).toBe("");
 });
 
+test("only a new draft inherits a change to the recent model",async()=>{
+  using fixture=new LibraryFixture();
+  const {reader,calls}=setup(fixture);
+  const thread=newDraftAddress();
+  await reader.read(thread);
+  const choice={provider:"fixture",model:"vision"};
+  fixture.store.assistant.saveChatModel({...personal,thread:newDraftAddress()},choice);
+  expect(reader.invalidate({kind:"recentChatModel"})).toBe(false);
+  expect(calls).toEqual(["all"]);
+  expect((await reader.read(newDraftAddress()))?.recentModel).toEqual(choice);
+  expect(calls).toEqual(["all","page:0"]);
+});
+
 test("draft approval changes only reload the current editor, not persisted history rows",async()=>{
   using fixture=new LibraryFixture();
   const {reader,calls}=setup(fixture);

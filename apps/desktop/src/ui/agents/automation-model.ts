@@ -30,7 +30,7 @@ export function useAgentModels(api:Client,changes:EventTarget,id?:string) {
     },()=>setFailed(true));
     void load();
     const stop = observeWorkspace(changes,change=>{
-      if (change.kind==="preferences" || change.kind==="agents" && (!change.id || change.id===id)) void load();
+      if (change.kind==="preferences" || change.kind==="recentChatModel" || change.kind==="agents" && (!change.id || change.id===id)) void load();
     });
     return ()=>{request.cancel();stop();};
   },[api,changes,id,version]);

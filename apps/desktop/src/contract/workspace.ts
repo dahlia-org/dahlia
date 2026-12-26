@@ -40,7 +40,7 @@ export type WorkspaceRequests = {
 
 export type WorkspaceChange =
   | {kind: "meetings"; ids: string[]}
-  | {kind: "projects" | "calendar" | "ranking" | "summaries" | "pending" | "skills" | "plugins" | "chatWindows"}
+  | {kind: "projects" | "recentChatModel" | "calendar" | "ranking" | "summaries" | "pending" | "skills" | "plugins" | "chatWindows"}
   | {kind: "preferences"; providerAccounts?: true}
   | {kind: "agents"; id?: string}
   | {kind: "tasks"; agent?: string; result?: boolean}

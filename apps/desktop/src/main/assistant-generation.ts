@@ -154,7 +154,7 @@ export function assistantGeneration(dependencies:Context) {
         const manualChat=accepted && thread && !external && !share && operation==="chat";
         const calendar=manualChat ? services.calendar?.() : undefined;
         const files=manualChat && !agent && !organizing && !options.createCanvas ? services.files?.() : undefined;
-        if (question && recentChanged) changed({kind:"preferences"});
+        if (question && recentChanged) changed({kind:"recentChatModel"});
         if (question) accepted?.(question.thread);
         if (options.createCanvas) changed({kind:"status",id});
         if (fromDraft && question && options.draft!==undefined) {

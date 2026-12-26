@@ -91,7 +91,7 @@ export class ChatDrafts {
           return this.commit(entry,draft.recovery ? {...empty(),recovery:draft.recovery} : empty());
         case "model":
           this.models?.saveChatModel(address,change.choice);
-          if (change.choice && this.models) this.changed({kind:"preferences"});
+          if (change.choice && this.models) this.changed({kind:"recentChatModel"});
           return this.commit(entry,{...draft,choice:change.choice});
         case "references":
           if (change.references.length>5) throw new Error("参照は5件までです。");
