@@ -1,4 +1,5 @@
 import { $ } from "bun";
+import { followOutput } from "./output";
 
 const session = process.env.DAHLIA_DEV_SESSION!;
 await $`electrobun build --env=dev`;
@@ -19,13 +20,7 @@ if (identity === "-") console.warn("[dev] アドホック署名では再ビル�
 await $`codesign --force --timestamp=none --sign ${identity} ${app}`;
 await $`codesign --verify ${app}`;
 // LaunchServices needs a file path even when the terminal output is a pipe.
-const stdout = `${session}/stdout`;
-const stderr = `${session}/stderr`;
-await Promise.all([Bun.write(stdout, ""), Bun.write(stderr, "")]);
-const output = Bun.spawn(["tail", "-q", "-f", stdout, stderr], {stdout: "inherit"});
-try {
-  await $`open -nW --stdout ${stdout} --stderr ${stderr} ${app}`;
-} finally {
-  output.kill();
-  await output.exited;
-}
+const print = (chunk: Buffer) => process.stdout.write(chunk);
+using stdout = followOutput(`${session}/stdout`, print);
+using stderr = followOutput(`${session}/stderr`, print);
+await $`open -nW --stdout ${stdout.path} --stderr ${stderr.path} ${app}`;
