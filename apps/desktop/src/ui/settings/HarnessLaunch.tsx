@@ -97,6 +97,7 @@ export function HarnessLaunch({api, harness, revision, setBusy, runtime, changed
           if (event.key==="Escape" && binary!==(settings?.binary ?? "")) { event.stopPropagation(); setBinary(settings?.binary ?? ""); }
         }}/>
       <small id="harness-help">{translate("信頼できる実行ファイルの絶対パスを指定します。空欄で自動検出します。")}</small>
+      {settings?.resolvedBinary && <small><bdi>{settings.resolvedBinary}</bdi></small>}
     </div>}
     <PiVariables inline onEdit={existing=>setEditRevision(existing ? settings?.revision : undefined)} key={variableRevision} rows={settings?.variables ?? []} save={change=>void save(change)}
       clearError={()=>setError("")}/>

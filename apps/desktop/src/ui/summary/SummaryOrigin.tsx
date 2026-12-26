@@ -13,7 +13,7 @@ import { positionSummaryPopover } from "./popover";
 function modelDetails(choice:ModelChoice, requested=false) {
   const effort=choice.thinking ? translate(intensity[choice.thinking]) : requested ? translate("自動") : undefined;
   return <span className="summary-origin-model" aria-description={choice.provider}>
-    <HarnessIcon name={harnessName(choice)}/><bdi>{choice.model}</bdi>
+    <HarnessIcon name={harnessName(choice)}/><bdi>{choice.provider.startsWith("Dahlia / ") && `${choice.provider} / `}{choice.model}</bdi>
     {effort && <small aria-label={`${translate("推論強度")} · ${effort}`}>{effort}</small>}
   </span>;
 }

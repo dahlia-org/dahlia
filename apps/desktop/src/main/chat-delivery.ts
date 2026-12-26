@@ -2,6 +2,7 @@ import type { AssistantRequests, ChatRequest, ChatRetry } from "../contract/assi
 import type { DisplayLanguage } from "../contract/appearance";
 import { isDraftAddress } from "../contract/chat-draft";
 import { defaultChatModel } from "../contract/generation-models";
+import { sameChoice } from "../contract/agent-model";
 import { googleDriveService } from "../contract/gateway";
 import type { ModelChoice, ProviderRuntime } from "../contract/provider";
 import type { ApprovalMode } from "../contract/tool-review";
@@ -11,7 +12,7 @@ import type { Store } from "../storage/store";
 import { requireCanvas } from "./canvas-board";
 import { chatImageBytes, prepareChatImage } from "./chat-images";
 import { chatModel } from "./chat-model";
-import { pinChatDestination, type ChatConnection } from "./chat-destination";
+import { prepareCanvas, pinChatDestination, type ChatConnection } from "./chat-destination";
 import { docsExport, previewReference } from "./references";
 
 export type DeliveryOptions = {
@@ -33,9 +34,12 @@ type Runtime = Pick<ProviderRuntime,"models"> & ChatConnection;
 export async function prepareChat(store:Pick<Store,"assistant"|"preferences"|"library">, runtime:Runtime, input:Question) {
   const {assistant}=store;
   const {thread,images}=input;
-  const requested=thread && input.choice===undefined ? assistant.threadModel(input,thread) : input.choice;
+  const savedChoice=()=>thread ? assistant.threadModel(input,thread) :
+    input.draft!==undefined ? assistant.draftModel({...input,thread:input.draft}) : undefined;
+  const saved=savedChoice();
+  const requested=input.choice===undefined ? saved : input.choice;
   const beforeSend=pinChatDestination(store,runtime,input,requested,input.expected);
-  const defaults=store.preferences.read();
+  const defaults=store.preferences.chatSettings();
   const destination=requested ?? defaultChatModel(defaults);
   if (requested==null && !destination.thinking && images===undefined) return {choice:requested,beforeSend};
   if (images!==undefined && (!images || /^\/(?:learn|compact)(?:\s|$)/.test(input.prompt.trimStart()))) {
@@ -45,8 +49,9 @@ export async function prepareChat(store:Pick<Store,"assistant"|"preferences"|"li
   const position=thread && assistant.chatPosition(input,thread);
   const revision=input.scope==="agent" && assistant.agent(input.id).revision;
   const checked=await chatModel(runtime,destination,!!bytes);
-  const current=store.preferences.read();
+  const current=store.preferences.chatSettings();
   if (current.provider!==defaults.provider || current.model!==defaults.model ||
+      !sameChoice(saved ?? null,savedChoice() ?? null) ||
       (thread && assistant.chatPosition(input,thread)!==position) ||
       (input.scope==="agent" && assistant.agent(input.id).revision!==revision)) {
     throw new Error("モデルの確認中に設定か会話が変わりました。送信内容を確認してください。");
@@ -65,7 +70,7 @@ export function chatDelivery(
     if (input.thread && initialApproval!==undefined || draft!==undefined && (input.thread!==undefined || !isDraftAddress(draft))) {
       throw new Error("会話を確認してください。");
     }
-    const prepared=await prepareChat(store,runtime,question);
+    const prepared=extra.createCanvas ? await prepareCanvas(store,runtime,input.id,expected) : await prepareChat(store,runtime,question);
     prepared.beforeSend();
     if (extra.createCanvas) requireCanvas(store,input.id,null);
     return new Promise<string>((resolve,reject)=>{
@@ -86,11 +91,11 @@ export function chatDelivery(
       const question=assistant.retryQuestion({id,scope},thread,retry);
       return send({id,scope,thread,prompt:question.body,choice,expected},{retry});
     },
-    createCanvas:({id,prompt})=>{
+    createCanvas:({id,prompt,expected})=>{
       store.requireMeeting(id);
       const request=language?.()==="en" ? "Create and save a Canvas diagram of this meeting’s main topics, decisions and next steps."
         : "この会議の主な話題、決定事項、次のアクションを図にまとめ、キャンバスに保存してください。";
-      return send({id,prompt:[request,prompt.trim()].filter(Boolean).join("\n")},{createCanvas:true});
+      return send({id,expected,prompt:[request,prompt.trim()].filter(Boolean).join("\n")},{createCanvas:true});
     },
     shareSummary:({id,summary,transcript,external})=>{
       if (external?.service!==googleDriveService) throw new Error("Google Drive の MCP サービスを選択してください。");

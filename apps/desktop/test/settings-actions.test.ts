@@ -123,7 +123,7 @@ test("the setting catalog is opt-in, localized, and never projects arbitrary use
   expect(entries.find(item=>item.id==="meetings.screenshotQuality")).toMatchObject({current:80,options:[50,60,70,80,90,100],changeable:false,applies:"manual-now-automatic-next-recording"});
   expect(entries.some(item=>["meetings.analyzeCaptures","summary.imageAnalysis","summary.imageFallbackModel"].includes(item.id))).toBe(false);
   expect(entries.find(item=>item.id==="agents.memory")).toBeUndefined();
-  expect(entries.find(item=>item.id==="agents.memoryReview")).toMatchObject({current:true,changeable:false});
+  expect(entries.some(item=>item.id.startsWith("agents.memory"))).toBe(false);
   expect(entries.some(item=>["agents.chatModel","agents.chatEffort"].includes(item.id))).toBe(false);
   expect(entries.find(item=>item.id==="summary.imageModel")).toMatchObject({options:["","fixture/vision"]});
   expect(JSON.parse(await tools.execute("settings_search",{query:"ＤＡＲＫ mode"})).settings).toMatchObject([
@@ -133,11 +133,11 @@ test("the setting catalog is opt-in, localized, and never projects arbitrary use
   await tools.execute("settings_open",{id:"general.audioRetention"});
   await tools.execute("settings_open",{id:"general.permissions"});
   await tools.execute("settings_open",{id:"appearance.enabledLanguages"});
-  await tools.execute("settings_open",{id:"agents.memoryReview"});
+  await expect(Promise.resolve(tools.execute("settings_open",{id:"agents.memoryReview"}))).rejects.toThrow();
   await tools.execute("settings_open",{id:"agents.modelVisibility"});
   await tools.execute("settings_open",{id:"agents.deliveryMode"});
   expect(opened).toEqual([{page:"general",focus:"general.audioRetention"},{page:"permissions",focus:"general.permissions"},
-    {page:"recording",focus:"appearance.enabledLanguages"},{page:"memory",focus:"agents.memoryReview"},
+    {page:"recording",focus:"appearance.enabledLanguages"},
     {page:"providers",focus:"agents.modelVisibility"},{page:"chat",focus:"agents.deliveryMode"}]);
   expect(JSON.parse(await tools.execute("settings_search",{query:"agents.deliveryMode"})).settings[0].location).toBe("設定 → チャット");
   expect(entries.find(item=>item.id==="general.permissions")).not.toHaveProperty("current");

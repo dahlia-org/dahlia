@@ -67,7 +67,7 @@ export function piLaunch(store: Store, secrets: Secrets) {
       }
       if (change.action === "registry" || change.action === "binary") {
         if (change.action==="registry" && store.harness!=="Pi") throw new Error(conflict);
-        const patch=change.action==="binary" ? {binary:binaryPath(change.binary)} : {registry:npmRegistry(change.registry)};
+        const patch=change.action==="binary" ? {binary:binaryPath(change.binary),resolvedBinary:undefined} : {registry:npmRegistry(change.registry)};
         if (patch.binary && store.harness==="Pi") await externalPi(patch.binary);
         if (patch.binary && !Bun.which(patch.binary)) throw new Error("実行ファイルを確認してください。");
         const updated = {...current,...patch,revision: crypto.randomUUID()};
@@ -99,5 +99,11 @@ export function piLaunch(store: Store, secrets: Secrets) {
       return {customRegistry: !!registry, variableCount: variables.length};
     } catch { return undefined; }
   }
-  return {handlers, environment, summary, read:store.read, registry: () => store.read().registry};
+  function resolveBinary(binary:string,revision:string) {
+    const current=store.read();
+    if (current.revision!==revision || changing) throw new Error(conflict);
+    const resolvedBinary=current.binary===binary ? undefined : binaryPath(binary);
+    if (current.resolvedBinary!==resolvedBinary) store.save({...current,resolvedBinary,revision:crypto.randomUUID()},revision);
+  }
+  return {handlers, environment, summary, resolveBinary, read:store.read, registry: () => store.read().registry};
 }

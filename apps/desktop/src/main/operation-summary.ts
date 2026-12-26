@@ -33,7 +33,7 @@ export function operationOutcome(name:string,text:string):Outcome {
   if (Array.isArray(result)) return {status:"completed",output:{items:result.length}};
   const data=result as Record<string,unknown>;
   if (data.success===false && data.approval==="declined") return {status:"declined"};
-  if (data.success===false || data.error || data.opened===false) return {status:"failed"};
+  if (data.success===false || data.isError===true || data.error || data.opened===false) return {status:"failed"};
   const fields:Record<string,string|number|boolean>={};
   if (name==="list_mcp_resources" && Array.isArray(data.resources)) fields.items=data.resources.length;
   if (name==="read_mcp_events" && Array.isArray(data.items)) {

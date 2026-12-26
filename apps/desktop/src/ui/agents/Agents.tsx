@@ -2,6 +2,8 @@ import { useEffect, type ReactNode, type RefObject } from "react";
 import type { Client } from "../../contract/api";
 import type { AgentDestination } from "../../contract/setting-navigation";
 import { Chat } from "../Chat";
+import { useChatCatalog } from "../chat/ChatModel";
+import { ModelCatalog } from "../model-catalog";
 import { agentOverlay, type WorkspaceDock } from "../dock/useWorkspaceDock";
 import { translate } from "../language";
 import type { AgentPlace } from "../navigation";
@@ -20,6 +22,7 @@ type Props = {
 };
 
 export function Agents({heading,settings,api, changes, workspace, configureChat, place, visit, resolveThread,editAgent,handled,dock}: Props) {
+  const models=useChatCatalog(api,changes);
   const {agents, error, retry, edit:setEditor} = useAgentDirectory();
   const current = agents?.find(agent => agent.id === place.agent);
   useEffect(()=>{
@@ -36,7 +39,7 @@ export function Agents({heading,settings,api, changes, workspace, configureChat,
   const missing = place.agent && !current;
   const overlay=agentOverlay(dock,!!current);
   const obscured=!!overlay;
-  return <><div className="panel agents" inert={obscured}>
+  return <ModelCatalog.Provider value={models}><div className="panel agents" inert={obscured}>
     {heading}
     {error && <div className="actions" role="alert">{error}<button onClick={retry}>{translate("再試行")}</button></div>}
     {views.failure && <div className="actions" role="alert">{views.failure}<button onClick={views.dismiss}>{translate("閉じる")}</button></div>}
@@ -55,5 +58,5 @@ export function Agents({heading,settings,api, changes, workspace, configureChat,
     aria-label={translate("Bot パネルを閉じる")}/>}
   {current && dock?.kind==="agent" && <AgentDock settings={settings} key={current.id} dock={dock} api={api} changes={changes} agent={current}
     visit={visit}/>}
-  </>;
+  </ModelCatalog.Provider>;
 }

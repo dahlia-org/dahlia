@@ -6,11 +6,13 @@ import type { Generation } from "../contract/assistant";
 import type { DocumentPage } from "../contract/library";
 import { exampleCanvas } from "../contract/canvas";
 import { Canvas } from "./Canvas";
+import { useChatCatalog } from "./chat/ChatModel";
+import { destinationLabel, resolveDestination } from "./reasoning";
 import { CanvasStart } from "./canvas/CanvasStart";
 import { CanvasToolbar } from "./canvas/CanvasToolbar";
 
 type Props = Pick<State,"generating" | "generation"> & {
-  api: Client;
+  api: Client; changes:EventTarget;
   id: string;
   meetingTitle: string;
   current?: string | null;
@@ -22,7 +24,7 @@ type Props = Pick<State,"generating" | "generation"> & {
   openAISettings: () => void;
 };
 
-export function VersionedEditor({api,id,meetingTitle,draft,trashed,generating,current,openChat,generation,openAISettings,creatingCanvasThread,live}: Props) {
+export function VersionedEditor({api,changes,id,meetingTitle,draft,trashed,generating,current,openChat,generation,openAISettings,creatingCanvasThread,live}: Props) {
   const [page,setPage] = useState<DocumentPage>();
   const [body,setBody] = useState("");
   const [revision,setRevision] = useState("");
@@ -90,11 +92,15 @@ export function VersionedEditor({api,id,meetingTitle,draft,trashed,generating,cu
     catch (reason) { setError(requestError(reason)); }
     finally { setBusy(false); }
   }
+  const {catalog}=useChatCatalog(api,changes);
+  const expected=generation.canvasDestination;
+  const ready=expected && resolveDestination(expected,catalog);
+  const label=expected && destinationLabel(expected,catalog);
   async function generate(request:Generation) {
-    if (!page || working || generating || revision || stale || page.body!==body || page.current!==request.base) return;
+    if (!ready || !page || working || generating || revision || stale || page.body!==body || page.current!==request.base) return;
     setBusy(true); setError("");
     try {
-      await api.generate(request);
+      await api.generate({...request,expected});
       const latest = await api.document({id,kind:"canvas"});
       setPage(latest);
       setBody(latest.body);
@@ -102,11 +108,12 @@ export function VersionedEditor({api,id,meetingTitle,draft,trashed,generating,cu
     } catch (reason) { setError(requestError(reason)); }
     finally { setBusy(false); }
   }
-  const configured = generation.chatConfigured;
+  const configured = !!expected;
   const drawing=!!(creatingCanvasThread || live || trashed);
   const generateActions = !revision && page && <fieldset className="actions generate" disabled={busy || !!generating || drawing}>
     <input aria-label={translate("生成の追加指示")} placeholder={translate("追加の指示（任意）")} value={prompt} onChange={event=>setPrompt(event.target.value)}/>
-    {configured ? <button disabled={stale || page.body!==body} onClick={()=>generate({id,operation:"canvas",prompt,base:page.current})}>
+    {label && <small><bdi>{label}</bdi></small>}
+    {configured ? <button disabled={!ready || stale || page.body!==body} onClick={()=>generate({id,operation:"canvas",prompt,base:page.current})}>
       <Sparkles/>{generating==="canvas" ? translate("生成中…") : translate("AI で生成")}</button>
       : <button onClick={openAISettings}><Sparkles/>{translate("AI を設定")}</button>}
   </fieldset>;
@@ -123,7 +130,7 @@ export function VersionedEditor({api,id,meetingTitle,draft,trashed,generating,cu
       meetingTitle={meetingTitle} deleteLocked={!!(live || creatingCanvasThread || generating==="canvas")}
       busy={busy} stale={stale} dirty={dirty} empty={!!empty} preview={preview} select={select} toggle={()=>setPreview(!preview)}
       save={save} output={exportCanvas} report={setError}/>}
-    {empty ? <CanvasStart key={id} api={api} id={id} configured={configured} disabled={busy || !!generating || drawing}
+    {empty ? <CanvasStart key={id} api={api} id={id} expected={expected} label={label} ready={!!ready} disabled={busy || !!generating || drawing}
       draft={draft} trashed={trashed} live={!!live} thread={creatingCanvasThread} template={template} prompt={prompt} edit={setPrompt}
       openChat={openChat} configure={openAISettings} write={()=>setWriting(true)} quick={()=>generate({id,operation:"canvas",prompt,base:null})}/>
       : page && <>{template}

@@ -1,4 +1,4 @@
-import { Activity, Archive, AudioLines, Brain, CalendarDays, Cable, Compass, HardDrive, KeyRound, Link2, MessageSquare, Palette, Plug, Puzzle, Search, UserRound, WandSparkles, Settings2, SlidersHorizontal, Workflow } from "lucide-react";
+import { Activity, Archive, AudioLines, CalendarDays, Cable, Compass, HardDrive, KeyRound, Link2, MessageSquare, Palette, Plug, Puzzle, Search, UserRound, WandSparkles, Settings2, SlidersHorizontal, Workflow } from "lucide-react";
 import type { KeyboardEvent, RefObject } from "react";
 import { language, translate } from "../language";
 import { settingPages } from "../../contract/setting-navigation";
@@ -6,9 +6,9 @@ import { parentPage, settingsGroups, type Category, type categories } from "./ca
 
 const icons = {
   recording: AudioLines, appearance: Palette, calendar: CalendarDays, general: Settings2,
-  permissions: KeyRound, providers: Cable, chat: MessageSquare, profile: UserRound, memory: Brain,
+  permissions: KeyRound, providers: Cable, chat: MessageSquare, profile: UserRound,
   skills: WandSparkles, plugins: Puzzle, mcp: Plug, storage: HardDrive, backup: Archive, search: Search, meetingLinks: Link2, diagnostics: Activity,
-  runtime:SlidersHorizontal, connectors:Workflow,
+  runtime:SlidersHorizontal, connectors:Workflow, connections:KeyRound,
 };
 
 type Props = {

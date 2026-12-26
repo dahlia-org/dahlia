@@ -1,6 +1,7 @@
 import type { Model } from "../contract/provider";
 
-export function modelDisplayName({model,name}:Pick<Model,"model"|"name">) {
+export function modelDisplayName({model,name,service}:Pick<Model,"model"|"name"|"service">) {
+  if (service) model=service.split(".").at(-1)!;
   const slug=model.replace(/^system\.ai\./,"");
   const label=name?.trim();
   if (label && label!==model && label!==slug) return label;

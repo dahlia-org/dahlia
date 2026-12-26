@@ -1,4 +1,6 @@
 import { isGateway, triageAPI, triageModel } from "./gateway.ts";
+import { ModelRuntime } from "@earendil-works/pi-coding-agent";
+import { registerGatewayModels } from "./gateway.mjs";
 
 const unavailable={decision:"ask",cause:"unavailable"};
 
@@ -33,11 +35,22 @@ async function triageSettings({workspaces,modelRuntime},{triageHost:host,tool}) 
   } catch { return null; }
 }
 
-async function assess(context,{action,apiKey}) {
-  const {session,modelRuntime,catalog,cwd,signal}=context;
+async function assess(context,{action,apiKey,unity}) {
+  const {session,cwd,signal}=context;
   const {review,configured}=await import(process.env.DAHLIA_PI_AUTO_REVIEW);
   if (typeof configured!=="function" || typeof review!=="function") return unavailable;
-  const selected=action.model && catalog.find(item=>item.provider===action.model.provider && item.id===action.model.model);
+  let modelRuntime=context.modelRuntime;
+  let selected;
+  if (unity) {
+    if (!isGateway(unity.host) || !unity.apiKey) return unavailable;
+    // A review must not replace the conversation's credential for the same host.
+    modelRuntime=await ModelRuntime.create({modelsPath:null,allowModelNetwork:false});
+    registerGatewayModels(modelRuntime,unity.host,[{name:unity.service}],true);
+    selected=modelRuntime.getModels().find(item=>item.provider===unity.host && item.id===unity.service);
+    apiKey=unity.apiKey;
+  } else {
+    selected=action.model && context.catalog.find(item=>item.provider===action.model.provider && item.id===action.model.model);
+  }
   if (!selected) return unavailable;
   if (apiKey) await modelRuntime.setRuntimeApiKey(selected.provider,apiKey);
   signal.throwIfAborted();

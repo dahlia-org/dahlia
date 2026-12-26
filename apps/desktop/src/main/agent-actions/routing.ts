@@ -22,9 +22,10 @@ export async function workerRouting(agent:Agent, provider:string, runtime:Pick<P
   if (!provider || agent.smartRouting===false || agent.paused || agent.workerDenied===null || !allowsAgentTool(chatToolPolicy(agent),"thread_launch")) return;
   try {
     const models = visibleModels(await runtime.models(false,provider),visibility).filter(item=>item.provider===provider && item.model && !/[\s\p{Cc}\p{Cf}]/u.test(item.model))
-      .map(({model,levels})=>({provider,model,levels:thinkingLevels.filter(level=>levels?.includes(level))}));
+      .map(({model,levels,workspace,service,name})=>({provider,model,levels:thinkingLevels.filter(level=>levels?.includes(level)),
+        ...(workspace && {workspace,service,name})}));
     if (!models.length) return;
-    const choices = models.map(({model,levels})=>({model,efforts:levels}));
+    const choices = models.map(({model,levels,workspace,service,name})=>({model,efforts:levels,workspace,service,name}));
     return {provider,models,instructions:`${guidance}\n${JSON.stringify(choices)}`};
   } catch {
     return;

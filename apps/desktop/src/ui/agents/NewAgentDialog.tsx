@@ -9,7 +9,7 @@ import type { ScheduleDraft } from "../../contract/tasks";
 import { EditorDialog } from "../EditorDialog";
 import { translate } from "../language";
 import { ModelField } from "../ModelField";
-import { modelLabel } from "../reasoning";
+import { destinationLabel, resolveDestination } from "../reasoning";
 import type { AgentDraft } from "./agent-draft";
 import { useAgentModels } from "./automation-model";
 import { AvatarPicker } from "./AvatarPicker";
@@ -67,9 +67,9 @@ export function NewAgentDialog({api,changes,draft,browse,close,saved}:Props) {
         </details>}
         {destination && <details><summary><MessageCircle/>{translate("最初のメッセージ")}</summary>
           <div className="agent-greeting">
-            <label><input type="checkbox" checked={!!greeting} onChange={event=>requestGreeting(event.target.checked ? {...destination,accountRevision} : undefined)}/>
+            <label><input type="checkbox" disabled={!resolveDestination(destination,catalog)} checked={!!greeting} onChange={event=>requestGreeting(event.target.checked ? {...destination,accountRevision} : undefined)}/>
               {translate("最初のメッセージを依頼する")}</label>
-            <small>{translate("名前と役割だけを {0} に送ります。録音中は待機し、先に話しかけると取り消します。",modelLabel(destination))}</small>
+            <small>{translate("名前と役割だけを {0} に送ります。録音中は待機し、先に話しかけると取り消します。",destinationLabel(destination,catalog))}</small>
           </div>
         </details>}
       </div>

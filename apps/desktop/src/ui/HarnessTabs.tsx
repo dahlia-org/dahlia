@@ -1,8 +1,9 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { Star } from "lucide-react";
 import type { Harness } from "../contract/pi-launch";
-import { harnessName, type Model } from "../contract/provider";
+import type { Model } from "../contract/provider";
 import { modelID } from "../contract/model-visibility";
+import { sameModel } from "../contract/generation-models";
 import { modelName } from "./reasoning";
 import { translate } from "./language";
 import "./harness-tabs.css";
@@ -36,7 +37,7 @@ export function useModelStars() {
   const raw=useSyncExternalStore(subscribe,snapshot);
   const ids=useMemo(()=>parse(raw),[raw]);
   const [failed,fail]=useState(false);
-  function star(item:Model,disabled=false) {
+  function star(item:Model,disabled=false,onAdded?:()=>void) {
     const id=modelID(item);
     const checked=ids.has(id);
     function toggle() {
@@ -46,31 +47,37 @@ export function useModelStars() {
       try {
         localStorage.setItem(key,JSON.stringify([...next]));
         changes.dispatchEvent(new Event("change"));
+        if (!checked) onAdded?.();
         fail(false);
       } catch { fail(true); }
     }
+    const label=translate(checked ? "お気に入りから外す" : "お気に入りに追加");
     return <button type="button" className="quiet model-star" disabled={disabled} aria-pressed={checked} onClick={toggle}
-      aria-label={translate(checked ? "お気に入りから外す" : "お気に入りに追加")+" · "+modelName(item)}>
+      aria-label={label+" · "+modelName(item)}>
       <Star aria-hidden fill={checked ? "currentColor" : "none"}/>
     </button>;
   }
   return {star,ids,error:failed && <p role="alert">{translate("お気に入りを保存できませんでした。")}</p>};
 }
 
-export function useHarnessTabs<T extends Model>(models:T[],current:Model|undefined,reset:()=>void) {
+export function favoriteModels<T extends Model>(models:T[],ids:ReadonlySet<string>,only:boolean,current?:Model) {
+  const favorites:T[]=[],others:T[]=[];
+  for (const item of models) (ids.has(modelID(item)) ? favorites : others).push(item);
+  const count=favorites.length;
+  if (!only) return {models:favorites.concat(others),count};
+  const selected=current && others.find(item=>sameModel(item,current));
+  if (selected) favorites.unshift(selected);
+  return {models:favorites,count};
+}
+
+export function useModelFilter<T extends Model>(models:T[],reset:()=>void) {
   const {star,ids,error}=useModelStars();
-  const favorites=models.filter(item=>ids.has(modelID(item)));
-  const groups=[...new Set(models.map(harnessName))];
-  const [selected,select]=useState<Harness|"favorites">();
-  if (!selected && groups.length) select(favorites.length ? "favorites" : current ? harnessName(current) : groups[0]);
-  const active=selected==="favorites" || selected && groups.includes(selected) ? selected : groups[0];
-  const tabs=!!groups.length && <div className="harness-tabs" role="group" aria-label={translate("プロバイダー")}>
-    {(["favorites",...groups] as const).map(name=><button type="button" key={name} className="quiet"
-      aria-label={name==="favorites" ? translate("お気に入り") : name}
-      aria-pressed={active===name} onClick={()=>{select(name);reset();}}>
-      {name==="favorites" ? <Star aria-hidden fill="currentColor" className="harness-icon"/> : <HarnessIcon name={name}/>}
-    </button>)}
-  </div>;
-  const starred=active==="favorites";
-  return {tabs,star,error,starred,models:starred ? favorites : models.filter(item=>harnessName(item)===active)};
+  const [starred,setStarred]=useState(false);
+  const ordered=favoriteModels(models,ids,starred);
+  const filter=<button type="button" className="quiet favorite-filter" aria-label={translate("お気に入り")}
+    aria-description={translate(starred ? "すべてのモデルを表示" : "お気に入りだけを表示")}
+    aria-pressed={starred} onClick={()=>{setStarred(!starred);reset();}}>
+    <Star aria-hidden fill={starred ? "currentColor" : "none"}/>
+  </button>;
+  return {filter,star:(item:Model)=>star(item,false,reset),error,starred,...ordered};
 }

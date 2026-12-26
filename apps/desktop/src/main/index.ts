@@ -32,7 +32,6 @@ import { chatWindows } from "./chat-windows";
 import { preferenceRequests } from "./preferences";
 import { reviewTriageRequests } from "./review-triage";
 import { Automation, taskAvailability } from "./automation";
-import { Harnesses } from "../platform/harnesses";
 import { browserLogin, ManagedPi } from "../platform/pi";
 import { storageLocations } from "./storage-locations";
 import { Calendar } from "./calendar";
@@ -89,6 +88,8 @@ import { chatFileAccess } from "./chat-file-access";
 import { modelKeys, piSecrets } from "../platform/pi-secrets";
 import { piLaunchStore } from "../storage/pi-launch";
 import { piLaunch } from "./pi-launch";
+import { changesModelCredential, connections } from "./connections";
+import { accountSetup } from "./account-setup";
 import { pluginDownloader } from "../platform/plugin-download";
 import { chatPlugins } from "./chat-plugins";
 import { webAccess } from "./web-access";
@@ -121,18 +122,14 @@ const {changed,imageChanged}:ReturnType<typeof workspaceChanges> = workspaceChan
 });
 const nativeHelper = resolve("DahliaNative");
 const profile = process.env.DAHLIA_DEV_SESSION ? process.env.DAHLIA_DEV_PROFILE ?? "" : undefined;
-const {root,store,provider,launch,launches} = withDataDirectory(homedir(), root => {
+const {root,store,provider,launch,registry} = withDataDirectory(homedir(), root => {
   const connection=new ProviderConnection(resolve(root,"providers","pi"));
   const launch = piLaunch(piLaunchStore(root), piSecrets(root));
-  const launches={
-    Pi:launch,
-    Codex:piLaunch(piLaunchStore(root,"Codex"),piSecrets(root+"/codex")),
-    Claude:piLaunch(piLaunchStore(root,"Claude"),piSecrets(root+"/claude")),
-  };
   const store=new Store(root,connection.id,homedir());
+  const registry=connections(root,resolve("../Resources/dahlia"),Utils.openExternal);
   const provider=new ManagedPi(resolve("bun"),resolve("../Resources/pi"),root,new GenerationSlots(),launch,modelKeys(nativeHelper,profile),
-    ()=>changed({kind:"preferences",providerAccounts:true}),connection,new Harnesses(()=>store.preferences.read(),launches));
-  return {root,store,provider,launch,launches};
+    ()=>changed({kind:"preferences",providerAccounts:true}),connection,{get piEnabled(){return store.preferences.read().enablePi;}},registry);
+  return {root,store,provider,launch,registry};
 }, profile);
 const plugins = chatPlugins(store.plugins, pluginDownloader(resolve("bun"), launch.registry), () => changed({kind:"plugins"}));
 const webDirectory = resolve(root,"providers/web-access");
@@ -183,6 +180,7 @@ void speech.load();
 const microphoneControls = microphoneRequests(media, Utils.openExternal);
 const meetingErrors = new MeetingErrors(id => changed({kind:"status", id}), source => localLog.record(`issue:${source}`));
 const assistant: Assistant = new Assistant(store, provider, changed, {
+  connections:{...registry,environment:launch.environment},
   openMcpPage:Utils.openExternal,
   web:web.session,
   files: chatFiles.session,
@@ -375,11 +373,15 @@ const drawingCanvas=(id:string)=>{
   const {generating,creatingCanvasThread}=assistant.state(id);
   return !!(canvasRecording || canvasRunning || creatingCanvasThread || generating==="canvas");
 };
-const drafts=new ChatDrafts(chatRequests.prepareChatImage,changed);
+const drafts=new ChatDrafts(chatRequests.prepareChatImage,changed,store.assistant);
 const outboxes=new ChatOutboxes(chatRequests,address=>assistant.outboxState(address),changed);
+const reviewRequests=reviewTriageRequests(store.preferences,{
+  models:(...args)=>provider.models(...args),supportsTriage:host=>provider.supportsTriage(host),gatewayLogout:locations.signOut,
+},refreshPreferences);
 const chats=chatWindows({store,appearance,changed,
   services:()=>({openAgentLink:links.openAgentLink,showCanvas:({id})=>canvases.show(id),...plugins.chat,...assistant.requests(id=>meetings.materializeMeeting(id)),...outboxes.requests,...drafts.requests,
-    ...libraryRequests(store,meetings,changed,drawingCanvas),...automation.requests(),models:preferences.models,setChatDefault:preferences.setChatDefault,gateways:()=>provider.gateways()}),
+    autoReviewConfig:reviewRequests.autoReviewConfig,saveAutoReview:reviewRequests.saveAutoReview,
+    ...libraryRequests(store,meetings,changed,drawingCanvas),...automation.requests(),models:preferences.models,gateways:()=>provider.gateways()}),
   showMain:destination=>{revealWindow(window);rpc.send.showMain(destination);},
   openGatewaySettings:()=>{revealWindow(window);return rpc.request.revealSetting(gatewayDestination);},
 });
@@ -404,6 +406,10 @@ const recordingSetupControls = recordingSetupRequests(meetings,store.preferences
   changed({kind:"preferences"});
 },speech);
 const measureStorage = storageUsage(()=>storageBytes(root,databaseName));
+function enablePi() {
+  if (!store.preferences.read().enablePi) return preferences.setProviderPreference({key:"enablePi",value:true,previous:false});
+}
+const accountRequests=accountSetup({launch,pi:provider,changed:()=>provider.launchChanged()});
 const rpc = BrowserView.defineRPC<API>({
   maxRequestTime:20_000,
   handlers: {
@@ -421,22 +427,37 @@ const rpc = BrowserView.defineRPC<API>({
       ...rankingRequests(store.searchBenchmark),
       ...dictionaries.handlers,
       ...chatFiles.handlers,
+      ...accountRequests,
+      ...registry.handlers,
+      connections:async input=>{
+        const models=registry.models();
+        const apply=async()=>registry.handlers.connections(input);
+        const result=changesModelCredential(input) ? await provider.changeCredential(apply) : await apply();
+        if ((input.action==="logout" && !input.tools) || input.action==="removeModel") {
+          const remaining=new Set(result.models.map(row=>row.id));
+          const removed=models.filter(row=>!remaining.has(row.id));
+          const {previous,next}=store.preferences.disconnectUnity(removed);
+          refreshPreferences(previous,next);
+          changed({kind:"agents"});
+        } else if (input.action==="syncModels") {
+          if (input.onboarding===true) await enablePi();
+          changed({kind:"preferences"});
+        } else if (input.action==="model") changed({kind:"preferences"});
+        return result;
+      },
       piLaunchSettings:({harness="Pi"})=>{
-        if (!Object.hasOwn(launches,harness)) throw new Error("実行設定を読み込めませんでした。");
-        return launches[harness].read();
+        if (harness!=="Pi") throw new Error("実行設定を読み込めませんでした。");
+        return launch.read();
       },
       changePiLaunch:async request=>{
         const {harness="Pi"}=request;
-        if (!Object.hasOwn(launches,harness)) throw new Error("実行設定を読み込めませんでした。");
-        if (harness==="Pi" && request.change?.action==="managed" && request.change.managed===true && !await provider.managedInstalled()) {
+        if (harness!=="Pi") throw new Error("実行設定を読み込めませんでした。");
+        if (request.change?.action==="managed" && request.change.managed===true && !await provider.managedInstalled()) {
           if (request.revision!==launch.read().revision) throw new Error("実行設定が変更されました。開き直して再試行してください。");
           await provider.install();
         }
-        const result=await launches[harness].handlers.changePiLaunch(request);
-        if (request.change.action!=="registry") {
-          provider.launchChanged(harness);
-          if (harness!=="Pi") changed({kind:"preferences"});
-        }
+        const result=await launch.handlers.changePiLaunch(request);
+        if (request.change.action!=="registry") provider.launchChanged();
         return result;
       },
       ...plugins.settings,
@@ -463,15 +484,20 @@ const rpc = BrowserView.defineRPC<API>({
       takeAgentChat:links.takeAgentChat,
       ...packages.requests,
       ...intake.requests(),
-      signedIn:()=>provider.signedIn(),
+      signedIn:async()=>await provider.installed() ? provider.signedIn() : [],
+      signIn:async({provider:name})=>{
+        await provider.signIn(name,Utils.openExternal);
+        await enablePi();
+        if (!(await provider.models(true,name)).some(item=>item.provider===name))
+          throw new Error("モデルを取得できません。接続と利用権限を確認してください。");
+      },
       modelKeyProviders:()=>provider.modelKeyProviders(),
       changeModelKey:({provider:name,key})=>provider.credential(name,key),
-      signIn:({provider:name})=>provider.signIn(name,Utils.openExternal),
       cancelSignIn:()=>provider.cancelSignIn(),
       signOut:({provider:name})=>provider.signOut(name),
       gateways:()=>provider.gateways(),
       gatewayLogin:({host,service,adding})=>provider.gatewayLogin(host,service,Utils.openExternal,adding),
-      ...reviewTriageRequests(store.preferences,{supportsTriage:host=>provider.supportsTriage(host),gatewayLogout:locations.signOut},refreshPreferences),
+      ...reviewRequests,
       gatewayRefresh:({host})=>provider.gatewayRefresh(host),
       gatewayServices:input=>provider.gatewayServices(input),
       mcpConfig: async ({client,write,copy})=>{

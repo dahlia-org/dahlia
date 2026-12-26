@@ -1,0 +1,48 @@
+.ai-accounts { container-type:inline-size; font-size:var(--control) }
+.ai-accounts fieldset { margin:0; padding:0; border:0; min-width:0 }
+.ai-heading { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px }
+.ai-heading h2 { letter-spacing:-.015em }
+.ai-accounts button.primary { display:inline-flex; align-items:center; gap:5px; padding:7px 12px; border-radius:8px; font-size:var(--control) }
+.ai-accounts svg { width:16px; height:16px; flex:none }
+.ai-list { border:1px solid var(--line); border-radius:13px; background:var(--surface); box-shadow:0 1px 2px #00000006; overflow:hidden }
+.ai-list .ai-row {
+  display:flex; align-items:center; width:100%; text-align:start; gap:13px; min-height:64px;
+  padding:13px 16px; border:0; border-radius:0; background:none; color:inherit; font-size:var(--control);
+  white-space:normal; outline-offset:-3px;
+}
+.ai-list .ai-row + .ai-row { border-top:1px solid var(--line) }
+.ai-list button.ai-row:enabled:hover { background:var(--hover) }
+.ai-list button.ai-row > svg { color:var(--sub) }
+.ai-identity,.ai-row > strong { flex:1; min-width:0; overflow-wrap:anywhere }
+.ai-row strong { font-weight:550 }
+.ai-identity bdi { display:block; margin-top:3px; font-size:var(--secondary); color:var(--sub); user-select:text }
+.ai-row .ai-connected {
+  display:inline-flex; align-items:center; gap:4px; flex:none; color:light-dark(#127151,#88dfb7);
+  padding:3px 8px; border-radius:100px; background:light-dark(#eaf7f0,#16392e); font-size:var(--secondary);
+}
+.ai-connected svg { width:13px; height:13px }
+.ai-accounts button.ai-more { display:grid; place-items:center; width:30px; height:30px; flex:none; padding:0; border-radius:8px; color:var(--sub) }
+.ai-accounts button.ai-more:is(:hover,:focus-visible) { background:var(--hover); color:var(--color-foreground) }
+.ai-more svg { width:19px; height:19px }
+.ai-menu { position:fixed; inset:auto; margin:0; padding:5px; min-width:166px; max-height:calc(100dvh - 24px); background:var(--surface); color:var(--color-foreground); border:1px solid var(--line); border-radius:11px; box-shadow:0 6px 24px #10122522 }
+.ai-menu button { display:flex; width:100%; align-items:center; justify-content:start; gap:10px; padding:8px 10px; border-radius:7px; font-size:var(--control) }
+.ai-menu button:hover { background:var(--hover) }
+.ai-accounts button.disconnect { color:var(--red) }
+.ai-menu .disconnect { margin-top:4px }
+.ai-accounts dialog.settings { width:min(440px,94vw); overflow-wrap:anywhere }
+.ai-confirm p { margin-block:12px 20px }
+.ai-confirm .actions { justify-content:end }
+.ai-address { display:flex; flex-wrap:wrap; align-items:end; gap:10px; padding:0 16px 16px }
+.ai-address label { flex:1 1 190px; min-width:0; font-size:var(--secondary) }
+.ai-address input { display:block; width:100%; font-size:var(--control); margin-top:5px; padding:7px 10px; border-radius:8px; border:1px solid var(--line) }
+.ai-accounts [role=alert] { color:var(--red); flex-basis:100% }
+.ai-accounts > :is([role=status],[role=alert]) { display:flex; align-items:center; justify-content:space-between; gap:8px }
+.ai-accounts + .account-advanced { border-top:1px solid var(--line); padding-top:6px; margin-top:24px }
+.ai-accounts + .account-advanced > summary { font-weight:500; padding-inline:3px }
+@container (max-width:380px) {
+  .ai-list .ai-row { gap:8px; padding:12px }
+  .ai-accounts div.ai-row { display:grid; grid-template-columns:auto minmax(0,1fr) auto }
+  .ai-row .ai-connected { grid-column:2; justify-self:start }
+  .ai-row .ai-more { grid-column:3; grid-row:1 }
+  .ai-logo { width:30px; height:30px; background-size:19px }
+}

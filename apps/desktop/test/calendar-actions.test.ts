@@ -151,6 +151,25 @@ test("calendar tools are absent for disabled, programmatic, external and worker 
   }
 });
 
+test("calendar sharing names the Unity workspace and service and refuses an unresolved route",async()=>{
+  using fixture=new LibraryFixture();
+  const {store}=fixture;
+  const {calendar}=setup(fixture);
+  const selected={provider:"Pi",model:`unity-${crypto.randomUUID()}`};
+  store.preferences.save({...store.preferences.read(),...selected});
+  const signal=AbortSignal.timeout(3000);
+  const reviews=new ToolReviews(signal,()=>{});
+  const context={store,thread:"",target:personal,defaults:selected,selected,signal,reviews,beforeSend:()=>{}};
+  const source=calendar.conversationSource()!;
+  expect(calendarTools(context,source)).toBeUndefined();
+  const calendarRoute={host:"demo.cloud.databricks.com",service:"system.ai.test"};
+  const pending=calendarTools({...context,calendarRoute},source)!.tools.execute(list,{});
+  await Bun.sleep(0);
+  expect(reviews.current).toMatchObject({destination:`Dahlia / ${calendarRoute.host} / ${calendarRoute.service}`});
+  reviews.decide(reviews.current!.id,false);
+  await pending;
+});
+
 test("calendar reads respect the agent package allowlist and denylist",()=>{
   using fixture=new LibraryFixture();
   const {calendar}=setup(fixture);

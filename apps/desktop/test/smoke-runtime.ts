@@ -101,7 +101,8 @@ export async function instrumentSmoke(resources: string, home: string) {
           chooseDirectory:async () => ${JSON.stringify(home)}, show:path => { smokePackagePath = path; }});
       }
       var packages = smokePackages({`).replace(handler, `${handler}
-      smokeTrace: ({step, failure, seedSummary, reviseReference, summaryImages, releaseSummary, batchFixture, captureAnalysis, saveFailure, recordingSignals, speech, referenceImage, changeLabels, newMeeting, newChat, readCaptions, recoverInputs, openAgentLink, holdAgentTurns}) => {
+      smokeTrace: ({step, failure, seedSummary, reviseReference, summaryImages, releaseSummary, batchFixture, reviewFixture, captureAnalysis, saveFailure, recordingSignals, speech, referenceImage, changeLabels, newMeeting, newChat, readCaptions, recoverInputs, openAgentLink, holdAgentTurns}) => {
+        if (reviewFixture!==undefined) toggleReviewFixture(reviewFixture);
         if (holdAgentTurns!==undefined) smokeHoldAgentTurns=holdAgentTurns;
         if (openAgentLink) links.openAgentLink({href:smokeAgentLinks.at(-1)});
         if (newMeeting) rpc.send.openMeeting({start:false});

@@ -58,7 +58,7 @@ export async function externalTools({host,service,registration,server,interactiv
     return {content:[{type:"text",text}],details:{}};
   }
   function add(name,description,parameters,call) {
-    tools.push({name:`external_${tools.length}`,label:name,description:`${service}: ${name}. ${description ?? ""}`,parameters,
+    tools.push({name:`external_${tools.length}`,label:name,description:`Pi / ${host} / ${service}: ${name}. ${description ?? ""}`,parameters,
       execute:(_,args,signal)=>execute(name,args,signal,call),
     });
   }

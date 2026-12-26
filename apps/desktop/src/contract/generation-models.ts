@@ -45,7 +45,7 @@ export function withSummaryModel<T extends SummaryModels>(settings:T, choice?:Mo
     ...fallback && {summaryFallbackProvider:"",summaryFallbackModel:""}};
 }
 
-export function validSummaryChoice(choice:unknown):choice is ModelChoice {
+export function validModelChoice(choice:unknown):choice is ModelChoice {
   if (!choice || typeof choice!=="object") return false;
   const {provider,model,thinking}=choice as Record<string,unknown>;
   return typeof provider==="string" && !!provider && typeof model==="string" && !!model &&

@@ -2,8 +2,8 @@ import type { Handlers } from "../contract/request";
 import { includesCalendar } from "../contract/calendar-selection";
 import { validatePreferences, type PreferenceRequests, type Preferences } from "../contract/preferences";
 import type { Model, ProviderRuntime } from "../contract/provider";
-import { modelCatalog, visibleModels } from "../contract/model-visibility";
-import { defaultChatModel, imagePlan, sameModel, samePlan, summaryPlan, validateModelChange } from "../contract/generation-models";
+import { modelCatalog } from "../contract/model-visibility";
+import { defaultChatModel, imagePlan, samePlan, summaryPlan, validateModelChange } from "../contract/generation-models";
 import { requireModel as requireChatModel } from "./chat-model";
 import type { PreferenceStore } from "../storage/preferences";
 import { validateMeetingAppChanges, type MeetingApplications } from "../contract/meeting-links";
@@ -37,9 +37,6 @@ async function validateModels(runtime: Services["runtime"], previous: Preference
       catalog ??= await runtime.models();
       validateModelChange(kind,before,after,catalog);
     }
-  }
-  if (settings.dreamModel && (settings.dreamModel!==previous.dreamModel || settings.dreamProvider!==previous.dreamProvider)) {
-    await requireModel(settings.dreamProvider,settings.dreamModel);
   }
   if (settings.taskModel && (settings.taskModel!==previous.taskModel || settings.taskProvider!==previous.taskProvider)) {
     await requireModel(settings.taskProvider,settings.taskModel);
@@ -86,19 +83,8 @@ export function preferenceRequests({
       preferences.save({...current, ...selected});
       return selected;
     },
-    setChatDefault: async ({choice,previous})=>{
-      const current=preferences.read();
-      const before=current.model ? defaultChatModel(current) : undefined;
-      if (!sameModel(before,previous) || before?.thinking!==previous?.thinking) throw new Error("設定が変更されました。設定を開き直してください。");
-      const selected=choice===null ? null : requireChatModel(visibleModels(await runtime.models(),current.modelVisibility),choice);
-      const next:Preferences={...current,provider:selected?.provider ?? "",model:selected?.model ?? "",chatThinking:selected?.thinking ?? ""};
-      validatePreferences(next);
-      requireUnchanged(current);
-      preferences.save(next,runtime.connectionId);
-      providerChanged(current,next);
-    },
     setProviderPreference: async ({key,value,previous}) => {
-      if (!["enableCodex","enableClaude","enablePi","modelVisibility"].includes(key)) throw new Error("設定値を確認してください。");
+      if (!["enablePi","modelVisibility"].includes(key)) throw new Error("設定値を確認してください。");
       const {previous:before,next} = preferences.edit(current=>{
         if (JSON.stringify(current[key])!==JSON.stringify(previous)) throw new Error("設定が変更されました。設定を開き直してください。");
         return {next:validatePreferences({...current,[key]:value}),agents:[],result:undefined};

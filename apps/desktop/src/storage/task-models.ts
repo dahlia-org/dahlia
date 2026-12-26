@@ -19,20 +19,36 @@ export class TaskModels {
     this.revision=revision;
   }
 
+  private get connection() { return `${this.session}:${this.revision() ?? 0}`; }
+
   manual():ManualDestination {
     const {taskProvider:provider,taskModel:model}=this.preferences.read();
-    return {provider,model,connection:`${this.session}:${this.revision() ?? 0}`};
+    return {provider,model,connection:this.connection};
   }
 
   verifyManual(expected?:ManualDestination) {
-    const current=this.manual();
-    if (!expected || expected.provider!==current.provider || expected.model!==current.model || expected.connection!==current.connection) {
+    this.verifyDestination(this.manual(),expected);
+  }
+
+  private verifyDestination(current:ManualDestination,expected?:ManualDestination) {
+    if (!expected || expected.provider!==current.provider || expected.model!==current.model ||
+        expected.thinking!==current.thinking || expected.connection!==current.connection) {
       throw new Error(taskDestinationChanged);
     }
   }
 
   automatic(agent:string):ModelChoice {
     return agentModel(this.db,this.workspace,agent,"unattended") ?? {provider:"",model:""};
+  }
+
+  automaticRetry(agent:string):ManualDestination {
+    return {...this.automatic(agent),connection:this.connection};
+  }
+
+  pinRetry(task:string,agent:string,expected?:ManualDestination) {
+    const destination=this.automaticRetry(agent);
+    this.verifyDestination(destination,expected);
+    this.write(task,destination,undefined,destination.connection);
   }
 
   pin(task:string,agent:string,destination:ModelChoice=this.automatic(agent)) {
@@ -48,12 +64,12 @@ export class TaskModels {
     this.write(task,approved,approved);
   }
 
-  private write(task:string,destination:ModelChoice,defaults?:ManualDestination) {
+  private write(task:string,destination:ModelChoice,defaults?:ManualDestination,connection=defaults?.connection) {
     this.db.run(`INSERT INTO task_models(task,provider,model,thinking,connection,manualDefaultProvider,manualDefaultModel)
       VALUES (?,?,?,?,?,?,?) ON CONFLICT(task) DO UPDATE SET provider=excluded.provider,model=excluded.model,
       thinking=excluded.thinking,connection=excluded.connection,manualDefaultProvider=excluded.manualDefaultProvider,
       manualDefaultModel=excluded.manualDefaultModel`,[task,destination.provider,destination.model,destination.thinking ?? null,
-      defaults?.connection ?? null,defaults?.provider ?? null,defaults?.model ?? null]);
+      connection ?? null,defaults?.provider ?? null,defaults?.model ?? null]);
   }
 
   resolve(task:Task):ModelChoice {
@@ -63,6 +79,7 @@ export class TaskModels {
     if (task.runMode==="manual") this.verifyManual(pinned?.connection ? {
       provider:pinned.manualDefaultProvider ?? pinned.provider,model:pinned.manualDefaultModel ?? pinned.model,connection:pinned.connection,
     } : undefined);
+    else if (pinned?.connection && pinned.connection!==this.connection) throw new Error(taskDestinationChanged);
     if (!pinned) return this.automatic(task.agent);
     return {provider:pinned.provider,model:pinned.model,thinking:pinned.thinking ?? undefined};
   }

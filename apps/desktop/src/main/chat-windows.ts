@@ -20,10 +20,11 @@ type WindowHandle={show:(revealMatch:boolean)=>void;close:()=>void;notify:(chang
 
 function chatServices(services:Handlers<ChatServices>):Handlers<ChatServices> {
   const {incomingRunPage,openRelated,stopThreadRun,delegationDetails,chatOperations,noticeWorkPage,chatDraft,changeChatDraft,chatDraftMarkers,chatOutbox,outboxImage,changeOutbox,mySkills,saveSkill,skillVersion,learn,previewReference,chatImage,
-    sendChat,retryChat,chatProgress,interrupt,reviewTool,setChatApproval,delegationPage,delegationResult,stopDelegation,conversations,refreshChat,markChatRead,searchChats,updateThread,placeThreads,search,changeTask,moveWorker,resolveTask,models,setChatDefault,gateways}=services;
+    sendChat,retryChat,chatProgress,interrupt,reviewTool,setChatApproval,delegationPage,delegationResult,stopDelegation,conversations,refreshChat,markChatRead,searchChats,updateThread,placeThreads,search,changeTask,moveWorker,resolveTask,models,gateways}=services;
   return {pluginCommands:services.pluginCommands,pluginText:services.pluginText,openAgentLink:services.openAgentLink,cancelGreeting:services.cancelGreeting,
+    autoReviewConfig:services.autoReviewConfig,saveAutoReview:services.saveAutoReview,
     showCanvas:services.showCanvas,incomingRunPage,openRelated,stopThreadRun,delegationDetails,chatOperations,noticeWorkPage,chatDraft,changeChatDraft,chatDraftMarkers,chatOutbox,outboxImage,changeOutbox,mySkills,saveSkill,skillVersion,learn,previewReference,chatImage,
-    sendChat,retryChat,chatProgress,interrupt,reviewTool,setChatApproval,delegationPage,delegationResult,stopDelegation,conversations,refreshChat,markChatRead,searchChats,updateThread,placeThreads,search,changeTask,moveWorker,resolveTask,models,setChatDefault,gateways};
+    sendChat,retryChat,chatProgress,interrupt,reviewTool,setChatApproval,delegationPage,delegationResult,stopDelegation,conversations,refreshChat,markChatRead,searchChats,updateThread,placeThreads,search,changeTask,moveWorker,resolveTask,models,gateways};
 }
 
 export function chatWindows({store,appearance,services,changed,showMain,openGatewaySettings}:Services) {

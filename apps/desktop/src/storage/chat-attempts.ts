@@ -1,7 +1,7 @@
 import type { Database } from "bun:sqlite";
 import type { ChatFailure, ChatRetry } from "../contract/assistant";
 
-export type ChatAttempt = {thread:string; attempt:string; reviewRevision?:number};
+export type ChatAttempt = {thread:string; attempt:string};
 type FailedAttempt = {attempt:string; status:ChatFailure["status"]; retryable:number};
 
 export class ChatAttempts {

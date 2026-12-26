@@ -80,6 +80,7 @@ test("desktop imports respect the dependency graph, including type imports", asy
       }
       if (fileName.startsWith(".")) {
         const path = resolve(src, dirname(file), fileName);
+        if (file==="platform/pi-resources.ts" && path===resolve(src,"../../../packages/pi-shared/databricks-models.json")) continue;
         const dependency = relative(src, path).replace(/\.tsx?$/, "");
         dependencies.push(dependency);
         if (file.startsWith("ui/settings/") && dependency === "contract/api") expect(file).toBe("ui/settings/Settings.tsx");
@@ -94,6 +95,8 @@ test("desktop imports respect the dependency graph, including type imports", asy
         if (target === layer) continue;
       }
       if (file==="platform/claude.ts" && ["@anthropic-ai/claude-agent-sdk","@modelcontextprotocol/sdk/types.js"].includes(target)) continue;
+      if (file==="platform/mcp-client.ts" && /^@modelcontextprotocol\/sdk\/client\/(index|stdio|streamableHttp)\.js$/.test(target)) continue;
+      if (file==="platform/dahlia.ts" && /^@modelcontextprotocol\/sdk\/(server\/(index|stdio)|types)\.js$/.test(target)) continue;
       expect(allowed[layer], file + " → " + fileName).toContain(target);
     }
   }

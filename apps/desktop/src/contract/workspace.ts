@@ -1,5 +1,5 @@
 import type { Occurrence } from "./calendar";
-import type { ChatTarget, Generation, SummaryBatch, SummaryTask } from "./assistant";
+import type { ChatDestination, ChatTarget, Generation, SummaryBatch, SummaryTask } from "./assistant";
 import type { SummaryStyle } from "./ai-preferences";
 import type { CalendarSource } from "./calendar-selection";
 import type { MeetingDetail, Project, RecordingActivity } from "./library";
@@ -12,7 +12,7 @@ export type WorkspaceOverview = {
   calendarEnabled: boolean;
   calendarSource: CalendarSource;
   joinPlan: JoinPlan;
-  generation: {summaryStyle: SummaryStyle; chatConfigured: boolean; summaryConfigured: boolean; summaryImages: boolean; summaryModel?: ModelChoice};
+  generation: {summaryStyle: SummaryStyle; chatConfigured: boolean; canvasDestination?:ChatDestination; summaryConfigured: boolean; summaryImages: boolean; summaryModel?: ModelChoice};
 };
 
 export type MeetingSnapshot = MeetingDetail & {
@@ -40,7 +40,7 @@ export type WorkspaceRequests = {
 
 export type WorkspaceChange =
   | {kind: "meetings"; ids: string[]}
-  | {kind: "projects" | "calendar" | "ranking" | "summaries" | "pending" | "skills" | "plugins" | "chatWindows"}
+  | {kind: "projects" | "recentChatModel" | "calendar" | "ranking" | "summaries" | "pending" | "skills" | "plugins" | "chatWindows"}
   | {kind: "preferences"; providerAccounts?: true}
   | {kind: "agents"; id?: string}
   | {kind: "tasks"; agent?: string; result?: boolean}

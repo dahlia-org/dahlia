@@ -36,6 +36,12 @@ export async function exercisePlugins(
     await click(`${web} dialog[open] button:enabled`,accept);
   };
   if (step === "add") {
+    const review='dialog[open][aria-label="AI 審査の設定"]';
+    await click(`${page} .included-plugins button`,"審査の設定");
+    await find(`${review} .model-field`,"AI 審査モデル");
+    await find(`${review} select`);
+    await click(`${review} button`,"キャンセル");
+    await waitFor(()=>!document.querySelector(review) && !!document.querySelector(page));
     await click(`${page} .plugin-events summary`,"チャットでのイベント購読");
     await find(`${page} .plugin-events[open] p`,"回答の終了または停止");
     await click(`${page} .plugin-events summary`);

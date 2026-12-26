@@ -68,7 +68,7 @@ export function AgentEditor({api, changes, initial, focus, close, saved, remove,
       <label><input type="checkbox" disabled={!canRoute} checked={agent.smartRouting!==false} onChange={event=>edit({smartRouting:event.target.checked})}/>
         {panel ? translate("タスクに合うモデルを提案") : translate("モデルのスマートルーティング")}</label>
       <small hidden={canRoute && !showHelp}>{!canRoute ? translate("ツールの制限により、会話から新しいタスクを依頼できません。")
-        : agent.smartRouting!==false ? translate("新しいタスクを任せるとき、会話中の接続からモデルと推論強度を提案します。送信前に確認できます。")
+        : agent.smartRouting!==false ? translate("新しいタスクに合うモデルと推論強度を提案します。Databricks では他のワークスペースも候補になり、ホスト名とサービス名を会話中のモデルに送ります。依頼先は送信前に確認できます。")
         : translate("新しいタスクには手動タスクのモデルを使います。")}</small>
     </div>
   </>;
@@ -81,10 +81,11 @@ export function AgentEditor({api, changes, initial, focus, close, saved, remove,
       {panel && <button type="button" className="quiet schedule-link" data-detail="schedules" onClick={()=>panel.open("schedules")}>
         <CalendarClock aria-hidden/>{translate("予定・リマインダー・取り込み元")}<ChevronRight aria-hidden/>
       </button>}
-      <AutomationModels api={api} draft={model} focus={focus}/>
+      <AutomationModels api={api} changes={changes} draft={model} focus={focus}/>
   </>;
   const tools=<WorkerTools agent={agent} open={panel?.page==="settings" ? ()=>panel.open("tools") : undefined} change={workerDenied => edit({workerDenied})}/>;
-  const dreaming=<AgentDreaming panel={!!panel} api={api} changes={changes} agent={agent} edit={edit}/>;
+  const unattended=model.unattended.edit ? model.unattended.edit.choice : model.current?.unattended;
+  const dreaming=<AgentDreaming panel={!!panel} hasModel={!!unattended} agent={agent} edit={edit}/>;
   const memory=<AgentMemory compact={!!panel} agent={agent} edit={edit} startEditing={focus==="agent.memory"}/>;
   const actions=<div className="package-actions">
         <button type="button" className="quiet" disabled={dirty} onClick={()=>prepare()}><PackageOpen/>{loading ? translate("読み込み中…") : translate("パッケージを書き出す…")}</button>

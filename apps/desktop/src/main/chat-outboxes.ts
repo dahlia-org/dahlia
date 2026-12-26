@@ -15,8 +15,8 @@ async function deliver(api:Delivery,{request}:WaitingQuestion,attempt?:string) {
   const command=chatCommand(request.prompt);
   if (command==="compact") return api.compactChat(request);
   if (command==="learn") {
-    const {id,scope,prompt,thread,expected}=request;
-    return api.learn({id,scope,prompt:prompt.trimStart(),thread,expected});
+    const {id,scope,prompt,thread,expected,choice}=request;
+    return api.learn({id,scope,prompt:prompt.trimStart(),thread,expected,choice});
   }
   await api.sendChat(request);
   return true;

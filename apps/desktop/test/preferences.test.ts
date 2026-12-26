@@ -118,35 +118,17 @@ test("provider switches persist independently and reject stale or unrelated writ
   const before={...store.preferences.read(),backupLocation:"drive" as const};
   store.preferences.save(before);
   access.drive=false;
-  for (const key of ["enableCodex","enableClaude","enablePi"] as const) {
-    await api.setProviderPreference({key,previous:before[key],value:!before[key]});
-    await expect(api.setProviderPreference({key,previous:before[key],value:before[key]})).rejects.toThrow("設定が変更");
+  for (const key of ["enableCodex","enableClaude"] as const) {
+    await expect(api.setProviderPreference({key:key as "enablePi",previous:before[key],value:true})).rejects.toThrow("設定値");
   }
+  await api.setProviderPreference({key:"enablePi",previous:true,value:false});
+  await expect(api.setProviderPreference({key:"enablePi",previous:true,value:true})).rejects.toThrow("設定が変更");
   const modelVisibility={"fixture/text":false};
   await api.setProviderPreference({key:"modelVisibility",previous:{},value:modelVisibility});
   await expect(api.setProviderPreference({key:"enablePi",previous:false,value:{}})).rejects.toThrow();
   await expect(api.setProviderPreference({key:"calendar" as "enablePi",previous:before.calendar,value:true})).rejects.toThrow();
-  expect(calls).toEqual(Array(4).fill("provider"));
-  expect(store.preferences.read()).toEqual({...before,enableCodex:true,enableClaude:true,enablePi:false,modelVisibility});
-});
-
-test("the composer cannot promote a hidden conversation model",async()=>{
-  const {api}=fixture();
-  await api.setProviderPreference({key:"modelVisibility",previous:{},value:{"fixture/text":false}});
-  await expect(api.setChatDefault({choice:{provider:"fixture",model:"text"}})).rejects.toThrow("利用できません");
-  expect(store.preferences.read().model).toBe("");
-});
-
-test("the composer can promote a valid choice, reject stale changes, and clear the default",async()=>{
-  const {api,calls}=fixture();
-  const choice={provider:"fixture",model:"text",thinking:"high"} as const;
-  await api.setChatDefault({choice});
-  expect(store.preferences.read()).toMatchObject({provider:"fixture",model:"text",chatThinking:"high"});
-  await expect(api.setChatDefault({choice:null})).rejects.toThrow("設定が変更");
-  await expect(api.setChatDefault({previous:choice,choice:{...choice,model:"image"}})).rejects.toThrow("推論強度");
-  await api.setChatDefault({previous:choice,choice:null});
-  expect(store.preferences.read()).toMatchObject({provider:"",model:"",chatThinking:""});
-  expect(calls).toEqual(["models","provider","models","provider"]);
+  expect(calls).toEqual(Array(2).fill("provider"));
+  expect(store.preferences.read()).toEqual({...before,enablePi:false,modelVisibility});
 });
 
 test("changing a storage registration invalidates pending choices and resets only that destination",async()=>{
@@ -220,7 +202,7 @@ test("each save validates all requested services once, unrelated saves skip them
   const {api, calls} = fixture();
   const preferences = {...store.preferences.read(), provider:"fixture", model:"text", autoSummary:true,
     imageProvider:"fixture", imageModel:"image", summaryProvider:"fixture", summaryModel:"text",
-    dreamProvider:"fixture", dreamModel:"text", calendar:true, calendarSource:"google", backupLocation:"drive"} as const;
+    calendar:true, calendarSource:"google", backupLocation:"drive"} as const;
   await api.configure({preferences, key:"test"});
   expect(calls).toEqual(["google", "models", "credential", "saved"]);
   calls.length = 0;

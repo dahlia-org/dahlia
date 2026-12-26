@@ -3,6 +3,7 @@ import { hasMaterials, isDraftAddress, type ChatDraft, type ChatDraftRequests, t
 import { chatKey, type ChatAddress } from "../contract/chat-queue";
 import type { Handlers } from "../contract/request";
 import type { WorkspaceChange } from "../contract/workspace";
+import type { AssistantStore } from "../storage/assistant";
 
 type Batch={id:string;images:string[];count:number;timer:ReturnType<typeof setTimeout>};
 type Entry={address:ChatAddress;draft:ChatDraft;batch?:Batch};
@@ -12,7 +13,8 @@ function empty():ChatDraft {return {images:[],references:[]};}
 export class ChatDrafts {
   private drafts=new Map<string,Entry>();
 
-  constructor(private prepare:(input:{data:string})=>Promise<string>|string,private changed:(change:WorkspaceChange)=>void) {}
+  constructor(private prepare:(input:{data:string})=>Promise<string>|string,private changed:(change:WorkspaceChange)=>void,
+    private models?:Pick<AssistantStore,"draftModel"|"saveChatModel"|"modelDrafts">) {}
 
   get pending() {
     return Array.from(this.drafts.values()).some(({draft})=>hasMaterials(draft) || !!draft.recovery);
@@ -56,16 +58,21 @@ export class ChatDrafts {
 
   readonly requests:Handlers<ChatDraftRequests>={
     chatDraftMarkers:target=>{
-      const markers:DraftMarker[]=[];
+      const markers=new Map<string,DraftMarker>();
+      for (const thread of this.models?.modelDrafts(target) ?? []) markers.set(thread,{thread,attached:false,model:true});
       for (const {address:{id,scope,thread},draft} of this.drafts.values()) {
         if (target.id!==id || target.scope!==scope || !isDraftAddress(thread)) continue;
         const attached=hasMaterials(draft);
-        if (attached || draft.recovery) markers.push({thread,attached,
+        if (attached || draft.recovery) markers.set(thread,{...markers.get(thread),thread,attached,
           temporary:draft.recovery && !!(draft.recovery.prompt || draft.recovery.fresh)});
       }
-      return markers;
+      return [...markers.values()];
     },
-    chatDraft:address=>this.drafts.get(chatKey(address))?.draft ?? empty(),
+    chatDraft:address=>{
+      const draft=this.drafts.get(chatKey(address))?.draft ?? empty();
+      const choice=draft.choice===undefined && isDraftAddress(address.thread) ? this.models?.draftModel(address) : undefined;
+      return choice ? {...draft,choice} : draft;
+    },
     changeChatDraft:({id,scope,thread,change})=>{
       const address={id,scope,thread};
       const entry:Entry=this.drafts.get(chatKey(address)) ?? {address,draft:empty()};
@@ -78,10 +85,14 @@ export class ChatDrafts {
           return this.commit(entry,{...draft,recovery},isDraftAddress(thread) && (badge!==previous || !!draft.recovery!==!!recovery));
         }
         case "clear":
+          if (isDraftAddress(thread)) this.models?.saveChatModel(address,null);
           if (entry.batch) clearTimeout(entry.batch.timer);
           entry.batch=undefined;
           return this.commit(entry,draft.recovery ? {...empty(),recovery:draft.recovery} : empty());
-        case "model":return this.commit(entry,{...draft,choice:change.choice});
+        case "model":
+          this.models?.saveChatModel(address,change.choice);
+          if (change.choice && this.models) this.changed({kind:"recentChatModel"});
+          return this.commit(entry,{...draft,choice:change.choice});
         case "references":
           if (change.references.length>5) throw new Error("参照は5件までです。");
           return this.commit(entry,{...draft,references:change.references});

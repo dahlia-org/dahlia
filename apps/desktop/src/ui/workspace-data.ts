@@ -44,7 +44,7 @@ export function useWorkspaceData(api: WorkspaceClient, changes: EventTarget, wor
       const meetingsChanged = kind === "meeting" || kind === "meetings";
       if (opening.current && refreshMeeting(change, opening.current.id)) opening.current.changed = true;
       if (refreshMeeting(change, selection.current)) void refresh();
-      if (kind === "preferences" || kind === "projects") void requests.overview.run(() => api.overview({}), setOverview, refreshFailed);
+      if (kind === "preferences" || kind === "recentChatModel" || kind === "projects") void requests.overview.run(() => api.overview({}), setOverview, refreshFailed);
       if (meetingsChanged || kind === "projects" || kind === "recordings") updateLibrary(value => value + 1);
       if (kind === "content" || kind === "ranking" || kind === "canvas" || kind === "recordings") updateSearch(value => value + 1);
       if (kind === "recordings" || kind === "pending" || meetingsChanged) updatePending(value => value + 1);

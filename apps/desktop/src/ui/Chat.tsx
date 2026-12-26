@@ -2,7 +2,8 @@ import { useContext, useRef, useState } from "react";
 import { CircleAlert, RotateCcw, X } from "lucide-react";
 import type { ChatClient } from "../contract/chat-window";
 import { hasMaterials, isDraftAddress } from "../contract/chat-draft";
-import { defaultModel } from "../contract/generation-models";
+import { sameModel } from "../contract/generation-models";
+import { resolveDestination } from "./reasoning";
 import { chatCommand, type Agent, type ChatFailure, type ChatTarget, type ManualQuestion } from "../contract/assistant";
 import type { SkillDraft } from "../contract/agents";
 import type { ApprovalMode } from "../contract/tool-review";
@@ -15,6 +16,8 @@ import { NoticeHistory } from "./chat/WorkLog";
 import { ThreadActivity } from "./chat/ThreadActivity";
 import { RunStatus } from "./chat/RunStatus";
 import { WaitingList } from "./chat/WaitingList";
+import { useChatCatalog } from "./chat/ChatModel";
+import { ModelCatalog } from "./model-catalog";
 import { useChatQueue } from "./chat/useChatQueue";
 import { useChatDraft } from "./chat/useChatDraft";
 import { useNewDraftFocus } from "./chat/NewChatCommands";
@@ -59,7 +62,13 @@ export function Chat({api,id,scope,changes,initialThread,position,workspace,wind
   const detached=thread!==undefined && placement?.detached(location);
   const materials=useChatDraft(api,changes,location,setError,!!detached || thread===undefined);
   const override=materials.value.choice;
+  const models=useChatCatalog(api,changes);
+  const recent=thread==="" ? data.recentModel : undefined;
+  const available=recent && models.catalog?.find(item=>!item.hidden && sameModel(item,recent));
+  const initialModel=available && recent ? {...recent,thinking:recent.thinking && available.levels?.includes(recent.thinking) ? recent.thinking : undefined}
+    : recent && !models.catalog ? undefined : data.defaultModel;
   const choice = override===undefined ? data.choice : override;
+  const selectedModel=choice ?? initialModel;
   const worker = selected?.worker;
   const working = !!worker && workerActive(worker);
   const {prompt,edit,fresh,newSession,accepted,temporary}=useChatText(prefix,address,materials,!!placement?.standalone,setError);
@@ -99,17 +108,16 @@ export function Chat({api,id,scope,changes,initialThread,position,workspace,wind
     try { await run(api.setChatApproval({...target,thread:address,mode,previous:data.approval})); }
     finally { setPending(false); }
   }
-  function destination(learning=false) {
-    const model=learning ? data.defaultModel && defaultModel(data.defaultModel) : choice ?? data.defaultModel;
-    return model && {...model,agentRevision:agent?.revision,accountRevision:data.accountRevision,
+  function destination() {
+    return selectedModel && {...selectedModel,agentRevision:agent?.revision,accountRevision:data.accountRevision,
       memoryRevision:agent ? data.memoryRevision : undefined};
   }
   async function send(request:ManualQuestion,steer:boolean) {
     const command=chatCommand(request.prompt);
     const learning=command==="learn";
     outbox.dismiss();
-    const expected=destination(learning);
-    const submission={...request,choice:choice ?? null,expected};
+    const expected=destination();
+    const submission={...request,choice:selectedModel,expected};
     async function wait(reason?:string) {
       if (!expected || !thread || thread!==request.thread) return false;
       const item={id:crypto.randomUUID(),request:{...submission,thread,expected}};
@@ -123,7 +131,7 @@ export function Chat({api,id,scope,changes,initialThread,position,workspace,wind
     setError("");
     try {
       if (responding || waiting || command==="compact" || learning && thread) return await wait();
-      if (learning) return await run(api.learn({...target,thread:request.thread,prompt:prompt.trimStart(),expected}).then(propose));
+      if (learning) return await run(api.learn({...target,thread:request.thread,prompt:prompt.trimStart(),expected,choice:selectedModel}).then(propose));
       const result=await api.sendChat(thread==="" ? {...submission,draft:address,initialApproval:data.approval} : submission);
       accepted();
       open(result);
@@ -135,10 +143,11 @@ export function Chat({api,id,scope,changes,initialThread,position,workspace,wind
       return false;
     } finally { setPending(false); reload(); }
   }
+  const canRetry=!!selectedModel && !!resolveDestination(selectedModel,models.catalog);
   async function retryQuestion() {
-    if (pending || !thread || !retry) return;
+    if (pending || !thread || !retry || !canRetry) return;
     setPending(true);
-    try { await run(api.retryChat({...target,thread,...retry,choice:choice ?? null,expected:destination()})); }
+    try { await run(api.retryChat({...target,thread,...retry,choice:selectedModel,expected:destination()})); }
     finally { setPending(false); }
   }
   const shelf={target,threads,agentThread:data.agentThread,selected,drafts,open:visit,error:loadError};
@@ -146,7 +155,7 @@ export function Chat({api,id,scope,changes,initialThread,position,workspace,wind
     focus={()=>placement.open(location)} reclaim={()=>placement.reclaim(location)}/>;
   const moveWindow=placement && thread!==undefined ? ()=>placement.standalone ? placement.reclaim(location) : placement.open(location) : undefined;
   const newChat=thread==="" && scope!=="agent" && !messages.length && !data.noticeWork && !proposal && !review;
-  return <section className="details chat" data-unsaved={locked || !!error || running || waiting || undefined}>
+  return <ModelCatalog.Provider value={models}><section className="details chat" data-unsaved={locked || !!error || running || waiting || undefined}>
     <ThreadBar key={`bar:${address}`} api={api} {...shelf} disabled={locked || !!obscured} running={running} focusEmpty={()=>composer.current?.focus()}
       standalone={placement?.standalone} moveWindow={moveWindow} windowLabel={windowLabel}
       expand={expand && address!==undefined ? ()=>expand(address,paging.page.match) : undefined}
@@ -172,7 +181,7 @@ export function Chat({api,id,scope,changes,initialThread,position,workspace,wind
       <button onClick={outbox.dismiss} aria-label={translate("閉じる")}><X/></button></div>}
     {failure && latest && <div className="chat-failure" data-status={failure.status} role="alert"><CircleAlert/><div>{failureMessage(failure)}
       <small>{retry || selected?.archived ? translate("質問は履歴に保存されています。") : translate("実行結果と添付・許可を確認し、必要なら新しい質問として送ってください。")}</small></div>
-      {retry && !selected?.archived && <button disabled={locked || running || data.atCapacity || working || !(choice ?? data.defaultModel)} onClick={retryQuestion}><RotateCcw/>{scope ? translate("再試行") : translate("会議の内容と再送")}</button>}
+      {retry && !selected?.archived && <button disabled={locked || running || data.atCapacity || working || !canRetry} onClick={retryQuestion}><RotateCcw/>{scope ? translate("再試行") : translate("会議の内容と再送")}</button>}
     </div>}
     {!latest && thread && outbox.blocked && <div className="chat-failure" role="alert"><CircleAlert/>
       <div>{translate("直近の質問に回答できなかったため、送信を保留しています。")}</div>
@@ -186,7 +195,7 @@ export function Chat({api,id,scope,changes,initialThread,position,workspace,wind
     {data.greetingStatus==="changed" && <p role="status" className="chat-disclosure">{translate("設定または会話が変わったため、最初のメッセージは依頼しませんでした。")}</p>}
     {data.greetingStatus==="failed" && <p role="status" className="chat-disclosure">{translate("最初のメッセージを取得できませんでした。ここから直接話しかけられます。")}</p>}
     {error && <p role="alert">{error}</p>}
-    <WaitingList outbox={outbox} running={running}/>
+    <WaitingList outbox={outbox} running={running} catalog={models.catalog}/>
     {temporary && <small role="status" className="chat-disclosure">{translate("保存領域に書き込めません。下書きはアプリ終了まで保持します。")}</small>}
     {review && thread ? <ToolConfirmation key={review.id} request={review} noticeModel={data.agentTurn==="notice" ? data.agentTurnModel : undefined}
         stop={stop} decide={allow=>run(api.reviewTool({...target,thread,review:review.id,allow}))}/>
@@ -194,16 +203,16 @@ export function Chat({api,id,scope,changes,initialThread,position,workspace,wind
           if (learned) {propose(undefined);if (saved) edit("");}
           else void outbox.change({action:"finishProposal"});
         }}/>
-      : !selected?.archived && <ChatComposer key={`compose:${address}`} api={api} target={target} agent={agent} changes={changes} thread={thread} newChat={newChat}
+      : !selected?.archived && <ChatComposer key={`compose:${address}`} models={models} api={api} target={target} agent={agent} changes={changes} thread={thread} newChat={newChat}
         field={composer} fresh={fresh} newSession={newSession} prompt={prompt} edit={edit} fail={setError} send={send} configure={configureChat}
         stop={stop}
         approval={data.agentTurn || worker || selected?.settled ? undefined : data.approval}
         workerLimit={data.workerLimit} changeApproval={changeApproval}
-        previousModel={override !== undefined ? data.choice ?? data.defaultModel : undefined}
-        defaultModel={data.defaultModel} choice={choice ?? undefined} materials={materials} atCapacity={data.atCapacity} calendarEnabled={data.calendarEnabled}
+        previousModel={override !== undefined ? data.choice : undefined}
+        defaultModel={initialModel} choice={choice ?? undefined} materials={materials} atCapacity={data.atCapacity} calendarEnabled={data.calendarEnabled}
         pending={pending || outbox.loading || materials.loading || !data.approval || !!thread && !selected} running={running} working={working} waiting={waiting}
         canCompact={!!data.canCompact} responding={responding} steering={outbox.steeringAvailable} mode={data.followUp ?? "queue"}/>}
     {!latest ? <small className="chat-disclosure">{translate("モデルには現在のセッションの直近40件までを送ります。")}</small>
       : agent && !worker && !selected?.archived && <small className="chat-disclosure">{translate("この Bot のメモリーをモデルと共有します。")}</small>}
-  </section>;
+  </section></ModelCatalog.Provider>;
 }

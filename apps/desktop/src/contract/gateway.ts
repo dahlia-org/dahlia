@@ -43,7 +43,12 @@ export function intakeKind(service:string) {
   if (/mail|outlook/.test(name)) return "mail";
   return "other";
 }
-export type GatewayRequests = {
+export type AutoReviewConfig={reviewProvider:string;reviewModel:string;triageHost:string};
+export type AutoReviewRequests={
+  autoReviewConfig:Request<{},AutoReviewConfig>;
+  saveAutoReview:Request<{previous:AutoReviewConfig;value:AutoReviewConfig}>;
+};
+export type GatewayRequests = AutoReviewRequests & {
   gateways:Request<{},Gateway[]>;
   gatewayLogin:Request<{host:string; service?:string; adding?:boolean}>;
   gatewayLogout:Request<{host:string}>;

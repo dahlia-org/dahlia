@@ -1,9 +1,10 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useContext, useLayoutEffect, useRef, useState } from "react";
 import { CalendarClock, FilePenLine, ListChecks, Maximize2, Minimize2, Settings2, ShieldCheck } from "lucide-react";
 import { sharesWorkerData, type ReviewFallback, type ToolReview } from "../contract/tool-review";
 import type { ScheduleDraft } from "../contract/tasks";
 import type { ModelChoice } from "../contract/provider";
-import { modelLabel } from "./reasoning";
+import { ModelCatalog, useDestinationLabel } from "./model-catalog";
+import { resolveDestination } from "./reasoning";
 import { scheduleLabel, sharingScope, usesClock } from "./agents/schedule-options";
 import { translate } from "./language";
 import { ProjectDetails, projectReviewTitle } from "./chat/ProjectReview";
@@ -14,7 +15,7 @@ import { ThreadDetails, threadReviewTitle } from "./chat/ThreadReview";
 import { FileDetails, fileReviewTitle } from "./chat/FileReview";
 import { ReminderDetails } from "./agents/Reminders";
 import { InboxDetails, inboxTitle } from "./agents/InboxReview";
-import { SettingsReview } from "./chat/SettingsReview";
+import { SettingsReview, unitySetting } from "./chat/SettingsReview";
 import { CalendarDetails, CalendarRoute, calendarReviewTitle } from "./chat/CalendarReview";
 import { CalendarEditDetails, calendarEditAction, calendarEditTitle } from "./chat/CalendarEditReview";
 import { ExternalToolReview } from "./chat/ExternalToolReview";
@@ -146,6 +147,21 @@ function presentation(request:Confirmation) {
 }
 
 export function ToolConfirmation({request,noticeModel,decide,stop}:{request:ToolReview;noticeModel?:ModelChoice;decide:(allow:boolean)=>Promise<boolean>;stop?:()=>Promise<void>}) {
+  const modelLabel=useDestinationLabel();
+  const catalog=useContext(ModelCatalog)?.catalog;
+  const destinations:ModelChoice[]=[];
+  if (noticeModel) destinations.push(noticeModel);
+  if (request.kind==="settings") for (const {id,after} of request.changes) {
+    const choice=unitySetting(id,after);
+    if (choice) destinations.push(choice);
+  }
+  if (request.kind==="workers" && "destination" in request) destinations.push(request.destination);
+  if (request.kind==="delegation" && request.action==="launch") destinations.push(request.destination,request.recipient);
+  if (request.kind==="threads" && "model" in request) {
+    destinations.push(request.model);
+    if (request.action==="send" && request.recipient) destinations.push(request.recipient);
+  }
+  const unresolved=destinations.some(choice=>!resolveDestination(choice,catalog));
   const [busy,setBusy] = useState(false);
   const modal=useRef<HTMLDialogElement>(null);
   const content=useRef<HTMLDivElement>(null);
@@ -195,7 +211,7 @@ export function ToolConfirmation({request,noticeModel,decide,stop}:{request:Tool
       {!!request.remainingReviews && <small role="status">{translate("ほかに確認待ち {0} 件",request.remainingReviews)}</small>}
       {cancelRun}
       <button disabled={busy} onClick={()=>choose(false)}>{translate(request.kind==="mcpPage" ? "キャンセル" : "拒否")}</button>
-      <button className={destructive ? "danger" : "primary"} disabled={busy} onClick={()=>choose(true)}>{accept}</button></div>
+      <button className={destructive ? "danger" : "primary"} disabled={busy || unresolved} onClick={()=>choose(true)}>{accept}</button></div>
   </section>;
   if (!expanded) return panel;
   return <dialog ref={modal} aria-label={name} className="review-expanded"

@@ -134,8 +134,8 @@ for await(const line of console) {
     const unused=async()=>{throw Error("Unexpected Pi access");};
     const provider=new ManagedPi(process.execPath,dir,dir,new GenerationSlots(),{registry:()=>"",environment:unused},
       {accounts:unused,get:unused,set:unused,remove:unused},undefined,undefined,runtime);
-    expect(await provider.complete({...input,background:true,thinking:"low",onDispatch},AbortSignal.timeout(3000))).toBe("ok");
-    expect(dispatches).toBe(1);
+    await expect(provider.complete({...input,background:true,thinking:"low",onDispatch},AbortSignal.timeout(3000))).rejects.toThrow("Pi");
+    expect(dispatches).toBe(0);
     expect(process.env.DAHLIA_TEST_MARKER).toBeUndefined();
     await Bun.write(binary,`#!${process.execPath}
 if(process.argv.includes("--version")) { console.log("codex-cli 0.179.0");process.exit(); }
@@ -198,6 +198,24 @@ test("discovery failure never sends the primary input to a fallback",async()=>{
     async complete(){sent=true;return "unexpected";}
   },new AbortController().signal,()=>{});
   await expect(generate({primary:input,fallback},input)).rejects.toThrow("launch failed");
+  expect(sent).toBe(false);
+});
+
+test("old Codex and Claude routes cannot dispatch or silently switch to a Pi subscription",async()=>{
+  const launch={read:()=>({binary:process.execPath}),environment:async()=>{throw Error("unavailable");}};
+  const harnesses=new Harnesses(()=>({enablePi:false,enableCodex:true,enableClaude:true}),{Codex:launch,Claude:launch});
+  const unused=async()=>{throw Error("Unexpected Pi access");};
+  const model={id:`unity-${crypto.randomUUID()}`,host:"models.cloud.databricks.com",service:"system.ai.gpt-test",harness:"Codex" as const};
+  const runtime=new ManagedPi(process.execPath,"","",new GenerationSlots(),{registry:()=>"",environment:unused},
+    {accounts:unused,get:unused,set:unused,remove:unused},undefined,undefined,harnesses,
+    {auth:{token:unused},models:()=>[model]});
+  const choice={provider:"Codex",model:model.id};
+  await expect(chatModel(runtime,choice)).rejects.toThrow("Pi");
+  await expect(runtime.complete({...input,provider:"Claude"},AbortSignal.timeout(1000))).rejects.toThrow("Pi");
+  let sent=false;
+  const generate=generationModels({models:runtime.models.bind(runtime),async complete(){sent=true;return "unexpected";}},
+    new AbortController().signal,()=>{});
+  await expect(generate({primary:input,fallback:choice},input)).rejects.toThrow("Pi");
   expect(sent).toBe(false);
 });
 

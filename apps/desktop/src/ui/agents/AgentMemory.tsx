@@ -1,7 +1,7 @@
 import { Moon } from "lucide-react";
-import type { Agent } from "../../contract/assistant";
+import { defaultDreamTime, type Agent } from "../../contract/assistant";
 import { translate } from "../language";
-import { type MemorySource, useMemoryStatus } from "../useMemoryStatus";
+import { memoryStatus } from "../useMemoryStatus";
 import { AgentInstructions } from "./AgentInstructions";
 
 type Props = {agent:Agent; edit:(patch:Partial<Agent>)=>void};
@@ -13,14 +13,16 @@ export function AgentMemory({agent,edit,startEditing,compact}:Props & {startEdit
   </>;
 }
 
-export function AgentDreaming({agent,edit,api,changes,panel}:Props & MemorySource & {panel:boolean}) {
-  const {status,error,retry}=useMemoryStatus({api,changes});
+export function AgentDreaming({agent,edit,hasModel,panel}:Props & {hasModel:boolean;panel:boolean}) {
   return <>
-    <label className="agent-dreaming">{panel && <Moon aria-hidden/>}<input type="checkbox" disabled={!status?.memoryReview && !agent.dreaming} checked={agent.dreaming}
+    <label className="agent-dreaming">{panel && <Moon aria-hidden/>}<input type="checkbox" checked={agent.dreaming}
       onChange={event=>edit({dreaming:event.target.checked})}/><span>{translate("メモリーの自動整理（Dreaming）")}</span></label>
-    {error ? <small role="alert">{error} <button type="button" onClick={retry}>{translate("再試行")}</button></small>
-      : !status ? <small>{translate("読み込み中…")}</small>
-      : !status.memoryReview ? <small>{translate("「設定 → メモリー」で全 Bot の自動整理を停止中です。対話にはメモリーを使います。")}</small>
-      : agent.dreaming && <small>{translate("自動実行が有効な場合、毎日 4 時以降の待機中に新しい対話とメモリーをモデルへ送り、更新します。参照・添付・会議検索を使った会話とタスクは除きます。")}</small>}
+    {agent.dreaming && <>
+      <label className="agent-dream-time">{translate("毎日の整理時刻")}
+        <input type="time" required value={agent.dreamTime ?? defaultDreamTime}
+          onChange={event=>{if (event.target.value) edit({dreamTime:event.target.value});}}/>
+      </label>
+      <small>{memoryStatus(agent,hasModel)}</small>
+    </>}
   </>;
 }

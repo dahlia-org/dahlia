@@ -15,7 +15,7 @@
 .visibility-option:not(:has(input:disabled)):hover,.visibility-option:focus-within { background:var(--color-muted) }
 .visibility-option > span:first-child { flex:1; min-width:0; display:flex; align-items:baseline; gap:8px; white-space:nowrap }
 .visibility-option span > :is(bdi,small) { overflow:hidden; text-overflow:ellipsis }
-.visibility-option span > small { font-family:ui-monospace,monospace; font-size:var(--secondary); color:var(--sub) }
+.visibility-option span > small { font-family:ui-monospace,monospace; font-size:var(--secondary); color:var(--sub); white-space:normal; overflow-wrap:anywhere }
 .visibility-option:has(input:disabled) { cursor:default }
 .visibility-option:has(input:not(:checked)) span { color:var(--sub) }
 .visibility-actions small { margin-inline-start:auto; font-variant-numeric:tabular-nums }

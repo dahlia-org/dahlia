@@ -17,6 +17,7 @@ test("workspace, execution state and one meeting never fetch the sidebar list or
     const other = createMeeting(store, "Second");
     const meetings = new Meetings(store, new Media("unused"), () => {});
     const api = workspaceRequests(store, meetings, {
+      canvasDestination:undefined,
       state: () => ({generating:undefined, generationRunId:undefined, creatingCanvasThread:undefined}),
       summaryActivity: () => ({summaries:[{id,runId:"single",batch:false,stage:"writing"}], batch:{
         runId:"batch", total:1, saved:0, status:"finished", failures:[{id:other,message:"test"}],
@@ -97,6 +98,7 @@ test("opening a calendar occurrence stays transient until edited and reopens the
     const occurrence = {event:"weekly",start:Date.now()+60000};
     const item = {...occurrence,series:"series",end:occurrence.start+3600000,title:"定例",participants:"A、B",url:""};
     const api = workspaceRequests(store,meetings,{
+      canvasDestination:undefined,
       state:()=>({generating:undefined,generationRunId:undefined,creatingCanvasThread:undefined}),
       summaryActivity:()=>({summaries:[],batch:undefined}),
     },{state:()=>({})},{resolve:async()=>item});

@@ -1,29 +1,8 @@
-import { useEffect, useState } from "react";
-import type { AssistantRequests, MemoryStatus } from "../contract/assistant";
-import type { RequestClient } from "../contract/request";
-import { requestError } from "./language";
-import { latestRequest, observeWorkspace } from "./workspace-changes";
+import type { Agent } from "../contract/assistant";
+import { translate } from "./language";
 
-export type MemorySource = {api:RequestClient<Pick<AssistantRequests,"memoryStatus">>; changes:EventTarget};
-
-export function useMemoryStatus({api,changes}:MemorySource) {
-  const [status,receive]=useState<MemoryStatus>();
-  const [error,fail]=useState("");
-  const [version,refresh]=useState(0);
-  useEffect(()=>{
-    const request=latestRequest();
-    const load=()=>request.run(()=>api.memoryStatus({}),state=>{
-      receive(state);
-      fail("");
-    },reason=>{
-      receive(undefined);
-      fail(requestError(reason));
-    });
-    void load();
-    const stop=observeWorkspace(changes,change=>{
-      if (change.kind==="preferences" || change.kind==="agents") void load();
-    });
-    return ()=>{request.cancel();stop();};
-  },[api,changes,version]);
-  return {status,error,retry:()=>refresh(value=>value+1)};
+export function memoryStatus(agent:Agent,hasModel:boolean) {
+  if (agent.paused) return translate("自動実行が停止中のため、メモリーの整理も停止しています。");
+  if (!hasModel) return translate("自動実行のモデルを選ぶとメモリーを整理できます。");
+  return translate("毎日、指定時刻以降の待機中に、この Agent の自動実行モデルで新しい対話とメモリーを整理します。参照・添付・会議検索を使った会話とタスクは除きます。");
 }

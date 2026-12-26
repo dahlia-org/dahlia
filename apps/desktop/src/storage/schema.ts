@@ -30,8 +30,8 @@ export function appendRevision(db: Database, recording: string, lines: Utterance
 
 export function migrate(db: Database, root: string) {
   const version = db.query<{user_version: number}, []>("PRAGMA user_version").get()!.user_version;
-  if (version > 91) throw new Error("このデータベースには新しいバージョンの Dahlia Bun が必要です。");
-  if (version === 91) return;
+  if (version > 94) throw new Error("このデータベースには新しいバージョンの Dahlia Bun が必要です。");
+  if (version === 94) return;
   if (version < 22) migratePreferencesAndTasks(db, root, version);
   if (version < 27) migrateAutomation(db, version);
   if (version < 28) db.transaction(() => db.exec(`CREATE TABLE IF NOT EXISTS agent_packages(
@@ -384,6 +384,33 @@ export function migrate(db: Database, root: string) {
       PRAGMA user_version=90`);
   })();
   if (version < 91) migrateModelChoices(db);
+  if (version < 92) db.transaction(()=>{
+    if (!db.query("SELECT 1 FROM pragma_table_info('agents') WHERE name='dreamTime'").get()) {
+      // Never send old conversations to a different destination after dropping the global switch.
+      db.exec(`ALTER TABLE agents ADD COLUMN dreamTime TEXT NOT NULL DEFAULT '04:00';
+        UPDATE agents SET dreaming=0 WHERE dreaming=1 AND NOT EXISTS (
+          SELECT 1 FROM preferences p JOIN agent_models m ON m.agent=agents.id AND m.kind='unattended'
+          WHERE p.workspace=agents.workspace AND json_valid(p.value)
+          AND coalesce(json_extract(p.value,'$.memoryReview'),1)=1 AND coalesce(json_extract(p.value,'$.agentMemory'),1)=1
+          AND json_extract(p.value,'$.dreamProvider')=m.provider AND json_extract(p.value,'$.dreamModel')=m.model
+        );
+        UPDATE messages SET pending_memory=0 WHERE pending_memory=1 AND thread IN (
+          SELECT t.id FROM threads t JOIN agents a ON a.id=t.agent WHERE a.dreaming=0
+        );
+        UPDATE preferences SET value=json_remove(value,'$.agentMemory','$.memoryReview','$.dreamModel','$.dreamProvider','$.dreamThinking')
+          WHERE json_valid(value);`);
+    }
+    db.exec("PRAGMA user_version=92");
+  })();
+  if (version < 93) db.transaction(()=>db.exec(`CREATE TABLE IF NOT EXISTS draft_models(
+    workspace TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    address TEXT NOT NULL, provider TEXT NOT NULL, model TEXT NOT NULL, thinking TEXT,
+    PRIMARY KEY(workspace,address)
+  ); PRAGMA user_version=93`))();
+  if (version < 94) db.transaction(()=>db.exec(`CREATE TABLE IF NOT EXISTS recent_chat_models(
+    workspace TEXT PRIMARY KEY NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    provider TEXT NOT NULL, model TEXT NOT NULL, thinking TEXT
+  ); PRAGMA user_version=94`))();
 }
 
 function migrateAutomation(db: Database, version: number) {

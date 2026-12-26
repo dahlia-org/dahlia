@@ -213,7 +213,7 @@ test("interrupted Agent tasks require explicit retry, pending work survives rest
   const task = store.tasks.claim()!;
   store = fixture.reopen();
   expect(store.tasks.inbox(agent).tasks.map(row=>row.status)).toEqual(["pending","failed"]);
-  store.tasks.changeTask({agent,id:task.id,action:"retry"});
+  store.tasks.changeTask({agent,id:task.id,action:"retry",expected:store.tasks.models.automaticRetry(agent)});
   const retried = store.tasks.claim()!;
   expect(retried.id).toBe(task.id);
   store.tasks.changeTask({agent,id:task.id,action:"cancel"});

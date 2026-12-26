@@ -1,16 +1,18 @@
 import { disconnectModels } from "../contract/model-preferences";
 import type { Preferences } from "../contract/preferences";
-import { gatewayHost, type GatewayRequests } from "../contract/gateway";
+import { gatewayHost, type AutoReviewConfig, type AutoReviewRequests, type GatewayRequests } from "../contract/gateway";
+import { harnessName, type ProviderRuntime } from "../contract/provider";
 import type { Handlers } from "../contract/request";
 import type { PreferenceStore } from "../storage/preferences";
 
 type GatewayAccess = {
+  models?:ProviderRuntime["models"];
   supportsTriage(host:string):Promise<boolean>;
   gatewayLogout(host:string):Promise<void>;
 };
 
 export function reviewTriageRequests(preferences:PreferenceStore, gateway:GatewayAccess, changed:(previous:Preferences,next:Preferences)=>void):
-  Handlers<Pick<GatewayRequests,"setReviewTriage"|"gatewayLogout">> {
+  Handlers<AutoReviewRequests & Pick<GatewayRequests,"setReviewTriage"|"gatewayLogout">> {
   let generation=0;
   function check(current:string,expected:string) {
     if (current!==expected) throw new Error("設定が変更されました。設定を開き直してください。");
@@ -22,17 +24,42 @@ export function reviewTriageRequests(preferences:PreferenceStore, gateway:Gatewa
     });
     changed(previous,next);
   }
+  function read():AutoReviewConfig {
+    const {reviewModel,reviewProvider,triageHost}=preferences.read();
+    return {reviewModel,reviewProvider,triageHost};
+  }
+  async function update(previous:AutoReviewConfig,value:AutoReviewConfig) {
+    const {reviewModel,reviewProvider}=value;
+    const triageHost=value.triageHost==="" ? "" : gatewayHost(value.triageHost);
+    function verify(current:AutoReviewConfig) {
+      check(current.triageHost,previous.triageHost);
+      check(current.reviewModel,previous.reviewModel);
+      check(current.reviewProvider,previous.reviewProvider);
+    }
+    verify(read());
+    const request=++generation;
+    if (typeof reviewProvider!=="string" || typeof reviewModel!=="string" || !!reviewProvider!==!!reviewModel)
+      throw new Error("審査モデルを確認してください。");
+    if (reviewModel && (reviewModel!==previous.reviewModel || reviewProvider!==previous.reviewProvider)) {
+      const catalog=await gateway.models?.(false,reviewProvider,true,reviewModel);
+      if (!catalog?.some(item=>item.model===reviewModel && item.provider===reviewProvider && harnessName(item)==="Pi"))
+        throw new Error("審査モデルを確認してください。");
+    }
+    if (triageHost && triageHost!==previous.triageHost && !await gateway.supportsTriage(triageHost))
+      throw new Error("この接続先で OpenJev を確認できません。接続を確認して、もう一度選択してください。");
+    if (request!==generation) throw new Error("接続が変更されました。もう一度実行してください。");
+    const result=preferences.edit(current=>{
+      verify(current);
+      return {next:{...current,reviewModel,reviewProvider,triageHost},agents:[],result:undefined};
+    });
+    changed(result.previous,result.next);
+  }
   return {
-    async setReviewTriage({host,previous}) {
-      const selected=host==="" ? "" : gatewayHost(host);
-      check(preferences.read().triageHost,previous);
-      const request=++generation;
-      if (selected===previous) return;
-      if (selected && !await gateway.supportsTriage(selected)) {
-        throw new Error("この接続先で OpenJev を確認できません。接続を確認して、もう一度選択してください。");
-      }
-      if (request!==generation) throw new Error("接続が変更されました。もう一度実行してください。");
-      save(selected,previous);
+    autoReviewConfig:read,
+    saveAutoReview:({previous,value})=>update(previous,value),
+    setReviewTriage({host,previous}) {
+      const current=read();
+      return update({...current,triageHost:previous},{...current,triageHost:host});
     },
     async gatewayLogout({host}) {
       const selected=gatewayHost(host);

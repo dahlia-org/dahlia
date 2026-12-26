@@ -70,7 +70,8 @@ export class TaskStore {
     const page=taskInbox(this.db,this.workspace,{agent,filter,before,task},this.followUps);
     const destination=this.models.manual();
     for (const item of page.tasks) {
-      if (item.runMode==="manual" && (item.status==="failed" || item.status==="cancelled")) item.retryDestination=destination;
+      if (item.status==="failed" || item.status==="cancelled")
+        item.retryDestination=item.runMode==="manual" ? destination : this.models.automaticRetry(item.agent);
     }
     return {...page,pendingRecordings:this.recordings.pending(agent),reminders:agent && !before && !task ? this.reminders.list(agent) : []};
   }
@@ -262,10 +263,9 @@ export class TaskStore {
         if (task.runMode==="manual") {
           this.models.verifyManual(expected);
           requireManualModel(this.models.manual());
-        }
+          this.models.pinManual(id);
+        } else this.models.pinRetry(id,agent,expected);
         this.db.run("UPDATE calendar_signals SET retryAt=0 WHERE task=?",[id]);
-        if (task.runMode==="manual") this.models.pinManual(id);
-        else this.models.pin(id,agent);
       }
     })();
   }

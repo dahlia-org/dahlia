@@ -69,7 +69,7 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
     if (event.isTrusted && (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement)) event.preventDefault();
   },true);
   const wait = (ms:number) => new Promise(resolve => setTimeout(resolve,ms));
-  const renderer = window as Window & {smokeTrace?:(input:{step:string;seedSummary?:string;recoverInputs?:boolean;readCaptions?:boolean})=>Promise<string>};
+  const renderer = window as Window & {smokeTrace?:(input:{step:string;seedSummary?:string;recoverInputs?:boolean;readCaptions?:boolean;reviewFixture?:boolean})=>Promise<string>};
   async function find(selector:string, text = "") {
     renderer.smokeTrace?.({step: `${selector} ${text}`});
     const deadline = Date.now() + (audio ? 20_000 : 10_000);
@@ -418,7 +418,7 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
   const prompt = await find(personalPrompt) as HTMLTextAreaElement;
   if (!audio) {
     prompt.dispatchEvent(new KeyboardEvent('keydown', {key:'Enter', metaKey:true, bubbles:true}));
-    await find('.settings-pages [data-category="providers"]:not([hidden]) .harness-nav button[aria-label="Pi"]');
+    await find('.settings-pages [data-category="providers"]:not([hidden]) .ai-identity',"accounts.cloud.databricks.com");
     (await find('.settings-dialog button', '閉じる')).click();
     await waitFor(() => !document.querySelector('dialog[open]'));
     if (document.querySelector('.chat article')) throw new Error('Unexpected chat message');
@@ -429,7 +429,61 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
   if (audio) await actions.checkRemovedService(find,waitFor);
   if (document.querySelector('.chat-options:popover-open')) (await find('.composer-add:enabled')).click();
   if (prompt.value !== "個人の下書き") throw new Error("Service management changed the draft");
+  if (!audio) {
+    await renderer.smokeTrace!({step:"review fixture",reviewFixture:true});
+    const modelButton=await find(".composer .chat-model:enabled","GPT 6 Luna");
+    if (modelButton.innerText.includes("cloud.databricks.com")) throw new Error("Model button contains workspace");
+    modelButton.click();
+    const popup=".chat-model-popup:popover-open";
+    const tabs=await find(`${popup} .model-accounts`);
+    const list=await find(`${popup} .chat-model-list`);
+    const effort=await find(`${popup} .chat-reasoning`);
+    if (tabs.innerText.includes("すべて") || tabs.getBoundingClientRect().right>list.getBoundingClientRect().left+1 ||
+        list.getBoundingClientRect().right>effort.getBoundingClientRect().left+1) throw new Error("Expected account, model and effort columns");
+    await find(`${popup} .favorite-filter[aria-pressed=true]`);
+    await find(`${popup} .model-option[aria-pressed=true]`,"GPT 6 Luna");
+    await find(`${popup} .model-star[aria-pressed=false]`);
+    if (tabs.textContent?.trim()) throw new Error("Expected icon-only accounts");
+    await find(`${popup} .model-option .ai-logo[data-provider="Databricks"]`);
+    await find(`${popup} .model-identity small`,"fixture.cloud.databricks.com");
+    await find(`${popup} .chat-model-list .chat-model-heading`,"お気に入り");
+    await find(`${popup} .chat-reasoning .chat-model-heading`,"推論強度");
+    (await find(`${popup} .account-option[aria-label="Databricks · fixture.cloud.databricks.com"]`)).click();
+    await find(`${popup} .account-option[aria-pressed=true]`);
+    await find(`${popup} .chat-model-list .chat-model-heading`,"Databricks");
+    await find(`${popup} .model-source`,"fixture");
+    await find(`${popup} .model-option`,"GPT 6 Luna");
+    if (list.querySelector(".model-option .ai-logo,.model-identity small")) throw new Error("Account tab repeated its origin");
+    (await find(`${popup} .chat-reasoning button[data-max=true]`,"最大")).click();
+    await waitFor(()=>modelButton.dataset.max==="true" && !document.querySelector(popup));
+    modelButton.click();
+    await find(`${popup} .favorite-filter[aria-pressed=true]`);
+    await find(`${popup} .chat-reasoning button[aria-pressed=true]`,"最大");
+    if (matchMedia("(prefers-reduced-motion:no-preference)").matches) {
+      const streaks=document.querySelectorAll(`${popup} .reasoning-streaks b`);
+      if (new Set(Array.from(streaks,item=>getComputedStyle(item).animationDuration)).size<3) throw new Error("Missing varied Max animation");
+    }
+    if (document.querySelector(`${popup} .model-default,${popup} .chat-default-action`)) throw new Error("Unexpected chat defaults");
+    (await find(`${popup} .chat-reasoning button`,"中")).click();
+    await waitFor(()=>modelButton.dataset.max==="false" && !document.querySelector(popup));
+    const trigger='.approval-trigger[data-approval="autoReview"]:enabled';
+    const modal='dialog[open][aria-label="AI 審査の設定"]';
+    (await find(trigger)).click();
+    const gear=await find('.approval-picker:popover-open [data-approval="autoReview"] + button[aria-label="AI 審査の設定"]');
+    const bounds=gear.getBoundingClientRect();
+    if (!gear.querySelector("svg") || !gear.contains(document.elementFromPoint(bounds.x+bounds.width/2,bounds.y+bounds.height/2))) {
+      throw new Error("AI review settings gear is not clickable");
+    }
+    gear.click();
+    (await find(`${modal} .model-field > button:enabled`)).click();
+    (await find(`${modal} .model-search[open] .model-results button`,"Review fixture")).click();
+    (await find(`${modal} .editor-dialog-actions .primary:enabled`)).click();
+    await waitFor(()=>!document.querySelector(modal));
+    await find(trigger);
+    if (prompt.value!=="個人の下書き") throw new Error("Review settings changed the draft");
+  }
   await actions.exercisePlugins(find,type,waitFor,"add");
+  if (!audio) await renderer.smokeTrace!({step:"restore after review",reviewFixture:false});
   await type('textarea[aria-label="質問"]',"");
   (await find('.composer-add:enabled')).click();
   (await find('.chat-options:popover-open .reference-trigger:enabled','ミーティングやチャットを参照')).click();
@@ -822,6 +876,28 @@ smokeProvider.uninstall=async()=>{smokeManaged=false;};
 let summaryMeeting;
 const summaryGates={writing:Promise.withResolvers()};
 let restoreBatchFixture;
+let restoreReviewFixture;
+function toggleReviewFixture(enabled) {
+  if (!enabled) return restoreReviewFixture();
+  const settings=store.preferences.read(),models=smokeProvider.models;
+  const choice={provider:'fixture',model:'review-test',name:'Review fixture'};
+  const chat={provider:'Pi',model:'unity-fixture',service:'system.ai.gpt-6-luna',workspace:'fixture.cloud.databricks.com',
+    name:'gpt-6-luna',levels:['low','medium','high','max']};
+  smokeProvider.models=async()=>[choice,chat];
+  store.preferences.save({...settings,provider:chat.provider,model:chat.model,chatThinking:'medium'});
+  smokeChanged({kind:'preferences'});
+  restoreReviewFixture=()=>{
+    if (store.preferences.read().reviewModel!==choice.model) throw new Error('Review setting not persisted');
+    for (const thread of store.assistant.modelDrafts({id:'',scope:'personal'})) {
+      const address={id:'',scope:'personal',thread};
+      if (store.assistant.draftModel(address)?.model===chat.model)
+        drafts.requests.changeChatDraft({...address,change:{action:'model',choice:null}});
+    }
+    smokeProvider.models=models;
+    store.preferences.save(settings);
+    smokeChanged({kind:'preferences'});
+  };
+}
 function toggleBatchFixture(enabled) {
   if (${audio}) throw new Error('Unexpected batch fixture');
   if (!enabled) return restoreBatchFixture();
@@ -905,7 +981,6 @@ if (${audio}) {
     throw new SpeechStalled('simulated stall');
   };
   const fixtureHost='fixture.cloud.databricks.com';
-  store.preferences.save({...store.preferences.read(),dreamProvider:fixtureHost,dreamModel:'test'});
   Object.assign(smokeProvider.volumes,(${storageFixture.toString()})(fixtureHost,smokeWrite));
   const offered=['system.ai.google_calendar','system.ai.google_drive'];
   let enabledServices=[...offered];
@@ -1289,6 +1364,7 @@ const interactionDeadline = setTimeout(() => {
 await Bun.write(main, smokeMain.replace(/[^\x00-\x7f]/g,unit=>"\\u"+unit.charCodeAt(0).toString(16).padStart(4,"0")));
 const initialRoot=join(home,"Library/Application Support/Dahlia Bun");
 const initial = new Store(initialRoot);
+await Bun.write(join(initialRoot,"connections.json"),JSON.stringify({accounts:["accounts.cloud.databricks.com"],servers:[],models:[]}));
 const personal = {scope:"personal",id:""} as const;
 const startup = Bun.file(join(resources,"views/main/index.html"));
 const interruptedEdit = {id:crypto.randomUUID(), created:Date.now(), title:"書式が壊れた退避", note:"書式のない復旧結果", checkpoint:""};
@@ -1490,10 +1566,10 @@ if (agent.language!=='auto') throw new Error('Lost Agent language');
 const expectedLinks=['views/index.html','views/next.md',undefined].map(path=>agentLink({id:agent.id,path}));
 if (await Bun.file(join(home,'agent-links')).text()!==JSON.stringify(expectedLinks)) throw new Error('Unexpected Agent link contents');
 console.log('PASS: Agent views → register → keyboard and click → reuse detached window → copy linked document → return to current chat');
-if (!agent.dreaming || !saved.memoryReview || store.preferences.activeReviewRevision()!==2) {
+if (!agent.dreaming || agent.dreamTime!=="08:35" || "memoryReview" in saved) {
   throw new Error('Dreaming changes did not persist');
 }
-console.log('PASS: Memory in English and Japanese → preview Dreaming scope → stop Dreaming → check chat and Agent settings → resume → reopen');
+console.log('PASS: Agent memory → schedule daily review → reopen SQLite');
 console.log('PASS: Agent panel → unread task and event → inline settings and help → cancel edits → independent width → overlay Escape → preserved draft');
 console.log('PASS: Agent sidebar → gallery → blank and template drafts → cancel and restore → settings without navigation → all inbox → back and forward → read counts');
 console.log('PASS: Agent profile → panel discard → cancel deletion → keyboard and context menus → rename and change mascot twice without leaving Home');

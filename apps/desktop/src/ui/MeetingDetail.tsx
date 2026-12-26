@@ -93,7 +93,7 @@ function MeetingTabs({api, state, page, changes, detail, act, notify, capture, o
         generation={state.generation} openSummarySettings={openSummarySettings} openAISettings={openAISettings}/>
     </TabPanel>
     <TabPanel value="canvas">
-      <VersionedEditor api={api} id={id} current={documents?.canvas} draft={!state.metadata} trashed={state.metadata?.trashed}
+      <VersionedEditor api={api} changes={changes} id={id} current={documents?.canvas} draft={!state.metadata} trashed={state.metadata?.trashed}
         meetingTitle={page.title} creatingCanvasThread={state.creatingCanvasThread} live={!!(state.canvasRecording || state.canvasRunning)}
         generating={generating} openChat={next => selectTab("chat", next)} generation={state.generation} openAISettings={openAISettings}/>
     </TabPanel>

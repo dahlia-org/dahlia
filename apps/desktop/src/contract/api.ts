@@ -17,6 +17,7 @@ import type { BackupRequests } from "./backups";
 import type { StorageRequests } from "./volume";
 import type { AssistantRequests, SubscriptionRequests } from "./assistant";
 import type { GatewayRequests } from "./gateway";
+import type { AccountRequests, ConnectionRequests } from "./connections";
 import type { IntakeRequests } from "./intake";
 import type { McpConfigRequest, PreferenceRequests } from "./preferences";
 import type { SettingsDestination } from "./setting-navigation";
@@ -57,7 +58,7 @@ export type API = {
       controlImageJob: {params:ImageJobAction;response:void};
       removeImageAnalysis: {params:ShotRevision;response:void};
       imageText: {params:ShotRevision;response:string};
-    };
+    } & ConnectionRequests & AccountRequests;
     messages: {};
   };
   webview: { requests: {

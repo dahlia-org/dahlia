@@ -1,8 +1,4 @@
-import { allowsMemoryReview } from "../../contract/ai-preferences";
 import { disconnectModels } from "../../contract/model-preferences";
-import type { Harness } from "../../contract/pi-launch";
-import { harnessName } from "../../contract/provider";
-import { HarnessIcon } from "../HarnessTabs";
 import "./harness-settings.css";
 import { requestError, translate } from "../language";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -13,6 +9,7 @@ import type { Gateway } from "../../contract/gateway";
 import { volumeHost } from "../../contract/volume";
 import type { Preferences, ProviderPreference } from "../../contract/preferences";
 import { Skills } from "../Skills";
+import { AutoReviewDialog } from "../AutoReviewDialog";
 import { RecordingInputs } from "../RecordingInputs";
 import { latestRequest, observeWorkspace } from "../workspace-changes";
 import { useAutosave } from "./useAutosave";
@@ -21,9 +18,10 @@ import { BackupSettings } from "./BackupSettings";
 import { StorageSettings } from "./StorageSettings";
 import { DiagnosticSettings } from "./DiagnosticSettings";
 import { ChatFileSettings } from "./ChatFileSettings";
+import { ConnectionSettings } from "./ConnectionSettings";
+import { AIAccounts } from "./AIAccounts";
 import { useGatewaySettings } from "./GatewaySettings";
 import { ChatSettings, ProfileSettings, SummarySettings, VisionSettings, WorkspaceSettings } from "./GenerationSettings";
-import { MemorySettings } from "./MemorySettings";
 import { GoogleSettings } from "./GoogleSettings";
 import { LocalMcpSettings } from "./LocalMcpSettings";
 import { MeetingLinkSettings } from "./MeetingLinkSettings";
@@ -31,7 +29,6 @@ import { ModelVisibilitySettings } from "./ModelVisibilitySettings";
 import { Permissions } from "./Permissions";
 import { MicrophoneTest } from "./MicrophoneTest";
 import { ModelKeys } from "./ModelKeys";
-import { ProviderSettings } from "./ProviderSettings";
 import { PiLaunchControls } from "./PiLaunchControls";
 import { HarnessLaunch } from "./HarnessLaunch";
 import { PluginSettings } from "./PluginSettings";
@@ -49,16 +46,33 @@ import type { Category } from "./categories";
 
 export { useSetupProgress } from "./setup-progress";
 
+function AccountDetails({focus,children}:{focus?:string;children:ReactNode}) {
+  const [open,setOpen]=useState(focus==="agents.modelVisibility" || !!focus?.startsWith("providers."));
+  const [visited,visit]=useState(open);
+  return <details className="account-advanced" open={open} onToggle={event=>{
+    setOpen(event.currentTarget.open);
+    if (event.currentTarget.open) visit(true);
+  }}>
+    <summary>{translate("詳細設定")}</summary>
+    {visited && <div hidden={!open}>{children}</div>}
+  </details>;
+}
+
 type Props = {workspace:string; api:Client; changes:EventTarget; initial:{page:Category;focus?:string;guide?:boolean}; setup:SetupProgress; audioBusy:boolean; close:()=>void};
 
 export function Settings({workspace, api, changes, initial, setup, audioBusy, close}: Props) {
   const speech = useSpeechCatalog(api);
   const [guiding, setGuiding] = useState(!!initial.guide);
   const [providerRevision,syncProvider]=useState(0);
+  const [accountRevision,syncAccounts]=useState(0);
   const [runtimeRevision,syncRuntime]=useState(0);
-  const [selected,select]=useState<Harness>();
   const [destination,setDestination]=useState(initial);
-  useEffect(()=>{setDestination(initial);select(undefined);},[initial]);
+  const [reviewOpen,setReviewOpen]=useState(false);
+  const openReview=()=>setReviewOpen(true);
+  useEffect(()=>{
+    if (initial.page==="chat" && (initial.focus==="agents.autoReviewModel" || initial.focus==="agents.autoReviewTriage")) openReview();
+  },[initial]);
+  useEffect(()=>{setDestination(initial);},[initial]);
   const [operation, setBusy] = useState("");
   const [launchBusy, setLaunchBusy] = useState("");
   const busy = launchBusy || operation;
@@ -124,10 +138,10 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
   useEffect(()=>{
     if (!draft) return;
     setModels(undefined);
-    if ((!installed || !draft.base.enablePi) && !draft.base.enableClaude && !draft.base.enableCodex) return;
+    if (!installed || !draft.base.enablePi) return;
     void reload().catch(reason=>setError(requestError(reason)));
     return modelRequest.cancel;
-  },[api,installed,draft?.base.enablePi,draft?.base.enableClaude,draft?.base.enableCodex]);
+  },[api,installed,draft?.base.enablePi]);
 
   function saveProvider<K extends ProviderPreference>(key:K,value:Preferences[K]) {
     if (!draft || busy || connecting) return;
@@ -150,28 +164,13 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
     });
   }
 
-  function changeTriage(host:string) {
-    if (!draft || connecting || busy) return;
-    void perform(host ? translate("OpenJev を確認中…") : translate("保存中…"),async()=>{
-      await api.setReviewTriage({host,previous:draft.base.triageHost});
-      autosave.applied(current=>({...current,triageHost:host}));
-    });
-  }
-
   const pending = busy || (!draft && !error ? translate("読み込み中…") : providerConnecting ? translate("プロバイダーの接続を処理中…") : googleConnecting ? translate("Google の接続を処理中…") : "");
   const status = pending || (autosave.slow ? translate("保存中…") : "");
   const edit = settings && {settings, update, disabled: !!busy};
   const microphoneTest = settings && <MicrophoneTest key={settings.locale} api={api} settings={settings} blocked={audioBusy}/>;
   const resolve = autosave.status.kind!=="saving" && draft?.conflicts.length ? autosave.resolve : undefined;
-  const gateway = useGatewaySettings({api,installed,dreamHost:draft && allowsMemoryReview(draft.base) ? draft.base.dreamProvider : undefined,accounts,setAccounts,disabled:!!pending,lock:setProviderConnecting,reload,disconnected});
+  const gateway = useGatewaySettings({api,installed,accounts,setAccounts,disabled:!!pending,lock:setProviderConnecting,reload,disconnected});
   const focus=destination.focus;
-  const harness=selected ?? (focus==="providers.claude" ? "Claude" : focus==="providers.codex" ? "Codex" :
-    focus?.startsWith("providers.") ? "Pi" : draft?.base.enableCodex ? "Codex" : draft?.base.enableClaude ? "Claude" : installed ? "Pi" : "Codex");
-  useEffect(()=>{
-    if (draft && !selected && destination===initial) select(harness);
-  },[draft,selected,destination,initial,harness]);
-  const key = `enable${harness}` as const;
-  const group=catalog.filter(item=>harnessName(item)===harness);
   function refreshModels() {
     setError("");
     void reload(true).catch(reason=>setError(requestError(reason)));
@@ -188,68 +187,55 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
     meetingLinks: <MeetingLinkSettings api={api} {...edit}/>,
     calendar: <GoogleSettings api={api} {...edit} disabled={!!pending} lock={setGoogleConnecting} onDrive={setDrive}
       onDisconnect={() => {if (edit.settings.backupLocation==="drive") update({backupLocation:"mac"});}}/>,
-    providers: <div className="harness-settings">
-      <div className="harness-nav" role="group" aria-label={translate("プロバイダー")}>
-        {(["Codex","Claude","Pi"] as const).map(name=>{
-          const setting = `enable${name}` as const;
-          return <div key={name} className="harness-row">
-            <button type="button" className="quiet" aria-label={name} data-setting={"providers."+name.toLowerCase()}
-              disabled={!!pending} aria-pressed={harness===name} onClick={()=>select(name)}>
-              <HarnessIcon name={name}/>
-              <span><b>{name}</b>
-                {name==="Pi" && <small>{installed ? version : translate("未検出")}</small>}</span>
-            </button>
-            <label><input type="checkbox" role="switch" aria-label={translate("{0} を使用",name)} checked={edit.settings[setting]}
-              disabled={!!pending} onChange={event=>{select(harness);saveProvider(setting,event.target.checked);}}/></label>
-          </div>;
-        })}
-      </div>
-      <div className="harness-body" key={harness}>
+    providers: <>
+      <AIAccounts key={`${accountRevision}:${runtimeRevision}`} api={api}
+        disabled={!!pending} lock={setProviderConnecting} prepared={()=>syncProvider(n=>n+1)} reload={refreshModels}/>
+      <AccountDetails key={focus} focus={focus}>
+      <div className="harness-body" data-setting="providers.pi">
         <fieldset className="details harness-config" disabled={!!pending} aria-labelledby="harness-title">
           <div className="harness-heading">
-            <h2 id="harness-title"><HarnessIcon name={harness}/>{harness}</h2>
+            <h2 id="harness-title">Pi SDK · {installed ? version : translate("未検出")}</h2>
+            <input type="checkbox" role="switch" aria-label={translate("{0} を使用","Pi")} checked={edit.settings.enablePi}
+              onChange={event=>saveProvider("enablePi",event.target.checked)}/>
           </div>
-          <HarnessLaunch setBusy={setLaunchBusy} revision={providerRevision} api={api} harness={harness}
-            runtime={harness==="Pi" ? {managed,managedInstalled,installed,removed:()=>setManagedInstalled(false)} : undefined}
-            changed={()=>{if (harness==="Pi") syncRuntime(n=>n+1);refreshModels();}}/>
-          {edit.settings[key] && (harness!=="Pi" || installed) && <ModelVisibilitySettings loading={!models || loadingModels} catalog={group} visibility={edit.settings.modelVisibility}
+          <HarnessLaunch setBusy={setLaunchBusy} revision={providerRevision} api={api} harness="Pi"
+            runtime={{managed,managedInstalled,installed,removed:()=>setManagedInstalled(false)}}
+            changed={()=>{syncRuntime(n=>n+1);refreshModels();}}/>
+          {edit.settings.enablePi && installed && <ModelVisibilitySettings loading={!models || loadingModels} catalog={catalog} visibility={edit.settings.modelVisibility}
             disabled={!!pending} update={modelVisibility=>saveProvider("modelVisibility",modelVisibility)} refresh={refreshModels}/>}
-          {models && !loadingModels && !group.length && harness!=="Pi" && edit.settings[key] && !busy &&
-            <small>{translate("モデルを取得できません。CLI のインストールとログインを確認してください。")}</small>}
         </fieldset>
-        {harness==="Pi" && installed && <>
+        {installed && <>
           <ModelKeys api={api} catalog={catalog} disabled={!!pending} lock={setProviderConnecting} reload={reload}/>
           {gateway.providers}
-          <fieldset disabled={!!busy} className="details" data-setting="providers.accounts">
-            <legend>{translate("サブスクリプション")}</legend>
-            <ProviderSettings key={runtimeRevision} api={api} settings={edit.settings} reload={reload} disabled={connecting} lock={setProviderConnecting}/>
-          </fieldset>
         </>}
       </div>
-    </div>,
-    connectors: <>
+      </AccountDetails></>,
+    connections: <ConnectionSettings api={api} reload={()=>{syncAccounts(n=>n+1);refreshModels();}}/>,
+    connectors: <details className="account-advanced" open={focus?.startsWith("connectors.") || undefined}>
+      <summary>{translate("詳細設定")}</summary>
       {gateway.connectors}
-      <button type="button" onClick={()=>{select("Pi");setDestination({page:"providers",focus:"providers.gateway"});}}>{translate("プロバイダーを開く")}</button>
-    </>,
-    runtime: <fieldset className="details" disabled={!!busy}>
+      <button type="button" onClick={()=>setDestination({page:"providers",focus:"providers.gateway"})}>{translate("プロバイダーを開く")}</button>
+    </details>,
+    runtime: <details className="account-advanced" open={focus?.startsWith("agents.") || undefined}>
+      <summary>{translate("詳細設定")}</summary>
+      <fieldset className="details" disabled={!!busy}>
       <legend>Pi {installed && version}</legend>
       <small data-setting="agents.managedPi" tabIndex={-1}>{translate(managed ? "Dahlia 管理の Pi を使用" : "外部の Pi を使用")}</small>
       <PiLaunchControls key={runtimeRevision} api={api} disabled={!!pending} changed={()=>{syncProvider(n=>n+1);refreshModels();}}/>
-    </fieldset>,
+    </fieldset></details>,
     chat: <>
-      <ChatSettings {...edit} catalog={catalog} triage={{accounts,change:changeTriage,connecting}}/>
+      <ChatSettings {...edit} catalog={catalog} openReview={openReview}/>
       <ChatFileSettings api={api} disabled={!!busy}/>
     </>,
     generation: <SummarySettings {...edit} catalog={catalog}/>,
     vision: <VisionSettings {...edit} catalog={catalog}/>,
     profile: <ProfileSettings {...edit} switchProfile={autosave.status.kind==="saving" || draft?.conflicts.includes("profile") ? undefined : switchProfile}/>,
-    memory: <MemorySettings {...edit} api={api} changes={changes} catalog={catalog}/>,
     skills: <Skills api={api}/>,
-    plugins: <PluginSettings api={api} disabled={!!pending} open={setDestination}/>,
+    plugins: <PluginSettings api={api} disabled={!!pending} open={openReview}/>,
     mcp: <LocalMcpSettings savedAccess={draft!.base.mcp} api={api} access={edit.settings.mcp} update={mcp => update({mcp})} disabled={!!busy}/>,
     storage: <StorageSettings api={api} drive={drive} disabled={!!pending} lock={setProviderConnecting}
       changed={key=>{if (key===edit.settings.backupLocation) update({backupLocation:"mac"});}}
-      open={page=>{if (page==="providers") select("Pi");setDestination({page,focus:page==="providers" ? "providers.gateway" : undefined});}}/>,
+      open={page=>setDestination({page,focus:page==="providers" ? "providers.gateway" : undefined})}/>,
     backup: <BackupSettings api={api} location={edit.settings.backupLocation} drive={drive} connecting={connecting}
       disabled={!!busy} select={backupLocation => update({backupLocation})} manage={()=>setDestination({page:"storage"})}/>,
     diagnostics: <DiagnosticSettings api={api}/>,
@@ -267,6 +253,10 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
       </fieldset> : pages[step])}
     </SetupGuide>;
   }
-  return <SettingsDialog operationBusy={!!busy} workspace={workspace} initial={destination} close={close} pending={pending} status={status}
-    error={error} resolve={resolve} saving={autosave} pages={pages} resume={!!setup.resume} guide={()=>autosave.leave(()=>setGuiding(true))}/>;
+  return <>
+    <SettingsDialog operationBusy={!!busy} workspace={workspace} initial={destination} close={close} pending={pending} status={status}
+      error={error} resolve={resolve} saving={autosave} pages={pages} resume={!!setup.resume} guide={()=>autosave.leave(()=>setGuiding(true))}/>
+    {reviewOpen && <AutoReviewDialog api={api} close={()=>setReviewOpen(false)}
+      saved={config=>autosave.applied(current=>({...current,...config}))}/>}
+  </>;
 }

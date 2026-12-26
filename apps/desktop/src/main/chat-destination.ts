@@ -1,14 +1,29 @@
+import type { Preferences } from "../contract/preferences";
 import type { ChatDestination, ChatTarget } from "../contract/assistant";
 import { defaultChatModel } from "../contract/generation-models";
-import type { AssistantProvider, ModelChoice } from "../contract/provider";
+import { chatModel } from "./chat-model";
+import type { AssistantProvider, ModelChoice, ProviderRuntime } from "../contract/provider";
 import type { Store } from "../storage/store";
 
 export type ChatConnection = Pick<AssistantProvider,"accountRevision">;
 
+export function canvasModel(store:Pick<Store,"preferences">,settings=store.preferences.read()) {
+  const choice=store.preferences.recentChatModel() ?? defaultChatModel(settings);
+  return settings.modelVisibility[`${choice.provider}/${choice.model}`]===false ? {provider:"",model:""} : choice;
+}
+
+export async function prepareCanvas(store:Pick<Store,"assistant"|"preferences"|"library">,runtime:ChatConnection & Pick<ProviderRuntime,"models">,id:string,expected?:ChatDestination) {
+  const choice=canvasModel(store);
+  const beforeSend=pinChatDestination(store,runtime,{id},undefined,expected,settings=>canvasModel(store,settings));
+  await chatModel(runtime,choice);
+  beforeSend();
+  return {choice,beforeSend};
+}
+
 export function pinChatDestination(store: Pick<Store,"assistant"|"preferences"|"library">, runtime:ChatConnection, target:ChatTarget,
-  choice?:ModelChoice|null, expected?:ChatDestination, defaults=defaultChatModel) {
+  choice?:ModelChoice|null, expected?:ChatDestination, defaults:(settings:Preferences)=>ModelChoice=defaultChatModel) {
   function current():ChatDestination {
-    const {provider,model,thinking}=choice ?? defaults(store.preferences.read());
+    const {provider,model,thinking}=choice ?? defaults(store.preferences.chatSettings());
     const agent=target.scope==="agent" ? store.assistant.agent(target.id) : undefined;
     return {provider,model,thinking,accountRevision:runtime.accountRevision,
       agentRevision:agent?.revision,memoryRevision:agent ? store.preferences.memoryRevision() : undefined};

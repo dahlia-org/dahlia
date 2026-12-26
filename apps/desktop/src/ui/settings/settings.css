@@ -54,10 +54,6 @@ dialog.settings-dialog[open] {
 .settings-pages .generation-models label { display:flex; align-items:center; justify-content:space-between; padding-left:10px; gap:10px }
 .settings-pages .generation-models label select { margin-top:0; width:auto; max-width:62% }
 .generation-models small { padding-inline:3px }
-.review-triage { display:grid; gap:5px; min-width:0; grid-template-columns:minmax(0,1fr) }
-.review-triage summary { display:inline-flex; align-items:center; gap:5px; cursor:pointer; font-size:var(--secondary); color:var(--color-primary) }
-.review-triage summary:hover { text-decoration:underline }
-.review-triage details small { display:block; margin-top:6px; padding:9px 12px; background:var(--color-muted); border-radius:9px }
 .settings-pages .details label { display:block; font-size:var(--control); color:var(--color-foreground) }
 .settings-pages label :is(input:not([type=checkbox]),select,textarea) { display:block; margin-top:6px }
 .settings-pages small { color:var(--sub); font-size:var(--secondary); line-height:1.6 }

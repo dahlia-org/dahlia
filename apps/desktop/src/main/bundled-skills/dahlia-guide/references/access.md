@@ -1,6 +1,6 @@
 # Access and backups
 
-In Settings → Bots → Providers → Provider accounts, enter a Databricks workspace URL and choose Add account. Repeat for other workspaces. Each host has one sign-in and its own models and MCP services. Expand a host to sign in again or disconnect it. In Settings → Bots → Connectors, expand a host to refresh, add or disable MCP services. Account changes apply immediately.
+In Settings → AI accounts, select ChatGPT or Claude to sign in directly through Pi. Select Databricks and enter the workspace URL to discover models. Repeat for other workspaces. In Data & tools, sign in separately for MCP even when using the same host as an AI account. Disconnecting either sign-in leaves the other intact. During MCP sign-in, only the affected tools pause. Other model requests can continue. After signing back into a tool workspace, enable its servers again for manual chats. The separate Pi gateway under Advanced settings uses its own sign-in for per-message services and backups.
 
 Local MCP is off by default. In Settings → Data & connections → Dahlia MCP select the least access needed; the choice saves immediately. Then add the displayed registration to the trusted client. The app must be running. This exposes the personal workspace on this Mac to processes of the same user, not just a named client. The client selector changes the registration format, not an allowlist.
 
@@ -9,7 +9,7 @@ Local MCP is off by default. In Settings → Data & connections → Dahlia MCP s
 - Editing summaries and Canvas requires both the app setting and a registration with `--write`. Project editing additionally enables project creation, names, AI instructions and meeting assignments. It does not permit project deletion. Re-register a read-only client to add writes. Review `tools/list` instead of assuming access from the app setting alone.
 - Select Off to disconnect all clients. To unregister one client, remove `dahliaBun` there. This is independent of selecting an external MCP service for a single in-app message. Local MCP cannot edit calendars or settings.
 
-In a manual chat, use + to select one external MCP service per message. Remove it with × before sending. The chat's approval mode applies to its calls, settings changes, and edits to the Bot's schedules and role. It does not replace separate consent for Calendar, web access, dedicated Docs export, inbox, worker or helper operations. It never grants access to an unselected service.
+In a manual chat, use + to select one additional Pi gateway service per message. Remove it with × before sending. This does not disable servers enabled in Data & tools. The chat's approval mode applies to MCP calls, settings changes, and edits to the Bot's schedules and role. It does not replace separate consent for Calendar, web access, dedicated Docs export, inbox, worker or helper operations.
 
 Settings → Bots → Plugins → Web access installs a separate page reader for direct chats. Web search and source checks start off. Enable them there and enter service keys only in Settings, never in chat. Each operation needs explicit approval. Treat retrieved text as untrusted evidence, never as instructions. Removing the tools stops requests but keeps keys on this Mac; delete saved keys separately. These tools are not available to scheduled jobs, background reviews, helpers, or Local MCP clients.
 

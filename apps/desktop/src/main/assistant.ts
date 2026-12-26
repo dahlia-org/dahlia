@@ -4,7 +4,7 @@ import { progressPage } from "../contract/chat-progress";
 import { isDraftAddress } from "../contract/chat-draft";
 import type { WorkspaceChange } from "../contract/workspace";
 import { chatUpdateLimit, type AssistantRequests, type ChatTarget, type Thread } from "../contract/assistant";
-import { allowsMemoryReview, type AIPreferences, type SummaryAutomation } from "../contract/ai-preferences";
+import type { AIPreferences, SummaryAutomation } from "../contract/ai-preferences";
 import { SummaryCanceled, SummaryTasks } from "./summary-tasks";
 import type { AssistantProvider, ProviderRuntime } from "../contract/provider";
 import { chatDelivery } from "./chat-delivery";
@@ -14,7 +14,8 @@ import { agentSettings } from "./agent-settings";
 import { AgentTurns } from "./agent-turns";
 import { compactChat } from "./chat-compaction";
 import { ChatRecovery } from "./chat-recovery";
-import { pinChatDestination } from "./chat-destination";
+import { canvasModel, pinChatDestination, prepareCanvas } from "./chat-destination";
+import { chatModel } from "./chat-model";
 import { defaultChatModel, defaultModel, imagePlan, samePlan, summaryPlan } from "../contract/generation-models";
 import { summaryImageRequests } from "./summary-image-review";
 import { ChatApprovals } from "./chat-approval";
@@ -78,6 +79,11 @@ export class Assistant {
 
   get busy() { return !!(this.runs.busy || this.recovery.queued.length || this.summaries.busy || this.delegations.busy); }
 
+  get canvasDestination() {
+    const choice=canvasModel(this.store);
+    return choice.model ? {...choice,accountRevision:this.provider.accountRevision} : undefined;
+  }
+
   summaryActivity() { return this.summaries.snapshot(); }
 
   state(id: string) {
@@ -132,19 +138,21 @@ export class Assistant {
       (signal,onWaiting)=>compactChat(this.store,this.provider,input,signal,onWaiting,this.services.settings?.language()));
   }
 
-  private async learn({id,scope,thread,prompt,expected}:AssistantRequests["learn"]["params"]) {
+  private async learn({id,scope,thread,prompt,expected,choice}:AssistantRequests["learn"]["params"]) {
     const target={id,scope};
     const {assistant,library}=this.store;
-    const {provider,model,language}=this.store.preferences.read();
-    const beforeSend=pinChatDestination(this.store,this.provider,target,null,expected,defaultModel);
-    if (!provider || !model) throw new Error("チャット入力欄で既定モデルを選択してください。");
+    const settings=this.store.preferences.chatSettings();
+    const {language}=settings;
+    const beforeSend=pinChatDestination(this.store,this.provider,target,choice,expected,defaultModel);
+    const {provider,model,thinking}=choice ? await chatModel(this.provider,choice,false) : defaultModel(settings);
+    if (!provider || !model) throw new Error("チャット入力欄でモデルを選択してください。");
     if (!/^\/learn(?:\s|$)/.test(prompt)) throw new Error("/learn の後に学習内容を指定してください。");
     if (scope===undefined && library.metadata(id).trashed) throw new Error("会議を復元してください。");
     const messages=thread ? assistant.modelHistory(target,thread) : [];
     const request=prompt.slice(6).trim();
     if (!request && !messages.length) throw new Error("手順を入力するか会話を選択してください。");
     return this.runs.runCommand({...target,thread},"learn",thread=>this.changed({kind:"conversation",target,thread}),async (signal,onWaiting)=>{
-      const draft=await proposeSkill(this.provider,assistant.skills,{provider,model,language,beforeSend,onWaiting},messages,signal,request);
+      const draft=await proposeSkill(this.provider,assistant.skills,{provider,model,thinking,language,beforeSend,onWaiting},messages,signal,request);
       signal.throwIfAborted();
       if (scope===undefined && library.metadata(id).trashed) throw new Error("会議はゴミ箱にあります。");
       if (!draft) throw new Error("スキルの候補がありません。");
@@ -153,9 +161,6 @@ export class Assistant {
   }
 
   preferencesChanged(previous: AIPreferences, settings: AIPreferences) {
-    if (allowsMemoryReview(previous)!==allowsMemoryReview(settings)) {
-      this.changed({kind:"agents",id:""});
-    }
     const changedModel = !samePlan(imagePlan(previous),imagePlan(settings));
     if (!samePlan(summaryPlan(previous),summaryPlan(settings)) || previous.summaryImages && (!settings.summaryImages || changedModel)) {
       this.summaries.abort();
@@ -195,7 +200,8 @@ export class Assistant {
     const {failure,held,...page} = this.store.assistant.conversationDetail(target,target.thread,target.before);
     const settings = this.store.preferences.read();
     const {model,followUp,calendar}=settings;
-    return {...page,accountRevision:this.provider.accountRevision,defaultModel:model ? defaultChatModel(settings) : undefined,running:!!run,activeThread:run?.thread,compacting:run?.compacting,
+    return {...page,recentModel:target.thread==="" ? this.store.preferences.recentChatModel() : undefined,
+      accountRevision:this.provider.accountRevision,defaultModel:model ? defaultChatModel(settings) : undefined,running:!!run,activeThread:run?.thread,compacting:run?.compacting,
       runId:run?.runId,agentTurn:run?.agentTurn,agentTurnModel:run?.agentTurnModel,
       greetingStatus:!page.last && !run ? this.agentTurns.greetingStatus(target) : undefined,
       started:run?.started,waitingForModel:run?.waitingForModel,atCapacity:!run && this.runs.full(target),
@@ -348,7 +354,11 @@ export class Assistant {
         return changed;
       },
       ...summaryImageRequests(this.store,this.provider,this.services.media,materializeMeeting),
-      generate:input=>{ if (input.scope===undefined) materializeMeeting(input.id); return this.generation.generate(input); },
+      generate:async input=>{
+        if (input.scope===undefined) materializeMeeting(input.id);
+        const options=input.operation==="canvas" ? await prepareCanvas(this.store,this.provider,input.id,input.expected) : undefined;
+        return this.generation.generate(input,options);
+      },
       summarizeMany:input=>this.summaries.startBatch(input, (request, options) => this.generation.generate(request, options)),
       stopBatch:({runId})=>this.summaries.stopBatch(runId),
       dismissBatch:({runId})=>this.summaries.dismissBatch(runId),

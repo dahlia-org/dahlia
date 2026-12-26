@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { newDraftAddress } from "../src/contract/chat-draft";
 import { exampleCanvas } from "../src/contract/canvas";
 import { canvasLink, canvasMeeting } from "../src/contract/canvas-link";
 import type { Completion } from "../src/contract/provider";
@@ -71,6 +72,36 @@ test("Canvas validation rejects bad edges, concurrent edits, and replacing inval
   expect(restored.body).toBe(body);
   expect(restored.history).toHaveLength(3);
 });
+
+for (const mode of ["chat","direct"] as const) {
+  test(`Canvas ${mode} discloses and pins the recent model over a legacy Pi default`,async()=>{
+    using fixture=new LibraryFixture();
+    const {store,id}=fixture;
+    const calls:Completion[]=[];
+    const {service}=assistantService(store,async request=>{calls.push(request);return body;});
+    const api=service.requests(key=>store.requireMeeting(key));
+    const previous=service.canvasDestination!;
+    const choice={provider:"test",model:"special"};
+    store.assistant.saveChatModel({id,thread:newDraftAddress()},choice);
+    const expected=service.canvasDestination!;
+    expect(expected).toMatchObject(choice);
+    expect(store.preferences.read().model).toBe(previous.model);
+    const send=(destination:typeof expected)=>mode==="chat"
+      ? api.createCanvas({id,prompt:"",expected:destination})
+      : api.generate({id,operation:"canvas",base:null,prompt:"",expected:destination});
+    await expect(send(previous)).rejects.toThrow("送信先");
+    await expect(send({...expected,accountRevision:42})).rejects.toThrow("接続");
+    const pending=send(expected);
+    store.assistant.saveChatModel({id,thread:newDraftAddress()},previous);
+    await expect(pending).rejects.toThrow("送信先");
+    expect(calls).toBeEmpty();
+    store.assistant.saveChatModel({id,thread:newDraftAddress()},choice);
+    await send(expected);
+    await waitFor(()=>service.busy,false);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject(choice);
+  });
+}
 
 function chatFixture({store}:LibraryFixture) {
   const started=Promise.withResolvers<Completion>();

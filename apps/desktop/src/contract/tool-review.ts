@@ -9,7 +9,8 @@ import type { DelegationReview, HelperSummary } from "./delegations";
 import type { InboxReview, TaskSignal } from "./inbox-items";
 import type { QueuedRequest, Reminder, ReminderDraft, Schedule, ScheduleDraft, TaskResolution, WorkerSummary } from "./tasks";
 
-export type ExternalReview = ServiceSelection & {kind:"external"; name:string; arguments:string};
+export type ExternalReview = ServiceSelection & {kind:"external"; name:string; arguments:string} &
+  ({owner:"Pi"} | {owner:"Dahlia";serverId:string});
 export type McpPageReview = ServiceSelection & {kind:"mcpPage"; action:"open"|"finished"; url:string; message:string};
 export const approvalModes=["ask","autoReview","fullAccess"] as const;
 export type ApprovalMode=typeof approvalModes[number];

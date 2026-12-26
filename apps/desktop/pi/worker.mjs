@@ -1,5 +1,6 @@
 import { createAgentSession, DefaultResourceLoader, ModelRuntime, SessionManager, SettingsManager } from "@earendil-works/pi-coding-agent";
-import { gatewayModelDefault, gateways, intakeConnections } from "./gateway.mjs";
+import { gatewayModelDefault, gateways, intakeConnections, models as gatewayModels, registerGatewayModels } from "./gateway.mjs";
+import { isGateway } from "./gateway.ts";
 import { getSupportedThinkingLevels } from "@earendil-works/pi-ai";
 import { externalTools } from "./external-tools.mjs";
 import { enableSteering } from "./steering.mjs";
@@ -72,10 +73,20 @@ if (!request.prompt) {
     provider:model.provider, model:model.id, name:model.name, vision:model.input.includes("image"), levels:getSupportedThinkingLevels(model),
     defaultVisible:workspaces.has(model.provider) ? gatewayModelDefault(model.id) : preferred.has(`${model.provider}/${model.id}`),
   }));
+  for (const {host,service,id,vision} of request.unityModels ?? []) {
+    const [model]=gatewayModels(host,[{name:service,capabilities:{image_input:vision}}]);
+    if (model) models.push({provider:"Pi",model:id,name:model.name,service,workspace:host,
+      levels:getSupportedThinkingLevels(model),vision:model.input.includes("image")});
+  }
   await writeResult({models,keyProviders,accounts:await signedIn()});
   process.exit(0);
 }
-const model = catalog.find(item => item.provider === request.provider && item.id === request.model);
+let inference=modelRuntime;
+if (request.key && isGateway(request.provider)) {
+  inference=await ModelRuntime.create({modelsPath:null,allowModelNetwork:false});
+  registerGatewayModels(inference,request.provider,[{name:request.model,capabilities:{image_input:request.unityVision}}],true);
+}
+const model = (inference===modelRuntime ? catalog : inference.getModels()).find(item => item.provider === request.provider && item.id === request.model);
 if (!model || !request.key && !(await signedIn()).includes(request.provider)) {
   await writeResult(modelFailure(model ? "signIn" : "unavailable"));
   process.exit(0);
@@ -92,7 +103,7 @@ const resourceLoader = new DefaultResourceLoader({
 });
 await resourceLoader.reload();
 if ((request.image || request.images?.length) && !model.input.includes("image")) throw new Error("Image input unavailable");
-if (request.key) await modelRuntime.setRuntimeApiKey(model.provider, request.key);
+if (request.key) await inference.setRuntimeApiKey(model.provider, request.key);
 let nextCall = 0;
 function callTool(name,args,signal,review=false) {
   const id = ++nextCall;
@@ -132,7 +143,7 @@ let session, stopSteering, stopReviews;
 try {
   if (external) customTools.push(...external.tools);
   ({session} = await createAgentSession({
-    agentDir, cwd, modelRuntime, model, settingsManager, resourceLoader, thinkingLevel: request.thinking,
+    agentDir, cwd, modelRuntime:inference, model, settingsManager, resourceLoader, thinkingLevel: request.thinking,
     customTools, tools: customTools.map(tool=>tool.name), sessionManager: SessionManager.inMemory(cwd),
   }));
   if (request.stream && request.steering) stopSteering = enableSteering(session,model);

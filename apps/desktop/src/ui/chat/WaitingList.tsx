@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { ArrowUp, Check, Image, ListPlus, Pause, Pencil, Play, RotateCcw, Trash2, X } from "lucide-react";
 import { translate } from "../language";
-import { modelLabel } from "../reasoning";
+import { destinationLabel, resolveDestination } from "../reasoning";
+import type { Model } from "../../contract/provider";
 import { chatCommand } from "../../contract/assistant";
 import { ImagePreview } from "./ChatImages";
 import { WaitingReference } from "./ChatReferences";
@@ -53,7 +54,7 @@ function EditWaiting({item,outbox,initial}:ItemProps & {initial:WaitingEdit}) {
   </form>;
 }
 
-function WaitingItem({item,outbox,index,running}:ItemProps & {index:number;running:boolean}) {
+function WaitingItem({item,outbox,index,running,catalog}:ItemProps & {index:number;running:boolean;catalog?:Model[]}) {
   const {queue,change,blocked,steerAttempt}=outbox;
   const {expected,external,searchMeetings,references,prompt,images,freshSession}=item.request;
   const sending=queue.sending===item.id;
@@ -67,7 +68,7 @@ function WaitingItem({item,outbox,index,running}:ItemProps & {index:number;runni
       <div className="waiting-meta">
         {freshSession && <strong>{translate("新しいセッション")}</strong>}
         {sending && <strong role="status">{translate("送信中…")}</strong>}
-        <bdi>{modelLabel(expected)}</bdi>
+        <bdi>{destinationLabel(expected,catalog)}</bdi>
         {references?.length && <span>{translate("参照 {0} 件",references.length)}</span>}
         {searchMeetings && <span>{translate("全会議の検索")}</span>}
         {item.request.followTranscript && <span>{translate("今回のみ · 新しい確定発話を含む")}</span>}
@@ -87,7 +88,7 @@ function WaitingItem({item,outbox,index,running}:ItemProps & {index:number;runni
   </li>;
 }
 
-export function WaitingList({outbox,running}:{outbox:Outbox;running:boolean}) {
+export function WaitingList({outbox,running,catalog}:{outbox:Outbox;running:boolean;catalog?:Model[]}) {
   const {queue,change,paused,blocked,resume,pause,accountRevision}=outbox;
   if (!queue.items.length) return null;
   const head=queue.items[0];
@@ -102,10 +103,10 @@ export function WaitingList({outbox,running}:{outbox:Outbox;running:boolean}) {
     </header>
     {queue.error && <div className="waiting-error" role="alert">
       {changedConnection ? <><span>{translate("接続が変わったため保留しました。送信先と添付を確認してください。")}</span>
-        <button type="button" disabled={!!queue.editing} onClick={()=>change({action:"reconfirm",id:head.id,accountRevision})}>{translate("現在の接続でこの1件を送信")}</button></>
+        <button type="button" disabled={!!queue.editing || !resolveDestination(head.request.expected,catalog)} onClick={()=>change({action:"reconfirm",id:head.id,accountRevision})}>{translate("現在の接続でこの1件を送信")}</button></>
         : <><span>{queue.error}</span><button type="button" disabled={!!queue.editing} onClick={()=>change({action:"retry",id:head.id})}><RotateCcw/>{translate("再試行")}</button></>}
       {!inherit && <button type="button" disabled={!!queue.editing} onClick={()=>change({action:"skip",id:queue.items[0].id})}>{skip}</button>}
     </div>}
-    <ol>{queue.items.map((item,index)=><WaitingItem key={item.id} item={item} index={index} outbox={outbox} running={running}/>)}</ol>
+    <ol>{queue.items.map((item,index)=><WaitingItem key={item.id} item={item} index={index} outbox={outbox} running={running} catalog={catalog}/>)}</ol>
   </section>;
 }

@@ -20,7 +20,6 @@
 .plugin-settings [aria-checked=true] span { background:var(--color-primary) }
 .plugin-settings [aria-checked=true] span::after { margin-left:auto }
 .plugin-settings .included-plugins > button { width:100%; border:0; border-radius:0; padding:11px 12px; color:var(--color-primary); font-size:var(--secondary) }
-.plugin-settings .included-plugins > button + button { border-top:1px solid var(--line) }
 .included-plugins b { font-size:var(--control) }
 .included-plugins details summary { display:flex; align-items:center; gap:10px; padding:11px 12px; font-size:var(--secondary); color:var(--color-primary); cursor:pointer; list-style:none }
 .included-plugins summary::-webkit-details-marker { display:none }

@@ -1,4 +1,5 @@
-import { useCallback, useState } from "react";
+import { useCallback, useContext, useState } from "react";
+import { ModelCatalog } from "../model-catalog";
 import { BellPlus, CalendarClock, CalendarOff, Plus } from "lucide-react";
 import type { AgentModelKind } from "../../contract/agent-model";
 import type { Client } from "../../contract/api";
@@ -22,7 +23,8 @@ export function Schedules({api, changes, agent, settings, visit}: Props) {
   const {page, error, retry} = useInbox(api, changes, {agent:agent.id});
   const sources=useTaskPage(useCallback(()=>api.intakeSources({agent:agent.id}),[api,agent.id]),changes,agent.id);
   const model = useAgentModels(api,changes,agent.id);
-  const destination = model.failed ? translate("自動実行の設定を読み込めませんでした。") : model.current && automationLabel(model.current,"unattended");
+  const catalog=useContext(ModelCatalog)?.catalog;
+  const destination = model.failed ? translate("自動実行の設定を読み込めませんでした。") : model.current && automationLabel(model.current,"unattended",catalog);
   const [editor, setEditor] = useState<Schedule | "new">();
   const [reminder,setReminder] = useState<Reminder | "new">();
   const [failure, setFailure] = useState("");

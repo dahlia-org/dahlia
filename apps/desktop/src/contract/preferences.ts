@@ -1,5 +1,4 @@
 import { checkedModelVisibility, type ModelOption, type ModelVisibility } from "./model-visibility";
-import type { ModelChoice } from "./provider";
 import type { Request } from "./request";
 import type { McpAccess, McpClient } from "./mcp-registration";
 import type { BackupLocation } from "./backups";
@@ -18,10 +17,9 @@ export type McpConfigRequest = {
   mcpConfig: Request<{client:McpClient; write:boolean; copy?:boolean}, {registration:string; error?:string}>;
 };
 
-export type ProviderPreference = "enableCodex" | "enableClaude" | "enablePi" | "modelVisibility";
+export type ProviderPreference = "enablePi" | "modelVisibility";
 
 export type PreferenceRequests = {
-  setChatDefault: Request<{choice:ModelChoice|null; previous?:ModelChoice}>;
   setProviderPreference: Request<{key:ProviderPreference; value:boolean|ModelVisibility; previous:boolean|ModelVisibility},boolean|ModelVisibility>;
   speechCatalog: Request<{}, SpeechCatalog & {verified:boolean; choices:string[]}>;
   meetingApplications: Request<{}, MeetingApplication[]>;

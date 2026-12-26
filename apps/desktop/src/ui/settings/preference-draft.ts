@@ -11,7 +11,7 @@ const groups:Key[][] = [
   ["taskProvider","taskModel"],["reviewProvider","reviewModel"],
   ["provider","model","chatThinking"],["summaryProvider","summaryModel","summaryThinking","summaryFallbackProvider","summaryFallbackModel","autoSummary"],
   ["imageProvider","imageModel","imageFallbackProvider","imageFallbackModel","summaryImages","liveCanvas","analyzeCaptures"],
-  ["memoryReview","dreamProvider","dreamModel","dreamThinking"],["profilePath","profile"],["calendarSource","calendar","calendarSelection"],
+  ["profilePath","profile"],["calendarSource","calendar","calendarSelection"],
 ];
 
 export function preferenceGroups(settings:Preferences) {

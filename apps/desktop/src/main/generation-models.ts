@@ -33,8 +33,8 @@ export function generationModels(runtime:Runtime, signal:AbortSignal, validate:(
     }
     ensureActive();
     function catalogFor(choice:ModelChoice) {
-      const required=choice.provider;
-      if (!models.has(required)) models.set(required,runtime.models(false,required));
+      const required=`${choice.provider}/${choice.model}`;
+      if (!models.has(required)) models.set(required,runtime.models(false,choice.provider,false,choice.model));
       return models.get(required)!;
     }
     async function attempt(choice:ModelChoice,catalog:Model[]) {
@@ -49,7 +49,7 @@ export function generationModels(runtime:Runtime, signal:AbortSignal, validate:(
       const body = await runtime.complete({...input,...model,beforeSend,background},active);
       ensureActive();
       if (!hasBody(body)) throw new ModelFailure("生成結果に本文がありません。もう一度実行してください。");
-      return {body,model,result:parse?.(body)};
+      return {body,model,result:parse?.(body),selected,requested:primary.find(item=>sameModel(item,plan.primary))};
     }
     const primary=await catalogFor(plan.primary);
     try { return await attempt(plan.primary,primary); }

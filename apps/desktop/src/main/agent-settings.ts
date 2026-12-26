@@ -8,7 +8,7 @@ import type { AgentTurns } from "./agent-turns";
 import { pinChatDestination, type ChatConnection } from "./chat-destination";
 import { requireModel } from "./chat-model";
 
-type Requests = Pick<AssistantRequests,"agentModels"|"saveAgentModels"|"saveAgentIdentity"|"saveAgent"|"memoryStatus">;
+type Requests = Pick<AssistantRequests,"agentModels"|"saveAgentModels"|"saveAgentIdentity"|"saveAgent">;
 
 export function agentSettings(store:Pick<Store,"assistant"|"preferences"|"library">,runtime:Pick<ProviderRuntime,"models"> & ChatConnection,changed:(id:string)=>void,
   turns:Pick<AgentTurns,"greet"|"greetingConnection">):Handlers<Requests> {
@@ -29,7 +29,6 @@ export function agentSettings(store:Pick<Store,"assistant"|"preferences"|"librar
     return id;
   }
   return {
-    memoryStatus:()=>preferences.memoryStatus(),
     agentModels:({id})=>{
       const state=preferences.agentModels(id);
       const {accountRevision}=runtime;

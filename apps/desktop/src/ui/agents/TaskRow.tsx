@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { ArrowUpRight, Check, CircleCheck, Reply } from "lucide-react";
 import type { Client } from "../../contract/api";
 import type { Agent } from "../../contract/assistant";
@@ -7,7 +7,8 @@ import { requestError, translate } from "../language";
 import { date } from "../time";
 import { ConfirmButton } from "../ConfirmButton";
 import type { AgentPlace } from "../navigation";
-import { modelLabel } from "../reasoning";
+import { ModelCatalog } from "../model-catalog";
+import { destinationLabel, resolveDestination } from "../reasoning";
 import { taskLabel } from "./task-label";
 import { openResult } from "./open-result";
 import { AgentAvatar } from "./AgentAvatar";
@@ -32,7 +33,8 @@ export function TaskRow({task, agent, api, visit, compact}: Props) {
   const question = complete && task.notice === "question";
   const suggestion = complete && task.notice === "suggestion";
   const decision = question || suggestion;
-  const destination = task.executionModel===undefined ? undefined : translate(task.runMode==="automatic" ? "自動実行 · {0}" : "手動依頼 · {0}",modelLabel(task.executionModel));
+  const catalog=useContext(ModelCatalog)?.catalog;
+  const destination = task.executionModel===undefined ? undefined : translate(task.runMode==="automatic" ? "自動実行 · {0}" : "手動依頼 · {0}",destinationLabel(task.executionModel,catalog));
   const retry=task.retryDestination;
   const failure=task.error===`Error: ${taskDestinationChanged}` ? translate(taskDestinationChanged) : task.error;
   const preview = Array.from(task.preview ?? "");
@@ -107,8 +109,8 @@ export function TaskRow({task, agent, api, visit, compact}: Props) {
         : <button disabled={busy} onClick={dismiss}>{translate("見送る")}</button>)}
       {task.thread && <button disabled={busy} onClick={open}>{translate("結果を開く")}<ArrowUpRight/></button>}
       {active ? <button disabled={busy} onClick={() => change("cancel")}>{translate("中止")}</button>
-        : !complete && !task.hold && (retry ? <ConfirmButton key={JSON.stringify(retry)} label={translate("再試行")} disabled={blocked || !retry.model}
-          message={translate("現在の接続で {0} にこの依頼とタスクの履歴を送りますか？",modelLabel(retry))} accept={()=>change("retry")}/>
+        : !complete && !task.hold && (retry ? <ConfirmButton key={JSON.stringify(retry)} label={translate("再試行")} disabled={blocked || !retry.model || !resolveDestination(retry,catalog)}
+          message={translate("現在の接続で {0} にこの依頼とタスクの履歴を送りますか？",destinationLabel(retry,catalog))} accept={()=>change("retry")}/>
           : <button disabled={blocked} onClick={() => change("retry")}>{translate("再試行")}</button>)}
       {complete && !decision && !expanded && <button disabled={busy} onClick={() => setExpanded(true)}><Reply/>{translate("追加で依頼")}</button>}
       {!active && !decision && <button className="quiet" disabled={busy} onClick={() => change(unread ? "seen" : "unread")}>

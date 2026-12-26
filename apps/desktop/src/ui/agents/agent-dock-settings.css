@@ -44,6 +44,8 @@
 .agent-files .agent-dreaming { min-height:40px; padding-block:8px }
 .agent-files .agent-dreaming svg { flex:none; width:16px; height:16px; color:var(--sub) }
 .agent-files .agent-dreaming span { flex:1 }
+.editor-fields .agent-dream-time { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding-block:8px }
+.editor-fields .agent-dream-time input[type=time] { width:auto; font-variant-numeric:tabular-nums }
 .agent-files > small { padding:0 0 10px 26px }
 .agent-files > button svg { color:var(--sub) }
 .agent-files > button :is(small,svg:last-child) { margin-left:auto }

@@ -22,7 +22,7 @@ export function intakeConnections(workspaces) {
   return [...servers.values()].filter(Boolean);
 }
 
-function models(host, services) {
+export function models(host, services) {
   const result = new Map();
   for (const service of services) {
     const id = service.name?.split("/").at(-1);
@@ -30,8 +30,8 @@ function models(host, services) {
     const name = id.split(".").at(-1);
     const model = { provider:host, id, name };
     for (const template of catalog.templates) if (new Bun.Glob(template.match).match(name)) Object.assign(model, template);
-    if (typeof service.capabilities?.image_input === "boolean") model.input = service.capabilities.image_input ? ["text","image"] : ["text"];
     Object.assign(model, catalog.models.find(item => item.id === id));
+    if (typeof service.capabilities?.image_input === "boolean") model.input = service.capabilities.image_input ? ["text","image"] : ["text"];
     const { match, gatewayApi, onByDefault, ...config } = model;
     if (!gatewayApi || (service.supported_api_types && !service.supported_api_types.includes(gatewayApi))) continue;
     result.set(id, { ...config, baseUrl:`https://${host}${config.baseUrl}` });
@@ -56,6 +56,14 @@ async function modelServices(origin,host,token) {
   return services;
 }
 
+export function registerGatewayModels(runtime,id,services,managed) {
+  const available=models(id,services);
+  const native=provider(id,{origin:`https://${id}`,client:{clientId:"databricks-cli",scopes:"ai-gateway unity-catalog offline_access"}});
+  const auth=managed ? {apiKey:{name:"Dahlia",resolve:async({credential})=>
+    credential && {auth:{apiKey:credential.key},source:"Dahlia"}}} : native.auth;
+  runtime.registerNativeProvider({...native,auth,getModels:()=>available,getAllModels:()=>available});
+}
+
 export async function gateways(runtime, dir, accounts, request, interaction) {
   const connected = accounts.filter(isGateway);
   const { host, gateway, service } = request;
@@ -70,9 +78,7 @@ export async function gateways(runtime, dir, accounts, request, interaction) {
     const registrations=Object.fromEntries(services.map(name=>[name,data.registrations?.[name] ?? data.revision]));
     const aliases=serviceAliases(services,data.aliases);
     configs.set(id, { services, models:data.models, revision:data.revision, registrations, aliases, volume:data.volume });
-    const available = models(id, data.models);
-    const native = provider(id,{origin:`https://${id}`,client:{clientId:"databricks-cli",scopes:"ai-gateway unity-catalog offline_access"}});
-    runtime.registerNativeProvider({...native, getModels:()=>available, getAllModels:()=>available});
+    registerGatewayModels(runtime,id,data.models,false);
   }
   if (!gateway) return configs;
   const origin = `https://${host}`;

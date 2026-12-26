@@ -77,7 +77,9 @@ test("a notification sends only the due count and requires manual review even in
   expect(detail.noticeWork).toBeUndefined();
   expect(detail.messages.at(-1)?.work).toMatchObject([{attempt:state.runId,status:"answered"}]);
   expect(detail.visibleReply?.attempt).toBe(state.runId);
-  expect(reopened.assistant.memoryReview(Date.now()+1000)?.dialogue.map(entry=>entry.text)).toEqual(["Private dialogue","Private response"]);
+  const review=new Date(now);
+  review.setHours(review.getHours()<4 ? 4 : 28,0,0,0);
+  expect(reopened.assistant.memoryReview(review.getTime())?.dialogue.map(entry=>entry.text)).toEqual(["Private dialogue","Private response"]);
   expect(reopened.tasks.signals.due(now)).toBeEmpty();
   expect(reopened.tasks.signals.due(now+5_000)).toMatchObject([{agent:id,count:1}]);
 });
