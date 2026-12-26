@@ -8,6 +8,8 @@ Complete the requested outcome while preserving recording and transcription qual
 
 Only the Swift macOS app (`apps/macos`) is generally available. The Electrobun app is a prototype. Server and Private Web are retired ([Release stages](PRODUCT.md#リリース段階)).
 
+Default app changes to Electrobun (`apps/desktop`), including its native helpers when needed. The Swift app (`apps/macos`) is under code freeze. Change the Swift app or its behavior only when the user explicitly requests or approves a Swift app change.
+
 ## Instruction Scope
 
 This file applies to the entire repository. Before editing or reviewing a file, read and follow each `AGENTS.md` from the repository root through its directory.
@@ -99,6 +101,10 @@ Update versions only during desktop release preparation. Follow [Desktop Release
 
 ## Commands
 
+For Electrobun and its helpers, follow [Desktop development and checks](apps/desktop/README.md).
+
+### Swift app
+
 ```bash
 swift build                            # Debug build
 ./scripts/run-dev.sh                   # Debug + codesign; preferred for full-feature testing; one development profile per worktree
@@ -119,16 +125,16 @@ Stop an app only by the PID you captured when launching it; `run-dev.sh` `exec`s
 
 - Verify the requested outcome using the checks for each affected scope.
 - Changes under `apps/macos/Sources/Dahlia/PiExtension/` pass the Pi extension tests in `apps/macos/pi-extension-tests`; add tests there, not to the Swift suite, for TypeScript behavior.
-- Swift changes pass `swift build`, behavior changes pass targeted tests, and broader changes run `swift test --experimental-maximum-parallelization-width 4` when warranted. Swift source changes also pass `CI=true ./scripts/lint.sh`.
+- Swift app changes pass `swift build`, behavior changes pass targeted tests, and broader changes run `swift test --experimental-maximum-parallelization-width 4` when warranted. Swift source changes also pass `CI=true ./scripts/lint.sh`.
 - Confirm from the test summary—not only exit code 0—that the intended tests actually ran.
 - Changes to public behavior, settings, or schemas include the corresponding tests, localization, and documentation. When a documented contract or decision changes, rewrite or remove the affected text instead of appending a new account. Put the reason for the change in the commit message or pull request, not in the docs. Keep contracts such as allowlists, schemas, and required ordering current, but do not restate implementation details the code already records or add per-PR summaries.
 - A user-reachable behavior change covers every surface it applies to. Decide each item below, and in the final report name the surfaces you changed and those you deliberately left out:
-  - Clients: assess the Swift and Electrobun apps separately, including each app's own bundled assets.
+  - Clients: cover the requested app and its bundled assets. Verify the other app remains independent and unaffected.
   - Accounts: the Desktop app account and its provider accounts.
   - Entry points: menu commands, keyboard shortcuts, Settings, context menus, and other views that expose the same operation.
   - AI access: whether Local MCP (`dahlia-mcp`) needs the same capability. Route every transport through the same service method.
   - Reverse paths: each new way in has a way out and a visible state, such as cancel, undo, disable, or restore.
-- A change to macOS app behavior, settings, defaults, UI names, or summary inputs, screenshot selection, or prompts also updates the
+- A change to Swift app behavior, settings, defaults, UI names, or summary inputs, screenshot selection, or prompts also updates the
   bundled skills that describe it: `apps/macos/Sources/DahliaFoundation/Skills/dahlia-guide/references/` for how Dahlia works and
   how to use it, and the other skills in `Skills/` when a Local MCP tool or workflow they describe changes. A new or
   changed setting also updates `SettingsCatalog.swift` (AI may not change it unless it meets the
