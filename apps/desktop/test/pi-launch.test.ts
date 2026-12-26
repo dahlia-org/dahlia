@@ -5,7 +5,6 @@ import { npmRegistry, piVariableLimit, piVariableName, piVariableValue, type PiL
 import { GenerationSlots } from "../src/main/generation-slots";
 import { piLaunch } from "../src/main/pi-launch";
 import { RuntimeUnavailable } from "../src/contract/provider";
-import { Harnesses } from "../src/platform/harnesses";
 import { ManagedPi } from "../src/platform/pi";
 import { workerFiles } from "../src/platform/pi-resources";
 import { piLaunchStore } from "../src/storage/pi-launch";
@@ -141,11 +140,11 @@ test("managed Bun installs a locked local fixture from the chosen registry and o
   const {root, launch, change, values} = fixture();
   const name = "@earendil-works/pi-coding-agent";
   const keys=new Map([["fixture","saved"]]);
-  let locked=false, enablePi=true;
+  let locked=false;
   const provider = new ManagedPi(process.execPath, root, root, new GenerationSlots(), launch,{
     accounts:async()=>{if (locked) throw Error();return [...keys.keys()];},get:async()=>{throw new Error("Catalog must not read key values");},
     set:async(name,value)=>{keys.set(name,value);},remove:async name=>keys.delete(name),
-  },undefined,undefined,new Harnesses(()=>({enablePi,enableClaude:false,enableCodex:false})));
+  });
   await change({action:"managed",managed:true});
   expect(await provider.models()).toEqual([]);
   await expect(provider.models(false,"fixture")).rejects.toThrow("インストール");
@@ -175,14 +174,7 @@ test("managed Bun installs a locked local fixture from the chosen registry and o
     const {variables} = await change(variable);
     await provider.install();
     expect(await provider.models()).toEqual([{provider: "fixture", model: variable.value}]);
-    enablePi=false;
     expect(await provider.installed()).toBe(true);
-    expect(await provider.models()).toEqual([]);
-    expect(await provider.models(false,undefined,true)).toEqual([]);
-    await expect(provider.models(false,"fixture")).rejects.toThrow("有効");
-    await expect(provider.complete({provider:"fixture",model:"test",prompt:"test",system:""},AbortSignal.timeout(1000))).rejects.toThrow("有効");
-    enablePi=true;
-    expect(await provider.models()).toEqual([{provider:"fixture",model:variable.value}]);
     expect(requests.length).toBeGreaterThan(0);
     expect(requests.every(url => url.startsWith(`${server.url}proxy/`) && !url.includes(variable.value))).toBe(true);
     values.set(variables[0].id, "changed");

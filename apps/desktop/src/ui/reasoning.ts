@@ -1,5 +1,6 @@
 import { harnessName, type Model, type ModelChoice, type Thinking } from "../contract/provider";
-import { isGateway } from "../contract/gateway";
+import type { ModelOption } from "../contract/model-visibility";
+import { defaultWorkspaceName, isGateway } from "../contract/gateway";
 import { sameModel } from "../contract/generation-models";
 import { translate, type Message } from "./language";
 
@@ -12,7 +13,8 @@ export function modelName({provider,model,workspace,service}:Model) {
   return isGateway(provider) ? `Pi / ${provider} / ${model}` : `${provider} / ${model}`;
 }
 
-export function modelDetail(item:Model,name:string) {
+export function modelDetail(item:ModelOption,name:string) {
+  if (item.workspace && item.service) return `${item.workspaceName ?? defaultWorkspaceName(item.workspace)}/${item.service}`;
   if (item.workspace || isGateway(item.provider)) return modelName(item);
   if (harnessName(item)!=="Pi") return name===item.model ? "" : item.model;
   return name===item.model ? item.provider : modelName(item);

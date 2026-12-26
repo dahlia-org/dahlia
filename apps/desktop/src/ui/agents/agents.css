@@ -3,8 +3,6 @@
 .agent-heading,.agent-task-toolbar,.agent-task-meta,.agent-filters { display:flex; align-items:center; gap:6px }
 .agent-heading { flex:none; min-width:0; color:var(--color-foreground); font-size:var(--control) }
 .agent-heading[inert] { display:none }
-.agents > .agent-heading { width:min(100%,var(--chat-width,736px)); margin:0 auto 8px; padding-bottom:12px; border-bottom:1px solid var(--line) }
-.agents > .agent-heading .agent-switcher { margin-left:-6px }
 .workspace-bar > .agent-bar { container-type:inline-size; flex:1; min-width:0; margin-left:0 }
 .agent-bar .agent-heading { gap:4px; white-space:normal; pointer-events:none }
 .agent-bar .agent-heading > * { pointer-events:auto }
@@ -14,12 +12,12 @@
 .agent-switcher:has(> .agent-location) { flex:none; margin-left:-6px }
 .agent-bar .agent-location { display:flex; align-items:center; flex:none; gap:6px; height:28px; font:inherit; color:var(--sub); white-space:nowrap }
 .agent-bar .agent-location svg:first-child { color:var(--color-primary) }
-.agent-location + .agent-list { max-width:200px }
 .agent-heading span[aria-hidden] { color:var(--sub); font-weight:400 }
 .agent-switcher { min-width:0 }
-.agent-switcher > button { max-width:100%; padding:0 6px; gap:4px; letter-spacing:-.025em; line-height:1.4; font-size:1.6rem; font-weight:650 }
+.agent-heading > .agent-switcher > button { max-width:100%; padding:0 6px }
+.agent-heading > .agent-switcher > .agent-crumb { font-weight:650 }
 .agent-switcher > button span,.agent-list button span:not(.agent-count,.agent-avatar) { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
-.agent-switcher > button svg { color:var(--sub); width:14px }
+.agent-switcher > button svg { color:var(--sub) }
 .agent-heading :is(.agent-section,.agent-settings) { flex:none; padding:4px 6px; color:var(--sub); white-space:nowrap }
 @container (max-width:360px) {
   .agent-section > span:not(.agent-count) { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden }
@@ -27,11 +25,8 @@
 }
 .agent-heading .agent-settings svg { width:18px; height:18px }
 .agent-crumb .agent-avatar { --avatar-size:28px; margin-inline-end:4px }
-.agent-switcher > button[aria-expanded=true],.agent-list > [aria-current=true] { background:var(--tint); color:var(--color-primary) }
-.agent-list { position:fixed; inset:auto; margin:0; width:min(330px,calc(100vw - 16px)); overflow:auto; padding:6px; background:var(--surface); color:inherit; border:1px solid var(--line); border-radius:13px; box-shadow:0 8px 30px #14132924,0 2px 7px #1413290c }
-.agent-list > button { padding:8px 9px; width:100%; text-align:left; justify-content:flex-start; font-size:var(--control); gap:10px }
-.agent-list > button > svg:last-child:not(:first-child) { margin-left:auto; color:var(--color-primary) }
-.agent-list hr { margin:5px; border-color:var(--line) }
+.agent-switcher > button[aria-expanded=true],.agent-list button[aria-current=true] { background:var(--tint); color:var(--color-primary) }
+.agent-list .agent-avatar { --avatar-size:15px }
 .agent-count { display:inline-flex; justify-content:center; align-items:center; flex:none; min-width:18px; height:18px; padding-inline:5px; border-radius:9px; font-size:11px; font-weight:600; font-variant-numeric:tabular-nums; background:var(--color-primary); color:var(--color-primary-foreground) }
 .agents .agent-tasks { width:min(100%,780px); margin-inline:auto; gap:0 }
 .agent-task-toolbar { justify-content:space-between; margin:6px 0 12px; flex-wrap:wrap }
@@ -111,7 +106,6 @@
 .template-schedules input { flex:none; margin-top:3px }
 .template-schedules small { color:var(--sub) }
 @container (max-width:35rem) {
-  .agents .agent-switcher > .agent-crumb { font-size:1.35rem }
 }
 @container (max-width:26rem) {
   .agents .details.chat { padding-block:9px 0; gap:7px }
@@ -119,3 +113,5 @@
   .agents .chat form.composer { padding:9px; gap:5px }
   .agents .chat-disclosure { text-wrap:pretty; line-height:1.4 }
 }
+.agent-heading .agent-crumb .all-bots { width:21px; height:21px; margin-inline-end:4px }
+.agent-list > button > time { flex:none; margin-left:auto; white-space:nowrap; font-size:var(--secondary); color:var(--sub); font-variant-numeric:tabular-nums }

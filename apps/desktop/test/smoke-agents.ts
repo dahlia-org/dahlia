@@ -2,7 +2,6 @@ import type { exercisePackageIntake } from "./smoke-intake";
 import type { exerciseMemory } from "./smoke-memory";
 import type { exerciseAgentDock } from "./smoke-agent-dock";
 import type { exerciseAgentSidebar } from "./smoke-agent-sidebar";
-import type { exerciseHelperHistory } from "./smoke-helper-history";
 
 export async function exerciseAgents(
   find: (selector: string, text?: string) => Promise<HTMLElement>,
@@ -13,7 +12,6 @@ export async function exerciseAgents(
   memory: typeof exerciseMemory,
   agentDock: typeof exerciseAgentDock,
   agentSidebar: typeof exerciseAgentSidebar,
-  helperHistory: typeof exerciseHelperHistory,
 ) {
   const dialog = '.editor-dialog[open]:not(:has(~ .agent-gallery[open]))';
   const trace=(window as Window & {smokeTrace?:(input:{step:string;recordingSignals?:boolean;holdAgentTurns?:boolean})=>Promise<void>}).smokeTrace!;
@@ -31,6 +29,13 @@ export async function exerciseAgents(
     const element = await find(selector,label);
     if (element.matches(':disabled')) throw new Error(`Disabled Agent action: ${selector} ${label ?? ''}`);
     element.click();
+  }
+  async function openBot() {
+    const name=(await find('.agent-crumb bdi')).innerText;
+    (await find('.agent-location','受信箱')).dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true}));
+    await click('.agent-list:popover-open button','Bots');
+    await click('.agent-list:popover-open .agent-list:popover-open button',name);
+    await find('.agent-location','Bots');
   }
   async function filterInbox(value:string) {
     const button=`.agent-tasks .agent-filters button[value=${value}]`;
@@ -96,6 +101,10 @@ export async function exerciseAgents(
   (await find(`${dialog} textarea`)).dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',metaKey:true,bubbles:true,cancelable:true}));
   await close();
   await find('.agent-crumb','記録係');
+  await find('.dock-toggle[aria-expanded=false]');
+  await find('aside .thread-section[data-group=chat] .thread-create:enabled');
+  await find('aside .thread-tail .thread-count');
+  if (document.querySelector('.agent-dock')) throw Error('Bot panel opened automatically');
   if (withModel) {
     await releaseIntroduction(false);
     await find('.chat article[data-role=assistant]','まずは宿題を整理しましょう');
@@ -170,7 +179,7 @@ export async function exerciseAgents(
   await click(`${dialog} .primary:enabled`, 'Bot を保存');
   await close();
   const heading=await find('.workspace-bar .agent-heading', '記録係');
-  await find('.workspace-bar .agent-location','チャット');
+  await find('.workspace-bar .agent-location','Bots');
   const nav=(await find('.window-navigation')).getBoundingClientRect();
   const rect=heading.getBoundingClientRect();
   if (document.querySelector('.agents > .agent-heading') || rect.left<nav.right ||
@@ -178,31 +187,32 @@ export async function exerciseAgents(
   for (const control of heading.querySelectorAll('button')) {
     if (!control.closest('.electrobun-webkit-app-region-no-drag')) throw new Error('Agent heading control starts native window drag');
   }
-  await click('.agent-crumb');
-  const headingMenu=await find('.agent-list:popover-open');
-  for (const control of headingMenu.querySelectorAll('button')) {
-    if (!control.closest('.electrobun-webkit-app-region-no-drag')) throw new Error('Agent menu control starts native window drag');
-  }
-  await click('.agent-list:popover-open button','会話履歴');
-  const headingHistory=await find('.thread-picker');
-  for (const control of [headingHistory,...headingHistory.querySelectorAll('input,button')]) {
-    if (!control.closest('.electrobun-webkit-app-region-no-drag')) throw new Error('Agent history control starts native window drag');
-  }
-  await click('.thread-picker button[aria-label="閉じる"]');
+  if (heading.querySelector('.agent-more,button[aria-label="その他"]')) throw Error('Unexpected Bot options');
+  const root=await find('.agent-location');
+  root.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true}));
+  const parent=await find('.agent-list:popover-open .agent-parent','受信箱');
+  parent.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));
+  const child=await find('.agent-list:popover-open .agent-list:popover-open button','記録係');
+  if (child.closest('.agent-list')!.querySelector('[aria-current=true]')) throw Error('Bot chat selected in inbox submenu');
+  const typography=(node:HTMLElement)=>{
+    const {fontSize,fontWeight,letterSpacing}=getComputedStyle(node);
+    return [fontSize,fontWeight,letterSpacing].join('/');
+  };
+  if (parent.closest('.agent-list')!.clientWidth!==child.closest('.agent-list')!.clientWidth ||
+      parent.offsetHeight!==child.offsetHeight || parent.offsetHeight!==30 ||
+      parent.querySelector("svg")!.getBoundingClientRect().width!==child.querySelector(".agent-avatar")!.getBoundingClientRect().width) throw Error('Inconsistent Bot menu dimensions');
+  if (typography(parent)!==typography(child)) throw Error('Inconsistent Bot menu typography');
+  root.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+  await waitFor(()=>!document.querySelector('.agent-list:popover-open'));
   if (withModel) {
     await find('.chat article[data-role=assistant]','まずは宿題を整理しましょう');
     await find('.agent-sidebar-row [aria-current=true]','記録係');
-    if (document.querySelector('aside .thread-section[data-group=chat]')) throw new Error('Duplicate current Agent conversation');
-    await click('.agent-crumb');
-    await click('.agent-list:popover-open button','会話履歴');
-    await find('.thread-picker [data-current=true]','記録係');
-    await click('.thread-picker button[aria-label="閉じる"]');
+    if (document.querySelector('aside .thread-section[data-group=chat] [aria-current=true]')) throw new Error('Duplicate current Agent conversation');
     await find('.chat .steer-label','最初のメッセージ');
     const greeting=await find('.chat .work-label','最初のメッセージ');
     if (!greeting.querySelector('.agent-avatar') || greeting.closest('button') || greeting.querySelector('.work-duration')) throw new Error('Invented greeting activity');
     localStorage.setItem('smoke-agent-window','open');
-    await click('.agent-crumb');
-    await click('.agent-list:popover-open button:enabled','別ウィンドウで開く');
+    await window.smokeBot.detach();
     await find('.chat-elsewhere','この会話は別ウィンドウで開いています。');
     await waitFor(()=>localStorage.getItem('smoke-agent-window')==='ready');
     window.dispatchEvent(new KeyboardEvent('keydown',{key:'0',ctrlKey:true,cancelable:true}));
@@ -277,13 +287,9 @@ export async function exerciseAgents(
   await find('.event-timeline .event-line','今回のタスク');
   const switcher=await find('.agent-crumb');
   switcher.dispatchEvent(new PointerEvent('pointerover',{pointerType:'mouse',bubbles:true}));
-  await new Promise(resolve=>setTimeout(resolve,350));
-  if (document.querySelector('.agent-list:popover-open')) throw new Error('Agent switcher opened on hover');
-  switcher.click();
   await find(`.agent-list:popover-open ${chosen}`);
   const menu=await find('.agent-list:popover-open');
-  const chatIcon=menu.querySelector('button:first-child svg');
-  if (menu.innerText.includes('受信箱') || menu.innerText.includes('Bot を作成') || !chatIcon) throw new Error('Unexpected Agent switcher layout');
+  if (menu.innerText.includes('受信箱') || menu.innerText.includes('すべての Bots') || !menu.querySelector('button:first-child .agent-avatar')) throw new Error('Unexpected Agent switcher layout');
   switcher.click();
   await waitFor(()=>!document.querySelector('.agent-list:popover-open'));
   await click('.sidebar-inbox');
@@ -362,8 +368,9 @@ export async function exerciseAgents(
   await click('.task-response button.primary:enabled');
   await click('.agent-task[data-notice=suggestion] button', '見送る');
   await find('.panel-task:has(.agent-task[data-unread=false]) .task-badge', '見送り済み');
-  await click('.agent-heading .agent-section','チャット');
-  await click('#agent-panel-settings');
+  await openBot();
+  await find('.dock-toggle[aria-expanded=false]');
+  await click('.agent-heading .agent-settings');
   await click('.schedule-link:enabled');
   const status = '.agent-task-toolbar .automation-status';
   await click(status,withModel ? 'test / test' : '未選択');
@@ -523,7 +530,7 @@ export async function exerciseAgents(
       await waitFor(()=>!document.querySelector('.workspace-bar .review-shortcut'));
     }
   } else await type(question, '');
-  await click('#agent-panel-settings');
+  await click('.agent-heading .agent-settings');
   await click('.schedule-link:enabled');
   await find('.agent-task', '会議の24時間前');
   await find('.agent-task', '停止中');
@@ -542,11 +549,10 @@ export async function exerciseAgents(
   await find(`${trash}:not(:checked)`);
   await click(`${dialog} .editor-dialog-actions .editor-remove`);
   await close();
-  await find('.agent-crumb', 'チャット');
+  await find('.agent-location', 'チャット');
   await click('.agent-sidebar-row > button[aria-description="記録係"]');
   await find('.agent-crumb', '記録係');
-  document.querySelector<HTMLButtonElement>('.dock-toggle[aria-expanded=false]')?.click();
-  await click('#agent-panel-settings');
+  await click('.agent-heading .agent-settings');
   await click('.schedule-link:enabled');
   await find('.agent-task', '変更済み');
   if (withModel) await packageIntake(find,type,waitFor,'prepare');
@@ -584,7 +590,7 @@ export async function exerciseAgents(
   await click(`${dialog} .primary:enabled`, '停止状態で追加');
   await close();
   await find('.agent-crumb', '取り込みの確認');
-  await click('#agent-panel-settings');
+  await click('.agent-heading .agent-settings');
   await click('.schedule-link:enabled');
   await find('.agent-task', '変更済み');
   await find('.agent-task', '停止中');
@@ -631,11 +637,10 @@ export async function exerciseAgents(
   await click(`${dialog} .editor-fields .editor-remove`);
   await click(`${dialog} .editor-dialog-actions .editor-remove`);
   await close();
-  await find('.agent-crumb', 'チャット');
+  await find('.agent-location', 'チャット');
   await click('.agent-sidebar-row > button[aria-description="記録係"]');
   await find('.agent-crumb', '記録係');
-  document.querySelector<HTMLButtonElement>('.dock-toggle[aria-expanded=false]')?.click();
-  await click('#agent-panel-settings');
+  await click('.agent-heading .agent-settings');
   await click('.schedule-link:enabled');
   await click('.agent-task-toolbar button', '予定を追加');
   const listTrigger = await find(`${dialog} select`) as HTMLSelectElement;
@@ -659,8 +664,7 @@ export async function exerciseAgents(
   remove.click();
   await click('dialog[open] button', '予定を削除');
   await waitFor(()=>!list.isConnected);
-  await click('.agent-crumb');
-  await click('.agent-list:popover-open button','ホームとビュー');
+  window.smokeBot.views();
   await click('.agent-views .review-list', '未完了 0件');
   await find('.review-item input:checked');
   await click(`${dialog} button`, 'キャンセル');
@@ -737,7 +741,10 @@ export async function exerciseAgents(
     if (firstPage.getBoundingClientRect().top<answer.getBoundingClientRect().bottom-1 || helperDetail.scrollWidth>helperDetail.clientWidth+1) throw new Error('Hidden first line of helper response');
     await click('.helper-reader button[aria-label="閉じる"]');
     await waitFor(()=>!helperDetail.isConnected && document.activeElement===helperOpen);
-    await helperHistory(find,type,waitFor,sourceName);
+    localStorage.setItem('smoke-helper-history',sourceName);
+    await window.smokeBot.detach();
+    await waitFor(()=>!localStorage.getItem('smoke-helper-history'),20_000);
+    await find('.agents .composer');
     if ((await find(question) as HTMLTextAreaElement).value!=='準備を別のタスクに依頼') throw new Error('Lost the requesting chat draft');
     await click('.composer button.primary:enabled', '質問を送信');
     await find('.tool-review .review-heading', 'タスクを依頼');
@@ -827,7 +834,7 @@ export async function exerciseAgents(
     control.value='dismissed';
     control.dispatchEvent(new Event('change',{bubbles:true}));
     await find('.agent-task[data-unread=false] .task-resolution[data-resolution=dismissed]');
-    await click('.agent-heading .agent-section','チャット');
+    await openBot();
     await exerciseInboxItems();
   }
 
@@ -869,7 +876,8 @@ export async function exerciseAgents(
     await find('.agent-tasks .empty','未読はありません');
     await filterInbox('resolved');
     await find('.inbox-item .item-answer','9時に出発');
-    await click('.agent-heading .agent-section','チャット');
+    await openBot();
+    await click('.dock-toggle[aria-expanded=false]');
     await click('#agent-panel-events');
     await find('.event-line','何時の列車にしますか？');
     await find('.event-line','確認待ち');
@@ -900,7 +908,7 @@ export async function exerciseAgents(
     if (!markRead || markRead.disabled) throw new Error('Missing train report read control');
     markRead.click();
     await find('.agent-task[data-unread=false]','列車は9時発です');
-    await click('.agent-heading .agent-section','チャット');
+    await openBot();
     await find('.agents .composer');
   }
 }

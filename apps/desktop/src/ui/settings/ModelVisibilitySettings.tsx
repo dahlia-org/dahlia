@@ -68,7 +68,7 @@ export function ModelVisibilitySettings({catalog,visibility,disabled,loading,upd
         const detail=modelDetail(item,name);
         return <div key={modelID(item)} className="model-row">{star(item,loading)}<label className="visibility-option">
           <span><bdi>{name}</bdi>{detail && <small><bdi>{detail}</bdi></small>}</span>
-          <input type="checkbox" role="switch" aria-description={required ? translate("この接続では1件以上のモデルを表示します。") : undefined} checked={!item.hidden} disabled={loading || required} onChange={()=>update(toggleVisibility(visibility,group,item))}/>
+          <input type="checkbox" role="switch" aria-description={[item.workspace,required && translate("この接続では1件以上のモデルを表示します。")].filter(Boolean).join(" ") || undefined} checked={!item.hidden} disabled={loading || required} onChange={()=>update(toggleVisibility(visibility,group,item))}/>
         </label></div>;
       })}
       {!!catalog.length && !matches.length && <p>{translate("一致するモデルがありません。")}</p>}

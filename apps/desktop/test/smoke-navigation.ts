@@ -31,9 +31,10 @@ export async function exerciseNavigation(
   if (document.querySelector('.workspace-bar #action')) throw Error('Quick recording left in the workspace bar');
   if (document.querySelector('.recording-dock')) throw Error('Unexpected idle recording dock');
   const title=await find('.home header h2','ダッシュボード');
-  const workspace=await find('.breadcrumbs > button','ワークスペース');
-  workspace.click();
+  const workspace=await find('.breadcrumbs .path','ワークスペース');
+  workspace.dispatchEvent(new PointerEvent("pointerover",{pointerType:"mouse",bubbles:true}));
   await find('.crumb-menu:popover-open h3','ワークスペース');
+  await find('.crumb-menu:popover-open button.row','ワークスペース');
   window.dispatchEvent(new Event('resize'));
   await waitFor(()=>!document.querySelector('.crumb-menu:popover-open') && workspace.getAttribute('aria-expanded')==='false');
   const centerY=(node:Element)=>node.getBoundingClientRect().top+node.getBoundingClientRect().height/2;
@@ -132,7 +133,7 @@ export async function exerciseNavigation(
   await waitFor(() => !document.querySelector('.settings-dialog'));
   if (!document.querySelector(".home")) throw new Error('New chat bypassed the settings dialog');
   await trace({step:'new personal chat from File',newChat:true});
-  await find('.agent-crumb','チャット');
+  await find('.agent-location','チャット');
   await waitFor(()=>!!document.activeElement?.matches('.composer textarea:enabled'));
   back.click();
   await find('.home');

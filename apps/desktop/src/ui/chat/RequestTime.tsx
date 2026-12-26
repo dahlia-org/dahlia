@@ -1,4 +1,4 @@
-import { clock, date, elapsed, relativeTime } from "../time";
+import { clock, date, elapsed, relativeTime, replyTime } from "../time";
 import { useClock } from "../useClock";
 
 type Timing={created:number;started:number|null;finished:number|null;status:string};
@@ -8,9 +8,9 @@ export function ElapsedTime({start}:{start:number}) {
   return <time role="timer" aria-description={date(start)}>{elapsed(now-start)}</time>;
 }
 
-export function ThreadTime({timestamp}:{timestamp:number}) {
+export function ThreadTime({timestamp,absolute}:{timestamp:number;absolute?:boolean}) {
   const now=useClock("minute");
-  return <time aria-description={date(timestamp)} dateTime={new Date(timestamp).toISOString()}>{relativeTime(timestamp,now)}</time>;
+  return <time aria-description={date(timestamp)} dateTime={new Date(timestamp).toISOString()}>{absolute ? replyTime(timestamp,now) : relativeTime(timestamp,now)}</time>;
 }
 
 export function RequestTime({item}:{item:Timing}) {

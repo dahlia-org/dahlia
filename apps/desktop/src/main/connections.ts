@@ -3,7 +3,7 @@ import { connectionStore, withTokenLock } from "../storage/connections";
 import { homedir } from "node:os";
 import { destinations, type Connection, type ConnectionAction, type Connections, type ConnectionRequests } from "../contract/connections";
 import type { Harness } from "../contract/pi-launch";
-import { gatewayHost, serviceName } from "../contract/gateway";
+import { checkedWorkspaceName, gatewayHost, serviceName } from "../contract/gateway";
 import type { Handlers } from "../contract/request";
 import { Databricks, toolCredentials } from "../platform/databricks";
 import { piSecrets } from "../platform/pi-secrets";
@@ -33,6 +33,11 @@ export function connections(root:string,cli:string,open:(url:string)=>boolean,ho
         saved.servers.some(row=>!Array.isArray(row.enabled) || (row.source==="Unity" && !saved.toolAccounts.includes(row.host)))) {
       throw new Error("Invalid connections");
     }
+    if (saved.workspaceNames!==undefined) {
+      if (!saved.workspaceNames || typeof saved.workspaceNames!=="object" || Array.isArray(saved.workspaceNames)) throw new Error("Invalid workspace names");
+      for (const [host,name] of Object.entries(saved.workspaceNames))
+        if (!saved.accounts.includes(host) || !name || checkedWorkspaceName(name)!==name) throw new Error("Invalid workspace name");
+    }
     state=saved;
   } catch { unreadable=true; }
   let busy=false,login:AbortController|undefined;
@@ -57,6 +62,12 @@ export function connections(root:string,cli:string,open:(url:string)=>boolean,ho
     if (!accounts.includes(host)) throw new Error("Unknown Databricks workspace");
     return host;
   }
+  function named(host:string,name:string) {
+    const workspaceNames={...state.workspaceNames};
+    if (name) workspaceNames[host]=name;
+    else delete workspaceNames[host];
+    return {...state,workspaceNames};
+  }
   async function change(input:ConnectionAction) {
     const {accounts,toolAccounts,servers,models}=state;
     const id=crypto.randomUUID();
@@ -64,7 +75,11 @@ export function connections(root:string,cli:string,open:(url:string)=>boolean,ho
       case "link":
         store.setLink(input.enabled);
         return;
+      case "rename":
+        save(named(account(input.host),checkedWorkspaceName(input.workspaceName)));
+        return;
       case "login": {
+        const name=input.workspaceName===undefined ? "" : checkedWorkspaceName(input.workspaceName);
         const tools=!changesModelCredential(input);
         const host=input.service ? account(input.host,toolAccounts) : gatewayHost(input.host);
         if (tools) suspendTools(host,input.service);
@@ -72,7 +87,7 @@ export function connections(root:string,cli:string,open:(url:string)=>boolean,ho
         await (tools ? toolAuth : auth).login(host,open,AbortSignal.any([login.signal,AbortSignal.timeout(240000)]),input.service);
         if (tools && !input.service) save({...state,toolAccounts:[...new Set([...toolAccounts,host])],
           servers:servers.map(row=>row.source==="Unity" && row.host===host ? {...row,enabled:[]} : row)});
-        else if (!tools && !accounts.includes(host)) save({...state,accounts:[...accounts,host]});
+        else if (!tools && !accounts.includes(host)) save({...named(host,name),accounts:[...accounts,host]});
         return;
       }
       case "logout": {
@@ -81,7 +96,7 @@ export function connections(root:string,cli:string,open:(url:string)=>boolean,ho
         await (input.tools ? toolAuth : auth).logout(host);
         if (input.tools) save({...state,toolAccounts:toolAccounts.filter(item=>item!==host),
           servers:servers.filter(row=>row.source!=="Unity" || row.host!==host)});
-        else save({...state,accounts:accounts.filter(item=>item!==host),models:models.filter(row=>row.host!==host)});
+        else save({...named(host,""),accounts:accounts.filter(item=>item!==host),models:models.filter(row=>row.host!==host)});
         return;
       }
       case "removeModel":
@@ -166,7 +181,7 @@ export function connections(root:string,cli:string,open:(url:string)=>boolean,ho
       return {...state,linked:store.linked(),link:store.link,unavailable};
     },
   };
-  return {handlers,auth,toolAuth,models:()=>state.models,servers:()=>suspended.size ? state.servers.filter(row=>!suspended.has(row)) : state.servers,
+  return {handlers,auth,toolAuth,workspaceNames:()=>state.workspaceNames,models:()=>state.models,servers:()=>suspended.size ? state.servers.filter(row=>!suspended.has(row)) : state.servers,
     report(row:Connection,harness:Harness,success:boolean) {
       const failed=failures.get(row) ?? new Set<Harness>();
       if (success) failed.delete(harness);

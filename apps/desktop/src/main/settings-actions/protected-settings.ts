@@ -75,7 +75,6 @@ export function protectedSettings(settings:Preferences):Setting[] {
     field("agents.autoReviewTriage","chat","OpenJev 事前審査","OpenJev triage",access,"now",prefs=>!!prefs.triageHost),
     {...field("agents.modelVisibility","providers","モデル","Models",data,"now",prefs=>Object.keys(prefs.modelVisibility).length),
       terms:"モデルの表示設定 候補 非表示 一覧 model visibility model picker hidden models count of visibility overrides"},
-    field("providers.pi","providers","Pi を使用","Use Pi",data,"now",prefs=>prefs.enablePi),
     {...field("providers.accounts","providers","プロバイダーの既定モデルを指定","Provider account default model selected",access,"chat",prefs=>!!prefs.provider),
       scope:"providerAccount",terms:"サインイン ログイン API キー 接続 sign in login api key"},
   ];

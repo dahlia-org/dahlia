@@ -113,22 +113,19 @@ function fixture(checkVolume?:ReturnType<typeof storageLocations>["check"]) {
   return {api, calls, access};
 }
 
-test("provider switches persist independently and reject stale or unrelated writes",async()=>{
+test("model visibility persists independently and retired runtime switches cannot be written",async()=>{
   const {api,calls,access}=fixture();
   const before={...store.preferences.read(),backupLocation:"drive" as const};
-  store.preferences.save(before);
+  store.preferences.save({...before,enablePi:false} as typeof before);
   access.drive=false;
-  for (const key of ["enableCodex","enableClaude"] as const) {
-    await expect(api.setProviderPreference({key:key as "enablePi",previous:before[key],value:true})).rejects.toThrow("設定値");
+  for (const key of ["enableCodex","enableClaude","enablePi","calendar"]) {
+    await expect(api.setProviderPreference({key:key as "modelVisibility",previous:{},value:{}})).rejects.toThrow("設定値");
   }
-  await api.setProviderPreference({key:"enablePi",previous:true,value:false});
-  await expect(api.setProviderPreference({key:"enablePi",previous:true,value:true})).rejects.toThrow("設定が変更");
   const modelVisibility={"fixture/text":false};
   await api.setProviderPreference({key:"modelVisibility",previous:{},value:modelVisibility});
-  await expect(api.setProviderPreference({key:"enablePi",previous:false,value:{}})).rejects.toThrow();
-  await expect(api.setProviderPreference({key:"calendar" as "enablePi",previous:before.calendar,value:true})).rejects.toThrow();
-  expect(calls).toEqual(Array(2).fill("provider"));
-  expect(store.preferences.read()).toEqual({...before,enablePi:false,modelVisibility});
+  await expect(api.setProviderPreference({key:"modelVisibility",previous:{},value:{}})).rejects.toThrow("設定が変更");
+  expect(calls).toEqual(["provider"]);
+  expect(store.preferences.read()).toEqual({...before,modelVisibility});
 });
 
 test("changing a storage registration invalidates pending choices and resets only that destination",async()=>{

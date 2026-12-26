@@ -1,39 +1,36 @@
-import type { ReactNode } from "react";
-import { Check, Inbox, MessageCircle } from "lucide-react";
-import type { Agent } from "../../contract/assistant";
-import type { InboxCounts } from "../../contract/tasks";
+import { Bot } from "lucide-react";
+import { Crumb } from "../Crumb";
 import { translate } from "../language";
 import { inboxPlace, type AgentPlace } from "../navigation";
 import { AgentAvatar } from "./AgentAvatar";
-import { AgentCrumb } from "./AgentCrumb";
+import { useAgentDirectory } from "./AgentDirectory";
 import { Unread } from "./Unread";
 
-type Props = {
-  agents: Agent[]; current?: Agent; counts: InboxCounts;
-  inbox?: Extract<AgentPlace,{section:"inbox"}>;
-  visit: (place: AgentPlace) => void; children?:(close:()=>void)=>ReactNode;
-};
+type Props = {place:AgentPlace; visit:(place:AgentPlace)=>void};
 
-export function AgentSwitcher({agents,current,counts,inbox,visit,children}:Props) {
-  const root=inbox ? translate("すべての Bot") : translate("チャット");
-  const RootIcon=inbox ? Inbox : MessageCircle;
-  const label=current?.name ?? (inbox?.agent ? translate("読み込み中…") : root);
+export function AgentOptions({place,visit,close,inbox=place.section==="inbox"}:Props & {close:()=>void;inbox?:boolean}) {
+  const {agents,counts,edit}=useAgentDirectory();
+  const active=inbox ? place.section==="inbox" : place.section!=="inbox" && !!place.agent;
   function select(agent?:string) {
-    visit(inbox ? inboxPlace(inbox,agent) : {page:"ai",agent});
+    close();
+    visit(inbox ? inboxPlace(place,agent) : {page:"ai",agent});
   }
-  return <AgentCrumb icon={current && <AgentAvatar profile={current}/>} label={label} title={inbox ? translate("Bots") : translate("対話相手")}>
-    {close=><>
-      <button onClick={()=>{close();select();}}><RootIcon/>{root}{!current && <Check/>}</button>
-      {!inbox && !current && <button onClick={()=>{close();visit({page:"ai",section:"inbox"});}}>
-        <Inbox/>{translate("受信箱")}<Unread count={counts.total}/>
-      </button>}
-      {!!agents.length && <hr/>}
-      {agents.map(agent=><button key={agent.id} aria-current={agent.id===current?.id}
-        onClick={()=>{close();select(agent.id);}}>
-        <AgentAvatar profile={agent}/><span>{agent.name}</span>
-        <Unread count={counts.byAgent[agent.id]}/>{agent.id===current?.id && <Check/>}
-      </button>)}
-      {children?.(close)}
-    </>}
-  </AgentCrumb>;
+  return <>
+    {inbox && <button aria-current={active && !place.agent} onClick={()=>select()}>
+      <Bot className="all-bots"/>{translate("すべての Bots")}<Unread count={counts.total}/>
+    </button>}
+    {agents?.map(agent=><button key={agent.id} aria-current={active && agent.id===place.agent} onClick={()=>select(agent.id)}>
+      <AgentAvatar profile={agent}/><span>{agent.name}</span><Unread count={counts.byAgent[agent.id]}/>
+    </button>)}
+    {!inbox && agents?.length===0 && <button onClick={()=>{close();edit({create:"blank"});}}>{translate("Bot を作成")}</button>}
+  </>;
+}
+
+export function AgentSwitcher({place,visit}:Props) {
+  const {agents}=useAgentDirectory();
+  const current=agents?.find(agent=>agent.id===place.agent);
+  const label=current?.name ?? translate(place.agent ? "読み込み中…" : "すべての Bots");
+  return <Crumb icon={current ? <AgentAvatar profile={current}/> : <Bot className="all-bots"/>} label={label} title={translate("Bots")}>
+    {close=><AgentOptions place={place} visit={visit} close={close}/>}
+  </Crumb>;
 }

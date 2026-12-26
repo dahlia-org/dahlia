@@ -4,7 +4,7 @@ import { chatPrefix, isDraftKey, readDraftText } from "./draft-text";
 
 type DraftStorage=Pick<Storage,"getItem"|"key"|"length">;
 export type DraftRow={thread:string;preview:string;attached:boolean;temporary:boolean};
-export type DraftDirectory={items:DraftRow[];current?:string;canCreate:boolean};
+export type DraftDirectory={items:DraftRow[];current?:string;canCreate:boolean;buttonOnly?:boolean};
 
 export function draftPreview({prompt,fresh}:DraftText) {
   if (!prompt && !fresh) return;

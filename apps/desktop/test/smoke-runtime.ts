@@ -1,3 +1,9 @@
+declare global {
+  interface Window {
+    smokeBot:{views:()=>void;detach:()=>Promise<void>;copy:()=>Promise<void>};
+  }
+}
+
 import { join } from "node:path";
 
 export async function instrumentSmoke(resources: string, home: string) {
@@ -7,7 +13,15 @@ export async function instrumentSmoke(resources: string, home: string) {
     const view = Bun.file(join(assets, name));
     const source = await view.text();
     if (!entry.test(source)) continue;
-    await Bun.write(view, source.replace(entry, "(window.smokeTrace=data=>$1.request.smokeTrace(data),$&)"));
+    // Exercise view and detached-window fixtures without adding controls to the Bot header.
+    const heading=/place:([\w$]+),visit:([\w$]+),shelf:([\w$]+),dock:/;
+    if (!heading.test(source)) throw new Error("Agent navigation fixture not found");
+    await Bun.write(view, source.replace(entry, "(window.smokeTrace=data=>$1.request.smokeTrace(data),window.smokeRequests=$1.request,$&)")
+      .replace(heading, `place:(window.smokeBot={
+        views:()=>$2({page:"ai",agent:$1.agent,section:"views"}),
+        detach:()=>window.smokeRequests.openChatWindow({...$3.target,thread:$3.agentThread}),
+        copy:()=>window.smokeRequests.copyAgentLink({id:$1.agent})
+      },$1),visit:$2,shelf:$3,dock:`));
     const main = await Bun.file(join(resources, "bun/index.js")).text();
     const handler = "workspaceId: () => store.workspace,";
     if (!main.includes(handler)) throw new Error("Smoke RPC handler not found");
@@ -101,12 +115,18 @@ export async function instrumentSmoke(resources: string, home: string) {
           chooseDirectory:async () => ${JSON.stringify(home)}, show:path => { smokePackagePath = path; }});
       }
       var packages = smokePackages({`).replace(handler, `${handler}
-      smokeTrace: ({step, failure, seedSummary, reviseReference, summaryImages, releaseSummary, batchFixture, reviewFixture, captureAnalysis, saveFailure, recordingSignals, speech, referenceImage, changeLabels, newMeeting, newChat, readCaptions, recoverInputs, openAgentLink, holdAgentTurns}) => {
+      smokeTrace: ({step, failure, seedSummary, reviseReference, summaryImages, releaseSummary, batchFixture, reviewFixture, captureAnalysis, saveFailure, recordingSignals, speech, referenceImage, changeLabels, newMeeting, newChat, detachDraft, readCaptions, recoverInputs, openAgentLink, holdAgentTurns}) => {
         if (reviewFixture!==undefined) toggleReviewFixture(reviewFixture);
         if (holdAgentTurns!==undefined) smokeHoldAgentTurns=holdAgentTurns;
         if (openAgentLink) links.openAgentLink({href:smokeAgentLinks.at(-1)});
         if (newMeeting) rpc.send.openMeeting({start:false});
         if (newChat) void menu.select('chat');
+        if (detachDraft) {
+          const target={scope:'personal',id:''};
+          const draft=drafts.requests.chatDraftMarkers(target).find(row=>row.temporary);
+          if (!draft) throw Error('Missing temporary chat draft');
+          chats.requests.openChatWindow({...target,thread:draft.thread});
+        }
         if (readCaptions) return meetings.captions(meetings.active?.recording).mic ?? '';
         if (recoverInputs) {
           store.preferences.save({...store.preferences.read(),source:'both'});

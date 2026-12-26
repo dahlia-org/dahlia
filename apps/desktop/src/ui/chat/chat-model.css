@@ -29,6 +29,11 @@
   text-align:left; font:inherit; color:inherit; border-radius:9px; outline-offset:-2px; white-space:normal; overflow-wrap:anywhere;
 }
 .chat-model-popup .model-accounts button.quiet { justify-content:center; padding:0; height:35px; margin-bottom:3px }
+.model-accounts .account-option[aria-pressed=false]:is(:hover,:focus-visible)::after {
+  content:attr(data-hint); position:absolute; left:48px; z-index:1; pointer-events:none;
+  padding:5px 9px; max-width:min(220px,60vw); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  background:#23232a; color:white; border-radius:7px; font-size:12px; font-weight:500; box-shadow:0 3px 12px #0002;
+}
 .model-accounts .ai-logo { width:24px; height:24px; border-radius:7px; background-size:17px }
 .chat-model-popup .model-accounts svg { width:17px; height:17px }
 .model-accounts svg,.chat-reasoning svg { flex:none }

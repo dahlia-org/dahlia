@@ -1,8 +1,8 @@
-import { isGateway } from "./gateway";
+import { defaultWorkspaceName, isGateway } from "./gateway";
 import type { Model } from "./provider";
 
 export type ModelVisibility = Record<string,boolean>;
-export type ModelOption = Model & {hidden?:boolean};
+export type ModelOption = Model & {hidden?:boolean;workspaceName?:string};
 
 export function modelID({provider,model}:Model) {
   return model ? `${provider}/${model}` : "";
@@ -17,21 +17,43 @@ export function checkedModelVisibility(input:unknown):ModelVisibility {
   return Object.fromEntries(entries.sort(([left],[right])=>left<right ? -1 : left>right ? 1 : 0));
 }
 
-export function modelCatalog(models:Model[], visibility:ModelVisibility):ModelOption[] {
+// Compare rendered labels, keeping the stored spelling and account IDs intact.
+export function duplicateWorkspaceLabels(labels:Map<string,string>) {
+  const owners=new Map<string,string>();
+  const duplicates=new Set<string>();
+  for (const [id,label] of labels) {
+    const key=label.normalize("NFKC").trim().replace(/\s+/gu," ").toLowerCase();
+    const first=owners.get(key);
+    if (first===undefined) owners.set(key,id);
+    else {duplicates.add(first);duplicates.add(id);}
+  }
+  return duplicates;
+}
+
+export function modelCatalog(models:ModelOption[], visibility:ModelVisibility, names?:Record<string,string>):ModelOption[] {
   const defaults = new Map<string,Model>();
   const visible = new Set<string>();
   for (const item of models) {
     const current = defaults.get(item.provider);
     if (!current || !current.defaultVisible && item.defaultVisible) defaults.set(item.provider,item);
   }
+  const labels=new Map<string,string>();
   const catalog = models.map(item=>{
     const fallback = defaults.get(item.provider)!;
     const standard = fallback.defaultVisible ? !!item.defaultVisible : !isGateway(item.provider) || item===fallback;
     const shown = visibility[modelID(item)] ?? standard;
     if (shown) visible.add(item.provider);
-    return {...item,defaultVisible:standard,hidden:!shown};
+    const option:ModelOption={...item,defaultVisible:standard,hidden:!shown};
+    if (item.workspace) {
+      const name=names?.[item.workspace] ?? item.workspaceName ?? defaultWorkspaceName(item.workspace);
+      option.workspaceName=name;
+      labels.set(item.workspace,name);
+    }
+    return option;
   });
+  const duplicates=duplicateWorkspaceLabels(labels);
   for (const item of catalog) {
+    if (item.workspace && duplicates.has(item.workspace)) item.workspaceName+=` (${item.workspace})`;
     if (!visible.has(item.provider) && item.defaultVisible && isGateway(item.provider)) {
       item.hidden = false;
       visible.add(item.provider);

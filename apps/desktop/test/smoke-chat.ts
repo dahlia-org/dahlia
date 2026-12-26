@@ -7,11 +7,19 @@ export async function exerciseChat(
   closeGatewaySettings:()=>Promise<void>,
 ) {
   const click = async (selector:string,label?:string)=>(await find(selector,label)).click();
-  const history = '.thread-bar .history-trigger:enabled';
-  async function openHistory() {
-    if (document.querySelector(history)) return click(history);
-    await click('.agent-crumb');
-    await click('.agent-list:popover-open button:enabled','会話履歴');
+  async function expandHistory() {
+    const menu=(await find('.agent-list:popover-open button[aria-current]')).parentElement!;
+    const more=menu.querySelector<HTMLButtonElement>('button:last-child');
+    if (!more?.innerText.startsWith('さらに ')) throw Error('Missing chat pagination');
+    if (menu.children.length!==27) throw Error('Unexpected initial chat page size');
+    more.click();
+    await waitFor(()=>menu.children.length>27 || !menu.contains(more));
+  }
+  async function chooseChat(label:string) {
+    if (document.querySelector('.agent-more,.thread-picker')) throw Error('Unexpected personal chat options');
+    await click('.workspace-bar .agent-crumb');
+    await expandHistory();
+    await click('.agent-list:popover-open button:enabled',label);
   }
   const question = '.composer textarea[aria-label="質問"]';
   const newChat=(modifiers:KeyboardEventInit={})=>window.dispatchEvent(new KeyboardEvent('keydown',{
@@ -51,12 +59,7 @@ export async function exerciseChat(
   await find('.reference-chips pre','履歴の発言 #11。');
   await click('.reference-chips button[aria-description="参照を外す"]');
   await waitFor(()=>!document.querySelector('.reference-chips'));
-  await openHistory();
-  await type('.thread-picker input','見つからない会話');
-  await find('.thread-picker [role=status]','一致する会話はありません');
-  await type('.thread-picker input','検索用 dahlia');
-  await find('.thread-picker h3','保管済み');
-  (await find('.thread-picker input')).dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
+  await chooseChat('検索用の会話');
   await find('.chat article','履歴の発言 #82。');
   for (const [label,last,count] of [['古い発言',42,40],['古い発言',2,3],['新しい発言',42,40],['新しい発言',82,40]] as const) {
     await click('.chat-pages button:enabled',label);
@@ -65,10 +68,10 @@ export async function exerciseChat(
   }
   await click('.chat-pages button:enabled','最新の発言');
   await waitFor(()=>document.querySelectorAll('.chat-pages button').length===2);
-  await openHistory();
-  await type('.thread-picker input','dahlia #7。');
-  await find('.thread-results mark','#7。');
-  await click('.thread-results [data-choice]','履歴の発言 #7。');
+  await click('.window-navigation button[aria-label="検索"]');
+  await type('input#search','dahlia #7。');
+  await find('.chat-results mark','#7。');
+  await click('.chat-results button','履歴の発言 #7。');
   await find('.chat article[data-match]','履歴の発言 #7。');
   await click('.chat-pages button:enabled','新しい発言');
   await find('.chat article:last-child','履歴の発言 #47。');
@@ -88,8 +91,8 @@ export async function exerciseChat(
     await readReply(await find(`${activeChats} [data-unread] [data-choice]`,'整理の練習 01'),1,'再起動しても元の質問は一つです');
     await find('.chat .session-divider','再起動後に回答を再開しました');
     if (document.querySelectorAll('.chat article').length!==2) throw new Error('Duplicate question or reply after restart');
-    await click('.thread-bar [aria-label="対応済みにする"]:enabled');
-    await find('.thread-bar [aria-label="チャットに戻す"]:enabled');
+    await click('aside .thread-option[data-current=true] .thread-place:enabled');
+    await waitFor(()=>!document.querySelector('aside .thread-section[data-group=chat] .thread-option[data-current=true]'));
   }
   await find(`${settled} h3 .reply-dot`);
   const sidebar=await find('aside nav[aria-busy=false]');
@@ -142,15 +145,27 @@ export async function exerciseChat(
   await click(`${activeChats} h3 [aria-expanded=true]`);
   await find(`${activeChats} .thread-count`,'3');
   await find(`${activeChats} h3 .reply-dot`);
-  const create=await find(`${activeChats} .thread-create:enabled`);
+  const create=await find(`${activeChats} .thread-create:enabled[aria-description*="⇧⌘N"]`);
   create.focus();
   await waitFor(()=>document.activeElement===create && create.tabIndex===0 && create.getBoundingClientRect().width>0);
   if (document.hasFocus()) await waitFor(()=>getComputedStyle(create).opacity==='1' && getComputedStyle(create).pointerEvents==='auto');
   await click(`${activeChats} h3 [aria-expanded=false]`);
   await readReply(await find(`${activeChats} [data-unread] [data-choice]`,'整理の練習 25'),25);
+  if (document.querySelector('.agents .thread-bar')) throw Error('Redundant personal chat controls');
+  await click('.workspace-bar .agent-location','チャット');
+  await find('.workspace-bar .agent-crumb','新しいチャット');
+  await waitFor(()=>document.querySelector<HTMLTextAreaElement>(question)?.value==='');
+  await click('.window-navigation button[aria-label="戻る"]:enabled');
+  const chatTitle=await find('.workspace-bar .agent-crumb','整理の練習 25');
+  chatTitle.dispatchEvent(new PointerEvent('pointerover',{pointerType:'mouse',bubbles:true}));
+  await expandHistory();
+  await find('.agent-list:popover-open button[aria-current=true]:has(time[datetime])','整理の練習 25');
+  if (document.querySelector('.agent-list:popover-open svg')) throw Error('Unexpected chat row icon');
+  chatTitle.click();
+  await waitFor(()=>!document.querySelector('.agent-list:popover-open'));
   await find(`${activeChats} [aria-current=true] time[datetime][aria-description]`);
-  await click('.thread-bar [aria-label="対応済みにする"]:enabled');
-  await find('.thread-bar [aria-label="チャットに戻す"]:enabled');
+  await click('aside .thread-option[data-current=true] .thread-place:enabled');
+  await waitFor(()=>!document.querySelector('aside .thread-section[data-group=chat] .thread-option[data-current=true]'));
   await waitFor(()=>document.querySelectorAll(savedChats).length===2);
   (await find(savedChats)).dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',metaKey:true,bubbles:true,cancelable:true}));
   await waitFor(()=>document.querySelectorAll(savedChats).length===1);
@@ -161,8 +176,7 @@ export async function exerciseChat(
   localStorage.removeItem(draftKey);
   window.dispatchEvent(new StorageEvent('storage',{key:draftKey}));
   await waitFor(()=>!Array.from(document.querySelectorAll(`${activeChats} [data-draft]`)).some(row=>row.textContent?.includes('復元中も保持する下書き')));
-  await openHistory();
-  await click('.thread-results button','中断の復旧確認');
+  await chooseChat('中断の復旧確認');
   await find('.chat-failure[data-status=interrupted]','自動で再送はしていません');
   if (document.querySelector('.chat-failure button')) throw new Error('Archived thread can be retried');
   await click('aside .thread-create:enabled');
@@ -296,19 +310,20 @@ export async function exerciseChat(
   await click('.window-navigation button[aria-label="進む"]:enabled');
   await waitFor(()=>document.querySelector<HTMLTextAreaElement>(`${question}:enabled`)?.value===sibling);
   await find('.reference-chips summary','動作確認');
-  await openHistory();
-  await type('.thread-picker input',sibling);
-  await find('.thread-results [role=status]','一致する会話はありません');
-  if (document.querySelector('.thread-picker [data-draft]')) throw new Error('Unsent text in search results');
-  await type('.thread-picker input','');
-  await click('.thread-picker [data-draft]','一時保存の下書き');
+  await click('.window-navigation button[aria-label="検索"]');
+  await type('input#search',sibling);
+  await click('.search-dialog [data-scope=chats]');
+  await find('.chat-results [role=status]','一致する会話はありません');
+  (await find('.search-dialog')).dispatchEvent(new Event('cancel',{cancelable:true}));
+  await waitFor(()=>!document.querySelector('.search-dialog'));
+  await click(drafts,'一時保存の下書き');
   await waitFor(()=>document.querySelector<HTMLTextAreaElement>(question)?.value==='メインからの下書き');
   await find('.chat-attachments img');
   if (document.querySelector('.reference-chips')) throw new Error('The original draft inherited sibling references');
   if (withModel) await find(approval('ask'));
   localStorage.removeItem('smoke-chat-window');
-  await click('.agent-crumb');
-  await click('.agent-list:popover-open button:enabled','別ウィンドウで開く');
+  const trace=(window as Window & {smokeTrace?:(input:{step:string;detachDraft:true})=>Promise<void>}).smokeTrace!;
+  await trace({step:'Open detached draft fixture',detachDraft:true});
   await find('.chat-elsewhere','この会話は別ウィンドウで開いています。');
   await waitFor(()=>localStorage.getItem('smoke-chat-window')==='ready',25_000);
   await closeGatewaySettings();
@@ -414,8 +429,7 @@ export async function exerciseChat(
   await find(approval('ask'));
   await find('.chat-model[data-custom=true]','高');
   await clearSibling();
-  await openHistory();
-  await click('.thread-picker [data-choice]','再送を確認');
+  await chooseChat('再送を確認');
   await checkDenied();
   await find(approval('ask'));
   await find('.chat-model[data-custom=true]','高');
@@ -513,8 +527,7 @@ export async function exerciseChat(
   await type(`${question}:enabled`,'並行の質問');
   await enter();
   await find('.chat article[data-role=assistant]','別の会話を確認');
-  await openHistory();
-  await click('.thread-picker [data-choice]','待機列を検証');
+  await chooseChat('待機列を検証');
   await find('.chat-running .run-time');
   await waitFor(()=>document.querySelector<HTMLTextAreaElement>('.chat-queue textarea')?.value==='編集後');
   if (document.querySelector('.chat-queue .reference-chips')) throw new Error('Removed queued reference returned');

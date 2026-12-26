@@ -54,7 +54,7 @@ export function SetupGuide({progress, settings, children, pending, status, error
   const previous = setupSteps[index - 1];
   const next = setupSteps[index + 1];
   const {title, detail} = steps[step];
-  const optional = step === "providers" && !settings?.enablePi || step === "calendar" && !settings?.calendar;
+  const optional = step === "calendar" && !settings?.calendar;
 
   useLayoutEffect(() => { dialog.current?.showModal(); }, []);
   useLayoutEffect(() => { heading.current?.focus({preventScroll:true}); }, [step]);

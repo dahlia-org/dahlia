@@ -58,7 +58,20 @@ export type GatewayRequests = AutoReviewRequests & {
 };
 
 export function isGateway(host:string) {
-  return typeof host==="string" && host.length<=253 && /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.(?:cloud\.databricks\.com|azuredatabricks\.net|gcp\.databricks\.com)$/.test(host);
+  return typeof host==="string" && host.length<=253 && (
+    /^adb-\d+\.\d+\.azuredatabricks\.net$/.test(host) ||
+    /^\d+\.\d+\.gcp\.databricks\.com$/.test(host) ||
+    /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.(?:cloud\.databricks\.com|azuredatabricks\.net|gcp\.databricks\.com)$/.test(host));
+}
+
+export function defaultWorkspaceName(host:string) {
+  return host.split(".",1)[0]!;
+}
+
+export function checkedWorkspaceName(value:string) {
+  if (typeof value!=="string" || value.length>64 || /[\p{Cc}\p{Cf}/]/u.test(value))
+    throw new Error("ワークスペース名は「/」や制御文字を含めず、64文字以内で入力してください。");
+  return value.trim();
 }
 
 export function workspaceAddressHost(address:string) {

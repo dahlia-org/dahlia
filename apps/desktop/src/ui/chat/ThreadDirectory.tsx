@@ -82,7 +82,7 @@ export function ThreadDirectory({api,target,threads,agentThread,selected,open,di
   function section(group:ThreadGroup) {
     return <ThreadSection key={group} agentThread={agentThread} group={group} rows={groups[group]}
       selected={selected} marked={selection?.group===group ? selection.ids : undefined} disabled={locked} hits={hits} branch={branch}
-      sidebar={sidebar} hideEmpty={supplemental} drafts={group==="chat" && !hits ? drafts : undefined} clear={clear} openDraft={thread=>{clear();open(thread);}} choose={choose} move={move} menu={context}/>;
+      sidebar={sidebar} supplemental={supplemental} drafts={group==="chat" && !hits ? drafts : undefined} clear={clear} openDraft={thread=>{clear();open(thread);}} choose={choose} move={move} menu={context}/>;
   }
   function escape(event:KeyboardEvent) {
     if (event.key==="Escape" && (menu || marked.length)) {event.preventDefault();event.stopPropagation();clear();}

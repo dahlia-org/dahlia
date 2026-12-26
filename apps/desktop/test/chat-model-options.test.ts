@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { ModelOption } from "../src/contract/model-visibility";
+import { modelCatalog, type ModelOption } from "../src/contract/model-visibility";
 import { chatModelChoice, chatModelOptions, modelAccounts, modelAccountLabel, modelPageSize, reasoningSteps } from "../src/ui/chat/chat-model-options";
 import { modelDisplayName } from "../src/ui/model-name";
 import { destinationLabel, modelDetail, resolveDestination } from "../src/ui/reasoning";
@@ -60,12 +60,32 @@ test("Unity choices keep short display names and search by workspace without sho
   expect(modelAccountLabel(first,accounts)).toContain(first.workspace);
   expect(modelAccountLabel(samePrefix,accounts)).toContain(samePrefix.workspace);
   const legacy={provider:first.workspace,model:first.service,name:first.name};
+  const gateway={...legacy,provider:samePrefix.workspace};
+  const mixed=modelAccounts([first,gateway]);
+  expect([...mixed.values()].map(account=>account.short)).toEqual([
+    `Databricks · ${first.workspace}`,`Pi Gateway · ${gateway.provider}`,
+  ]);
+  expect(modelAccounts([first,{...gateway,hidden:true}]).values().next().value?.short).toBe("first");
   const owners=modelAccounts([first,legacy]);
   expect(modelAccountLabel(first,owners)).toBe(`Databricks · ${first.workspace}`);
   expect(modelAccountLabel(legacy,owners)).toBe(`Pi Gateway · ${first.workspace}`);
-  expect(modelDetail(first,modelDisplayName(first))).toBe(`Dahlia / ${first.workspace} / ${first.service}`);
+  expect(modelDetail(first,modelDisplayName(first))).toBe(`first/${first.service}`);
   expect(modelDetail(legacy,modelDisplayName(legacy))).toBe(`Pi / ${first.workspace} / ${first.service}`);
   expect(searchModels([first,second],"second system.ai.claude-opus")).toEqual([second]);
+});
+
+test("short workspace names apply to picker, search and model details while disclosures retain the host",()=>{
+  for (const suffix of ["cloud.databricks.com","azuredatabricks.net","gcp.databricks.com"]) {
+    const workspace="dbc-a5d4177a-49dc."+suffix;
+    const item={provider:"Pi",model:"unity-id",workspace,service:"system.ai.claude-opus-5"};
+    expect(modelDetail(item,"Opus")).toBe("dbc-a5d4177a-49dc/system.ai.claude-opus-5");
+    const [named]=modelCatalog([item],{},{[workspace]:"開発"});
+    expect(modelAccountLabel(named,modelAccounts([named]))).toBe("開発");
+    expect(modelDetail(named,"Opus")).toBe("開発/system.ai.claude-opus-5");
+    expect(searchModels([named],"開発")).toEqual([named]);
+    expect(searchModels([named],workspace)).toEqual([named]);
+    expect(destinationLabel(item,[named])).toContain(workspace);
+  }
 });
 
 test("the selected chat model stays on the first page without revealing hidden models or reordering the catalog",()=>{
@@ -97,4 +117,35 @@ test("the header distinguishes repeated model names within one account", () => {
   const alias = {...option,model:"alternate"};
   expect(modelAccountLabel(option,modelAccounts([option,second]))).toBe("primary");
   expect(modelAccountLabel(alias,modelAccounts([option,alias,second]))).toBe("primary · alternate");
+});
+
+test("duplicate workspace labels include the host even for hidden settings rows",()=>{
+  const first={...option,workspace:"team.cloud.databricks.com",service:"system.ai.opus"};
+  const other={...first,model:"second",workspace:"prod.azuredatabricks.net"};
+  const sibling={...first,model:"sibling"};
+  expect(modelCatalog([first,sibling],{})[0].workspaceName).toBe("team");
+  const names={[other.workspace]:"team"};
+  const catalog=modelCatalog([first,sibling,other],{},names);
+  const settings=modelCatalog(catalog,{"primary/second":false});
+  expect(settings[2].hidden).toBe(true);
+  for (const item of settings) {
+    expect(modelDetail(item,"Opus")).toBe(`team (${item.workspace})/system.ai.opus`);
+    expect(modelAccountLabel(item,modelAccounts(catalog))).toContain(item.workspace!);
+  }
+});
+
+test("workspace collisions follow displayed whitespace and Unicode across settings and favorites",()=>{
+  const first={...option,workspace:"first.cloud.databricks.com",service:"system.ai.opus",workspaceName:"Team A"};
+  for (const workspaceName of ["Team  A","Team　Ａ","team a"]) {
+    const other={...first,model:"other",workspace:"second.azuredatabricks.net",workspaceName};
+    const models=[first,other];
+    const accounts=modelAccounts(models);
+    const catalog=modelCatalog(models,{});
+    for (const item of catalog) {
+      expect(modelDetail(item,"Opus")).toContain(item.workspace!);
+      expect(modelAccountLabel(item,accounts)).toContain(item.workspace!);
+    }
+    expect(other.workspaceName).toBe(workspaceName);
+    expect(modelCatalog(catalog,{})).toEqual(catalog);
+  }
 });

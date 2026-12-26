@@ -53,6 +53,18 @@ export async function exerciseSetup(
   const list=`${current} .ai-accounts`;
   await find(`${list} .ai-identity`,"accounts.cloud.databricks.com");
   (await find(`${list} .ai-more:enabled`)).click();
+  (await find(`${list} .ai-menu:popover-open button`,"Rename workspace")).click();
+  const rename=`${list} .ai-add[open] input[placeholder=accounts]`;
+  await type(rename,"Discard");
+  (await find(`${list} .ai-add[open] button[aria-label=Close]`)).click();
+  await waitFor(()=>!document.querySelector(`${list} .ai-add input`));
+  (await find(`${list} .ai-more:enabled`)).click();
+  (await find(`${list} .ai-menu:popover-open button`,"Rename workspace")).click();
+  if ((await find(rename) as HTMLInputElement).value) throw Error("Cancelled workspace name persisted");
+  await type(rename,"Project A");
+  (await find(`${list} .ai-add[open] button.primary:enabled`,"Save")).click();
+  await find(`${list} .ai-identity strong`,"Project A");
+  (await find(`${list} .ai-more:enabled`)).click();
   (await find(`${list} .ai-menu:popover-open button.disconnect`)).click();
   (await find(`${list} .ai-confirm[open] button`,"Cancel")).click();
   (await find(`${list} .ai-heading button.primary:enabled`)).click();
@@ -61,6 +73,7 @@ export async function exerciseSetup(
   await find(picker,"Claude Subscription");
   (await find(`${picker} .ai-row`,"Databricks")).click();
   await type(`${picker} input`,"accounts.cloud.databricks.com");
+  if ((await find(`${picker} input[placeholder=accounts]`) as HTMLInputElement).value) throw Error("Workspace name leaked into login");
   (await find(`${picker} button.primary:enabled`)).click();
   await find(`${picker} [role=alert]`,"Already added");
   (await find(`${picker} button[aria-label=Close]:enabled`)).click();

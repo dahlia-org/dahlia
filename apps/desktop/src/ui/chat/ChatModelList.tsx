@@ -26,7 +26,6 @@ export function ChatModelList({current,custom,catalog,error,retry,choose,allowRe
   const [limit,show]=useState(modelPageSize);
   const [tab,select]=useState("favorites");
   const [preview,showPreview]=useState<ModelOption>();
-  const [tabPreview,previewTab]=useState<string>();
   const available=useMemo(()=>catalog?.filter(item=>!item.hidden) ?? [],[catalog]);
   const accounts=useMemo(()=>modelAccounts(available),[available]);
   const chosen=custom ?? current;
@@ -43,7 +42,7 @@ export function ChatModelList({current,custom,catalog,error,retry,choose,allowRe
   const heading=account?.label ?? translate("お気に入り");
   const ambiguous=starred && context && matches.some(item=>
     !sameModel(item,context) && modelDisplayName(item)===modelDisplayName(context));
-  const detail=tabPreview ?? (source!==heading && (!starred || ambiguous) ? source : undefined);
+  const detail=source!==heading && (!starred || ambiguous) ? source : undefined;
   const invalid=catalog && chosen && (!selected || chosen.thinking && !selected.levels?.includes(chosen.thinking));
   const searching=query!==undefined;
 
@@ -83,7 +82,6 @@ export function ChatModelList({current,custom,catalog,error,retry,choose,allowRe
   }
 
   function switchTab(id:string) {
-    previewTab(undefined);
     select(id);
     update();
   }
@@ -92,10 +90,9 @@ export function ChatModelList({current,custom,catalog,error,retry,choose,allowRe
       <button type="button" className="quiet favorite-filter" aria-label={translate("お気に入り")} aria-pressed={starred} onClick={()=>switchTab("favorites")}>
         <Star aria-hidden fill={starred ? "currentColor" : "none"}/>
       </button>
-      {[...accounts].map(([id,{label,host,logo}])=><button type="button" key={id} className="quiet account-option"
+      {[...accounts].map(([id,{label,host,short,logo}])=><button type="button" key={id} className="quiet account-option"
         aria-label={host ? `${label} · ${host}` : label}
-        onMouseEnter={()=>previewTab(host ?? label)} onMouseLeave={()=>previewTab(undefined)}
-        onFocus={()=>previewTab(host ?? label)} onBlur={()=>previewTab(undefined)}
+        data-hint={short ?? label}
         aria-pressed={id===tab} onClick={()=>switchTab(id)}>
         <AccountIcon logo={logo}/>
       </button>)}
@@ -128,7 +125,7 @@ export function ChatModelList({current,custom,catalog,error,retry,choose,allowRe
                 {origin && <AccountIcon logo={origin.logo}/>}
                 <span className="model-identity">
                   <bdi>{modelDisplayName(item)}</bdi>
-                  {origin?.host && <small><bdi dir="ltr">{origin.host}</bdi></small>}
+                  {origin?.host && <small><bdi>{origin.short}</bdi></small>}
                 </span>
                 {checked && <Check aria-hidden className="model-check"/>}
               </button>
