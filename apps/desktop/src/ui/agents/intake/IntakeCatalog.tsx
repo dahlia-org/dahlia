@@ -48,10 +48,10 @@ export function availableDestination(models:Model[] | undefined,destination?:Mod
   return !!model && (!destination?.thinking || !!model.levels?.includes(destination.thinking));
 }
 
-export function IntakeModel({models,value,choose}:{models:Model[];value?:ModelChoice;choose:(item?:ModelChoice)=>void}) {
+export function IntakeModel({models,value,choose,empty}:{models:Model[];value?:ModelChoice;choose:(item?:ModelChoice)=>void;empty?:string}) {
   const levels=models.find(item=>sameModel(item,value))?.levels ?? [];
   return <>
-    <ModelField label={translate("モデル")} choices={models} value={value} empty={translate("取り込み用モデルを選択")}
+    <ModelField label={translate("モデル")} choices={models} value={value} empty={empty ?? translate("取り込み用モデルを選択")}
       onChange={item=>{if (!sameModel(item,value)) choose(item && {provider:item.provider,model:item.model});}}/>
     {value && (!!levels.length || value.thinking) && <label>{translate("推論強度")}<select value={value.thinking ?? ""}
       onChange={event=>choose({...value,thinking:levels.find(level=>level===event.target.value)})}>

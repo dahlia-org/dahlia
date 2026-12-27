@@ -96,6 +96,11 @@ export class PreferenceStore {
         this.db.run<[string,string,string]>("DELETE FROM recent_chat_models WHERE workspace=? AND provider=? AND model=?",[this.workspace,harness,id]);
         this.db.run<[string,string,string]>(`DELETE FROM agent_models WHERE provider=? AND model=?
           AND agent IN (SELECT id FROM agents WHERE workspace=?)`,[harness,id,this.workspace]);
+        // A deleted override must never silently fall back to the bot's default.
+        this.db.run<[string,string,string]>(`UPDATE schedules SET enabled=0,
+          automation=json_set(json_remove(automation,'$.destination'),'$.needsModel',json('true'))
+          WHERE json_extract(automation,'$.destination.provider')=? AND json_extract(automation,'$.destination.model')=?
+          AND agent IN (SELECT id FROM agents WHERE workspace=?)`,[harness,id,this.workspace]);
       }
       return {next,agents:[],result:undefined};
     });

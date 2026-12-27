@@ -55,13 +55,13 @@ export function PackagePolicy({skills, tools}: {skills:string[]; tools:AgentTool
       <dt>{translate("禁止")}</dt><dd tabIndex={-1} data-setting="agent.disallowedTools">{tools.denied.join(", ") || none}</dd>
       <dt>{translate("タスクで追加禁止")}</dt><dd>{tools.workers.denied.join(", ") || none}</dd>
     </dl>
-    <small>{translate("同梱スキルはこの Bot の対話とタスクでモデルに送ります。許可リストより禁止が優先されます。")}</small>
+    <small>{translate("同梱スキルはこの Bot の対話・タスクと、共有を許可した取り込みでモデルに送ります。許可リストより禁止が優先されます。")}</small>
   </details>;
 }
 
 const unsupportedLabels = {
   tool:"MCP ツール", event:"イベントの候補", schedule:"変換できない予定", timezone:"この Mac の時刻で実行する予定",
-  results:"結果をチャットに届ける予定", memory:"メモ", avatar:"アイコン", file:"ファイル", field:"未対応の項目", missing:"含まれていないファイル",
+  results:"引き継がない結果の送り先", memory:"メモ", avatar:"アイコン", file:"ファイル", field:"未対応の項目", missing:"含まれていないファイル",
 } as const satisfies Record<UnsupportedPart["part"],Message>;
 
 function Unsupported({parts}: {parts:UnsupportedPart[]}) {
@@ -78,7 +78,7 @@ function Unsupported({parts}: {parts:UnsupportedPart[]}) {
 export function PackageReview({api, review, exporting, close, saved}: Props) {
   const [name, setName] = useState(review.name);
   const [selected, setSelected] = useState<ScheduleDraft[]>([]);
-  const {token, skills, tools, commands, connectors, schedules, inactive} = review;
+  const {token, skills, tools, commands, connectors, schedules} = review;
   const [files, showFiles] = useState(false);
   async function save() {
     if (exporting) {
@@ -104,7 +104,13 @@ export function PackageReview({api, review, exporting, close, saved}: Props) {
       {!!review.unsupported.length && <Unsupported parts={review.unsupported}/>}
       {review.note && <details className="package-policy"><summary><Info/>{translate("提供元のメモ")}</summary><p className="package-note">{review.note}</p></details>}
       {!!connectors.length && <small>{translate("接続の候補：{0}", connectors.join("、"))}</small>}
-      {!!inactive.length && <small>{translate("設定のみ保持し、実行しないイベント：{0}", inactive.join("、"))}</small>}
+      {!!review.intake?.length && <section className="package-policy">
+        <b>{translate("取り込みの指示 · {0}",review.intake.length)}</b>
+        <small>{translate("読み込み後に接続とモデルを選び、共有を許可するまで実行しません。")}</small>
+        {review.intake.map(({name,minutes,instructions},index)=><details key={index}>
+          <summary>{translate("{0}（{1}分ごと）",name,minutes)}</summary><p className="package-note">{instructions}</p>
+        </details>)}
+      </section>}
       {!!schedules.length && (exporting ? <details className="agent-skill-list"><summary>{translate("予定 · {0}", schedules.length)}</summary>
         {schedules.map((item, index) => <p key={index}><b>{scheduleLabel(item)}</b> · {item.prompt}</p>)}</details>
         : <TemplateSchedules options={schedules} selected={selected} change={setSelected}/>)}

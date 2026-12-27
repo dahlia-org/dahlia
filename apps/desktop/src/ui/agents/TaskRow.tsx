@@ -9,6 +9,7 @@ import { ConfirmButton } from "../ConfirmButton";
 import type { AgentPlace } from "../navigation";
 import { ModelCatalog } from "../model-catalog";
 import { destinationLabel, resolveDestination } from "../reasoning";
+import { routeLabel, routeSharing } from "./automation-route";
 import { taskLabel } from "./task-label";
 import { openResult } from "./open-result";
 import { AgentAvatar } from "./AgentAvatar";
@@ -36,6 +37,7 @@ export function TaskRow({task, agent, api, visit, compact}: Props) {
   const catalog=useContext(ModelCatalog)?.catalog;
   const destination = task.executionModel===undefined ? undefined : translate(task.runMode==="automatic" ? "自動実行 · {0}" : "手動依頼 · {0}",destinationLabel(task.executionModel,catalog));
   const retry=task.retryDestination;
+  const context=task.retryContext;
   const failure=task.error===`Error: ${taskDestinationChanged}` ? translate(taskDestinationChanged) : task.error;
   const preview = Array.from(task.preview ?? "");
   const blocked = busy || !agent || agent.paused;
@@ -92,7 +94,7 @@ export function TaskRow({task, agent, api, visit, compact}: Props) {
     {(error || draftError || failure) && <p role="alert">{error || draftError || failure}</p>}
     {!active && task.hold === "revoked" && <small>{translate("予定が変更または削除されたため、このタスクは再試行できません。")}</small>}
     {!active && task.hold === "paused" && <small>{translate("再試行するには予定を再開してください。")}</small>}
-    {!active && !complete && !task.hold && task.runMode==="automatic" && <small>{translate("再試行には、現在の自動実行のモデルを使います。")}</small>}
+    {!active && !complete && !task.hold && task.runMode==="automatic" && <small>{translate("再試行には予定で指定したモデル、未指定の場合は現在の自動実行のモデルを使います。")}</small>}
     {retry && !retry.model && <small>{translate("「設定」→「チャット」で手動タスクのモデルを選択してください。")}</small>}
     {(decision || expanded) && <div className="task-response">
       {!suggestion && <ReplyEditor question={question} prompt={prompt} edit={edit} disabled={blocked} cancel={() => { edit(""); setExpanded(false); }}
@@ -110,7 +112,8 @@ export function TaskRow({task, agent, api, visit, compact}: Props) {
       {task.thread && <button disabled={busy} onClick={open}>{translate("結果を開く")}<ArrowUpRight/></button>}
       {active ? <button disabled={busy} onClick={() => change("cancel")}>{translate("中止")}</button>
         : !complete && !task.hold && (retry ? <ConfirmButton key={JSON.stringify(retry)} label={translate("再試行")} disabled={blocked || !retry.model || !resolveDestination(retry,catalog)}
-          message={translate("現在の接続で {0} にこの依頼とタスクの履歴を送りますか？",destinationLabel(retry,catalog))} accept={()=>change("retry")}/>
+          message={context ? translate("この依頼を再試行しますか？ {0}。{1}",routeLabel(context.route,context.threads),routeSharing(context.route,destinationLabel(retry,catalog)))
+            : translate("現在の接続で {0} にこの依頼とタスクの履歴を送りますか？",destinationLabel(retry,catalog))} accept={()=>change("retry")}/>
           : <button disabled={blocked} onClick={() => change("retry")}>{translate("再試行")}</button>)}
       {complete && !decision && !expanded && <button disabled={busy} onClick={() => setExpanded(true)}><Reply/>{translate("追加で依頼")}</button>}
       {!active && !decision && <button className="quiet" disabled={busy} onClick={() => change(unread ? "seen" : "unread")}>

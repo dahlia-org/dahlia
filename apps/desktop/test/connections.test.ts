@@ -468,13 +468,26 @@ test("AI account discovery uses only the selected workspace, filters Pi models a
 test("removing a Unity model clears defaults and agent choices only for the removed route",()=>{
   using fixture=new LibraryFixture();
   const {store}=fixture;
-  const agent=store.assistant.saveAgent(initial);
+  const agent=store.assistant.saveAgent({...initial,paused:false});
   const id=`unity-${crypto.randomUUID()}`,other=`unity-${crypto.randomUUID()}`;
   const choice={provider:"Codex",model:id};
   store.assistant.saveModels(agent,{unattended:{expected:null,choice}});
   store.preferences.save({...store.preferences.read(),...choice,taskProvider:"Codex",taskModel:other,
     summaryProvider:"Codex",summaryModel:id,autoSummary:true});
+  const draft={agent,trigger:"daily" as const,minutes:540,prompt:"Check",route:{runsIn:"new",resultsTo:"inbox"} as const};
+  const schedule=store.tasks.schedule({...draft,destination:choice});
+  const sibling=store.tasks.schedule({...draft,destination:{...choice,model:other}});
+  store.tasks.changeSchedule({agent,id:schedule,action:"run"});
   store.preferences.disconnectUnity([{id,host,harness:"Codex",service:"system.ai.gpt-test"}]);
+  expect(store.tasks.claim()).toBeNull();
+  expect(store.tasks.findSchedule(agent,schedule)).toMatchObject({enabled:false,needsModel:true,route:draft.route});
+  expect(store.tasks.findSchedule(agent,schedule).destination).toBeUndefined();
+  expect(store.tasks.findSchedule(agent,sibling)).toMatchObject({enabled:true,destination:{model:other}});
+  expect(()=>store.tasks.changeSchedule({agent,id:schedule,action:"resume"})).toThrow();
+  store.tasks.schedule({...draft,id:schedule,destination:{...choice,model:other}});
+  store.tasks.changeSchedule({agent,id:schedule,action:"resume"});
+  expect(store.tasks.findSchedule(agent,schedule)).toMatchObject({enabled:true,destination:{model:other}});
+  expect(store.tasks.claim()).toBeNull();
   expect(store.preferences.agentModels(agent).unattended).toBeNull();
   expect(store.preferences.read()).toMatchObject({provider:"",model:"",summaryProvider:"",summaryModel:"",
     autoSummary:false,taskProvider:"Codex",taskModel:other});

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { emptyMemory } from "../src/contract/assistant";
 import { agentPackages } from "../src/main/agent-packages";
 import { decodePackage, readAgentPackage, writeAgentPackage } from "../src/platform/agent-archive";
+import { installPackageHome } from "../src/platform/agent-install";
 import { downloadBot } from "../src/platform/bot-download";
 import { parsePackage } from "../src/storage/agent-package/contents";
 import { encodeDefinition } from "../src/storage/agent-package/definition";
@@ -108,6 +109,51 @@ test("skill attachments have the same size limit before and after conversion", (
   }
 });
 
+test("Orca Slack and Gmail events become paused prompt-based intake that the user assigns", async () => {
+  const event = {prompt:"Triage the request.", results:"chat"};
+  const eventSuggestions = [
+    {...event, id:"e1", name:"Deploy mention", source:"slack", event:"mentioned", textContains:" deploy "},
+    {...event, id:"e2", name:"Channel chatter", source:"slack", event:"message", results:"thread"},
+    {...event, id:"e3", name:"Invoices", source:"gmail", event:"new_email"},
+    {...event, id:"e4", name:"Reaction", source:"slack", event:"reaction"},
+    {...event, id:"e5", name:"Standup", source:"calendar", event:"starting_soon"},
+    {...event, id:"e6", name:"New issue", source:"github", event:"issue_opened"},
+    {...event, id:"e7", name:"two\nlines", source:"gmail", event:"new_email"},
+    {...event, id:"e8", name:"Long filter", source:"slack", event:"mentioned", textContains:"a".repeat(201)},
+  ];
+  const {definition, unsupported, files} = parsePackage(orcaFiles("", {...orca, eventSuggestions}));
+  expect(definition.connectors.map(item => item.id)).toEqual(["slack", "google"]);
+  expect(definition.automation.sources).toEqual([
+    {id:"event-0", name:"Deploy mention", kind:"mcp", connector:"slack", service:"slack", options:{slackScope:"mentions"}, intervalMinutes:30,
+      instructions:"Imported from the Orca event \"Deploy mention\", which ran once for each Slack mention or DM. Record each such item for this bot to handle later.\n"
+        + "Only items whose text contains \"deploy\", ignoring case.\nRecord an item only when this task applies to it, and put what the task needs in the note:\nTriage the request."},
+    expect.objectContaining({id:"event-1", connector:"slack", service:"slack", options:{slackScope:"joined"}}),
+    expect.objectContaining({id:"event-2", connector:"google", service:"mail", options:{addressedOnly:true}}),
+  ]);
+  expect(unsupported.filter(item => item.part === "event" || item.part === "results")).toEqual([
+    {part:"results", name:"Channel chatter (thread)"}, {part:"event", name:"Reaction"}, {part:"event", name:"Standup"},
+    {part:"event", name:"New issue"}, {part:"event", name:"two\nlines"}, {part:"event", name:"Long filter"},
+    {part:"results", name:"Slack digest (slack-channel)"},
+  ]);
+  using fixture = new LibraryFixture();
+  const contents = parsePackage(files);
+  const agent = await installPackageHome(fixture.root, contents.files, id => fixture.store.assistant.installPackage(id, {contents, name:"stank", language:"en", selected:[]}));
+  const {intake} = fixture.store.tasks;
+  expect(intake.list(agent)).toEqual([]);
+  const destination = {provider:"fixture", model:"model"};
+  const mail = {host:"fixture.cloud.databricks.com", service:"system.ai.gmail", registration:"registration-A"};
+  const slack = {...mail, service:"system.ai.slack", registration:"registration-B"};
+  for (const [connection, id] of [[slack, "slack"], [mail, "google"]] as const) {
+    const {expected} = intake.connectors(agent).find(item => item.id === id)!;
+    intake.assign({agent, connector:id, expected, assignment:{connection, destination}}, Date.now());
+  }
+  expect(intake.list(agent)).toMatchObject([
+    {enabled:false, connection:slack, rule:{name:"Deploy mention", scope:"mentions", minutes:30, route:{runsIn:"new", resultsTo:"inbox"}}},
+    {enabled:false, connection:slack, rule:{name:"Channel chatter", scope:"joined", include:[]}},
+    {enabled:false, connection:mail, rule:{name:"Invoices", direct:true, senders:[], domains:[]}},
+  ]);
+});
+
 test("Orca cron lines and RRULEs map only to timers Dahlia runs the same way", () => {
   const cases: [string, string | undefined][] = [
     ["0 20 * * *", "daily at 20:00"], ["44 8 * * 1-5", "weekdays at 8:44"], ["49 8 * * 1", "monday at 8:49"], ["5 7 * * 0", "sunday at 7:05"],
@@ -206,17 +252,20 @@ test("an Orca package reviews, installs paused without tools, and exports as bot
   const urls: string[] = [];
   const api = agentPackages({root:fixture.root, assistant:fixture.store.assistant, helper:"unused", idle:()=>{},
     chooseSource:async () => undefined, chooseDirectory:async () => undefined, changed:()=>{}, show:()=>{},
-    readUrl:async url => { urls.push(url); return orcaFiles(); }}).requests;
+    readUrl:async url => { urls.push(url); return orcaFiles("", {...orca,
+      eventSuggestions:[{name:"Mentions", source:"slack", event:"mentioned", prompt:"Check for invoices.", results:"chat"}]}); }}).requests;
   await expect(api.reviewAgentPackage({language:"en", agent:"x", url:"https://example.com"})).rejects.toThrow();
   const review = (await api.reviewAgentPackage({language:"ja", url:"https://share.orca.dev/bots/share/abc"}))!;
   expect(urls).toEqual(["https://share.orca.dev/bots/share/abc"]);
   expect(review).toMatchObject({name:"stank", connectors:["Slack"], skills:["stank-garden"], note:"Ask for the time zone.",
     schedules:[{trigger:"daily", minutes:1200}, {trigger:"weekday", minutes:570}]});
+  expect(review.intake).toMatchObject([{name:"Mentions", minutes:30, instructions:expect.stringContaining("Check for invoices.")}]);
   expect(review.unsupported.map(item => item.part)).toContain("tool");
   const id = await api.importAgentPackage({token:review.token, name:"stank", selected:[0]});
   const exported = (await api.reviewAgentPackage({language:"en", agent:id}))!;
   expect(exported.files.map(file => file.path)).toContain("bot.json");
   expect(exported.unsupported).toEqual([]);
+  expect(exported.intake).toEqual(review.intake);
   const {assistant, tasks} = fixture.reopen();
   expect(assistant.agent(id)).toMatchObject({paused:true, soul:"Remind, never lecture.", skills:[], bundle:{tools:{denied:[]}}});
   expect(tasks.inbox(id).schedules).toHaveLength(1);

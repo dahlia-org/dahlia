@@ -7,12 +7,13 @@ const retention=30*86400000;
 const sources=`LEFT JOIN tasks t ON t.id=event.id AND t.agent=event.agent
     LEFT JOIN agent_items reply ON reply.responseEvent=event.id AND reply.agent=event.agent
     LEFT JOIN intake_decisions decision ON decision.task=t.id
+    LEFT JOIN schedule_results result ON result.task=t.id
     LEFT JOIN recording_signals signal ON signal.event=event.id`;
 export function retained(cutoff:"?1"|"?3") {
   return `(event.received>=${cutoff} OR signal.event IS NOT NULL AND (signal.handled IS NULL OR signal.handled>=${cutoff})
     OR reply.id IS NOT NULL AND (reply.handled IS NULL OR reply.handled>=${cutoff})
-    OR event.kind IN ('mail','slack','external') AND (decision.handled>=${cutoff} OR
-      decision.handled IS NULL AND t.status='completed' AND t.notice='suggestion' AND t.resolution IS NULL))`;
+    OR (event.kind IN ('mail','slack','external') OR result.task IS NOT NULL) AND (coalesce(decision.handled,result.handled)>=${cutoff} OR
+      coalesce(decision.handled,result.handled) IS NULL AND t.runMode='automatic' AND t.status='completed' AND t.notice='suggestion' AND t.resolution IS NULL))`;
 }
 
 export function recordAgentEvent(db:Database,id:string,agent:string,kind:AgentEventKind,received:number) {
@@ -28,7 +29,7 @@ export function agentEvents(db:Database,workspace:string,{agent,filter="all",bef
   if (filter!=="all" && !Object.hasOwn(eventGroups,filter)) throw new Error("Invalid event filter");
   const kinds=filter==="all" ? null : JSON.stringify(eventGroups[filter]);
   const events=db.query<AgentEvent, [string,string,number,string|null,string|null,number]>(`SELECT event.id,event.received,event.kind,t.runMode,t.status,t.notice,${taskWaitFields},
-      coalesce(reply.handled,decision.handled,signal.handled) AS handled,
+      coalesce(reply.handled,decision.handled,result.handled,signal.handled) AS handled,
       CASE WHEN recording.batch_completed_at IS NULL AND signal.handled IS NULL THEN signal.wait_until END AS transcriptDeadline,
       (reply.id IS NOT NULL AND reply.handled IS NULL OR signal.event IS NOT NULL AND signal.handled IS NULL) AS pendingSignal,
       coalesce(reply.title,meeting.title,CASE WHEN event.kind IN ('mail','slack','external') THEN

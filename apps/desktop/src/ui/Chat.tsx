@@ -200,7 +200,7 @@ export function Chat({api,id,scope,changes,initialThread,position,workspace,wind
         onClick={()=>void run(api.updateThread({...target,thread:selected.id,archived:false}))}>{translate("復元")}</button>}
     <WaitingList outbox={outbox} running={running} catalog={models.catalog}/>
     {temporary && <small role="status" className="chat-disclosure">{translate("保存領域に書き込めません。下書きはアプリ終了まで保持します。")}</small>}
-    {review && thread ? <ToolConfirmation key={review.id} request={review} noticeModel={data.agentTurn==="notice" ? data.agentTurnModel : undefined}
+    {review && thread ? <ToolConfirmation threads={threads} key={review.id} request={review} noticeModel={data.agentTurn==="notice" ? data.agentTurnModel : undefined}
         stop={stop} decide={allow=>run(api.reviewTool({...target,thread,review:review.id,allow}))}/>
       : proposal ? <SkillEditor api={api} initial={proposal} done={saved=>{
           if (learned) {propose(undefined);if (saved) edit("");}

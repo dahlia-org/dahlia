@@ -22,7 +22,7 @@ test("initialization is atomic and reopening preserves the workspace and search 
   expect(db.query("PRAGMA application_id").get()).toEqual({application_id:0});
   db.exec("PRAGMA max_page_count=10000");
   migrate(db);
-  expect(db.query("PRAGMA user_version").get()).toEqual({user_version:2});
+  expect(db.query("PRAGMA user_version").get()).toEqual({user_version:3});
   expect(db.query("PRAGMA integrity_check").get()).toEqual({integrity_check:"ok"});
   expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
   const workspaces = db.query("SELECT id,personal FROM workspaces");
@@ -75,10 +75,10 @@ test.each([undefined, profile])("legacy profile %s rejects startup without modif
 test("a newer Dahlia database requires an app update", () => {
   using db = new Database(":memory:");
   migrate(db);
-  db.exec("PRAGMA user_version=3");
+  db.exec("PRAGMA user_version=4");
   expect(() => migrate(db)).not.toThrow(PrototypeDatabaseError);
   expect(() => migrate(db)).toThrow("新しいバージョン");
-  expect(db.query("PRAGMA user_version").get()).toEqual({user_version:3});
+  expect(db.query("PRAGMA user_version").get()).toEqual({user_version:4});
 });
 
 test("dev reset refuses a busy database, archives the entire data directory and starts empty", () => {
@@ -147,4 +147,19 @@ test("worktrees open independent stores and reset only their own data", () => {
   } finally {
     reopened.close();
   }
+});
+
+test("v2 schedules and active work keep their original sharing defaults on upgrade",()=>{
+  using db=new Database(":memory:");
+  migrate(db);
+  db.exec(`DROP TABLE schedule_results;
+    ALTER TABLE schedules DROP COLUMN automation;
+    ALTER TABLE task_schedules DROP COLUMN automation;
+    PRAGMA user_version=2;
+    INSERT INTO schedules(id,agent,trigger,minutes,prompt) VALUES('s','agent','daily',90,'keep');
+    INSERT INTO task_schedules(task,schedule) VALUES('t','s');`);
+  migrate(db);
+  expect(db.query("SELECT prompt,automation FROM schedules").get()).toEqual({prompt:"keep",automation:null});
+  expect(db.query("SELECT * FROM task_schedules").get()).toEqual({task:"t",schedule:"s",automation:null});
+  expect(db.query("PRAGMA user_version").get()).toEqual({user_version:3});
 });

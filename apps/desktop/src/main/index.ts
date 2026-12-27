@@ -272,9 +272,9 @@ const automation = new Automation(store,provider,requested=>taskAvailability(mee
 const intake=new IntakeCoordinator(store,provider,{
   language:shell.language,
   available:()=>!meetings.active && !assistant.busy && !automation.processing && updates.status!=="restarting",
-  changed:(agent,result)=>{
+  changed:(agent,result,quiet)=>{
     changed({kind:"tasks",agent,result});
-    if (result) Utils.showNotification({title:"Dahlia Bun",body:text("Bot の受信箱に更新があります。")});
+    if (result && !quiet) Utils.showNotification({title:"Dahlia Bun",body:text("Bot の受信箱に更新があります。")});
   },
   open:Utils.openExternal,
 });

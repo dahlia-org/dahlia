@@ -41,7 +41,7 @@ export function agentActions({store,agent,thread,defaults,signal,reviews,waits,a
   let calls = 0, pending = false;
   const declined = new Set<string>();
   function prepare(name:string,args:Args) {
-    if (name==="schedule") return prepareSchedule(tasks,agent.id,agent.paused,args);
+    if (name==="schedule") return prepareSchedule(tasks,agent.id,agent.paused,args,thread);
     if (name==="review_list") return prepareChecklist(assistant,agent,args);
     if (name==="soul_write") return prepareSoul(assistant,agent,args);
     if (name==="remind") return prepareReminder(tasks.reminders,agent.id,args);

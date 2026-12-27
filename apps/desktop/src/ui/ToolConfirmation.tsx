@@ -5,6 +5,7 @@ import type { ScheduleDraft } from "../contract/tasks";
 import type { ModelChoice } from "../contract/provider";
 import { ModelCatalog, useDestinationLabel } from "./model-catalog";
 import { resolveDestination } from "./reasoning";
+import { routeLabel, type BotThreads } from "./agents/automation-route";
 import { scheduleLabel, sharingScope, usesClock } from "./agents/schedule-options";
 import { translate } from "./language";
 import { ProjectDetails, projectReviewTitle } from "./chat/ProjectReview";
@@ -53,11 +54,16 @@ function title(request:Confirmation) {
   }
 }
 
-function ScheduleSummary({item}:{item:ScheduleDraft}) {
-  return <div className="review-schedule"><bdi>{scheduleLabel(item)}</bdi><pre>{item.prompt}</pre></div>;
+function ScheduleSummary({item,threads,automatic}:{item:ScheduleDraft;threads?:BotThreads;automatic?:ModelChoice}) {
+  const label=useDestinationLabel();
+  const destination=item.destination ?? automatic;
+  return <div className="review-schedule"><bdi>{scheduleLabel(item)}</bdi>
+    {item.route && <small>{routeLabel(item.route,threads)}</small>}
+    {destination && <small>{translate("送信先：{0}",destination.model ? label(destination) : translate("未選択"))}</small>}
+    <pre>{item.prompt}</pre></div>;
 }
 
-function Details({request}:{request:Confirmation}) {
+function Details({request,threads}:{request:Confirmation;threads?:BotThreads}) {
   switch (request.kind) {
     case "web": return <div className="external-review">
       <p>{translate(request.operation === "get_search_content" ? "この会話で取得した結果を AI に共有します。" :
@@ -78,17 +84,20 @@ function Details({request}:{request:Confirmation}) {
     case "mcpPage":
     case "external": return <ExternalToolReview request={request}/>;
     case "schedules": return request.schedules.length ? request.schedules.map(item=><div key={item.id}>
-      {!item.enabled && <small>{translate("停止中")}</small>}<ScheduleSummary item={item}/></div>) : translate("予定はありません");
+      {!item.enabled && <small>{translate("停止中")}</small>}<ScheduleSummary threads={threads} item={item}/></div>) : translate("予定はありません");
     case "schedule": {
       const {action,previous,draft} = request;
-      const replaces = previous && (previous.trigger !== draft.trigger || previous.minutes !== draft.minutes || previous.prompt !== draft.prompt);
+      const replaces = previous && (previous.trigger !== draft.trigger || previous.minutes !== draft.minutes || previous.prompt !== draft.prompt || JSON.stringify(previous.route)!==JSON.stringify(draft.route));
       return <>
-        {action === "update" && previous && <details><summary>{translate("変更前")}</summary><ScheduleSummary item={previous}/></details>}
-        <ScheduleSummary item={draft}/>
+        {action === "update" && previous && <details><summary>{translate("変更前")}</summary><ScheduleSummary threads={threads} item={previous}/></details>}
+        <ScheduleSummary threads={threads} item={draft} automatic={request.automatic}/>
         {usesClock(draft.trigger) && <small>{translate("Mac の現地時刻（{0}）に合わせます。移動しても同じ日には繰り返しません。", Intl.DateTimeFormat().resolvedOptions().timeZone)}</small>}
         {action === "delete" || action === "update" && replaces ? <small>{translate("変更を保存すると、この予定で待機中のタスクは中止されます。")}</small> : null}
         {action === "pause" ? <small>{translate("一時停止すると、待機中のタスクも再開まで保留されます。")}</small> : action !== "delete" && <>
-          <small>{translate("アプリ起動中、録音・文字起こしが終わってから実行します。指示と役割を設定中のモデルに送ります。メモリーは送りません。")}</small>
+          {draft.route ? <>
+            <small>{translate("この予定は Bot の役割、スキルとメモリーの先頭200行を送信します。")}</small>
+            {draft.route.runsIn!=="new" && <small>{translate("実行先の会話履歴もモデルに送信します。")}</small>}
+          </> : <small>{translate("アプリ起動中、録音・文字起こしが終わってから実行します。指示と役割を設定中のモデルに送ります。メモリーは送りません。")}</small>}
           {sharingScope(draft.trigger) && <p className="review-disclosure">{sharingScope(draft.trigger)}</p>}
           {action === "update" && !previous?.enabled && <small>{translate("この予定は一時停止のままです。")}</small>}
         </>}
@@ -146,11 +155,15 @@ function presentation(request:Confirmation) {
   return {label,Icon,destructive,accept};
 }
 
-export function ToolConfirmation({request,noticeModel,decide,stop}:{request:ToolReview;noticeModel?:ModelChoice;decide:(allow:boolean)=>Promise<boolean>;stop?:()=>Promise<void>}) {
+export function ToolConfirmation({request,threads,noticeModel,decide,stop}:{request:ToolReview;threads?:BotThreads;noticeModel?:ModelChoice;decide:(allow:boolean)=>Promise<boolean>;stop?:()=>Promise<void>}) {
   const modelLabel=useDestinationLabel();
   const catalog=useContext(ModelCatalog)?.catalog;
   const destinations:ModelChoice[]=[];
   if (noticeModel) destinations.push(noticeModel);
+  if (request.kind==="schedule" && request.action!=="delete" && request.action!=="pause") {
+    const choice=request.draft.destination ?? request.automatic;
+    if (choice) destinations.push(choice);
+  }
   if (request.kind==="settings") for (const {id,after} of request.changes) {
     const choice=unitySetting(id,after);
     if (choice) destinations.push(choice);
@@ -205,7 +218,7 @@ export function ToolConfirmation({request,noticeModel,decide,stop}:{request:Tool
     {noticeModel && <small className="review-notice">{translate("イベント通知 · {0} · 操作ごとに確認",modelLabel(noticeModel))}</small>}
     <div className="review-content" ref={content} tabIndex={0}>
       {request.fallback && <p className="review-fallback">{translate(fallbackNotice[request.fallback])}</p>}
-      <Details request={request}/>
+      <Details request={request} threads={threads}/>
     </div>
     <div className="actions">
       {!!request.remainingReviews && <small role="status">{translate("ほかに確認待ち {0} 件",request.remainingReviews)}</small>}

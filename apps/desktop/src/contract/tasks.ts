@@ -1,3 +1,4 @@
+import type { AutomationRoute } from "./automation";
 import type { ModelChoice } from "./provider";
 import type { MeetingSearchName } from "./agent-tools";
 import type { Request } from "./request";
@@ -10,14 +11,18 @@ export type Trigger = typeof chatScheduleTriggers[number] | "calendar";
 export function isMeetingSignal(trigger:Trigger):trigger is typeof meetingSignals[number] {
   return meetingSignals.some(signal=>trigger===signal);
 }
-export type ScheduleDraft = {name?:string; trigger:Trigger; minutes:number; prompt:string; calendar?:CalendarRule};
+export function routable(trigger:Trigger) {
+  return !isMeetingSignal(trigger) && trigger!=="rollingReview";
+}
+
+export type ScheduleDraft = {name?:string; trigger:Trigger; minutes:number; prompt:string; calendar?:CalendarRule; route?:AutomationRoute; destination?:ModelChoice};
 export function validateScheduleName(name: unknown) {
   if (name !== undefined && (typeof name !== "string" || name.length > 80 || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(name))) {
     throw new Error("予定名は80文字以内の1行で入力してください。");
   }
 }
 export type ScheduleInput = ScheduleDraft & {agent:string};
-export type Schedule = ScheduleInput & {id:string; due:number|null; enabled:boolean};
+export type Schedule = ScheduleInput & {id:string; due:number|null; enabled:boolean; needsModel?:boolean};
 export type ReminderDraft = {at:number; note:string};
 export type Reminder = ReminderDraft & {id:string};
 export type TaskNotice = "question" | "suggestion" | "report";
@@ -34,7 +39,8 @@ export type InboxFilter = "all" | "unread" | "active" | "resolved";
 export type InboxQuery = {agent?: string; filter?: InboxFilter; before?: string; task?:string};
 export type QueuedRequest={runId:string; preview:string; provider:string; model:string; created:number};
 export type RelatedTask = {id:string; thread:string; title:string};
-export type InboxTask = Task & {executionModel?:ModelChoice | null; retryDestination?:ManualDestination; calendarNote?:string|null;
+export type InboxTask = Task & {executionModel?:ModelChoice | null; retryDestination?:ManualDestination;
+  retryContext?:{route:AutomationRoute;threads:{id:string;title:string}[]}; calendarNote?:string|null;
   hasCalendarPage?:boolean; hasIntakeLink?:boolean; queued?:QueuedRequest[]; related?:RelatedTask[]};
 export type InboxPage = {tasks: InboxTask[]; schedules: Schedule[]; reminders: Reminder[]; pendingRecordings:number; next?: string; calendarEnabled?:boolean};
 export type InboxCounts = {total: number; byAgent: Record<string, number>};
@@ -60,7 +66,7 @@ export type TaskRequests = {
   assignTask: Request<{agent: string; prompt: string; meetingTools?:readonly MeetingSearchName[]}, string>;
   replyTask: Request<TaskReply>;
   cancelQueuedRequest: Request<Target & {runId:string}>;
-  schedule: Request<ScheduleInput & {id?: string},string>;
+  schedule: Request<ScheduleInput & {id?: string; previous?:Schedule; expectedAutomatic?:ModelChoice|null},string>;
   saveReminder: Request<ReminderDraft & {agent:string; replace?:string},string>;
   cancelReminder: Request<Target>;
   changeSchedule: Request<Target & {action:"pause"|"resume"|"delete"|"run"}>;

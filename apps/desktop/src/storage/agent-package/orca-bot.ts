@@ -1,13 +1,19 @@
 import { defaultAvatar, mascots } from "../../contract/agent-avatar";
 import type { PackageFiles, UnsupportedPart } from "../../contract/agent-packages";
 import { weekdays } from "../../contract/tasks";
-import { encodeDefinition, invalid, type Definition, type Timer } from "./definition";
+import { encodeDefinition, invalid, type Definition, type Source, type Timer } from "./definition";
 
 const transport = "dev.orca.bot-sharing/manifest.json";
 const connectorNames = {github:"GitHub", slack:"Slack", linear:"Linear", google:"Google", composio:"Composio"} as const;
 const fields = new Set(["schemaVersion","name","avatar","purpose","agentHint","skills","tools","connectors","schedules","eventSuggestions","memory","setupNote"]);
 const cronDays = weekdays.map(day => day.slice(0, 3).toUpperCase());
 const ruleDays = cronDays.map(day => day.slice(0, 2));
+
+const intakeEvents: Record<string, {connector:keyof typeof connectorNames; service:string; options:Source["options"]; reads:string}> = {
+  "slack.mentioned":{connector:"slack", service:"slack", options:{slackScope:"mentions"}, reads:"Slack mention or DM"},
+  "slack.message":{connector:"slack", service:"slack", options:{slackScope:"joined"}, reads:"Slack message in a channel I belong to"},
+  "gmail.new_email":{connector:"google", service:"mail", options:{addressedOnly:true}, reads:"new mail addressed to me"},
+};
 
 export const newerBot = () => new Error("この Bot の定義は新しい形式のため読み込めません。");
 
@@ -95,7 +101,6 @@ function avatar(value: unknown, id: string, unsupported: UnsupportedPart[]) {
   return {avatar:known ? `mascot:${known}` : fallback.avatar, color:hex ?? fallback.color};
 }
 
-/** The package files as Dahlia's `bot.json`, `SOUL.md` and declared skills; every other part is reported, never applied. */
 export function fromOrca(input: Entry, files: PackageFiles, manifest: string) {
   if (typeof input.schemaVersion === "number" && input.schemaVersion > 1) throw newerBot();
   if (input.schemaVersion !== 1) throw invalid();
@@ -114,7 +119,31 @@ export function fromOrca(input: Entry, files: PackageFiles, manifest: string) {
   for (const tool of entries(input.tools, 32)) {
     unsupported.push({part:"tool", name:typeof tool.url === "string" ? `${line(tool.name, 128)} (${line(tool.url, 2048)})` : line(tool.name, 128)});
   }
-  for (const event of entries(input.eventSuggestions, 32)) unsupported.push({part:"event", name:line(event.name, 200)});
+  const sources: Source[] = [];
+  for (const item of entries(input.eventSuggestions, 32)) {
+    const label = typeof item.name === "string" ? item.name.trim() : "";
+    const prompt = typeof item.prompt === "string" ? item.prompt.trim() : "";
+    const {textContains:contains, results} = item;
+    const intake = typeof item.source==="string" && typeof item.event==="string" && intakeEvents[`${item.source}.${item.event}`];
+    if (!intake || !label || label.length > 200 || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(label) || !prompt || prompt.length > 20000 ||
+        contains !== undefined && (typeof contains !== "string" || !contains.trim() || contains.length > 200)) {
+      unsupported.push({part:"event", name:label || "—"});
+      continue;
+    }
+    if (results !== "chat") unsupported.push({part:"results", name:`${label} (${typeof results === "string" ? line(results, 64) : "—"})`});
+    if (!connectors.some(connector => connector.id === intake.connector)) {
+      const name = connectorNames[intake.connector];
+      connectors.push({id:intake.connector, name, kind:"mcp", required:true, purpose:{en:name}});
+    }
+    const instructions = [
+      `Imported from the Orca event "${label}", which ran once for each ${intake.reads}. Record each such item for this bot to handle later.`,
+      ...contains === undefined ? [] : [`Only items whose text contains ${JSON.stringify(contains.trim())}, ignoring case.`],
+      "Record an item only when this task applies to it, and put what the task needs in the note:",
+      prompt,
+    ].join("\n");
+    sources.push({id:`event-${sources.length}`, name:label, kind:"mcp", connector:intake.connector, service:intake.service,
+      options:intake.options, intervalMinutes:30, instructions});
+  }
   const topics = new Set(entries(input.memory, 64).map(note => line(note.topic, 100)));
   for (const topic of topics) unsupported.push({part:"memory", name:topic});
   const schedules: Timer[] = [];
@@ -134,7 +163,7 @@ export function fromOrca(input: Entry, files: PackageFiles, manifest: string) {
   if (note !== undefined && (typeof note !== "string" || note.length > 2000)) throw invalid();
   const definition: Definition = {
     schemaVersion:2, id, version:"1.0.0", identity:{name, summary:{en:purpose.trim() || name}, ...avatar(input.avatar, id, unsupported)},
-    connectors, tools:{denied:[], workers:{denied:[]}}, skills, automation:{sources:[], schedules}, views:[],
+    connectors, tools:{denied:[], workers:{denied:[]}}, skills, automation:{sources, schedules}, views:[],
   };
   const result: PackageFiles = new Map([["bot.json", encodeDefinition(definition)]]);
   for (const [path, data] of files) {

@@ -21,6 +21,24 @@ test("agent schedule writes follow the conversation choice while listing stays a
   await finish();
 });
 
+test("sharing this conversation requires approval even in full access and survives prompt edits",async()=>{
+  using fixture=new LibraryFixture();
+  const {id,tools,api,target,thread,review,decide,finish}=await conversation(fixture.store);
+  await api.setChatApproval({...target,thread,mode:"fullAccess",previous:"autoReview"});
+  const automatic={provider:"Pi",model:"example"};
+  fixture.store.assistant.saveModels(id,{unattended:{expected:null,choice:automatic}});
+  const request=tools.execute("schedule",{...create,trigger:"daily",runs_in:"here",results_to:"inbox"});
+  const proposal=(await review())!;
+  const route={runsIn:{thread},resultsTo:"inbox"} as const;
+  expect(proposal).toMatchObject({kind:"schedule",draft:{route},automatic});
+  await decide(proposal.id);
+  const {schedule_id}=JSON.parse(await request);
+  const update=await tools.execute("schedule",{action:"update",schedule_id,prompt:"Updated"});
+  expect(JSON.parse(update).success).toBe(true);
+  expect(fixture.store.tasks.findSchedule(id,schedule_id).route).toEqual(route);
+  await finish();
+});
+
 test("only the originating agent conversation can approve the effective standing request once",async()=>{
   using fixture = new LibraryFixture();
   const {store} = fixture;
@@ -151,4 +169,16 @@ test("worker continuations, programmatic calls, external, personal and meeting c
   const interactive=[...direct,"list_mcp_resources","read_mcp_resource"];
   expect(calls).toEqual([undefined, undefined, undefined, interactive, ["get_meeting_canvas","update_meeting_canvas",...interactive]]);
   expect(prompts.join("\n")).not.toContain("Smart routing");
+});
+
+test.each([true,false])("a schedule cannot use a different default model after consent (explicit route %s)",async explicit=>{
+  using fixture=new LibraryFixture();
+  const {id,tools,review,decide,finish}=await conversation(fixture.store);
+  const request=tools.execute("schedule",{...create,trigger:"daily",...explicit && {runs_in:"here"}});
+  const proposal=(await review())!;
+  fixture.store.assistant.saveModels(id,{unattended:{expected:null,choice:{provider:"Pi",model:"different"}}});
+  await decide(proposal.id);
+  await expect(Promise.resolve(request)).rejects.toThrow();
+  expect(fixture.store.tasks.inbox(id).schedules).toEqual([]);
+  await finish();
 });

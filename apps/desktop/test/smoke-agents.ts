@@ -473,6 +473,8 @@ export async function exerciseAgents(
   await find(`${dialog} .primary:disabled`);
   trigger.value = 'interval';
   trigger.dispatchEvent(new Event('change', {bubbles: true}));
+  await find(`${dialog} .automation-route`, '実行先');
+  await click(`${dialog} .agent-sharing input`);
   await click(`${dialog} .primary:enabled`);
   await close();
   await click('.agent-task button', '一時停止');
@@ -613,6 +615,8 @@ export async function exerciseAgents(
   await type('.calendar-rule input[type=number]','0.5');
   await find(`${dialog} .agent-sharing`,'過去の要約は送りません');
   await click(`${dialog} .agent-sharing input`);
+  await find(`${dialog} .primary:disabled`);
+  await click(`${dialog} .agent-sharing input:not(:checked)`);
   await find(`${dialog} .primary:enabled`);
   await click('.calendar-rule label','承諾した予定だけ');
   await find(`${dialog} .primary:disabled`);

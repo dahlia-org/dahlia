@@ -31,3 +31,23 @@ test("a proposed Unity task cannot be accepted until its workspace is shown",()=
     expect(markup.match(/<button[^>]*class="primary"[^>]*>/)![0].includes("disabled")).toBe(!catalog?.length);
   }
 });
+
+test("schedule approval names the conversation and resolves default and override destinations",()=>{
+  const choice={provider:"Pi",model:"unity-test"};
+  const model={...choice,workspace:"team.cloud.databricks.com",service:"system.ai.model"};
+  const threads=[{id:"opaque-id",title:"Customer planning\u202e"}];
+  const route={runsIn:{thread:"opaque-id"},resultsTo:"inbox"} as const;
+  for (const override of [false,true]) for (const catalog of [[],[model]]) {
+    const markup=renderToStaticMarkup(<ModelCatalog.Provider value={{catalog,error:"",retry:()=>{}}}>
+      <ToolConfirmation threads={threads} request={{kind:"schedule",action:"create",agent:"Agent",id:"review",paused:false,
+        automatic:override ? undefined : choice,draft:{route,trigger:"daily",minutes:540,prompt:"Check",destination:override ? choice : undefined}}}
+        decide={async()=>true}/>
+    </ModelCatalog.Provider>);
+    expect(markup).toContain("Customer planning\\u202e");
+    expect(markup).not.toContain("\u202e");
+    expect(markup).not.toContain("opaque-id");
+    expect(markup).not.toContain(choice.model);
+    expect(markup.includes(model.workspace)).toBe(!!catalog.length);
+    expect(markup.match(/<button[^>]*class="primary"[^>]*>/)![0].includes("disabled")).toBe(!catalog.length);
+  }
+});

@@ -20,9 +20,9 @@ const expired = () => new Error("パッケージをもう一度確認してく�
 function describe({token, language, contents}: Review): AgentPackageReview {
   const {definition, files, unsupported, note} = contents;
   const {identity, version, skills, tools, views, connectors} = definition;
-  const {schedules, inactive} = packageSchedules(definition, language);
+  const {schedules, inactive, retained} = packageSchedules(definition, language);
   return {token, ...avatarFor({id:definition.id,...identity}), name:identity.name, summary:identity.summary[language] ?? identity.summary.en, version, skills, tools, schedules, inactive,
-    unsupported, note,
+    unsupported, note, intake:retained.map(({name,intervalMinutes:minutes,instructions})=>({name,minutes,instructions})),
     commands:views.flatMap(view => view.command ? [view.command] : []), connectors:connectors.map(item => item.name),
     files:Array.from(files, ([path, data]) => ({path, size:data.byteLength})).sort((first, second) => first.path.localeCompare(second.path))};
 }

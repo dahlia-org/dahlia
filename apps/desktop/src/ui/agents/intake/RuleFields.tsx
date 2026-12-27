@@ -15,6 +15,8 @@ export function RuleFields({service,rule,edit}:Props) {
   const kind=intakeKind(service);
   const intervals=intakeIntervals.some(value=>value===rule.minutes) ? intakeIntervals : [...intakeIntervals,rule.minutes].sort((left,right)=>left-right);
   return <>
+    <label>{translate(kind==="other" ? "実行する指示" : "実行する指示（任意）")}<textarea rows={4} maxLength={32000} value={rule.instructions}
+      placeholder={translate("例：返信が必要な依頼や、期限の変更を拾う")} onChange={event=>edit({instructions:event.target.value})}/></label>
     <div className="agent-identity">
       <label>{translate("取り込み元の名前")}<input required maxLength={512} value={rule.name} onChange={event=>edit({name:event.target.value})}/></label>
       <label>{translate("実行間隔")}<select value={rule.minutes} onChange={event=>edit({minutes:Number(event.target.value)})}>
@@ -33,8 +35,6 @@ export function RuleFields({service,rule,edit}:Props) {
         <List label={translate("許可するドメイン")} values={rule.domains} placeholder="example.com" change={domains=>edit({domains})}/>
         <small>{translate("カンマ区切り。送信者かドメイン（サブドメインを含む）が一致するものを残します。空欄なら制限しません。")}</small>
       </>}
-      <label>{translate(kind==="other" ? "読む内容" : "補足（任意）")}<textarea rows={2} maxLength={32000} value={rule.instructions}
-        placeholder={translate("例：返信が必要な依頼や、期限の変更を拾う")} onChange={event=>edit({instructions:event.target.value})}/></label>
     </div>
   </>;
 }

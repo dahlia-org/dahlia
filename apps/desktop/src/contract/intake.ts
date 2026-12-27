@@ -1,3 +1,4 @@
+import { normalizeRoute, type AutomationRoute } from "./automation";
 import { intakeKind, isGateway, serviceName, type IntakeConnection, type ServiceRegistration } from "./gateway";
 import { thinkingLevels, type ModelChoice } from "./provider";
 import type { Request } from "./request";
@@ -10,6 +11,7 @@ export const intakeChanged="取り込み設定が変わりました。最新の�
 export const unavailableSource="接続が解除されました。新しい取り込み元を追加してください。";
 export const intakeRestricted="この Bot は event_record を使えないため、外部サービスから取り込めません。";
 export type IntakeRule={
+  route?:AutomationRoute;
   name:string; minutes:number; instructions:string; direct:boolean; senders:string[]; domains:string[];
   scope:typeof slackScopes[number]; include:string[]; exclude:string[];
 };
@@ -78,6 +80,10 @@ export function normalizeRule(service:string,input:IntakeRule):IntakeRule {
   if (!kind || !Number.isSafeInteger(input.minutes) || input.minutes<5 || input.minutes>525600 || typeof input.name!=="string" ||
       !input.name.trim() || input.name.length>512 || /[\r\n]/.test(input.name) || typeof input.instructions!=="string" || input.instructions.length>32000) invalid();
   const rule={...initialRule(service),name:input.name.trim(),minutes:input.minutes,instructions:input.instructions.trim()};
+  if (input.route!==undefined) {
+    rule.route=normalizeRoute(input.route);
+    if (rule.route.resultsTo==="task") invalid();
+  }
   if (kind==="slack") {
     if (!slackScopes.includes(input.scope)) invalid();
     rule.scope=input.scope;
@@ -85,7 +91,7 @@ export function normalizeRule(service:string,input:IntakeRule):IntakeRule {
     rule.exclude=tokens(input.exclude,/^#/);
     if (rule.scope==="all" && !rule.include.length && !rule.instructions) throw new Error("対象チャンネルか補足を指定してください。");
   } else {
-    if (kind==="other" && !rule.instructions) throw new Error("読む内容を入力してください。");
+    if (kind==="other" && !rule.instructions) throw new Error("実行する指示を入力してください。");
     if (typeof input.direct!=="boolean") invalid();
     rule.direct=kind==="mail" && input.direct;
     rule.senders=tokens(input.senders,/^$/);

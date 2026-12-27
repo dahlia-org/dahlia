@@ -17,6 +17,7 @@ export type AgentPackageReview = AgentAvatar & {
   token: string; name: string; version: string; summary: string;
   files: {path: string; size: number}[]; skills: string[]; commands: string[]; connectors: string[];
   tools: AgentToolPolicy; schedules: ScheduleDraft[]; inactive: string[];
+  intake?:{name:string; minutes:number; instructions:string}[];
   unsupported: UnsupportedPart[]; note?: string;
 };
 export type AgentPackageRequests = {

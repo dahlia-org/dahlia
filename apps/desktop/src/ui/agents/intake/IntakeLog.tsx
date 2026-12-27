@@ -48,7 +48,7 @@ export function IntakeLog({api,changes,source,name,close,stop,busy,failure}:Prop
     </div>
     <div className="editor-fields" key={before}>
       {failure && <p role="alert">{failure}</p>}
-      <small>{translate("次の取り込みに過去の履歴は送りません。")}</small>
+      <small>{translate("実行ログは次回の取り込みに送りません。指定した会話の履歴は共有されます。")}</small>
       {error ? <p role="alert">{requestError(error)}<button onClick={retry}>{translate("再試行")}</button></p>
         : !page ? <p role="status">{translate("読み込み中…")}</p> : !page.length ? <p>{translate("取り込み履歴はありません。")}</p>
         : page.map(run=><IntakeRunRow key={run.id} api={api} source={source} run={run}/>)}

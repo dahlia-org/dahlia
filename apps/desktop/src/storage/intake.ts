@@ -62,6 +62,7 @@ export class IntakeStore {
   save(input:IntakeRequests["saveIntake"]["params"],now:number) {
     const {agent,rule,connection,destination}=normalizeIntake(input);
     const {previous,enabled}=input;
+    if (enabled) this.assistant.turns.validateRoute(agent,rule.route);
     this.assistant.agent(agent);
     if (typeof enabled!=="boolean" || input.keepToolDetails!==undefined && typeof input.keepToolDetails!=="boolean") throw stale();
     const keepToolDetails=enabled && input.keepToolDetails===true;
@@ -129,8 +130,10 @@ export class IntakeStore {
         return 0;
       }
       if (outcome.items.length>intakeLimit) throw stale();
-      let added=0;
-      for (const item of outcome.items) if (this.items.deliver(source,item,now,display)) added++;
+      const notes=outcome.items.filter(item=>this.items.deliver(source,item,now,display)).map(item=>item.note);
+      const added=notes.length;
+      if (added && source.rule.route) this.assistant.turns.deliver(source.agent,source.rule.route.resultsTo,
+        [source.rule.name,...notes].join("\n\n"));
       const status=added===intakeLimit ? "limit" : outcome.status;
       this.db.run<[number|null,string,number,number,string,string]>(`UPDATE intake_runs SET finished=?,status=?,observed=?,added=?,response=? WHERE id=?`,
         [now,status,outcome.observed,added,outcome.response.slice(0,16000),id]);

@@ -1,5 +1,5 @@
 import { gatewayHost, serviceName, type ServiceSelection } from "../contract/gateway";
-import type { ReviewFallback, ToolProposal, ToolReview } from "../contract/tool-review";
+import { escapeDirection, type ReviewFallback, type ToolProposal, type ToolReview } from "../contract/tool-review";
 import type { ActionReviewer, ExternalAccess, RegisterReviewer, ReviewVerdict } from "../contract/provider";
 import { reviewAction, type ApprovalPolicy } from "./chat-approval";
 
@@ -8,10 +8,6 @@ const maxReviews=8;
 
 export function declinedAction(reason="Declined. Do not retry.") {
   return {success:false,approval:"declined",error:reason} as const;
-}
-
-function escapeDirection(unit:string) {
-  return `\\u${unit.charCodeAt(0).toString(16).padStart(4,"0")}`;
 }
 
 function reviewSnapshot(details:ToolProposal):ToolProposal|undefined {

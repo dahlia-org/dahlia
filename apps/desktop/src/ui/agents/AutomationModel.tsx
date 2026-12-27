@@ -68,7 +68,7 @@ function ModelPanel({current,draft,focus,models:{catalog,retry}}:PanelProps) {
             {levels.map(level=><option value={level} key={level}>{translate(intensity[level])}</option>)}
           </select>
         </label>}
-        <small>{translate(intake ? "新しい取り込み元と初めて割り当てる接続で選択されます。既存の送信先や共有の許可は変わりません。" : "予定・録音イベント・リマインダーで、新規タスクと再試行に使います。待機中のタスクや手動の会話は変わりません。")}</small>
+        <small>{translate(intake ? "新しい取り込み元と初めて割り当てる接続で選択されます。既存の送信先や共有の許可は変わりません。" : "モデルを個別に指定していない予定・録音イベント・リマインダーの新規タスクと再試行に使います。待機中のタスクや手動の会話は変わりません。")}</small>
         {choice && <button type="button" className="quiet automation-reset" onClick={()=>select(null)}>
           <RotateCcw/>{translate(intake ? "取り込みの既定モデルを解除" : "自動実行のモデルを解除")}</button>}
       </>}

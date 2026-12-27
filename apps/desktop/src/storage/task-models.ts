@@ -1,6 +1,8 @@
+import { readAutomation } from "./schedule-row";
 import type { Database } from "bun:sqlite";
 import type { ModelChoice, Thinking } from "../contract/provider";
 import { taskDestinationChanged, type ManualDestination, type Task } from "../contract/tasks";
+import { sameChoice } from "../contract/agent-model";
 import { agentModel } from "./agent-model";
 import type { PreferenceStore } from "./preferences";
 
@@ -41,12 +43,22 @@ export class TaskModels {
     return agentModel(this.db,this.workspace,agent,"unattended") ?? {provider:"",model:""};
   }
 
-  automaticRetry(agent:string):ManualDestination {
-    return {...this.automatic(agent),connection:this.connection};
+  verifyAutomatic(agent:string,expected?:ModelChoice|null) {
+    const current=this.automatic(agent);
+    if (expected===undefined || !sameChoice(expected ?? {provider:"",model:""},current)) throw new Error(taskDestinationChanged);
+  }
+
+  scheduled(task:string) {
+    const row=this.db.query<{automation:string|null}, [string]>("SELECT automation FROM task_schedules WHERE task=?").get(task);
+    return readAutomation(row?.automation ?? null);
+  }
+
+  automaticRetry(agent:string,model?:ModelChoice):ManualDestination {
+    return {...model ?? this.automatic(agent),connection:this.connection};
   }
 
   pinRetry(task:string,agent:string,expected?:ManualDestination) {
-    const destination=this.automaticRetry(agent);
+    const destination=this.automaticRetry(agent,this.scheduled(task).destination);
     this.verifyDestination(destination,expected);
     this.write(task,destination,undefined,destination.connection);
   }

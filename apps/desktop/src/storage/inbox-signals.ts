@@ -13,11 +13,15 @@ type SignalRow = {
 
 const pendingReplies=`owner.workspace=?1 AND reply.responseEvent IS NOT NULL AND reply.handled IS NULL`;
 const replies=`FROM agent_items reply JOIN agents owner ON owner.id=reply.agent`;
-const incoming=`FROM intake_items receipt JOIN tasks task ON task.id=receipt.task JOIN agents owner ON owner.id=task.agent
-  JOIN intake_sources source ON source.id=receipt.source AND source.agent=task.agent
+// Intake receipts and scheduled results routed to the inbox share one undecided-suggestion shape.
+const receipts=`(SELECT receipt.task,source.agent,receipt.occurred,receipt.topic,receipt.reference FROM intake_items receipt
+    JOIN intake_sources source ON source.id=receipt.source
+    WHERE NOT EXISTS(SELECT 1 FROM intake_decisions decision WHERE decision.task=receipt.task)
+  UNION ALL SELECT result.task,scheduled.agent,result.occurred,NULL,NULL FROM schedule_results result
+    JOIN tasks scheduled ON scheduled.id=result.task WHERE result.handled IS NULL)`;
+const incoming=`FROM ${receipts} receipt JOIN tasks task ON task.id=receipt.task AND task.agent=receipt.agent JOIN agents owner ON owner.id=task.agent
   JOIN threads chat ON chat.id=task.thread AND chat.agent=task.agent AND chat.workspace=owner.workspace AND chat.archived=0
-  WHERE owner.workspace=?1 AND task.status='completed' AND task.notice='suggestion' AND task.resolution IS NULL
-    AND NOT EXISTS(SELECT 1 FROM intake_decisions decision WHERE decision.task=task.id)`;
+  WHERE owner.workspace=?1 AND task.runMode='automatic' AND task.status='completed' AND task.notice='suggestion' AND task.resolution IS NULL`;
 
 const signals=`SELECT reminder.id,'reminder' AS kind,reminder.due AS at,reminder.note,
     NULL AS item,NULL AS answer,NULL AS task,NULL AS thread,NULL AS topic,NULL AS reference,NULL AS itemKind,NULL AS deadline
@@ -31,7 +35,7 @@ const signals=`SELECT reminder.id,'reminder' AS kind,reminder.due AS at,reminder
   WHERE ${pendingReplies} AND reply.agent=?2
   UNION ALL
   SELECT task.id,'incoming',receipt.occurred,
-    (SELECT substr(body,1,500) FROM messages WHERE task=task.id AND thread=chat.id AND role='assistant' ORDER BY rowid LIMIT 1),
+    (SELECT body FROM messages WHERE task=task.id AND thread=chat.id AND role='assistant' ORDER BY rowid LIMIT 1),
     NULL,NULL,task.id,chat.id,receipt.topic,receipt.reference,NULL,NULL
   ${incoming} AND task.agent=?2
   UNION ALL
@@ -181,7 +185,11 @@ export class InboxSignals {
       if (!Bun.deepEquals(events,approved,true)) throw new Error("Events changed");
       for (const event of events) {
         if (event.kind==="reminder") this.reminders.cancel(agent,[event.id]);
-        else if (event.kind==="incoming") this.db.run<[string,number]>("INSERT INTO intake_decisions(task,handled) VALUES(?,?)",[event.task,now]);
+        else if (event.kind==="incoming") {
+          const decided=this.db.run<[number,string]>("INSERT INTO intake_decisions(task,handled) SELECT task,? FROM intake_items WHERE task=?",[now,event.task]).changes ||
+            this.db.run<[number,string]>("UPDATE schedule_results SET handled=? WHERE task=? AND handled IS NULL",[now,event.task]).changes;
+          if (!decided) throw new Error("Event unavailable");
+        }
         else if (event.kind!=="reply") {
           if (!this.db.run<[number|null,string]>("UPDATE recording_signals SET handled=? WHERE event=? AND handled IS NULL",[now,event.id]).changes) throw new Error("Event unavailable");
         }

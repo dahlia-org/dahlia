@@ -2,13 +2,14 @@ import type { Database } from "bun:sqlite";
 import library from "./schema/library.sql" with { type: "text" };
 import chat from "./schema/chat.sql" with { type: "text" };
 import tasks from "./schema/tasks.sql" with { type: "text" };
+import automation from "./schema/automation.sql" with { type: "text" };
 import search from "./schema/search.sql" with { type: "text" };
 import { readAttendees } from "../contract/calendar-attendees";
 import { searchableLabels } from "./meeting-labels";
 import { createSearchTriggers } from "./search-schema";
 
 const applicationId = 0x44484c41; // DHLA distinguishes this schema from prototype databases that also used v1.
-const schemaVersion = 2;
+const schemaVersion = 3;
 
 export class PrototypeDatabaseError extends Error {}
 
@@ -22,6 +23,13 @@ export function migrate(db: Database) {
   const version = db.query<{user_version: number}, []>("PRAGMA user_version").get()!.user_version;
   const id = db.query<{application_id: number}, []>("PRAGMA application_id").get()!.application_id;
   if (id === applicationId && version === schemaVersion) return;
+  if (id === applicationId && version === 2) {
+    db.transaction(()=>{
+      db.exec(automation);
+      db.exec(`PRAGMA user_version=${schemaVersion}`);
+    })();
+    return;
+  }
   if (id === applicationId && version > schemaVersion) throw new Error("このデータベースには新しいバージョンの Dahlia Bun が必要です。");
   if (id !== 0 || version !== 0 || db.query<{"1":number}, []>("SELECT 1 FROM sqlite_schema LIMIT 1").get()) {
     throw new PrototypeDatabaseError("Incompatible prototype database");
@@ -30,6 +38,7 @@ export function migrate(db: Database) {
     db.exec(library);
     db.exec(chat);
     db.exec(tasks);
+    db.exec(automation);
     db.exec(search);
     installRecentTriggers(db);
     createSearchTriggers(db);

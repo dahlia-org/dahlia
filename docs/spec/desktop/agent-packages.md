@@ -71,9 +71,13 @@ Electrobun 版は Agent を Bot と呼び、取り込み・書き出し・ホー
 | `name`・`purpose` | `identity.name`・`identity.summary.en` |
 | `avatar.mascot`・`avatar.color` | 同じマスコット ID と `#rrggbb` の色だけ `identity.avatar`・`identity.color` |
 | `skills`・`skills/<名前>/` | `skills` と専用スキル |
-| `connectors` | 必須の MCP connector（表示のみ） |
+| `connectors` | MCP 接続の候補。取り込み元があれば同種の接続を割り当てられる |
+| `eventSuggestions` の `gmail.new_email` | 自分宛てのメールを読む取り込み元 |
+| `slack.mentioned` / `slack.message` | メンションと DM を読む取り込み元。`message` では参加チャンネルも対象 |
 | `schedules` | 毎日・平日・曜日指定の固定時刻は cron または RRULE、15分以上の相対間隔は時刻指定のない RRULE のみ対応。予定名は1行80文字、指示は500文字まで（UTF-16単位）。毎時0分などの cron は相対間隔に変換しない |
 
-`tools`（MCP）、`eventSuggestions`、`memory`、`avatar.png`、`outfit`、未知のフィールド、未宣言のファイル、変換できない予定、タイムゾーン、チャット以外の送信先は追加しない。確認画面の「追加しない内容」に種類ごとに表示する。予定はこの Mac の時刻で実行する。`setupNote` は信頼しない文字列として「提供元のメモ」に表示する。接続・ツール・権限は自動で追加しない。定義だけの JSON は空の `SOUL.md` で作成する。
+対応するイベントごとに、イベント名・種別、任意の `textContains`、元の `prompt` を取り込み指示に変換する。本文の条件はモデルへの指示として渡す。確認画面に指示と間隔を表示する。取り込み元は接続とモデルの割り当て後も停止状態で、共有を許可すると30分ごとに新しいセッションで確認する。選んだ項目をイベント受信箱に記録する。外部への返信は実行しない。ローカルの会話 ID・配信設定・モデル選択・共有許可は書き出さない。
+
+`tools`（MCP）、上記以外のイベント、`memory`、`avatar.png`、`outfit`、未知のフィールド、未宣言のファイル、変換できない予定、タイムゾーン、チャット以外の送信先は追加しない。確認画面の「追加しない内容」に種類ごとに表示する。予定はこの Mac の時刻で実行する。`setupNote` は信頼しない文字列として「提供元のメモ」に表示する。接続・ツール・権限は自動で追加しない。定義だけの JSON は空の `SOUL.md` で作成する。
 
 URL は HTTPS だけを受け付け、リダイレクトは5回まで、各回 HTTPS とする。`https://share.orca.dev/bots/share/<ID>` は公開 API `https://share.onorca.dev/v1/bot-shares/<ID>` で現在の版を確認し、`download-grants` が発行した `https://storage.googleapis.com` の URL から取得する。大きさと SHA-256 が版の情報と一致しない場合は拒否する。その他の URL は `.tar.gz` または JSON として24 MiBまで読む。取得後はファイルと同じ確認・トークン・作成の流れを使う。

@@ -13,14 +13,15 @@ import { IntakeEditor } from "./IntakeEditor";
 import { IntakeConnectors } from "./IntakeConnectors";
 import { IntakeLog } from "./IntakeLog";
 import { bindingReason, frequency, resultLabel, runTime } from "./labels";
+import { routeLabel, type BotThreads } from "../automation-route";
 import "./intake.css";
 
-type Props={api:Client; changes:EventTarget; agent:Agent; sources:IntakeSource[]; model?:ModelChoice|null; settings:()=>void};
+type Props={api:Client; changes:EventTarget; agent:Agent; sources:IntakeSource[]; model?:ModelChoice|null; threads?:BotThreads; settings:()=>void};
 type Action=IntakeRequests["changeIntake"]["params"]["action"];
-type RowProps={source:IntakeSource; busy:boolean; paused:boolean; restricted:boolean;
+type RowProps={source:IntakeSource; busy:boolean; paused:boolean; restricted:boolean; threads?:BotThreads;
   change:(action:Action)=>void; edit:()=>void; history:()=>void};
 
-function IntakeRow({source,busy,paused,restricted,change,edit,history}:RowProps) {
+function IntakeRow({source,busy,paused,restricted,threads,change,edit,history}:RowProps) {
   const modelLabel=useDestinationLabel();
   const {rule,connection,enabled,last}=source;
   const Icon={mail:Mail,slack:MessagesSquare,other:Inbox}[intakeKind(connection.service) ?? "other"];
@@ -36,6 +37,7 @@ function IntakeRow({source,busy,paused,restricted,change,edit,history}:RowProps)
       </div>
     </div>
     <small><bdi>{connection.service} · {connection.host}</bdi> → <bdi>{modelLabel(source.destination)}</bdi></small>
+    {rule.route && <small>{routeLabel(rule.route,threads)}</small>}
     {source.keepToolDetails && <small className="intake-retaining">{translate("ツールの詳細を保存中")}</small>}
     {!canResume(source) && <small>{bindingReason(source)}</small>}
     {last && !running && last.status!=="disconnected" && <small data-result={last.status}>{runTime(last.started)} · {resultLabel(last)}</small>}
@@ -49,7 +51,7 @@ function IntakeRow({source,busy,paused,restricted,change,edit,history}:RowProps)
   </article>;
 }
 
-export function IntakeSources({api,changes,agent,sources,model,settings}:Props) {
+export function IntakeSources({api,changes,agent,sources,model,threads,settings}:Props) {
   const modelLabel=useDestinationLabel();
   const [editing,edit]=useState<IntakeSource|"new">();
   const [selected,select]=useState<string>();
@@ -66,7 +68,7 @@ export function IntakeSources({api,changes,agent,sources,model,settings}:Props) 
   const retired=sources.filter(source=>source.binding?.state==="retired");
   const restricted=!canRecordIntake(agent.bundle?.tools,agent.workerDenied);
   function row(source:IntakeSource) {
-    return <IntakeRow key={source.id} source={source} busy={busy} paused={agent.paused} restricted={restricted}
+    return <IntakeRow key={source.id} source={source} busy={busy} paused={agent.paused} restricted={restricted} threads={threads}
       change={action=>void change(source,action)} edit={()=>edit(source)} history={()=>{fail("");select(source.id);}}/>;
   }
   return <section className="intake-sources" aria-label={translate("取り込み元")}>
@@ -83,7 +85,7 @@ export function IntakeSources({api,changes,agent,sources,model,settings}:Props) 
     {error && !history && <p role="alert">{error}</p>}
     {sources.filter(source=>source.binding?.state!=="retired").map(row)}
     {!!retired.length && <details className="intake-retired"><summary>{translate("接続変更前の取り込み元 · {0}",retired.length)}</summary>{retired.map(row)}</details>}
-    {editing && <IntakeEditor api={api} changes={changes} agent={agent.id} restricted={restricted} defaultModel={model}
+    {editing && <IntakeEditor api={api} changes={changes} agent={agent.id} restricted={restricted} defaultModel={model} threads={threads}
       initial={editing==="new" ? undefined : editing} close={()=>edit(undefined)}/>}
     {history && <IntakeLog api={api} changes={changes} source={history} name={agent.name} close={()=>select(undefined)}
       stop={()=>void change(history,"stop")} busy={busy} failure={error}/>}

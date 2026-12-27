@@ -8,6 +8,7 @@ import { agentEvents, expireAgentEvents, recordAgentEvent } from "./agent-events
 import type { EventQuery } from "../contract/agent-events";
 import type { ModelChoice } from "../contract/provider";
 import type { PreferenceStore } from "./preferences";
+import { routable } from "../contract/tasks";
 import type { InboxFilter, Schedule, Task, TaskMode, TaskNotice, TaskReply, TaskRequests } from "../contract/tasks";
 import { enqueueScheduledTask, insertSchedule, replaceSchedule } from "./schedules";
 import { readSchedule, type ScheduleRow } from "./schedule-row";
@@ -71,8 +72,21 @@ export class TaskStore {
     const page=taskInbox(this.db,this.workspace,{agent,filter,before,task},this.followUps);
     const destination=this.models.manual();
     for (const item of page.tasks) {
-      if (item.status==="failed" || item.status==="cancelled")
-        item.retryDestination=item.runMode==="manual" ? destination : this.models.automaticRetry(item.agent);
+      if (item.status!=="failed" && item.status!=="cancelled") continue;
+      if (item.runMode==="manual") {
+        item.retryDestination=destination;
+        continue;
+      }
+      const {destination:override,route}=this.models.scheduled(item.id);
+      item.retryDestination=this.models.automaticRetry(item.agent,override);
+      if (route && !item.thread) {
+        const threads=[route.runsIn,route.resultsTo].flatMap(place=>{
+          if (typeof place==="string") return [];
+          const chat=this.assistant.thread({scope:"agent",id:item.agent},place.thread);
+          return chat ? [{id:chat.id,title:chat.title}] : [];
+        });
+        item.retryContext={route,threads};
+      }
     }
     return {...page,pendingRecordings:this.recordings.pending(agent),reminders:agent && !before && !task ? this.reminders.list(agent) : []};
   }
@@ -138,10 +152,21 @@ export class TaskStore {
     return readSchedule(schedule);
   }
 
+  verifySchedule(agent:string,id:string,previous?:Schedule) {
+    const current=this.findSchedule(agent,id);
+    // Timer dispatch advances due independently of the settings under review.
+    if (!previous || !Bun.deepEquals(current,{...previous,due:current.due})) {
+      throw new Error("予定が変更されました。開き直して確認してください。");
+    }
+  }
+
   schedule(input:TaskRequests["schedule"]["params"], now=Date.now()) {
     this.assistant.agent(input.agent);
+    this.assistant.turns.validateRoute(input.agent,input.route);
     if (input.id === undefined) return insertSchedule(this.db, input, now);
-    replaceSchedule(this.db, this.findSchedule(input.agent, input.id), input, now);
+    const previous=this.findSchedule(input.agent,input.id);
+    if (previous.needsModel && !input.destination && routable(input.trigger)) throw new Error("このモデルは利用できません。別のモデルを選択してください。");
+    replaceSchedule(this.db, previous, input, now);
     return input.id;
   }
 
@@ -155,7 +180,10 @@ export class TaskStore {
     switch (action) {
       case "delete": replaceSchedule(this.db, schedule); break;
       case "pause": this.db.run<[string]>("UPDATE schedules SET enabled=0 WHERE id=?",[id]); break;
-      case "resume": resumeSchedule(this.db,schedule,Date.now()); break;
+      case "resume":
+        if (schedule.needsModel) throw new Error("このモデルは利用できません。別のモデルを選択してください。");
+        resumeSchedule(this.db,schedule,Date.now());
+        break;
       case "run":
         if (schedule.due===null || !schedule.enabled || this.assistant.agent(agent).paused) throw new Error("実行できません。");
         this.db.transaction(() => this.enqueue(schedule,Date.now(),true))(); break;
@@ -238,11 +266,15 @@ export class TaskStore {
       const thread = this.assistant.append(target,task.thread ?? undefined,"user",task.prompt,source);
       for (const {body} of this.deliveries.additions(task)) this.assistant.append(target,thread,"user",body,source);
       this.assistant.append(target,thread,"assistant",outcome.body,source);
-      const notice = outcome.kind ?? "report";
-      this.db.run<[InputId<"thread">|null,string,string,string]>(`UPDATE tasks SET thread=?,status='completed',notice=?,seen=0,searchGrant=NULL,
+      const resultsTo=!task.thread && task.runMode==="automatic" ? this.models.scheduled(task.id).route?.resultsTo : undefined;
+      const quiet=!!resultsTo && resultsTo!=="inbox" && resultsTo!=="task";
+      if (resultsTo==="inbox") this.db.run<[string,number]>("INSERT INTO schedule_results(task,occurred) VALUES (?,?)",[task.id,Date.now()]);
+      const notice=resultsTo==="inbox" ? "suggestion" : quiet ? "report" : outcome.kind ?? "report";
+      this.db.run<[InputId<"thread">|null,string,number,string,string]>(`UPDATE tasks SET thread=?,status='completed',notice=?,seen=?,searchGrant=NULL,
         placement=CASE WHEN placement='continued' THEN 'continued' WHEN placement='settling' OR ?='report' THEN 'settled'
-        ELSE 'active' END WHERE id=?`,[thread,notice,notice,task.id]);
-      return true;
+        ELSE 'active' END WHERE id=?`,[thread,notice,Number(quiet),notice,task.id]);
+      if (quiet) this.assistant.turns.deliver(task.agent,resultsTo,outcome.body);
+      return !quiet;
     })();
   }
 
