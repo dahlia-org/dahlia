@@ -6,9 +6,9 @@ import { validateSchedule } from "../../storage/schedules";
 import { index, position, string, text, tool, type Args } from "../tool-input";
 
 const actions = ["list","create","update","pause","resume","delete"] as const;
-export const scheduleTool = tool("schedule", `Manage this agent's recurring schedules, not a one-off task or calendar event. Only on an explicit user request. List first for an existing ID. Supply name, trigger, minutes and prompt on create; omit unchanged fields on update. The prompt must stand alone. For scheduled tasks, runs_in selects history (new, home for the bot's current chat, here to pin this chat). results_to selects delivery (task, inbox for an incoming event, home, here, none). Setting either shares bot memory and skills. Never set these for meeting signals or rollingReview. MCP intake requires a connection in Bot settings. Times are minutes after local midnight, intervals are 15–525600 minutes. Use 0 for started, finished, meetingStarted, meetingEnded, meetingAfterTranscript or preparation. meetingStarted, meetingEnded and meetingAfterTranscript only create inbox signals without transcript. meetingAfterTranscript defers this agent's end signals for up to 24 hours when automatic transcription is enabled. Only started and finished run recording tasks automatically. rollingReview updates the ongoing checklist from meeting summaries on weekdays, weeklyReview reviews summaries on Mondays. No meeting context on ordinary timers. Changes follow this chat's approval mode and never unpause the agent.`, {
+export const scheduleTool = tool("schedule", `Manage this agent's recurring schedules, not a one-off task or calendar event. Only on an explicit user request. List first for an existing ID. Supply name, trigger, minutes and prompt on create; omit unchanged fields on update. The prompt must stand alone. For scheduled tasks, runs_in selects history (new, home for the bot's current chat, here to pin this chat). Results stay in the task. Setting runs_in shares bot memory and skills. Never set it for meeting signals or rollingReview. MCP intake requires a connection in Bot settings. Times are minutes after local midnight, intervals are 15–525600 minutes. Use 0 for started, finished, meetingStarted, meetingEnded, meetingAfterTranscript or preparation. meetingStarted, meetingEnded and meetingAfterTranscript only create inbox signals without transcript. meetingAfterTranscript defers this agent's end signals for up to 24 hours when automatic transcription is enabled. Only started and finished run recording tasks automatically. rollingReview updates the ongoing checklist from meeting summaries on weekdays, weeklyReview reviews summaries on Mondays. No meeting context on ordinary timers. Changes follow this chat's approval mode and never unpause the agent.`, {
   action:{...text,enum:actions},schedule_id:text,name:{...text,maxLength:80},trigger:{...text,enum:chatScheduleTriggers},
-  runs_in:{...text,enum:["new","home","here"]},results_to:{...text,enum:["task","inbox","home","here","none"]},
+  runs_in:{...text,enum:["new","home","here"]},
   minutes:index,prompt:{...text,maxLength:32000},offset:index,
 },["action"]);
 
@@ -42,13 +42,7 @@ function scheduleDraft(agent:string, args:Args, previous?:Schedule, thread?:stri
   if (!previous && !name) throw new Error("Name required");
   const prompt = string(args.prompt === undefined ? previous?.prompt : args.prompt);
   let route=previous?.route;
-  if (args.runs_in!==undefined || args.results_to!==undefined) {
-    const place=(value:unknown)=>value==="here" && thread ? {thread} : string(value);
-    route=normalizeRoute({
-      runsIn:args.runs_in===undefined ? route?.runsIn ?? "new" : place(args.runs_in),
-      resultsTo:args.results_to===undefined ? route?.resultsTo ?? "task" : place(args.results_to),
-    } as AutomationRoute);
-  }
+  if (args.runs_in!==undefined) route=normalizeRoute({runsIn:args.runs_in==="here" && thread ? {thread} : string(args.runs_in)} as AutomationRoute);
   if ((route || previous?.destination) && !routable(trigger)) throw new Error("Edit automation settings in the app");
   const input = {agent,name,trigger,minutes,prompt,route,destination:previous?.destination,...(trigger === "calendar" ? {calendar:previous?.calendar} : {})};
   validateSchedule(input,Date.now());

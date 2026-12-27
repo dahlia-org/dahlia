@@ -6,10 +6,10 @@ import type { AutomationRoute } from "../../contract/automation";
 import { translate, type Message } from "../language";
 import { affectsConversation, latestRequest, observeWorkspace } from "../workspace-changes";
 
-type Place = AutomationRoute["runsIn"] | AutomationRoute["resultsTo"];
+type Place = AutomationRoute["runsIn"];
 export type BotThreads = Pick<Thread,"id"|"title">[];
 
-const places = {new:"新しい会話",home:"Bot との現在の会話",task:"タスクとして通知",inbox:"イベント受信箱",none:"送らない"} as const satisfies Record<Extract<Place,string>,Message>;
+const places = {new:"新しい会話",home:"Bot との現在の会話"} as const satisfies Record<Extract<Place,string>,Message>;
 
 export function scheduleRecipient(assigned:boolean) {
   return translate(assigned
@@ -17,15 +17,13 @@ export function scheduleRecipient(assigned:boolean) {
     : "モデル未選択のため停止状態で保存します。予定を編集してモデルを選び、共有を許可してから再開してください。");
 }
 
-export const scheduleRoute:AutomationRoute = {runsIn:"new",resultsTo:"task"};
-export const intakeRoute:AutomationRoute = {runsIn:"new",resultsTo:"inbox"};
+export const defaultRoute:AutomationRoute = {runsIn:"new"};
 
 export const placeKey = (place:Place) => typeof place==="string" ? place : `thread:${place.thread}`;
-export const parsePlace = (key:string):Place => key.startsWith("thread:") ? {thread:key.slice(7)} : key as Extract<Place,string>;
 
 export function sameRoute(left?:AutomationRoute,right?:AutomationRoute) {
   if (!left || !right) return left===right;
-  return placeKey(left.runsIn)===placeKey(right.runsIn) && placeKey(left.resultsTo)===placeKey(right.resultsTo);
+  return placeKey(left.runsIn)===placeKey(right.runsIn);
 }
 
 export function threadTitle(threads:BotThreads | undefined,thread:string) {
@@ -43,8 +41,9 @@ export function placeLabel(place:Place,threads?:BotThreads) {
 }
 
 export function routeLabel(route:AutomationRoute,threads?:BotThreads) {
-  const label=(place:Place)=>typeof place==="string" ? placeLabel(place) : `\u2068${placeLabel(place,threads)}\u2069`;
-  return translate("{0}で実行 → {1}",label(route.runsIn),label(route.resultsTo));
+  const place=route.runsIn;
+  const label=typeof place==="string" ? placeLabel(place) : `\u2068${placeLabel(place,threads)}\u2069`;
+  return translate("{0}で実行",label);
 }
 
 export function routeSharing(route:AutomationRoute,model:string) {

@@ -15,18 +15,35 @@ function withDatabase<T>(fixture:LibraryFixture,use:(db:Database)=>T) {
   try { return use(db); } finally { db.close(); fixture.store=new Store(fixture.root); }
 }
 
-function scheduledSuggestion(fixture:LibraryFixture,body:string) {
+function runSchedule(fixture:LibraryFixture,body:string) {
   const {assistant,tasks}=fixture.store;
   const agent=assistant.saveAgent(active);
-  const route={runsIn:"new",resultsTo:"inbox"} as const;
-  const id=tasks.schedule({agent,trigger:"interval",minutes:15,prompt:"Check the backlog",route,destination:{provider:"test",model:"test"}});
+  const id=tasks.schedule({agent,trigger:"interval",minutes:15,prompt:"Check the backlog",route:{runsIn:"new"},destination:{provider:"test",model:"test"}});
   tasks.changeSchedule({agent,id,action:"run"});
   const task=tasks.claim()!;
   expect(tasks.finish(task,{body,kind:"report"})).toBe(true);
   return {agent,task:task.id,now:Date.now()};
 }
 
-test("an inbox-routed scheduled result is an incoming signal until closed, scoped to its agent",()=>{
+function scheduledSuggestion(fixture:LibraryFixture,body:string) {
+  const run=runSchedule(fixture,body);
+  withDatabase(fixture,db=>{
+    db.run("UPDATE tasks SET notice='suggestion',seen=0,placement='active' WHERE id=?",[run.task]);
+    db.run("INSERT INTO schedule_results(task,occurred) VALUES (?,?)",[run.task,run.now]);
+  });
+  return run;
+}
+
+test("a scheduled run finishes as an ordinary task, not an inbox event",()=>{
+  using fixture=new LibraryFixture();
+  const {agent,task}=runSchedule(fixture,"Three tickets need owners.");
+  const {tasks}=fixture.store;
+  expect(tasks.signals.list(agent,0,10)).toEqual([]);
+  expect(tasks.inbox(agent).tasks).toMatchObject([{id:task,status:"completed",notice:"report"}]);
+  withDatabase(fixture,db=>expect(db.query("SELECT count(*) AS n FROM schedule_results").get()).toEqual({n:0}));
+});
+
+test("a recorded inbox scheduled result is an incoming signal until closed, scoped to its agent",()=>{
   using fixture=new LibraryFixture();
   const {agent,task,now}=scheduledSuggestion(fixture,"Three tickets need owners.");
   const other=fixture.store.assistant.saveAgent({...active,name:"Other"});

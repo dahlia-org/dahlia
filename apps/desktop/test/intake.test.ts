@@ -348,7 +348,7 @@ test("re-registration, model mismatch, and policy restrictions cannot create una
   await expect(api.saveIntake({...input,connection:state.connection})).rejects.toThrow("外部サービス");
 });
 
-test("intake shares Bot context only after opt-in, reads the selected chat and delivers verified notes once",async()=>{
+test("intake shares Bot context only after opt-in, reads the selected chat and ignores legacy forwarding",async()=>{
   using fixture=new LibraryFixture();
   const {assistant,tasks}=fixture.store;
   const calls:Completion[]=[];
@@ -371,14 +371,14 @@ test("intake shares Bot context only after opt-in, reads the selected chat and d
   expect(request!.prompt).not.toContain("Unrelated chat");
   expect(request!.tools!.definitions.map(tool=>tool.name)).toEqual(["event_record"]);
 
-  expect(assistant.chatContext(target,home).history.at(-1)).toMatchObject({role:"assistant",agentTurn:"notice",body:expect.stringContaining(example.note)});
+  expect(assistant.chatContext(target,home).history).toHaveLength(1);
   expect(assistant.chatContext(target,thread).history).toHaveLength(1);
-  expect(tasks.signals.list(agent,0,10)).toEqual([]);
-  expect(tasks.counts().total).toBe(0);
+  expect(tasks.signals.list(agent,0,10)).toMatchObject([{kind:"incoming",note:example.note}]);
   await api.changeIntake({agent,id,revision:1,action:"run"});
   await coordinator.tick();
-  expect(assistant.conversations(target,home).messages).toHaveLength(2);
-  expect(fixture.reopen().tasks.intake.get(agent,id).rule.route).toEqual(rule.route);
+  expect(assistant.conversations(target,home).messages).toHaveLength(1);
+  expect(tasks.signals.list(agent,0,10)).toHaveLength(1);
+  expect(fixture.reopen().tasks.intake.get(agent,id).rule.route).toEqual({runsIn:{thread}});
 });
 
 test("a new intake session shares identity, ignores Home, and queues only verified items",async()=>{
@@ -391,24 +391,26 @@ test("a new intake session shares identity, ignores Home, and queues only verifi
   });
   const {assistant,tasks}=fixture.store;
   assistant.append({scope:"agent",id:agent},undefined,"user","private dialogue");
-  await api.saveIntake({...input,rule:{...input.rule,route:{runsIn:"new",resultsTo:"inbox"}}});
+  await api.saveIntake({...input,rule:{...input.rule,route:{runsIn:"new"}}});
   await coordinator.tick();
   expect(calls[0]!.system).toContain(initial.soul);
   expect(calls[0]!.system+calls[0]!.prompt).not.toContain("private dialogue");
   expect(tasks.signals.list(agent,0,10)).toMatchObject([{kind:"incoming",note:example.note}]);
 });
 
-test("a manual follow-up to a silent intake cannot publish the original email",async()=>{
+test("accepting a verified intake item cannot publish the original email again",async()=>{
   using fixture=new LibraryFixture();
   const {api,agent,input,coordinator}=setup(fixture,async request=>{
     await recordMessage(request);
     return "done";
   });
-  await api.saveIntake({...input,rule:{...input.rule,route:{runsIn:"new",resultsTo:"none"}}});
+  const route={runsIn:"new",resultsTo:"none"} as const;
+  await api.saveIntake({...input,rule:{...input.rule,route}});
   await coordinator.tick();
   const {tasks}=fixture.store;
+  expect(tasks.signals.list(agent,0,10)).toHaveLength(1);
   const {id,revision}=tasks.inbox(agent).tasks[0]!;
-  tasks.reply({agent,id,revision,action:"followUp",prompt:"Draft a question"});
+  tasks.reply({agent,id,revision,action:"accept"});
   tasks.finish(tasks.claim()!,{kind:"suggestion",body:"Confirm?"});
   expect(tasks.signals.list(agent,0,10)).toEqual([]);
   expect(tasks.signals.due(Date.now())).toEqual([]);

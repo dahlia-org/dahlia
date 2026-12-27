@@ -57,7 +57,6 @@ export function Schedules({api, changes, agent, settings, visit}: Props) {
     {page?.calendarEnabled===false && page.schedules.some(item=>(item.enabled || item.needsModel) && (item.calendar || item.trigger==="preparation")) &&
       <div className="calendar-disabled"><CalendarOff aria-hidden="true"/><span>{translate("カレンダーがオフのため、予定を使う自動実行は待機しています。")}</span>
         <button className="quiet" onClick={()=>void requestSetting(changes,{page:"calendar"})}>{translate("カレンダー設定を開く")}</button></div>}
-    <small>{translate("予定と取り込み元ごとに、指示・実行先・結果の送り先を選べます。")}</small>
     {!!page?.schedules.length && <small>{translate("一時停止すると、待機中のタスクも再開まで保留されます。")}</small>}
     {error && <div role="alert">{error}<button onClick={retry}>{translate("再試行")}</button></div>}
     {failure && <p role="alert">{failure}</p>}

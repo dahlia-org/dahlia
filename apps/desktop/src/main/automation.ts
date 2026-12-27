@@ -144,11 +144,10 @@ export class Automation {
       if (!queue.ready(task)) return;
       if (queue.reviews.requested(task)) notify = await this.reviewList(task,signal,now);
       else {
-        const result = await this.execute(task,signal,preparation,requested);
-        if (!result) return;
+        const body = await this.execute(task,signal,preparation,requested);
+        if (body === undefined) return;
         signal.throwIfAborted();
-        result.context?.verify();
-        notify = queue.finish(task,taskResult(result.body));
+        notify = queue.finish(task,taskResult(body));
       }
     } catch (reason) {
       notify = queue.finish(task,{error:signal.aborted ? "実行を中断しました。" : String(reason)}) && !signal.aborted;
@@ -263,7 +262,7 @@ export class Automation {
     const body=await this.provider.complete({provider,model,thinking,system,cwd:assistant.home(agent.id).path,...dispatch,tools,onWaiting},signal,undefined,register);
     signal.throwIfAborted();
     this.store.assistant.skills.recordUsage(agent.skills);
-    return {body,context};
+    return body;
   }
 
   private showRecordingWait(entries:(Task|AgentEvent)[]) {

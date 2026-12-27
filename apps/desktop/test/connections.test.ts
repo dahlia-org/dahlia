@@ -474,7 +474,7 @@ test("removing a Unity model clears defaults and agent choices only for the remo
   store.assistant.saveModels(agent,{unattended:{expected:null,choice}});
   store.preferences.save({...store.preferences.read(),...choice,taskProvider:"Codex",taskModel:other,
     summaryProvider:"Codex",summaryModel:id,autoSummary:true});
-  const draft={agent,trigger:"daily" as const,minutes:540,prompt:"Check",route:{runsIn:"new",resultsTo:"inbox"} as const};
+  const draft={agent,trigger:"daily" as const,minutes:540,prompt:"Check",route:{runsIn:"new"} as const};
   const schedule=store.tasks.schedule({...draft,destination:choice});
   const sibling=store.tasks.schedule({...draft,destination:{...choice,model:other}});
   store.tasks.changeSchedule({agent,id:schedule,action:"run"});

@@ -1,5 +1,5 @@
 type Conversation="home"|{thread:string};
-export type AutomationRoute={runsIn:"new"|Conversation; resultsTo:"task"|"inbox"|"none"|Conversation};
+export type AutomationRoute={runsIn:"new"|Conversation};
 
 function conversation(value:Conversation):Conversation {
   if (value==="home") return value;
@@ -7,7 +7,6 @@ function conversation(value:Conversation):Conversation {
   return {thread:value.thread};
 }
 
-export function normalizeRoute({runsIn,resultsTo}:AutomationRoute):AutomationRoute {
-  return {runsIn:runsIn==="new" ? runsIn : conversation(runsIn),
-    resultsTo:resultsTo==="task" || resultsTo==="inbox" || resultsTo==="none" ? resultsTo : conversation(resultsTo)};
+export function normalizeRoute({runsIn}:AutomationRoute):AutomationRoute {
+  return {runsIn:runsIn==="new" ? runsIn : conversation(runsIn)};
 }

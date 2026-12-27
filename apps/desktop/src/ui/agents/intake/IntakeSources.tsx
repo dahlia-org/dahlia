@@ -77,7 +77,7 @@ export function IntakeSources({api,changes,agent,sources,model,threads,settings}
         <button className="quiet intake-default" aria-description={translate("取り込みの既定モデル")} onClick={settings}>
           <bdi>{model ? modelLabel(model) : translate("取り込みの既定モデル")}</bdi><ChevronRight aria-hidden="true"/>
         </button>
-        {restricted ? <small role="status">{translate(intakeRestricted)}</small> : !sources.length && <small>{translate("メールや Slack から、対応が必要な項目を受信箱に集めます。")}</small>}
+        {restricted ? <small role="status">{translate(intakeRestricted)}</small> : !sources.length && <small>{translate("条件に合うメールや Slack 投稿をイベント受信箱に記録します。")}</small>}
       </div>
       <button className="quiet" disabled={restricted} onClick={()=>edit("new")}><Plus/>{translate("取り込み元を追加")}</button>
     </div>

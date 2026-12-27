@@ -104,9 +104,7 @@
 .editor-dialog > form:has(.automation-route) > :is(.editor-dialog-title,.editor-dialog-actions) { position:sticky; z-index:1; background:var(--surface) }
 .editor-dialog > form:has(.automation-route) > .editor-dialog-title { top:0 }
 .editor-dialog > form:has(.automation-route) > .editor-dialog-actions { bottom:0 }
-.automation-route .agent-identity { grid-template-columns:repeat(2,minmax(0,1fr)) }
-.automation-route { display:grid; gap:8px; margin:0; padding:12px; border:1px solid var(--line); border-radius:11px; min-width:0 }
-.automation-route legend { padding-inline:4px; font-weight:550 }
+.automation-route { display:grid; gap:8px; min-width:0 }
 .automation-route small { color:var(--sub); line-height:1.55 }
 .automation-route button { justify-self:start }
 .worker-routing small,.agent-greeting small { padding-inline-start:23px; line-height:1.55; color:var(--sub); overflow-wrap:anywhere }

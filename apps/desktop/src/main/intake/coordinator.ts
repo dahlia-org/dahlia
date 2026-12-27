@@ -20,7 +20,7 @@ If nothing needs attention, record nothing. Finish with a short status, without 
 
 type Runtime=IntakeProvider & Pick<ProviderRuntime,"models">;
 type Active={attempt:IntakeAttempt; controller:AbortController; revision?:number; ownerRevision:number; display:DisplayLanguage; context?:ReturnType<typeof automationContext>};
-type Hooks={language?:()=>DisplayLanguage; available:()=>boolean; changed:(agent:string,added:boolean,quiet?:boolean)=>void; open:(url:string)=>boolean|Promise<boolean>};
+type Hooks={language?:()=>DisplayLanguage; available:()=>boolean; changed:(agent:string,added:boolean)=>void; open:(url:string)=>boolean|Promise<boolean>};
 
 export class IntakeCoordinator {
   private active?:Active;
@@ -138,8 +138,7 @@ export class IntakeCoordinator {
       this.intake.finish(attempt,{status:controller.signal.aborted ? "stopped" : "failed",observed:0,items:[],response:""},Date.now());
     } finally {
       this.active=undefined;
-      const delivery=source.rule.route?.resultsTo ?? "inbox";
-      this.hooks.changed(source.agent,added>0 && delivery!=="none",delivery!=="inbox");
+      this.hooks.changed(source.agent,added>0);
     }
   }
 

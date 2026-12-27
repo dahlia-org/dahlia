@@ -19,6 +19,24 @@ function setup(fixture:LibraryFixture) {
   return {agent,id,revision:1};
 }
 
+test("blank Slack and Gmail rules provide selection instructions without widening access",()=>{
+  const slack="system.ai.slack";
+  const rule=normalizeRule(slack,initialRule(slack));
+  const prompt=intakeRequest(slack,rule);
+  expect(prompt).toContain("Only mentions and DMs");
+  expect(prompt).toContain("Select Slack messages");
+  expect(prompt).toContain("event_record");
+  expect(prompt).toContain("event inbox");
+  expect(()=>normalizeRule(slack,{...rule,scope:"all"})).toThrow();
+  const mail=intakeRequest(connection.service,draft.rule);
+  expect(mail).toContain("Select emails");
+  expect(mail).toContain("To or Cc");
+  const custom=intakeRequest(slack,{...rule,instructions:"Only customer A"});
+  expect(custom).toContain("Only customer A");
+  expect(custom).not.toContain("Select Slack messages");
+  expect(custom).toContain("event_record");
+});
+
 test("source type, direct mail, sender alternatives, channel scope and preview share one normalized rule",()=>{
   for (const name of ["web_search","google_drive","google_calendar"]) expect(intakeKind(`system.ai.${name}`)).toBeUndefined();
   const rule=normalizeRule(connection.service,{...draft.rule,senders:[" A@Other.com ","a@other.com"],domains:["@Example.org"]});

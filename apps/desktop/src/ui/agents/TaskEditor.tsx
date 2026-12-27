@@ -13,7 +13,7 @@ import { ModelCatalog } from "../model-catalog";
 import { destinationLabel, resolveDestination } from "../reasoning";
 import { BotModel } from "./BotModel";
 import { RouteFields } from "./RouteFields";
-import { routeSharing, sameRoute, scheduleRecipient, scheduleRoute, type BotThreads } from "./automation-route";
+import { routeSharing, sameRoute, scheduleRecipient, defaultRoute, type BotThreads } from "./automation-route";
 import { CalendarRuleEditor, useCalendarRule } from "./CalendarRuleEditor";
 import { clockTime, sharingScope, triggers, usesClock } from "./schedule-options";
 
@@ -33,7 +33,7 @@ export function TaskEditor({api, agent, automatic, calendarEnabled, threads, ini
   const calendar=useCalendarRule(schedule?.calendar);
   const models=useContext(ModelCatalog) ?? {error:"",retry:()=>{}};
   const catalog=models.catalog;
-  const [route,setRoute] = useState<AutomationRoute | undefined>(schedule ? schedule.route : scheduleRoute);
+  const [route,setRoute] = useState<AutomationRoute | undefined>(schedule ? schedule.route : defaultRoute);
   const [model,setModel] = useState<ModelChoice | undefined>(schedule?.destination);
   const [routeConsent,setRouteConsent] = useState<string>();
   const automated = !once && routable(trigger);
@@ -92,7 +92,7 @@ export function TaskEditor({api, agent, automatic, calendarEnabled, threads, ini
         empty={schedule?.needsModel ? translate("モデルを選択") : translate("自動実行のモデル（{0}）",destination)}
         choose={item=>{setModel(item);setConsent(undefined);setRouteConsent(undefined);}}/>
       {savedRoute && choice!==undefined && <small>{scheduleRecipient(!unassigned)}</small>}
-      <RouteFields route={route} fallback={scheduleRoute} threads={threads} legacy={!!schedule && !schedule.route}
+      <RouteFields route={route} threads={threads} legacy={!!schedule && !schedule.route}
         change={next=>{setRoute(next);setConsent(undefined);setRouteConsent(undefined);}}/>
     </>}
     {once && (tools.length ? <label className="agent-sharing"><input type="checkbox" checked={sharing}

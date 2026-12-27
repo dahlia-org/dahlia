@@ -27,9 +27,10 @@ test("sharing this conversation requires approval even in full access and surviv
   await api.setChatApproval({...target,thread,mode:"fullAccess",previous:"autoReview"});
   const automatic={provider:"Pi",model:"example"};
   fixture.store.assistant.saveModels(id,{unattended:{expected:null,choice:automatic}});
-  const request=tools.execute("schedule",{...create,trigger:"daily",runs_in:"here",results_to:"inbox"});
+  await expect(Promise.resolve(tools.execute("schedule",{...create,trigger:"daily",runs_in:"here",results_to:"inbox"}))).rejects.toThrow("Action unavailable");
+  const request=tools.execute("schedule",{...create,trigger:"daily",runs_in:"here"});
   const proposal=(await review())!;
-  const route={runsIn:{thread},resultsTo:"inbox"} as const;
+  const route={runsIn:{thread}} as const;
   expect(proposal).toMatchObject({kind:"schedule",draft:{route},automatic});
   await decide(proposal.id);
   const {schedule_id}=JSON.parse(await request);

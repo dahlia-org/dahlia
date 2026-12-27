@@ -11,7 +11,7 @@ import { IntakeSetup, useIntakeCatalog } from "./IntakeCatalog";
 import { BotModel } from "../BotModel";
 import { bindingReason } from "./labels";
 import { RouteFields } from "../RouteFields";
-import { intakeRoute, routeSharing, type BotThreads } from "../automation-route";
+import { defaultRoute, routeSharing, type BotThreads } from "../automation-route";
 
 type Props={api:Client; changes:EventTarget; agent:string; initial?:IntakeSource; defaultModel?:ModelChoice|null; restricted:boolean; threads?:BotThreads; close:()=>void};
 
@@ -26,7 +26,7 @@ export function IntakeEditor({api,changes,agent,initial,defaultModel,restricted,
   const [selected,select]=useState(initial?.connection);
   const [draft,edit]=useState(initial?.rule);
   const connection=selected ?? catalog?.connections[0];
-  const rule=draft ?? (connection && {...initialRule(connection.service),route:intakeRoute});
+  const rule=draft ?? (connection && {...initialRule(connection.service),route:defaultRoute});
   const [destination,choose]=useState(initial ? initial.destination : defaultModel ?? undefined);
   const [dirty,mark]=useState(false);
   const [enabled,confirm]=useState(false);
@@ -56,7 +56,7 @@ export function IntakeEditor({api,changes,agent,initial,defaultModel,restricted,
           select(next); edit({...initialRule(next.service),route:rule.route}); keep(false); changed();
         }}>{catalog?.connections.map((item,index)=><option value={index} key={index}>{item.service} · {item.host}</option>)}</select></label>}
       <RuleFields service={connection.service} rule={rule} edit={patch=>{edit({...rule,...patch});changed();}}/>
-      <RouteFields route={rule.route} fallback={intakeRoute} threads={threads} legacy={!!initial && !initial.rule.route} intake
+      <RouteFields route={rule.route} threads={threads} legacy={!!initial && !initial.rule.route}
         change={route=>{edit({...rule,route});changed();}}/>
       {error ? <small role="alert">{error}</small> : <details className="intake-preview"><summary>{translate("モデルへの依頼を確認")}</summary><p lang="en">{prompt}</p></details>}
       {!offline && <BotModel label={translate("モデル")} models={{catalog:catalog?.models,error:failure,retry}} value={destination}

@@ -16,7 +16,7 @@ function kindOf({service}:Source):IntakeConnector["kind"] {
 function packageRule(source:Source):IntakeRule {
   const {name,intervalMinutes:minutes,instructions,options,service}=source;
   const scope=slackScopes.find(value=>value===options.slackScope) ?? "mentions";
-  const rule:IntakeRule={...initialRule(service),name,minutes,instructions,route:{runsIn:"new",resultsTo:"inbox"},direct:options.addressedOnly===true,
+  const rule:IntakeRule={...initialRule(service),name,minutes,instructions,route:{runsIn:"new"},direct:options.addressedOnly===true,
     domains:(options.allowedDomains ?? []) as string[],scope,include:(options.includeChannels ?? []) as string[],
     exclude:(options.excludeChannels ?? []) as string[]};
   if (service!=="mail" && rule.direct || service==="slack" && rule.domains.length ||

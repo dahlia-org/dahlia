@@ -148,7 +148,7 @@ test("Orca Slack and Gmail events become paused prompt-based intake that the use
     intake.assign({agent, connector:id, expected, assignment:{connection, destination}}, Date.now());
   }
   expect(intake.list(agent)).toMatchObject([
-    {enabled:false, connection:slack, rule:{name:"Deploy mention", scope:"mentions", minutes:30, route:{runsIn:"new", resultsTo:"inbox"}}},
+    {enabled:false, connection:slack, rule:{name:"Deploy mention", scope:"mentions", minutes:30, route:{runsIn:"new"}}},
     {enabled:false, connection:slack, rule:{name:"Channel chatter", scope:"joined", include:[]}},
     {enabled:false, connection:mail, rule:{name:"Invoices", direct:true, senders:[], domains:[]}},
   ]);

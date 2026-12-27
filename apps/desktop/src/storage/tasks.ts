@@ -80,12 +80,8 @@ export class TaskStore {
       const {destination:override,route}=this.models.scheduled(item.id);
       item.retryDestination=this.models.automaticRetry(item.agent,override);
       if (route && !item.thread) {
-        const threads=[route.runsIn,route.resultsTo].flatMap(place=>{
-          if (typeof place==="string") return [];
-          const chat=this.assistant.thread({scope:"agent",id:item.agent},place.thread);
-          return chat ? [{id:chat.id,title:chat.title}] : [];
-        });
-        item.retryContext={route,threads};
+        const chat=typeof route.runsIn==="object" && this.assistant.thread({scope:"agent",id:item.agent},route.runsIn.thread);
+        item.retryContext={route,threads:chat ? [{id:chat.id,title:chat.title}] : []};
       }
     }
     return {...page,pendingRecordings:this.recordings.pending(agent),reminders:agent && !before && !task ? this.reminders.list(agent) : []};
@@ -272,15 +268,11 @@ export class TaskStore {
       const thread = this.assistant.append(target,task.thread ?? undefined,"user",task.prompt,source);
       for (const {body} of this.deliveries.additions(task)) this.assistant.append(target,thread,"user",body,source);
       this.assistant.append(target,thread,"assistant",outcome.body,source);
-      const resultsTo=!task.thread && task.runMode==="automatic" ? this.models.scheduled(task.id).route?.resultsTo : undefined;
-      const quiet=!!resultsTo && resultsTo!=="inbox" && resultsTo!=="task";
-      if (resultsTo==="inbox") this.db.run<[string,number]>("INSERT INTO schedule_results(task,occurred) VALUES (?,?)",[task.id,Date.now()]);
-      const notice=resultsTo==="inbox" ? "suggestion" : quiet ? "report" : outcome.kind ?? "report";
-      this.db.run<[InputId<"thread">|null,string,number,string,string]>(`UPDATE tasks SET thread=?,status='completed',notice=?,seen=?,searchGrant=NULL,
+      const notice = outcome.kind ?? "report";
+      this.db.run<[InputId<"thread">|null,string,string,string]>(`UPDATE tasks SET thread=?,status='completed',notice=?,seen=0,searchGrant=NULL,
         placement=CASE WHEN placement='continued' THEN 'continued' WHEN placement='settling' OR ?='report' THEN 'settled'
-        ELSE 'active' END WHERE id=?`,[thread,notice,Number(quiet),notice,task.id]);
-      if (quiet) this.assistant.turns.deliver(task.agent,resultsTo,outcome.body);
-      return !quiet;
+        ELSE 'active' END WHERE id=?`,[thread,notice,notice,task.id]);
+      return true;
     })();
   }
 

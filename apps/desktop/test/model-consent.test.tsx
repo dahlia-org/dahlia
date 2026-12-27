@@ -36,7 +36,7 @@ test("schedule approval names the conversation and resolves default and override
   const choice={provider:"Pi",model:"unity-test"};
   const model={...choice,workspace:"team.cloud.databricks.com",service:"system.ai.model"};
   const threads=[{id:"opaque-id",title:"Customer planning\u202e"}];
-  const route={runsIn:{thread:"opaque-id"},resultsTo:"inbox"} as const;
+  const route={runsIn:{thread:"opaque-id"}} as const;
   for (const override of [false,true]) for (const catalog of [[],[model]]) {
     const markup=renderToStaticMarkup(<ModelCatalog.Provider value={{catalog,error:"",retry:()=>{}}}>
       <ToolConfirmation threads={threads} request={{kind:"schedule",action:"create",agent:"Agent",id:"review",paused:false,

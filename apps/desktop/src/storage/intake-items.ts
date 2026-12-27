@@ -22,9 +22,8 @@ export class IntakeItems {
     const {agent,rule,connection,destination}=source;
     const id=crypto.randomUUID();
     const prompt=initialReplyLanguage(this.assistant.agent(agent).language,display)==="日本語" ? `取り込み: ${rule.name}` : `Intake: ${rule.name}`;
-    const inbox=!rule.route || rule.route.resultsTo==="inbox";
-    this.db.run<[string,string,string,number,string,number,string]>(`INSERT INTO tasks(id,agent,prompt,created,status,notice,seen,placement,origin,runMode)
-      VALUES (?,?,?,?,'completed',?,?,?,'automatic','automatic')`,[id,agent,prompt,now,inbox ? "suggestion" : "report",Number(!inbox),inbox ? "active" : "settled"]);
+    this.db.run<[string,string,string,number]>(`INSERT INTO tasks(id,agent,prompt,created,status,notice,origin,runMode)
+      VALUES (?,?,?,?,'completed','suggestion','automatic','automatic')`,[id,agent,prompt,now]);
     const owner={id:agent,scope:"agent" as const};
     const thread=this.assistant.append(owner,undefined,"user",prompt,{task:id});
     this.assistant.append(owner,thread,"assistant",item.note,{task:id});

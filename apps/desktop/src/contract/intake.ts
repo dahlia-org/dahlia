@@ -80,10 +80,7 @@ export function normalizeRule(service:string,input:IntakeRule):IntakeRule {
   if (!kind || !Number.isSafeInteger(input.minutes) || input.minutes<5 || input.minutes>525600 || typeof input.name!=="string" ||
       !input.name.trim() || input.name.length>512 || /[\r\n]/.test(input.name) || typeof input.instructions!=="string" || input.instructions.length>32000) invalid();
   const rule={...initialRule(service),name:input.name.trim(),minutes:input.minutes,instructions:input.instructions.trim()};
-  if (input.route!==undefined) {
-    rule.route=normalizeRoute(input.route);
-    if (rule.route.resultsTo==="task") invalid();
-  }
+  if (input.route!==undefined) rule.route=normalizeRoute(input.route);
   if (kind==="slack") {
     if (!slackScopes.includes(input.scope)) invalid();
     rule.scope=input.scope;
@@ -138,5 +135,8 @@ export function intakeRequest(service:string,rule:IntakeRule,since?:number) {
     lines.push(`Only when ${filters.filter(Boolean).join(" OR ")}. Provide the exact sender in event_record.`);
   }
   if (rule.instructions) lines.push(rule.instructions);
+  else if (kind==="slack") lines.push("Select Slack messages that need my reply or action, and changes to deadlines.");
+  else if (kind==="mail") lines.push("Select emails that need my reply or action, and changes to deadlines.");
+  lines.push("Use event_record once per selected item to add it to the Bot's event inbox. If nothing matches, record nothing.");
   return lines.join("\n");
 }
