@@ -344,3 +344,22 @@ test("share links download one verified archive, and other URLs stay on bounded 
   expect(parsePackage(await decodePackage("unused", direct)).definition.identity.name).toBe("bond");
   await expect(decodePackage("unused", encoder.encode("<html>"))).rejects.toThrow("Bot パッケージ");
 });
+
+test("Orca conversion skips only events that exceed the encoded manifest budget",()=>{
+  const prompt="あ".repeat(6660);
+  const mail={source:"gmail",event:"new_email",results:"chat",prompt};
+  const eventSuggestions=[
+    ...Array.from({length:12},(_,i)=>({...mail,name:"Mail "+i})),
+    {...mail,name:"Too large",source:"slack",event:"mentioned"},
+    {...mail,name:"Small",prompt:"Keep me"},
+  ];
+  const json=encoder.encode(JSON.stringify({schemaVersion:1,name:"Example",eventSuggestions}));
+  expect(json.length).toBeLessThan(262144);
+  const {definition,files,unsupported}=parsePackage({json});
+  expect(files.get("bot.json")!.length).toBeLessThanOrEqual(262144);
+  expect(definition.automation.sources.map(item=>item.name)).toEqual([...eventSuggestions.slice(0,12).map(item=>item.name),"Small"]);
+  expect(definition.automation.sources[0]!.instructions.endsWith(prompt)).toBe(true);
+  expect(definition.connectors.map(item=>item.id)).toEqual(["google"]);
+  expect(unsupported.filter(item=>item.part==="event")).toEqual([{part:"event",name:"Too large"}]);
+  expect(parsePackage(files).definition).toEqual(definition);
+});

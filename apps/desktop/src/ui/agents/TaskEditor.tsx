@@ -13,7 +13,7 @@ import { ModelCatalog } from "../model-catalog";
 import { destinationLabel, resolveDestination } from "../reasoning";
 import { IntakeModel } from "./intake/IntakeCatalog";
 import { RouteFields } from "./RouteFields";
-import { routeSharing, sameRoute, scheduleRoute, type BotThreads } from "./automation-route";
+import { routeSharing, sameRoute, scheduleRecipient, scheduleRoute, type BotThreads } from "./automation-route";
 import { CalendarRuleEditor, useCalendarRule } from "./CalendarRuleEditor";
 import { clockTime, sharingScope, triggers, usesClock } from "./schedule-options";
 
@@ -45,7 +45,8 @@ export function TaskEditor({api, agent, automatic, calendarEnabled, threads, ini
   const usesModel=!once && !isMeetingSignal(trigger);
   const unresolved=usesModel && (choice===undefined || !!choice && !resolveDestination(choice,catalog));
   const recipientKey=JSON.stringify([choice,recipient]);
-  const sharesBot = !!savedRoute && (!sameRoute(savedRoute,schedule?.route) || modelChanged);
+  const unassigned = !!savedRoute && choice===null;
+  const sharesBot = !!savedRoute && !unassigned && (!sameRoute(savedRoute,schedule?.route) || modelChanged || !schedule?.destination);
   const tools = workerMeetingTools(agent.bundle?.tools,agent.workerDenied);
   const reviewKey = JSON.stringify([agent.id,agent.revision,tools]);
   const [approvedScope,approve] = useState<string>();
@@ -65,7 +66,7 @@ export function TaskEditor({api, agent, automatic, calendarEnabled, threads, ini
     saved();
   }
   return <EditorDialog title={title} submit={schedule ? translate("保存") : title} close={close} dirty={dirty} save={save}
-    disabled={!prompt.trim() || (automated && !!schedule?.needsModel && !model) || unresolved || (!!scope && changedRun && consent!==recipientKey) || (sharesBot && routeConsent!==recipientKey) || (trigger==="calendar" && !calendar.valid) || (once && (agent.paused || agent.workerDenied === null))}>
+    disabled={!prompt.trim() || (automated && !!schedule?.needsModel && !model && !unassigned) || unresolved || (!!scope && changedRun && consent!==recipientKey) || (sharesBot && routeConsent!==recipientKey) || (trigger==="calendar" && !calendar.valid) || (once && (agent.paused || agent.workerDenied === null))}>
     <b>{agent.name}</b>
     {!once && <label>{translate("予定名（任意）")}<input value={name} maxLength={80} onChange={event=>setName(event.target.value)}/></label>}
     {!once && <div className={event ? undefined : "agent-identity"}>
@@ -78,7 +79,7 @@ export function TaskEditor({api, agent, automatic, calendarEnabled, threads, ini
         : <label>{translate("実行時刻")}<input type="time" required value={time} onChange={change => setTime(change.target.value)}/></label>)}
     </div>}
     {trigger==="calendar" && <CalendarRuleEditor editor={calendar} resetConsent={()=>setConsent(undefined)}/>}
-    {calendarEnabled===false && (trigger==="calendar" || trigger==="preparation") &&
+    {calendarEnabled===false && !unassigned && (trigger==="calendar" || trigger==="preparation") &&
       <small role="status">{translate("保存後、設定でカレンダーを有効にすると予定の確認が始まります。")}</small>}
     {!once && (usesClock(trigger) || trigger==="calendar") && <small>{translate("Mac の現地時刻（{0}）に合わせます。移動しても同じ日には繰り返しません。", Intl.DateTimeFormat().resolvedOptions().timeZone)}</small>}
     <label>{promptLabel}<textarea autoFocus aria-label={promptLabel} rows={trigger==="calendar" ? 3 : 6} required maxLength={32000}
@@ -88,6 +89,7 @@ export function TaskEditor({api, agent, automatic, calendarEnabled, threads, ini
     {automated && <>
       <IntakeModel models={catalog ?? []} value={model} empty={schedule?.needsModel ? translate("モデルを選択") : translate("自動実行のモデル（{0}）",destination)}
         choose={item=>{setModel(item);setConsent(undefined);setRouteConsent(undefined);}}/>
+      {savedRoute && choice!==undefined && <small>{scheduleRecipient(!unassigned)}</small>}
       <RouteFields route={route} fallback={scheduleRoute} threads={threads} legacy={!!schedule && !schedule.route}
         change={next=>{setRoute(next);setConsent(undefined);setRouteConsent(undefined);}}/>
     </>}

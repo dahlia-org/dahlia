@@ -11,6 +11,12 @@ export type BotThreads = Pick<Thread,"id"|"title">[];
 
 const places = {new:"新しい会話",home:"Bot との現在の会話",task:"タスクとして通知",inbox:"イベント受信箱",none:"送らない"} as const satisfies Record<Extract<Place,string>,Message>;
 
+export function scheduleRecipient(assigned:boolean) {
+  return translate(assigned
+    ? "保存したモデルと推論強度は、Bot の既定を変更しても変わりません。"
+    : "モデル未選択のため停止状態で保存します。予定を編集してモデルを選び、共有を許可してから再開してください。");
+}
+
 export const scheduleRoute:AutomationRoute = {runsIn:"new",resultsTo:"task"};
 export const intakeRoute:AutomationRoute = {runsIn:"new",resultsTo:"inbox"};
 

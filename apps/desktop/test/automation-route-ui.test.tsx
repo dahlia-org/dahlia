@@ -47,6 +47,7 @@ const render = (value:Parameters<typeof TaskEditor>[0]["initial"]) => renderToSt
 test("a new schedule asks to share the bot context with its model",()=>{
   const markup = render("new");
   expect(markup).toContain("実行先と結果の送り先");
+  expect(markup).toContain("Bot の既定を変更しても変わりません");
   expect(markup).toContain("Bot の SOUL.md、MEMORY.md の先頭200行、スキルを Pi / unattended に送ることを許可します。");
 });
 
@@ -55,7 +56,7 @@ test("an unchanged legacy schedule asks for no new sharing, and a manual task sh
   const legacy = render(schedule);
   expect(legacy).toContain("従来の動作です");
   expect(legacy).not.toContain("SOUL.md、MEMORY.md");
-  const routed = render({...schedule,route:{runsIn:"home",resultsTo:"inbox"}});
+  const routed = render({...schedule,destination:{provider:"Pi",model:"unattended"},route:{runsIn:"home",resultsTo:"inbox"}});
   expect(routed).toContain("Bot との現在の会話");
   expect(routed).not.toContain("従来の動作に戻す");
   expect(routed).not.toContain("SOUL.md、MEMORY.md");

@@ -54,7 +54,7 @@ export function Schedules({api, changes, agent, settings, visit}: Props) {
     {model.current && !model.current.unattended && <div className="calendar-disabled" role="status">
       <span>{translate("自動実行のモデルが未選択です。個別にモデルを指定した予定だけ実行できます。")}</span>
       <button className="quiet" onClick={()=>settings("unattended")}>{translate("モデルを選択")}</button></div>}
-    {page?.calendarEnabled===false && page.schedules.some(item=>item.enabled && (item.calendar || item.trigger==="preparation")) &&
+    {page?.calendarEnabled===false && page.schedules.some(item=>(item.enabled || item.needsModel) && (item.calendar || item.trigger==="preparation")) &&
       <div className="calendar-disabled"><CalendarOff aria-hidden="true"/><span>{translate("カレンダーがオフのため、予定を使う自動実行は待機しています。")}</span>
         <button className="quiet" onClick={()=>void requestSetting(changes,{page:"calendar"})}>{translate("カレンダー設定を開く")}</button></div>}
     <small>{translate("予定と取り込み元ごとに、指示・実行先・結果の送り先を選べます。")}</small>
@@ -75,7 +75,7 @@ export function Schedules({api, changes, agent, settings, visit}: Props) {
         {!item.enabled || agent.paused ? <span>{translate("停止中")}</span> : item.due !== null &&
           <time>{translate("次回 {0}", new Date(item.due).toLocaleString(language(), {dateStyle: "medium", timeStyle: "short"}))}</time>}
         {item.route && <span>{routeLabel(item.route,threads)}</span>}
-        {item.needsModel && <span>{translate("このモデルは利用できません。別のモデルを選択してください。")}</span>}
+        {item.needsModel && <span>{translate("予定を編集してモデルを選択してください。")}</span>}
         {item.destination && <bdi>{destinationLabel(item.destination,catalog)}</bdi>}
       </div>
       <p>{item.prompt}</p>

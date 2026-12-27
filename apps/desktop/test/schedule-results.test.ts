@@ -19,7 +19,7 @@ function scheduledSuggestion(fixture:LibraryFixture,body:string) {
   const {assistant,tasks}=fixture.store;
   const agent=assistant.saveAgent(active);
   const route={runsIn:"new",resultsTo:"inbox"} as const;
-  const id=tasks.schedule({agent,trigger:"interval",minutes:15,prompt:"Check the backlog",route});
+  const id=tasks.schedule({agent,trigger:"interval",minutes:15,prompt:"Check the backlog",route,destination:{provider:"test",model:"test"}});
   tasks.changeSchedule({agent,id,action:"run"});
   const task=tasks.claim()!;
   expect(tasks.finish(task,{body,kind:"report"})).toBe(true);

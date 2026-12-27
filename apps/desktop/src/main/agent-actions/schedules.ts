@@ -73,7 +73,7 @@ export function prepareSchedule(tasks:TaskStore, agent:string, paused:boolean, a
     if (automatic) tasks.models.verifyAutomatic(agent,automatic);
     if (previous) tasks.verifySchedule(agent,previous.id,previous);
     let id:string;
-    if (write) id = tasks.schedule({...draft,id:previous?.id});
+    if (write) id = tasks.schedule({...draft,id:previous?.id,expectedAutomatic:automatic});
     else {
       id = previous!.id;
       tasks.changeSchedule({agent,id,action});

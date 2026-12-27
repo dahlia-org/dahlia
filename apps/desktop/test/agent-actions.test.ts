@@ -33,9 +33,10 @@ test("sharing this conversation requires approval even in full access and surviv
   expect(proposal).toMatchObject({kind:"schedule",draft:{route},automatic});
   await decide(proposal.id);
   const {schedule_id}=JSON.parse(await request);
+  fixture.store.assistant.saveModels(id,{unattended:{expected:automatic,choice:{...automatic,model:"replacement"}}});
   const update=await tools.execute("schedule",{action:"update",schedule_id,prompt:"Updated"});
   expect(JSON.parse(update).success).toBe(true);
-  expect(fixture.store.tasks.findSchedule(id,schedule_id).route).toEqual(route);
+  expect(fixture.store.tasks.findSchedule(id,schedule_id)).toMatchObject({route,destination:automatic});
   await finish();
 });
 

@@ -1,7 +1,7 @@
 import { defaultAvatar, mascots } from "../../contract/agent-avatar";
 import type { PackageFiles, UnsupportedPart } from "../../contract/agent-packages";
 import { weekdays } from "../../contract/tasks";
-import { encodeDefinition, invalid, type Definition, type Source, type Timer } from "./definition";
+import { encodeDefinition, tryEncodeDefinition, invalid, type Definition, type Source, type Timer } from "./definition";
 
 const transport = "dev.orca.bot-sharing/manifest.json";
 const connectorNames = {github:"GitHub", slack:"Slack", linear:"Linear", google:"Google", composio:"Composio"} as const;
@@ -119,7 +119,7 @@ export function fromOrca(input: Entry, files: PackageFiles, manifest: string) {
   for (const tool of entries(input.tools, 32)) {
     unsupported.push({part:"tool", name:typeof tool.url === "string" ? `${line(tool.name, 128)} (${line(tool.url, 2048)})` : line(tool.name, 128)});
   }
-  const sources: Source[] = [];
+  const candidates: (Source & {connector:keyof typeof connectorNames})[] = [];
   for (const item of entries(input.eventSuggestions, 32)) {
     const label = typeof item.name === "string" ? item.name.trim() : "";
     const prompt = typeof item.prompt === "string" ? item.prompt.trim() : "";
@@ -131,17 +131,13 @@ export function fromOrca(input: Entry, files: PackageFiles, manifest: string) {
       continue;
     }
     if (results !== "chat") unsupported.push({part:"results", name:`${label} (${typeof results === "string" ? line(results, 64) : "—"})`});
-    if (!connectors.some(connector => connector.id === intake.connector)) {
-      const name = connectorNames[intake.connector];
-      connectors.push({id:intake.connector, name, kind:"mcp", required:true, purpose:{en:name}});
-    }
     const instructions = [
       `Imported from the Orca event "${label}", which ran once for each ${intake.reads}. Record each such item for this bot to handle later.`,
       ...contains === undefined ? [] : [`Only items whose text contains ${JSON.stringify(contains.trim())}, ignoring case.`],
       "Record an item only when this task applies to it, and put what the task needs in the note:",
       prompt,
     ].join("\n");
-    sources.push({id:`event-${sources.length}`, name:label, kind:"mcp", connector:intake.connector, service:intake.service,
+    candidates.push({id:`event-${candidates.length}`, name:label, kind:"mcp", connector:intake.connector, service:intake.service,
       options:intake.options, intervalMinutes:30, instructions});
   }
   const topics = new Set(entries(input.memory, 64).map(note => line(note.topic, 100)));
@@ -163,9 +159,27 @@ export function fromOrca(input: Entry, files: PackageFiles, manifest: string) {
   if (note !== undefined && (typeof note !== "string" || note.length > 2000)) throw invalid();
   const definition: Definition = {
     schemaVersion:2, id, version:"1.0.0", identity:{name, summary:{en:purpose.trim() || name}, ...avatar(input.avatar, id, unsupported)},
-    connectors, tools:{denied:[], workers:{denied:[]}}, skills, automation:{sources, schedules}, views:[],
+    connectors, tools:{denied:[], workers:{denied:[]}}, skills, automation:{sources:[], schedules}, views:[],
   };
-  const result: PackageFiles = new Map([["bot.json", encodeDefinition(definition)]]);
+  // Budget the full UTF-8 manifest, including generated instructions and any inferred connector.
+  let encoded = encodeDefinition(definition);
+  for (const source of candidates) {
+    const id = source.connector;
+    const inferred = !connectors.some(item => item.id === id);
+    if (inferred) {
+      const name = connectorNames[id];
+      connectors.push({id, name, kind:"mcp", required:true, purpose:{en:name}});
+    }
+    definition.automation.sources.push(source);
+    const next = tryEncodeDefinition(definition);
+    if (next) encoded = next;
+    else {
+      definition.automation.sources.pop();
+      if (inferred) connectors.pop();
+      unsupported.push({part:"event", name:source.name});
+    }
+  }
+  const result: PackageFiles = new Map([["bot.json", encoded]]);
   for (const [path, data] of files) {
     if (path === manifest || path === transport) continue;
     const memory = /^memory\/([^/]+)\.md$/.exec(path)?.[1];

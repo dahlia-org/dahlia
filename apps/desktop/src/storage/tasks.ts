@@ -163,11 +163,17 @@ export class TaskStore {
   schedule(input:TaskRequests["schedule"]["params"], now=Date.now()) {
     this.assistant.agent(input.agent);
     this.assistant.turns.validateRoute(input.agent,input.route);
-    if (input.id === undefined) return insertSchedule(this.db, input, now);
-    const previous=this.findSchedule(input.agent,input.id);
-    if (previous.needsModel && !input.destination && routable(input.trigger)) throw new Error("このモデルは利用できません。別のモデルを選択してください。");
+    const previous=input.id===undefined ? undefined : this.findSchedule(input.agent,input.id);
+    if (previous?.needsModel && !input.destination && routable(input.trigger) && (!input.route || input.expectedAutomatic?.model)) {
+      throw new Error("このモデルは利用できません。別のモデルを選択してください。");
+    }
+    // A routed schedule keeps the reviewed recipient even when the Bot default changes.
+    if (input.route && !input.destination && input.expectedAutomatic?.model) {
+      input={...input,destination:input.expectedAutomatic};
+    }
+    if (!previous) return insertSchedule(this.db, input, now);
     replaceSchedule(this.db, previous, input, now);
-    return input.id;
+    return previous.id;
   }
 
   private enqueue(schedule:Schedule, now:number, runNow=false) {

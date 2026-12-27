@@ -5,7 +5,7 @@ import type { ScheduleDraft } from "../contract/tasks";
 import type { ModelChoice } from "../contract/provider";
 import { ModelCatalog, useDestinationLabel } from "./model-catalog";
 import { resolveDestination } from "./reasoning";
-import { routeLabel, type BotThreads } from "./agents/automation-route";
+import { routeLabel, scheduleRecipient, type BotThreads } from "./agents/automation-route";
 import { scheduleLabel, sharingScope, usesClock } from "./agents/schedule-options";
 import { translate } from "./language";
 import { ProjectDetails, projectReviewTitle } from "./chat/ProjectReview";
@@ -95,6 +95,7 @@ function Details({request,threads}:{request:Confirmation;threads?:BotThreads}) {
         {action === "delete" || action === "update" && replaces ? <small>{translate("変更を保存すると、この予定で待機中のタスクは中止されます。")}</small> : null}
         {action === "pause" ? <small>{translate("一時停止すると、待機中のタスクも再開まで保留されます。")}</small> : action !== "delete" && <>
           {draft.route ? <>
+            <small>{scheduleRecipient(!!(draft.destination ?? request.automatic)?.model)}</small>
             <small>{translate("この予定は Bot の役割、スキルとメモリーの先頭200行を送信します。")}</small>
             {draft.route.runsIn!=="new" && <small>{translate("実行先の会話履歴もモデルに送信します。")}</small>}
           </> : <small>{translate("アプリ起動中、録音・文字起こしが終わってから実行します。指示と役割を設定中のモデルに送ります。メモリーは送りません。")}</small>}

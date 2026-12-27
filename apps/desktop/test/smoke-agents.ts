@@ -474,11 +474,12 @@ export async function exerciseAgents(
   trigger.value = 'interval';
   trigger.dispatchEvent(new Event('change', {bubbles: true}));
   await find(`${dialog} .automation-route`, '実行先');
-  await click(`${dialog} .agent-sharing input`);
+  if (withModel) await click(`${dialog} .agent-sharing input`);
+  else await find(`${dialog} small`, '停止状態で保存');
   await click(`${dialog} .primary:enabled`);
   await close();
-  await click('.agent-task button', '一時停止');
-  await find('.agent-task button', '再開');
+  if (withModel) await click('.agent-task button', '一時停止');
+  await find(withModel ? '.agent-task button:enabled' : '.agent-task button:disabled', '再開');
   await click('.agent-task button', '編集');
   await type(`${dialog} textarea`, '変更済み');
   await click(`${dialog} .primary:enabled`, '保存');
@@ -615,8 +616,7 @@ export async function exerciseAgents(
   await type('.calendar-rule input[type=number]','0.5');
   await find(`${dialog} .agent-sharing`,'過去の要約は送りません');
   await click(`${dialog} .agent-sharing input`);
-  await find(`${dialog} .primary:disabled`);
-  await click(`${dialog} .agent-sharing input:not(:checked)`);
+  await find(`${dialog} small`, '停止状態で保存');
   await find(`${dialog} .primary:enabled`);
   await click('.calendar-rule label','承諾した予定だけ');
   await find(`${dialog} .primary:disabled`);

@@ -103,12 +103,22 @@ test("the editor must confirm the current default, including an unset model, bef
   const agent=assistant.saveAgent(active);
   const api=new Automation(fixture.store,{complete:async()=>""},()=>"idle",()=>{},()=>{}).requests();
   const draft={agent,trigger:"daily" as const,minutes:540,prompt:"Review",route:{runsIn:"home",resultsTo:"inbox"} as const};
-  await api.schedule({...draft,expectedAutomatic:null});
+  const id=await api.schedule({...draft,expectedAutomatic:null});
   assistant.saveModels(agent,{unattended:{expected:null,choice:destination}});
+  expect(tasks.findSchedule(agent,id)).toMatchObject({enabled:false,needsModel:true});
+  expect(()=>tasks.changeSchedule({agent,id,action:"resume"})).toThrow();
+  expect(()=>tasks.changeSchedule({agent,id,action:"run"})).toThrow();
   await expect(Promise.resolve(api.schedule({...draft,expectedAutomatic:null}))).rejects.toThrow();
   await expect(Promise.resolve(api.schedule(draft))).rejects.toThrow();
   await api.schedule({...draft,expectedAutomatic:destination});
   expect(tasks.inbox(agent).schedules).toHaveLength(2);
+  const previous=tasks.findSchedule(agent,id);
+  await expect(Promise.resolve(api.schedule({...draft,id,previous,expectedAutomatic:destination}))).rejects.toThrow();
+  tasks.schedule({...draft,id,destination});
+  expect(tasks.findSchedule(agent,id)).toMatchObject({enabled:false,destination});
+  tasks.changeSchedule({agent,id,action:"resume"});
+  tasks.changeSchedule({agent,id,action:"run"});
+  expect(tasks.models.resolve(tasks.claim()!)).toMatchObject(destination);
 });
 
 test("a stale schedule editor cannot restore revoked history by renaming a schedule",async()=>{
@@ -133,13 +143,43 @@ test("a timer firing during an edit does not invalidate consent, but a pause doe
   const agent=assistant.saveAgent(active);
   const api=new Automation(fixture.store,{complete:async()=>""},()=>"idle",()=>{},()=>{}).requests();
   const draft={agent,trigger:"interval" as const,minutes:15,prompt:"Check",route:{runsIn:"new",resultsTo:"inbox"} as const};
-  const id=tasks.schedule(draft,0);
+  assistant.saveModels(agent,{unattended:{expected:null,choice:destination}});
+  const id=tasks.schedule({...draft,expectedAutomatic:destination},0);
   const previous=tasks.findSchedule(agent,id);
   tasks.dispatch(900000);
-  const edit={...draft,id,previous,name:"Updated",expectedAutomatic:null};
+  const edit={...draft,id,previous,name:"Updated",expectedAutomatic:destination};
   await api.schedule(edit);
   const updated=tasks.findSchedule(agent,id);
   expect(updated).toMatchObject({name:"Updated",due:1800000});
   tasks.changeSchedule({agent,id,action:"pause"});
   await expect(Promise.resolve(api.schedule({...edit,previous:updated}))).rejects.toThrow();
+});
+
+test("a Home schedule and its retry keep the approved default after a model change",async()=>{
+  using fixture=new LibraryFixture();
+  const {assistant}=fixture.store;
+  const agent=assistant.saveAgent(active);
+  assistant.append({scope:"agent",id:agent},undefined,"user","Private plan");
+  assistant.saveModels(agent,{unattended:{expected:null,choice:destination}});
+  const api=new Automation(fixture.store,{complete:async()=>""},()=>"idle",()=>{},()=>{}).requests();
+  const id=await api.schedule({agent,trigger:"interval",minutes:15,prompt:"Check",expectedAutomatic:destination,
+    route:{runsIn:"home",resultsTo:"inbox"}});
+  assistant.saveModels(agent,{unattended:{expected:destination,choice:{provider:"other",model:"replacement"}}});
+  const store=fixture.reopen();
+  const requests:Completion[]=[];
+  const run=new Automation(store,{complete:async request=>{
+    request.beforeSend!();
+    requests.push(request);
+    throw new Error("Temporary failure");
+  }},()=>"idle",()=>{},()=>{});
+  await run.tick(store.tasks.findSchedule(agent,id).due!);
+  expect(requests).toHaveLength(1);
+  expect(requests[0]).toMatchObject(destination);
+  expect(requests[0]!.prompt).toContain("Private plan");
+  const failed=store.tasks.inbox(agent).tasks[0]!;
+  expect(failed.retryDestination).toMatchObject(destination);
+  store.tasks.changeTask({agent,id:failed.id,action:"retry",expected:failed.retryDestination});
+  await run.tick();
+  expect(requests).toHaveLength(2);
+  expect(requests[1]).toMatchObject(destination);
 });

@@ -115,8 +115,13 @@ export function decodeDefinition(data: Uint8Array): Definition {
   } catch { throw invalid(); }
 }
 
-export function encodeDefinition(definition: Definition) {
+export function tryEncodeDefinition(definition: Definition) {
   const data = new TextEncoder().encode(JSON.stringify(definition, null, 2) + "\n");
-  if (data.length > 262144) throw invalid();
+  return data.length <= 262144 ? data : undefined;
+}
+
+export function encodeDefinition(definition: Definition) {
+  const data = tryEncodeDefinition(definition);
+  if (!data) throw invalid();
   return data;
 }
