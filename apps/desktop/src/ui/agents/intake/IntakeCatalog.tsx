@@ -2,11 +2,8 @@ import { useEffect, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import type { Client } from "../../../contract/api";
 import { intakeKind, type IntakeConnection } from "../../../contract/gateway";
-import { sameModel } from "../../../contract/generation-models";
-import type { Model, ModelChoice } from "../../../contract/provider";
-import { ModelField } from "../../ModelField";
+import type { Model } from "../../../contract/provider";
 import { requestError, translate } from "../../language";
-import { intensity } from "../../reasoning";
 import { requestSetting } from "../../setting-route";
 
 type Catalog={connections:IntakeConnection[]; models:Model[]};
@@ -41,22 +38,4 @@ export function IntakeSetup({message,retry,changes,close}:{message:string;retry:
     <div className="actions"><button type="button" onClick={retry}>{translate("再試行")}</button>
       {close && <button type="button" onClick={configure}>{translate("コネクタを開く")}<ArrowUpRight/></button>}</div>
   </div>;
-}
-
-export function availableDestination(models:Model[] | undefined,destination?:ModelChoice) {
-  const model=models?.find(item=>sameModel(item,destination));
-  return !!model && (!destination?.thinking || !!model.levels?.includes(destination.thinking));
-}
-
-export function IntakeModel({models,value,choose,empty}:{models:Model[];value?:ModelChoice;choose:(item?:ModelChoice)=>void;empty?:string}) {
-  const levels=models.find(item=>sameModel(item,value))?.levels ?? [];
-  return <>
-    <ModelField label={translate("モデル")} choices={models} value={value} empty={empty ?? translate("取り込み用モデルを選択")}
-      onChange={item=>{if (!sameModel(item,value)) choose(item && {provider:item.provider,model:item.model});}}/>
-    {value && (!!levels.length || value.thinking) && <label>{translate("推論強度")}<select value={value.thinking ?? ""}
-      onChange={event=>choose({...value,thinking:levels.find(level=>level===event.target.value)})}>
-      <option value="">{translate("自動")}</option>
-      {value.thinking && !levels.includes(value.thinking) && <option disabled value={value.thinking}>{translate("利用不可")}</option>}
-      {levels.map(level=><option key={level} value={level}>{translate(intensity[level])}</option>)}</select></label>}
-  </>;
 }

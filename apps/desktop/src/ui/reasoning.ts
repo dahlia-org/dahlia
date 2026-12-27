@@ -20,6 +20,11 @@ export function modelDetail(item:ModelOption,name:string) {
   return name===item.model ? item.provider : modelName(item);
 }
 
+export function availableDestination(models:Model[] | undefined,destination?:ModelChoice) {
+  const model=models?.find(item=>sameModel(item,destination));
+  return !!model && (!destination?.thinking || !!model.levels?.includes(destination.thinking));
+}
+
 export function resolveDestination(choice:ModelChoice,catalog?:Model[]) {
   if (choice.provider!=="Pi" || !choice.model.startsWith("unity-")) return choice;
   const route=catalog?.find(item=>sameModel(item,choice));

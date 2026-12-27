@@ -25,6 +25,14 @@ export async function exerciseAgents(
     }
     return document.activeElement as HTMLElement;
   }
+  const modelPopup='.chat-model-popup:popover-open';
+  async function chooseModel(trigger:string,account:string,model:string,effort?:string) {
+    await click(`${trigger}:enabled`);
+    await click(`${modelPopup} .account-option[aria-label="${account}"]`);
+    await click(`${modelPopup} .model-option[aria-description="${model}"]`);
+    if (effort) await click(`${modelPopup} .chat-reasoning button`,effort);
+    await waitFor(()=>!document.querySelector(modelPopup));
+  }
   async function click(selector:string,label?:string) {
     const element = await find(selector,label);
     if (element.matches(':disabled')) throw new Error(`Disabled Agent action: ${selector} ${label ?? ''}`);
@@ -90,12 +98,10 @@ export async function exerciseAgents(
   await type(`${dialog} input[aria-label="Bot 名"]`, '記録係');
   await type(`${dialog} [data-setting="agent.soul"] textarea`, '## 確認事項\n\n- 宿題を整理');
   const automaticField = `${dialog} [data-setting="agent.unattendedModel"]`;
-  await find(`${automaticField} button`, '未選択');
+  await find(`${automaticField} .chat-model`, '未選択');
   if (withModel) {
-    await click(`${automaticField} button:enabled`);
-    await type(`${automaticField} dialog input`, 'test test');
-    (await find(`${automaticField} dialog input`)).dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
-    await find(`${automaticField} button`, 'test');
+    await chooseModel(`${automaticField} .chat-model`,'test','test / test');
+    await find(`${automaticField} .chat-model`, 'test');
     await holdIntroduction();
   }
   (await find(`${dialog} textarea`)).dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',metaKey:true,bubbles:true,cancelable:true}));
@@ -375,45 +381,36 @@ export async function exerciseAgents(
   const status = '.agent-task-toolbar .automation-status';
   await click(status,withModel ? 'test / test' : '未選択');
   const field = `${dialog} .automation-model[data-kind="unattended"]`;
-  const model = `${field} .model-field > button`;
-  const picker = `${field} .model-search[open]`;
-  const effort = `${field} [data-setting="agent.unattendedEffort"] select`;
+  const model = `${field} .chat-model`;
   if (withModel) {
     const destination = 'fixture / reasoning · 高';
     await waitFor(()=>document.activeElement?.matches(model)===true);
     await click('.worker-routing input:not(:checked)');
     await find('.worker-routing small','送信前に確認');
     await click(`${model}:enabled`);
-    const search = await find(`${picker} input`);
-    await type(`${picker} input`,'fixture reas');
-    search.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
-    const level = await find(effort) as HTMLSelectElement;
-    if (Array.from(level.options).map(option=>option.value).join()!==',low,high') throw new Error('Unexpected automation levels');
-    level.value='high';
-    level.dispatchEvent(new Event('change',{bubbles:true}));
-    const summary = await find(`${field} .automation-summary bdi`);
-    if (level.value!=='high' || summary.textContent!==destination) {
-      throw new Error(`Wrong automation choice: ${level.value} / ${summary.textContent}`);
-    }
+    await click(`${modelPopup} .account-option[aria-label="fixture"]`);
+    await click(`${modelPopup} .model-option[aria-description="fixture / reasoning"]`);
+    await find(`${modelPopup} .chat-reasoning button`,'高');
+    const levels=Array.from(document.querySelectorAll<HTMLElement>(`${modelPopup} .chat-reasoning button`),button=>button.innerText.trim()).join();
+    if (levels!=='自動,低,高') throw new Error(`Unexpected automation levels: ${levels}`);
+    await click(`${modelPopup} .chat-reasoning button`,'高');
+    await waitFor(()=>!document.querySelector(modelPopup));
+    const picked = await find(model,'高');
+    if (!picked.ariaLabel?.includes(destination)) throw new Error(`Wrong automation choice: ${picked.ariaLabel}`);
     await click(model);
-    (await find(picker)).dispatchEvent(new Event('cancel',{cancelable:true}));
-    await waitFor(()=>!document.querySelector(picker));
+    (await find(modelPopup)).dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+    await waitFor(()=>!document.querySelector(modelPopup));
     await find(`${field} .automation-reset`);
     if (document.querySelector(`${dialog} .editor-dialog-actions[role=alert]`)) throw new Error('Escape also closed the parent editor');
-    const intake=`${dialog} .automation-model[data-kind="intake"]`;
-    const intakeHeader=await find(`${intake} .automation-summary`);
+    const intake=`${dialog} .automation-model[data-kind="intake"] .chat-model`;
+    const intakeModel=await find(intake,'取り込み元ごとに選択');
     const group=await find(`${dialog} .automation-models`);
-    if (!intakeHeader.textContent?.includes('取り込み元ごとに選択') || !intakeHeader.clientHeight || group.scrollHeight>group.clientHeight+1) {
-      throw new Error(`Hidden intake model: ${intakeHeader.textContent} ${intakeHeader.clientHeight}, group ${group.clientHeight}/${group.scrollHeight}`);
+    if (!intakeModel.clientHeight || group.scrollHeight>group.clientHeight+1) {
+      throw new Error(`Hidden intake model: ${intakeModel.innerText} ${intakeModel.clientHeight}, group ${group.clientHeight}/${group.scrollHeight}`);
     }
-    intakeHeader.click();
-    await click(`${intake} .model-field > button:enabled`);
-    await click(`${intake} .model-results button`,'reasoning');
-    const reader=await find(`${intake} select`) as HTMLSelectElement;
-    reader.value='low';
-    reader.dispatchEvent(new Event('change',{bubbles:true}));
-    await find(`${intake} .automation-summary bdi`,'fixture / reasoning · 低');
-    await find(`${field} .automation-summary bdi`,destination);
+    await chooseModel(intake,'fixture','fixture / reasoning','低');
+    if (!(await find(intake,'低')).ariaLabel?.includes('fixture / reasoning · 低')) throw new Error('Wrong intake default');
+    await find(model,'高');
     const fields = await find(`${dialog} .editor-fields`);
     if (fields.scrollWidth>fields.clientWidth+1) throw new Error('Automation settings overflow');
     await click(`${dialog} .primary:enabled`, 'Bot を保存');
@@ -422,26 +419,25 @@ export async function exerciseAgents(
     await find('.intake-default','fixture / reasoning · 低');
     await click(status);
     await find('.worker-routing input:checked');
-    if ((await find(effort) as HTMLSelectElement).value!=='high') throw new Error('Lost automation effort');
+    await find(model,'高');
     await click(`${field} .automation-reset`);
-    const reset = await find(`${model} bdi[aria-description="未選択"]`);
-    if (reset.textContent !== '未選択' || !reset.clientWidth || !reset.clientHeight) {
-      throw new Error(`Hidden model choice: ${reset.textContent} ${reset.clientWidth} × ${reset.clientHeight}`);
+    const reset = await find(`${model} bdi`,'未選択');
+    if (reset.innerText !== '未選択' || !reset.clientWidth || !reset.clientHeight) {
+      throw new Error(`Hidden model choice: ${reset.innerText} ${reset.clientWidth} × ${reset.clientHeight}`);
     }
-    if (document.querySelector(effort)) throw new Error('Reset kept the automation effort');
+    if (document.querySelector(`${model} span`)) throw new Error('Reset kept the automation effort');
     await click(`${dialog} .editor-dialog-actions button`,'キャンセル');
     await click(`${dialog} .editor-dialog-actions button`,'破棄');
     await close();
     await find(`${status} bdi`,destination);
   } else {
-    await find(`${model}:disabled`);
-    const guidance = await find(`${field} .automation-options .actions small`);
-    if (!guidance.textContent?.includes('AI アカウント') || !guidance.clientWidth || !guidance.clientHeight ||
-        getComputedStyle(guidance).visibility !== 'visible') {
-      throw new Error(`Missing setup guidance: ${guidance.textContent} ${guidance.clientWidth} × ${guidance.clientHeight}`);
-    }
-    const retry = await find(`${field} .automation-options .actions button:enabled`);
-    if (retry.textContent !== '再試行' || !retry.clientWidth || !retry.clientHeight) throw new Error('Missing model reload action');
+    await click(`${model}:enabled`);
+    const guidance = await find(`${modelPopup} [role=alert]`,'AI アカウント');
+    if (!guidance.clientWidth || !guidance.clientHeight) throw new Error(`Missing setup guidance: ${guidance.clientWidth} × ${guidance.clientHeight}`);
+    const retry = await find(`${modelPopup} [role=alert] button:enabled`,'再試行');
+    if (!retry.clientWidth || !retry.clientHeight) throw new Error('Missing model reload action');
+    guidance.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+    await waitFor(()=>!document.querySelector(modelPopup));
     await click(`${dialog} .editor-dialog-actions button`,'キャンセル');
     await close();
   }

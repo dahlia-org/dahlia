@@ -8,8 +8,12 @@ export async function exercisePackageIntake(
   const close=()=>waitFor(()=>!document.querySelector(dialog));
   const click=async(selector:string,label?:string)=>(await find(selector,label)).click();
   const model=async()=>{
-    await click(`${dialog} .model-field > button:enabled`);
-    await click(`${dialog} .model-results button`,'reasoning');
+    const popup='.chat-model-popup:popover-open';
+    await click(`${dialog} .bot-model .chat-model:enabled`);
+    await click(`${popup} .account-option[aria-label="fixture"]`);
+    await click(`${popup} .model-option[aria-description="fixture / reasoning"]`);
+    await click(`${popup} .chat-reasoning button`,'自動');
+    await waitFor(()=>!document.querySelector(popup));
   };
   const source='.intake-sources > .intake-source';
   if (stage==='prepare') {
@@ -76,6 +80,11 @@ export async function exerciseIntake(
   const consent='.intake-consent input';
   const retention='.intake-retention input';
   const close=()=>waitFor(()=>!document.querySelector(editor));
+  const popup='.chat-model-popup:popover-open';
+  const closePopup=async()=>{
+    (await find(popup)).dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+    await waitFor(()=>!document.querySelector(popup));
+  };
   await click('.agent-heading .agent-settings');
   await click('.schedule-link:enabled');
   await click('.intake-heading button','取り込み元を追加');
@@ -105,13 +114,18 @@ export async function exerciseIntake(
   await type('.intake-filters input[placeholder="example.com"]','@Example.ORG');
   await click('.intake-preview summary');
   await find('.intake-preview p','sender domain is example.org');
-  await click(`${editor} .model-field > button:enabled`);
-  await click(`${editor} .model-results button`,'reasoning');
+  const picker=`${editor} .bot-model .chat-model`;
+  await click(`${picker}:enabled`);
+  await click(`${popup} .account-option[aria-label="fixture"]`);
+  await click(`${popup} .model-option[aria-description="fixture / reasoning"]`);
+  await find(`${popup} .chat-reasoning button[aria-pressed=true]`,'低');
+  await closePopup();
   await find('.intake-sharing','fixture / reasoning · 低');
   await click(`${consent}:enabled:not(:checked)`);
-  const effort=await find(`${editor} .editor-fields > label select:has(option[value="high"])`) as HTMLSelectElement;
-  effort.value='high';
-  effort.dispatchEvent(new Event('change',{bubbles:true}));
+  await click(picker);
+  await click(`${popup} .chat-reasoning button`,'高');
+  await waitFor(()=>!document.querySelector(popup));
+  await find(picker,'高');
   await find(`${consent}:not(:checked)`);
   const fields=await find(`${editor} .editor-fields`);
   if (fields.scrollWidth>fields.clientWidth+1) throw new Error('Intake editor overflow');
@@ -120,9 +134,11 @@ export async function exerciseIntake(
   await find(source,'停止中');
   await click('.intake-default','fixture / reasoning · 低');
   const defaults='.editor-dialog[open] .automation-model[data-kind="intake"]';
-  await waitFor(()=>!!document.activeElement?.matches(`${defaults} .model-field > button`));
-  await click(`${defaults} .model-field > button`);
-  await click(`${defaults} .model-results button:has(bdi)`,'test');
+  await waitFor(()=>!!document.activeElement?.matches(`${defaults} .chat-model`));
+  await click(`${defaults} .chat-model`);
+  await click(`${popup} .account-option[aria-label="test"]`);
+  await click(`${popup} .model-option[aria-description="test / test"]`);
+  await waitFor(()=>!document.querySelector(popup));
   await click('.editor-dialog[open] .primary:enabled','Bot を保存');
   await waitFor(()=>!document.querySelector('.editor-dialog[open]'));
   await find('.intake-default','test / test');

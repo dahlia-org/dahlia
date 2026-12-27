@@ -5,9 +5,10 @@ import type { ModelChoice } from "../../../contract/provider";
 import { canResume, initialRule, intakeRequest, normalizeRule, sameRegistration, unavailableSource, type IntakeRule, type IntakeSource } from "../../../contract/intake";
 import { requestError, translate } from "../../language";
 import { EditorDialog } from "../../EditorDialog";
-import { destinationLabel, resolveDestination } from "../../reasoning";
+import { availableDestination, destinationLabel, resolveDestination } from "../../reasoning";
 import { RuleFields } from "./RuleFields";
-import { availableDestination, IntakeModel, IntakeSetup, useIntakeCatalog } from "./IntakeCatalog";
+import { IntakeSetup, useIntakeCatalog } from "./IntakeCatalog";
+import { BotModel } from "../BotModel";
 import { bindingReason } from "./labels";
 import { RouteFields } from "../RouteFields";
 import { intakeRoute, routeSharing, type BotThreads } from "../automation-route";
@@ -58,7 +59,8 @@ export function IntakeEditor({api,changes,agent,initial,defaultModel,restricted,
       <RouteFields route={rule.route} fallback={intakeRoute} threads={threads} legacy={!!initial && !initial.rule.route} intake
         change={route=>{edit({...rule,route});changed();}}/>
       {error ? <small role="alert">{error}</small> : <details className="intake-preview"><summary>{translate("モデルへの依頼を確認")}</summary><p lang="en">{prompt}</p></details>}
-      {!offline && <IntakeModel models={catalog?.models ?? []} value={destination} choose={item=>{choose(item);changed();}}/>}
+      {!offline && <BotModel label={translate("モデル")} models={{catalog:catalog?.models,error:failure,retry}} value={destination}
+        empty={translate("取り込み用モデルを選択")} choose={item=>{choose(item);changed();}}/>}
       {!offline && (catalog && !connected ? <small role="alert">{translate(unavailableSource)}</small> : <div className="intake-sharing">
         <strong><ShieldCheck aria-hidden="true"/>{translate("自動取り込みの範囲")}</strong>
         <p>{translate("この Bot に許可された読み取り専用ツールを使います。絞り込みはモデルへの指示で、読み取った結果は選んだモデルに渡ります。")}</p>

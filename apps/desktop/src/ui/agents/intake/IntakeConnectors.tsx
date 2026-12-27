@@ -9,7 +9,9 @@ import { ConfirmButton } from "../../ConfirmButton";
 import { language, requestError, translate } from "../../language";
 import { EditorDialog } from "../../EditorDialog";
 import { useTaskPage } from "../agent-data";
-import { availableDestination, IntakeModel, IntakeSetup, useIntakeCatalog } from "./IntakeCatalog";
+import { IntakeSetup, useIntakeCatalog } from "./IntakeCatalog";
+import { availableDestination } from "../../reasoning";
+import { BotModel } from "../BotModel";
 import { frequency } from "./labels";
 
 type Props={api:Client;changes:EventTarget;agent:string;defaultModel?:ModelChoice|null};
@@ -43,7 +45,8 @@ function AssignmentEditor({api,changes,agent,item,defaultModel,close}:Props & {i
           <option value="" disabled>{translate("登録済みの接続を選択")}</option>
           {connections.map((connection,index)=><option key={index} value={index}>{connection.service} · {connection.host}</option>)}
         </select></label>
-        {!item.configured && <IntakeModel models={catalog.models} value={destination} choose={choose}/>}
+        {!item.configured && <BotModel label={translate("モデル")} models={{catalog:catalog.models,error:"",retry}} value={destination}
+          empty={translate("取り込み用モデルを選択")} choose={choose}/>}
         <div className="intake-sharing">
           {item.configured && <p>{translate("以前の取り込みを停止し、条件とモデルを引き継ぎます。履歴は以前の接続に残り、新しい接続では過去24時間から始めます。")}</p>}
           <p>{translate("割り当てだけでは読み取りません。取り込み元ごとに条件と共有先を確認して再開してください。")}</p>

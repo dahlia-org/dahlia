@@ -18,7 +18,7 @@ import "./chat-model.css";
 type Props = {
   models:ReturnType<typeof useChatCatalog>; label:string; current?:ModelChoice; custom?:ModelChoice; disabled:boolean; align?:"start"|"end";
   change:(choice:ModelChoice|null)=>Promise<boolean>;
-  allowReset?:boolean;
+  allowReset?:boolean; placeholder?:string;
 };
 
 export function useChatCatalog(api:Pick<Client,"models">,changes:EventTarget):Catalog {
@@ -51,7 +51,7 @@ export function ChatModel(props:Props) {
   const selected=catalog?.find(item=>sameModel(item,choice));
   const steps=reasoningSteps(selected);
   const name=selected ? modelDisplayName(selected) : choice?.model.startsWith("unity-") ?
-    translate(catalog ? "利用不可" : "読み込み中…") : choice ? modelDisplayName(choice) : translate("モデルを選択");
+    translate(catalog ? "利用不可" : "読み込み中…") : choice ? modelDisplayName(choice) : props.placeholder ?? translate("モデルを選択");
   const level=choice?.thinking ? translate(intensity[choice.thinking]) : steps.length ? translate("自動") : undefined;
   useEffect(()=>{
     if (props.disabled && open) popup.ref.current?.hidePopover();

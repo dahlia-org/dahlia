@@ -11,7 +11,7 @@ import { meetingAccessDescription } from "../meeting-access";
 import { EditorDialog } from "../EditorDialog";
 import { ModelCatalog } from "../model-catalog";
 import { destinationLabel, resolveDestination } from "../reasoning";
-import { IntakeModel } from "./intake/IntakeCatalog";
+import { BotModel } from "./BotModel";
 import { RouteFields } from "./RouteFields";
 import { routeSharing, sameRoute, scheduleRecipient, scheduleRoute, type BotThreads } from "./automation-route";
 import { CalendarRuleEditor, useCalendarRule } from "./CalendarRuleEditor";
@@ -31,7 +31,8 @@ export function TaskEditor({api, agent, automatic, calendarEnabled, threads, ini
   const [time, setTime] = useState(clockTime(schedule && usesClock(schedule.trigger) ? schedule.minutes : 540));
   const [consent, setConsent] = useState<string>();
   const calendar=useCalendarRule(schedule?.calendar);
-  const catalog=useContext(ModelCatalog)?.catalog;
+  const models=useContext(ModelCatalog) ?? {error:"",retry:()=>{}};
+  const catalog=models.catalog;
   const [route,setRoute] = useState<AutomationRoute | undefined>(schedule ? schedule.route : scheduleRoute);
   const [model,setModel] = useState<ModelChoice | undefined>(schedule?.destination);
   const [routeConsent,setRouteConsent] = useState<string>();
@@ -87,7 +88,8 @@ export function TaskEditor({api, agent, automatic, calendarEnabled, threads, ini
     <small>{translate(isMeetingSignal(trigger) ? "イベントに記録します。タスクを自動で始めたり、文字起こしや要約を添えたりしません。"
       : savedRoute ? "アプリ起動中、録音・文字起こしが終わってから実行します。" : "アプリ起動中、録音・文字起こしが終わってから実行します。指示と役割を設定中のモデルに送ります。メモリーは送りません。")}</small>
     {automated && <>
-      <IntakeModel models={catalog ?? []} value={model} empty={schedule?.needsModel ? translate("モデルを選択") : translate("自動実行のモデル（{0}）",destination)}
+      <BotModel label={translate("モデル")} models={models} value={model} fallback={schedule?.needsModel ? undefined : automatic}
+        empty={schedule?.needsModel ? translate("モデルを選択") : translate("自動実行のモデル（{0}）",destination)}
         choose={item=>{setModel(item);setConsent(undefined);setRouteConsent(undefined);}}/>
       {savedRoute && choice!==undefined && <small>{scheduleRecipient(!unassigned)}</small>}
       <RouteFields route={route} fallback={scheduleRoute} threads={threads} legacy={!!schedule && !schedule.route}

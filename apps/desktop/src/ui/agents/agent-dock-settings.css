@@ -22,15 +22,10 @@
 .agent-options > label { padding-block:11px }
 .agent-options > small { margin:-4px 0 10px }
 .agent-options > :is(.schedule-link,.automation-models) { border:0; border-top:1px solid var(--line); border-radius:0 }
-.agent-options :is(.schedule-link,.automation-summary) { min-height:40px; padding:9px 0; gap:8px; font-weight:500; color:inherit }
-.agent-options .schedule-link { justify-content:start; text-align:start; white-space:normal }
+.agent-options .schedule-link { min-height:40px; padding:9px 0; gap:8px; font-weight:500; color:inherit; justify-content:start; text-align:start; white-space:normal }
 .agent-options .schedule-link svg { color:var(--sub) }
 .agent-options .schedule-link svg:last-child { margin-left:auto }
-.agent-options .automation-summary { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:2px 8px; white-space:normal }
-.agent-options .automation-summary span { font-weight:500 }
-.agent-options .automation-summary bdi { margin:0; max-width:100%; justify-self:start }
-.agent-options .automation-summary svg { grid-column:2; grid-row:1/3 }
-.agent-options .automation-options { padding-inline:0 }
+.agent-options .automation-model { padding-inline:0 }
 .agent-panel-settings .worker-meetings { background:var(--surface) }
 .agent-settings-path { display:flex; align-items:center; gap:6px; position:sticky; top:0; z-index:1; padding-block:8px; background:var(--surface); border-bottom:1px solid var(--line); font-size:var(--control); color:var(--sub) }
 .agent-settings-path button.quiet { min-width:0; padding:5px 3px; gap:6px; color:inherit; font-size:inherit; white-space:nowrap }

@@ -46,6 +46,7 @@ export const intake={
   "実行する指示（任意）":"Instructions (optional)",
   "例：返信が必要な依頼や、期限の変更を拾う":"For example, flag requests that need a reply and deadline changes",
   "モデルへの依頼を確認":"Preview the request",
+  "取り込みには Pi のモデルを設定してください。":"Set up a Pi model for intake.",
   "取り込み用モデルを選択":"Select an intake model",
   "取り込みの既定モデル":"Default intake model",
   "取り込み元ごとに選択":"Choose for each source",
