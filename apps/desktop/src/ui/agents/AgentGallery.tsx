@@ -2,20 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowRight, CalendarClock, FileText, FolderOpen, Link2, Plus, ShieldCheck, X } from "lucide-react";
 import { workerMeetingTools } from "../../contract/agent-tools";
 import { skills, templates } from "../../contract/agents";
-import { translate, type Message } from "../language";
+import { translate } from "../language";
 import { meetingAccessLabels } from "../meeting-access";
 import { AgentAvatar } from "./AgentAvatar";
 import type { Template } from "./agent-draft";
 import { scheduleLabel, sharingScope } from "./schedule-options";
 import "./agent-gallery.css";
-
-const descriptions = {
-  "Meeting Prep":"次の会議の議題と質問を用意",
-  "Meeting Follow-up":"決定事項と次の行動をまとめて文案を作成",
-  "Action Item Tracker":"会議をまたいで担当者と期限を追跡",
-  "Account Analyst":"顧客別に商談の変化とリスクを分析",
-  "Supervisor":"仕事をワーカーに任せて進捗を確認",
-} as const satisfies Record<Template["name"],Message>;
 
 type Props = {close?:()=>void; loading:boolean; error:string; prepare:(url?:string)=>void; choose:(template?:Template)=>void};
 
@@ -55,13 +47,13 @@ export function AgentGallery({close,loading,error,prepare,choose}:Props) {
                 event.currentTarget.closest("label")?.scrollIntoView({block:"nearest",inline:"nearest"});
               }}/>
             <AgentAvatar profile={template}/>
-            <span><b>{template.name}</b><small>{translate(descriptions[template.name])}</small></span>
+            <span><b>{template.name}</b><small>{translate(template.purpose)}</small></span>
           </label>)}
         </div>
         <div className="gallery-preview">
           <TemplatePreview key={selected.name} template={selected}/>
           <div className="gallery-actions">
-            <small>{translate("次の画面で名前と役割を編集できます。")}</small>
+            <small>{translate("次の画面で名前と目的を編集できます。")}</small>
             <button type="button" disabled={loading} onClick={()=>choose(selected)}>{translate("テンプレートを使う")}<ArrowRight/></button>
           </div>
         </div>
@@ -74,13 +66,13 @@ function TemplatePreview({template}: {template:Template}) {
   return <section className="template-preview" tabIndex={0} aria-label={template.name}>
     <div className="template-intro">
       <AgentAvatar profile={template}/>
-      <div><h3>{template.name}</h3><p>{translate(descriptions[template.name])}</p></div>
+      <div><h3>{template.name}</h3><p>{translate(template.purpose)}</p></div>
     </div>
     <ul className="template-skills" aria-label={translate("スキル")}>
       {template.skills.map(key=><li key={key}>{translate(skills[key].name)}</li>)}
     </ul>
-    <h4><FileText/>SOUL.md</h4>
-    <p>{translate(template.soul)}</p>
+    <h4><FileText/>{translate("仕事の進め方")}</h4>
+    <p>{translate(template.instructions)}</p>
     <h4><CalendarClock/>{translate("オートメーションの候補")}</h4>
     {template.schedules.length ? <>
       <small>{translate("選んだオートメーションだけを停止状態で追加します。")}</small>
