@@ -166,7 +166,7 @@ export class TaskStore {
       // Keep existing task history and event receipts with the original Bot.
       this.verifySchedule(previous.agent,previous.id,input.previous);
       return this.db.transaction(()=>{
-        const id=insertSchedule(this.db,input,now);
+        const id=insertSchedule(this.db,input,now,previous.homeContext ?? 0);
         if (!previous.enabled) this.changeSchedule({agent:input.agent,id,action:"pause"});
         replaceSchedule(this.db,previous);
         return id;
@@ -204,8 +204,8 @@ export class TaskStore {
     }
     return this.db.transaction(()=>{
       const timers = dispatchTimers(this.db,this.workspace,now,schedule=>this.enqueue(schedule,now));
-      return timers + Number(this.followUps.promote()) + this.reminders.dispatch(now,(agent,prompt)=>{
-        const id=enqueueAutomation(this.db,"reminder",{agent,prompt},now);
+      return timers + Number(this.followUps.promote()) + this.reminders.dispatch(now,(agent,prompt,homeContext)=>{
+        const id=enqueueAutomation(this.db,"reminder",{agent,prompt},now,homeContext);
         this.models.pin(id,agent);
       });
     })();

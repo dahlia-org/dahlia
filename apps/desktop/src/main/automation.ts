@@ -271,10 +271,10 @@ export class Automation {
     const search = policy ? meetingSearch(this.store, signal, {
       policy, worker:true, current:()=>assistant.agent(task.agent).revision===agent.revision && this.store.tasks.running(task),
     }) : undefined;
-    const context=task.runMode==="automatic" && !task.thread ? automationContext(assistant,agent,{provider,model},this.services?.approvals) : undefined;
+    const context=task.homeContext===1 && task.runMode==="automatic" && !task.thread ? automationContext(assistant,agent,{provider,model},this.services?.approvals) : undefined;
     if (context && context.home.last===null) this.changed(agent.id);
     const restrictions=chatToolPolicy(agent,true);
-    const recording=recordingTools(this.store,task,restrictions);
+    const recording=context && recordingTools(this.store,task,restrictions);
     const dispatch=taskDispatch(this.store,task,ready,preparation,context);
     const guide=context && allowsAgentTool(restrictions,"dahlia_guide") ? guideTool : undefined;
     const tools=recording ? combineTools(signal,dispatch.beforeSend,recording,guide) : guide ?? search;

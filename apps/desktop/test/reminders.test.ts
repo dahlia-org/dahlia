@@ -18,12 +18,12 @@ test("changing a reminder replaces its identity, preserves other agents and neve
   const second = service.save({agent:other,...draft});
   expect(()=>service.save({agent:other,...draft,replace:id})).toThrow();
   expect(()=>service.cancel(agent,[id,second])).toThrow();
-  expect(tasks.inbox(agent).reminders).toEqual([{id,...draft}]);
+  expect(tasks.inbox(agent).reminders).toEqual([{id,...draft,homeContext:1}]);
   const next = service.save({agent,...draft,replace:id,note:"Updated"});
   expect(next).not.toBe(id);
   expect(()=>service.cancel(agent,[id])).toThrow();
   expect(()=>service.save({agent,...draft,replace:id,note:"Stale"})).toThrow();
-  expect(tasks.inbox(other).reminders).toEqual([{id:second,...draft}]);
+  expect(tasks.inbox(other).reminders).toEqual([{id:second,...draft,homeContext:1}]);
   expect(tasks.inbox().reminders).toEqual([]);
   expect(tasks.inbox(agent).schedules).toEqual([]);
   expect(tasks.dispatch(draft.at)).toBe(0);
@@ -50,7 +50,7 @@ test("the reminder and task queue commit together, then wait for recording to st
   const api = service.requests();
   const id = await api.saveReminder({agent,...draft});
   expect(()=>store.tasks.reminders.dispatch(draft.at,()=>{throw new Error("Busy");})).toThrow();
-  expect(store.tasks.reminders.get(agent,id)).toEqual({id,...draft});
+  expect(store.tasks.reminders.get(agent,id)).toEqual({id,...draft,homeContext:1});
   await service.tick(draft.at-1);
   expect(store.tasks.inbox(agent).tasks).toEqual([]);
   await service.tick(draft.at);

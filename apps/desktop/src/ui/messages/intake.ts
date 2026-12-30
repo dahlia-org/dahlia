@@ -1,4 +1,5 @@
 export const intake={
+  "移行した予定はホームチャットの履歴やメモリーを使いません。ホームで実行するには新しく作成してください。":"Migrated automations do not use Home chat history or memory. Create a new automation to run it in Home.",
   "条件指定":"Filters",
   "自由記述":"Free text",
   "例：#support の投稿と DM から、A 社の契約更新に関する依頼だけを拾う":"For example, collect only requests about Acme’s contract renewal from #support and direct messages.",

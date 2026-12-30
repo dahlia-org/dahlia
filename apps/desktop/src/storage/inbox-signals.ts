@@ -9,11 +9,11 @@ import { linkSignals, relatedTasks } from "./signal-tasks";
 
 // Scheduled events already have a user-authored action. Claim them directly instead of asking
 // the notice model to interpret the same event and create a second task.
-export function enqueueAutomation(db:Database,kind:AgentEventKind,{agent,prompt}:{agent:string;prompt:string},now:number,meeting?:string) {
+export function enqueueAutomation(db:Database,kind:AgentEventKind,{agent,prompt}:{agent:string;prompt:string},now:number,homeContext:boolean,meeting?:string) {
   const id=crypto.randomUUID();
   recordAgentEvent(db,id,agent,kind,now);
-  db.run<[string,string|null,string]>(`INSERT INTO tasks(id,agent,prompt,meeting,created)
-    SELECT id,agent,?,?,received FROM agent_events WHERE id=?`,[prompt,meeting ?? null,id]);
+  db.run<[string,string|null,number,string]>(`INSERT INTO tasks(id,agent,prompt,meeting,created,homeContext)
+    SELECT id,agent,?,?,received,? FROM agent_events WHERE id=?`,[prompt,meeting ?? null,Number(homeContext),id]);
   return id;
 }
 

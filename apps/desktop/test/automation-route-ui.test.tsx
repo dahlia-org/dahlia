@@ -70,6 +70,9 @@ test("saved schedules remain editable without additional destination controls",(
   const markup=renderToStaticMarkup(<AutomationEditor {...props} schedule={schedule}/>);
   expect(editorOptions(markup,"タイミング")).not.toContain("once");
   expect(markup).not.toContain("待機中のタスクは中止されます");
+  const migrated=renderToStaticMarkup(<AutomationEditor {...props} schedule={{...schedule,homeContext:0}}/>);
+  expect(migrated).toContain("履歴やメモリーを使いません");
+  expect(migrated).not.toContain("ホームチャットで実行します");
   const signal=renderToStaticMarkup(<AutomationEditor {...props} schedule={{...schedule,trigger:"meetingStarted"}}/>);
   expect(signal).not.toContain("会話で実行");
   expect(renderToStaticMarkup(<TaskEditor api={api} agent={{...initial,id:"bot"}} close={()=>{}} saved={()=>{}}/>)).not.toContain("実行先");
@@ -90,6 +93,9 @@ test("a reminder is edited as a one-time automation for its Bot",()=>{
   expect(editorOptions(markup,"タイミング")).toEqual([]);
   expect(markup).toMatch(/<select aria-label="Bot" disabled=""/);
   expect(markup).toContain("Check the deck");
+  const migrated=renderToStaticMarkup(<AutomationEditor {...props} reminder={{...reminder,homeContext:0}}/>);
+  expect(migrated).toContain("履歴やメモリーを使いません");
+  expect(migrated).not.toContain("ホームチャットで実行します");
   expect(markup).toContain('type="datetime-local"');
   expect(markup).toContain("14 / 500");
   expect(markup).not.toContain("automation-name");

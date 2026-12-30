@@ -26,12 +26,12 @@ export function insertTemplateSchedule(db:Database,input:ScheduleInput,now:numbe
   return insertSchedule(db,input,now);
 }
 
-export function insertSchedule(db: Database, input: ScheduleInput, now: number) {
+export function insertSchedule(db: Database, input: ScheduleInput, now: number,homeContext=1) {
   const due = validateSchedule(input, now);
   const id = crypto.randomUUID();
   db.transaction(()=>{
-    db.run<[string,string,string,number,string,number|null,string,string|null,string|null,number]>("INSERT INTO schedules(id,agent,trigger,minutes,prompt,due,name,calendarRule,automation,enabled) VALUES (?,?,?,?,?,?,?,?,?,?)",
-      [id, input.agent, input.trigger, due === null ? 0 : input.minutes, input.prompt, due, input.name?.trim() ?? "",timing(input),automation(input),Number(!input.needsModel)]);
+    db.run<[string,string,string,number,string,number|null,string,string|null,string|null,number,number]>("INSERT INTO schedules(id,agent,trigger,minutes,prompt,due,name,calendarRule,automation,enabled,homeContext) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+      [id, input.agent, input.trigger, due === null ? 0 : input.minutes, input.prompt, due, input.name?.trim() ?? "",timing(input),automation(input),Number(!input.needsModel),homeContext]);
     resetClock(db,id,input.trigger,due,now);
   })();
   return id;
@@ -39,7 +39,7 @@ export function insertSchedule(db: Database, input: ScheduleInput, now: number) 
 
 export function enqueueScheduledTask(db: Database, models:TaskModels, schedule: Schedule, now: number,
   {meeting,runNow,destination,kind}:{meeting?:string;runNow?:boolean;destination?:ModelChoice;kind?:AgentEventKind}={}) {
-  const id=enqueueAutomation(db,runNow ? "run" : kind ?? scheduledEvent(schedule.trigger),schedule,now,meeting);
+  const id=enqueueAutomation(db,runNow ? "run" : kind ?? scheduledEvent(schedule.trigger),schedule,now,schedule.homeContext===1,meeting);
   db.run<[string,string]>("INSERT INTO task_schedules(task,schedule) VALUES (?,?)",[id,schedule.id]);
   models.pin(id,schedule.agent,destination);
   return id;

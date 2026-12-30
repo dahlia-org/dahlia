@@ -76,6 +76,7 @@ export function AutomationEditor({api,changes,owner,roster,calendarEnabled,sched
     valid:validLead && conditions.every(row=>row.value.trim()),
   } : legacyCalendar;
   const home=runsInHome(trigger);
+  const isolated=existing?.homeContext===0 || reminder?.homeContext===0;
   const usesModel=!isMeetingSignal(trigger);
   const automatic=state.failed ? undefined : state.current?.unattended;
   const unassigned=!!agent && usesModel && automatic===null;
@@ -188,12 +189,13 @@ export function AutomationEditor({api,changes,owner,roster,calendarEnabled,sched
       {once && agent && <small className="reminder-length" role={length>reminderLimit ? "alert" : undefined}>{length} / {reminderLimit}</small>}
       <div className="trigger-target">{botPicker}</div>
       {!agent && !calendarEvent && <small className="automation-route">{translate("チャットの既定モデルで毎回新しい個人チャットを開始します。")}</small>}
-      {once && agent && <small>{translate(reminderDisclosure)}</small>}
+      {isolated && (once || home) && <small className="automation-route">{translate("移行した予定はホームチャットの履歴やメモリーを使いません。ホームで実行するには新しく作成してください。")}</small>}
+      {!isolated && once && agent && <small>{translate(reminderDisclosure)}</small>}
       {!once && <>
         {calendarEnabled===false && !unassigned && (trigger==="calendar" || trigger==="preparation") &&
             <small role="status">{translate("保存後、設定でカレンダーを有効にすると予定の確認が始まります。")}</small>}
         {trigger==="preparation" && <small>{translate("カレンダーを有効にすると、表示対象の会議を開始24時間前から確認します。終日・不在・辞退は除きます。")}</small>}
-        {home && agent && !calendarEvent && <small className="automation-route">{translate("Bot のホームチャットで実行します。新着の確認には Slack または Gmail を選んでください。")}</small>}
+        {!isolated && home && agent && !calendarEvent && <small className="automation-route">{translate("Bot のホームチャットで実行します。新着の確認には Slack または Gmail を選んでください。")}</small>}
         {agent && usesModel && state.failed && <small role="alert">{translate("自動実行の設定を読み込めませんでした。")}
             <button type="button" onClick={state.reload}>{translate("再試行")}</button></small>}
         {unassigned && <small>{translate("モデル未選択のため停止状態で保存します。モデルを選択し、オートメーションを保存し直してから再開してください。")}</small>}

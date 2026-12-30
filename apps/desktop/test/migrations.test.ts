@@ -7,6 +7,10 @@ import { databaseName, Store } from "../src/storage/store";
 import { migrate, PrototypeDatabaseError } from "../src/storage/schema";
 import { dataFolder, withDataDirectory } from "../src/storage/directory";
 import { createMeeting, temporaryDirectories } from "./fixtures/meetings";
+import { Automation } from "../src/main/automation";
+import type { Completion } from "../src/contract/provider";
+import { LibraryFixture } from "./fixtures/library";
+import { automaticModel } from "./fixtures/assistant";
 import { initial } from "./fixtures/agent-conversation";
 
 const temporaryDirectory = temporaryDirectories();
@@ -22,7 +26,7 @@ test("initialization is atomic and reopening preserves the workspace and search 
   expect(db.query("PRAGMA application_id").get()).toEqual({application_id:0});
   db.exec("PRAGMA max_page_count=10000");
   migrate(db);
-  expect(db.query("PRAGMA user_version").get()).toEqual({user_version:6});
+  expect(db.query("PRAGMA user_version").get()).toEqual({user_version:7});
   expect(db.query("PRAGMA integrity_check").get()).toEqual({integrity_check:"ok"});
   expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
   const workspaces = db.query("SELECT id,personal FROM workspaces");
@@ -75,10 +79,10 @@ test.each([undefined, profile])("legacy profile %s rejects startup without modif
 test("a newer Dahlia database requires an app update", () => {
   using db = new Database(":memory:");
   migrate(db);
-  db.exec("PRAGMA user_version=7");
+  db.exec("PRAGMA user_version=8");
   expect(() => migrate(db)).not.toThrow(PrototypeDatabaseError);
   expect(() => migrate(db)).toThrow("新しいバージョン");
-  expect(db.query("PRAGMA user_version").get()).toEqual({user_version:7});
+  expect(db.query("PRAGMA user_version").get()).toEqual({user_version:8});
 });
 
 test("dev reset refuses a busy database, archives the entire data directory and starts empty", () => {
@@ -149,10 +153,54 @@ test("worktrees open independent stores and reset only their own data", () => {
   }
 });
 
+const removeHomeScope=`ALTER TABLE tasks DROP COLUMN homeContext;
+  ALTER TABLE schedules DROP COLUMN homeContext;
+  ALTER TABLE agent_reminders DROP COLUMN homeContext;`;
+
+for (const version of [2,6]) test(`v${version} queued, timed and reminder runs do not acquire Home context on upgrade`,async()=>{
+  using fixture=new LibraryFixture();
+  const {assistant,tasks}=fixture.store;
+  const agent=assistant.saveAgent({...initial,...automaticModel,paused:false,dreaming:false,memory:initial.memory+"\nPrivate memory"});
+  const target={scope:"agent",id:agent} as const;
+  const home=assistant.append(target,undefined,"user","Private message");
+  const timer={agent,trigger:"interval",minutes:15,prompt:"Old timer"} as const;
+  const id=tasks.schedule(timer,0);
+  tasks.changeSchedule({agent,id,action:"run"});
+  tasks.reminders.save({agent,at:900001,note:"Old reminder"},0);
+  fixture.store.close();
+  const db=new Database(join(fixture.root,databaseName));
+  db.exec(removeHomeScope);
+  if (version===2) db.exec(`DROP TRIGGER resume_calendar_watches; DROP TABLE calendar_watches; DROP TABLE personal_schedules;
+    DROP TABLE schedule_results; ALTER TABLE schedules DROP COLUMN automation; ALTER TABLE task_schedules DROP COLUMN automation;
+    DELETE FROM agent_events;`);
+  db.exec(`PRAGMA user_version=${version}`);
+  db.close();
+  const store=fixture.reopen();
+  const sent:Completion[]=[];
+  const runner=new Automation(store,{complete:async request=>{sent.push(request);return "Result";}},()=>"idle",()=>{},()=>{});
+  await runner.tick(1);
+  await runner.tick(900000);
+  await runner.tick(900001);
+  store.tasks.schedule({...timer,id,name:"Renamed"});
+  await runner.tick(1800000);
+  expect(sent.map(call=>JSON.parse(call.prompt).request)).toEqual(["Old timer","Old timer","Old reminder","Old timer"]);
+  for (const request of sent) {
+    expect(request.piSession).toBeUndefined();
+    expect(request.system+request.prompt).not.toMatch(/Private memory|Private message/);
+    expect(request.tools).toBeUndefined();
+  }
+  expect(store.assistant.chatContext(target,home).history).toHaveLength(1);
+  const fresh=store.tasks.schedule({...timer,prompt:"New timer"},1800000);
+  store.tasks.changeSchedule({agent,id:fresh,action:"run"});
+  await runner.tick(1800001);
+  expect(sent[4]?.piSession).toMatchObject({id:home,history:[{body:"Private message"}]});
+  expect(sent[4]?.system).toContain("Private memory");
+});
+
 test("v2 schedules and active work keep their original sharing defaults on upgrade",()=>{
   using db=new Database(":memory:");
   migrate(db);
-  db.exec(`DROP TRIGGER resume_calendar_watches; DROP TABLE calendar_watches; DROP TABLE personal_schedules; DROP TABLE schedule_results;
+  db.exec(`${removeHomeScope} DROP TRIGGER resume_calendar_watches; DROP TABLE calendar_watches; DROP TABLE personal_schedules; DROP TABLE schedule_results;
     ALTER TABLE schedules DROP COLUMN automation;
     ALTER TABLE task_schedules DROP COLUMN automation;
     PRAGMA user_version=2;
@@ -163,13 +211,13 @@ test("v2 schedules and active work keep their original sharing defaults on upgra
   expect(db.query("SELECT * FROM agent_events").all()).toEqual([{id:"t",agent:"agent",kind:"run",received:1}]);
   expect(db.query("SELECT prompt,automation FROM schedules").get()).toEqual({prompt:"keep",automation:null});
   expect(db.query("SELECT * FROM task_schedules").get()).toEqual({task:"t",schedule:"s",automation:null});
-  expect(db.query("PRAGMA user_version").get()).toEqual({user_version:6});
+  expect(db.query("PRAGMA user_version").get()).toEqual({user_version:7});
 });
 
 test("v3 databases gain personal schedules and keep older intake receipts",()=>{
   using db=new Database(":memory:");
   migrate(db);
-  db.exec(`DROP TRIGGER resume_calendar_watches; DROP TABLE calendar_watches; DROP TABLE personal_schedules;
+  db.exec(`${removeHomeScope} DROP TRIGGER resume_calendar_watches; DROP TABLE calendar_watches; DROP TABLE personal_schedules;
     INSERT INTO intake_items(source,itemKey,task,occurred) VALUES('source','abc','task',50);
     PRAGMA user_version=3;`);
   migrate(db);
@@ -180,7 +228,7 @@ test("v3 databases gain personal schedules and keep older intake receipts",()=>{
 test("v4 calendar receipts survive migration and remain distinct from later event triggers",()=>{
   using db=new Database(":memory:");
   migrate(db);
-  db.exec(`DROP TRIGGER resume_calendar_watches;
+  db.exec(`${removeHomeScope} DROP TRIGGER resume_calendar_watches;
     DROP TABLE calendar_watches;
     DROP TABLE task_events;
     CREATE TABLE task_events(task TEXT PRIMARY KEY NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
@@ -190,13 +238,13 @@ test("v4 calendar receipts survive migration and remain distinct from later even
     PRAGMA user_version=4;`);
   migrate(db);
   expect(db.query("SELECT * FROM task_events").get()).toEqual({task:"task",schedule:"schedule",event:"event",start:100,series:"series",phase:"",watchSince:null});
-  expect(db.query("PRAGMA user_version").get()).toEqual({user_version:6});
+  expect(db.query("PRAGMA user_version").get()).toEqual({user_version:7});
 });
 
 test("v5 end receipts keep the last known activation boundary through later watch resets",()=>{
   using db=new Database(":memory:");
   migrate(db);
-  db.exec(`ALTER TABLE task_events DROP COLUMN watchSince;
+  db.exec(`${removeHomeScope} ALTER TABLE task_events DROP COLUMN watchSince;
     INSERT INTO calendar_watches(schedule,since) VALUES('s',100);
     INSERT INTO task_events VALUES('task','s','event',50,'series','end:mac');
     PRAGMA user_version=5;`);
