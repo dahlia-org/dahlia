@@ -112,9 +112,10 @@ export class Assistant {
 
   private async summarize(id:string,initial:SummaryAutomation) {
     const settings=this.store.preferences.read();
+    if (settings.summaryDriveEmail!==initial.summaryDriveEmail) settings.summaryDriveEmail="";
     settings.summaryImages &&= initial.summaryImages && samePlan(imagePlan(initial),imagePlan(settings));
     const base = this.store.documents.current({id,kind:"summary"});
-    await this.generation.generate({id, operation: "summary", prompt: "", base}, {settings});
+    await this.generation.generate({id, operation: "summary", prompt: "", base}, {settings,driveRevision:initial.driveRevision});
   }
 
   private updateThread(input:AssistantRequests["updateThread"]["params"]) {

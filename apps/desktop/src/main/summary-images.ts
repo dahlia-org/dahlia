@@ -1,3 +1,4 @@
+import { summaryImageLink } from "../contract/summary-image-link";
 import type { AIPreferences } from "../contract/ai-preferences";
 import { withSummaryModel } from "../contract/generation-models";
 import { ModelFailure, type ModelChoice } from "../contract/provider";
@@ -21,7 +22,7 @@ export function summaryImages(store: Pick<Store,"preferences"|"imageBytes"|"libr
     const coverage:SummaryImageCoverage={total:selected.length,described:0,failed:0,timedOut:0};
     const descriptions:string[]=[];
     const active=AbortSignal.any([signal,deadline]);
-    const distinct=new Map<string,string>();
+    const distinct=new Map<string,{time:string;id:string}>();
     let analyzed=0;
     try {
       for (const shot of selected) {
@@ -29,18 +30,18 @@ export function summaryImages(store: Pick<Store,"preferences"|"imageBytes"|"libr
         validate();
         const jpeg=await media.preview(store.imageBytes(id,shot.id),active);
         if (distinct.delete(jpeg)) coverage.total--;
-        distinct.set(jpeg,new Date(shot.created).toISOString());
+        distinct.set(jpeg,{time:new Date(shot.created).toISOString(),id:shot.id});
       }
       const frames=[...distinct.entries()];
       for (let start=0;start<frames.length;start+=4) {
         active.throwIfAborted();
         const group=frames.slice(start,start+4);
-        const times=group.map(([,time])=>time);
+        const framesInGroup=group.map(([,frame])=>frame);
         try {
           const {result}=await generate(review.vision,{images:group.map(([jpeg])=>jpeg),deadline,
             system:`${selectionInstructions}\nDescription language: ${settings.language}`,
-            prompt:times.map((time,index)=>`${index+1}: ${time}`).join("\n"),
-            parse:body=>selectedDescriptions(body,times)});
+            prompt:framesInGroup.map(({time},index)=>`${index+1}: ${time}`).join("\n"),
+            parse:body=>selectedDescriptions(body,framesInGroup.map(({time,id})=>`${time} · ${summaryImageLink(id)}`))});
           descriptions.push(...result!);
           analyzed+=group.length;
         } catch (error) {

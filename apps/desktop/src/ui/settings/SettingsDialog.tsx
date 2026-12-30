@@ -184,7 +184,7 @@ export function SettingsDialog({workspace, initial, pages, close, pending, statu
             setQuery("");
             choose(page);
           }}/>}
-          {(id === active?.id || id==="providers" && visitedAccounts || !["recording","permissions","meetingLinks","subtitles","search","storage","backup","diagnostics","chat","plugins","providers","connections"].includes(id)) && pages[id]}
+          {(id === active?.id || id==="providers" && visitedAccounts || !["generation","recording","permissions","meetingLinks","subtitles","search","storage","backup","diagnostics","chat","plugins","providers","connections"].includes(id)) && pages[id]}
         </section>)}
       </form>
     </div>}

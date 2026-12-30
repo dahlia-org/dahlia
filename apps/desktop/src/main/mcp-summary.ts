@@ -3,7 +3,7 @@ import type { Store } from "../storage/store";
 import { content, string, text, tool, type Args } from "./tool-input";
 
 const definition = tool("update_meeting_summary",
-  "Correct an existing summary using the entire structured_summary and expected_summary_version from get_meetings. Preserve IDs and references. Alternatively send Markdown body and base (null only for creation). Never mix the two forms.",
+  "Correct an existing summary using the entire structured_summary and expected_summary_version from get_meetings. Preserve IDs and references. Alternatively send Markdown body and base (null only for creation). Never mix the two forms. Embed visible screenshots from this meeting as image blocks or ![description](dahlia://images/<screenshot_id>) in Markdown. Use mermaid as the code block language for diagrams.",
   {meeting_id:text, expected_summary_version:text, structured_summary:summaryDocumentSchema, base:{type:["string","null"]}, body:text},
   ["meeting_id"]);
 

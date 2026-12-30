@@ -1,3 +1,4 @@
+import type { SummaryDriveState } from "../contract/library";
 import type { Calendar } from "./calendar";
 import type { Handlers } from "../contract/request";
 import { joinPlan } from "../contract/recording-preferences";
@@ -9,11 +10,12 @@ import type { LiveCanvas } from "./live-canvas";
 import type { Meetings } from "./meetings";
 
 export function workspaceRequests(store: Pick<Store,"workspace"|"preferences"|"library"|"meetingTitle">, meetings: Meetings, assistant: Pick<Assistant, "state" | "summaryActivity" | "canvasDestination">,
-  canvas: Pick<LiveCanvas, "state">, calendar: Pick<Calendar,"resolve">): Handlers<WorkspaceRequests> {
+  canvas: Pick<LiveCanvas, "state">, calendar: Pick<Calendar,"resolve">,
+  driveState?:(id:string)=>Record<string,SummaryDriveState>|undefined): Handlers<WorkspaceRequests> {
   function meeting({id}:{id:string}) {
     if (!id) throw new Error("会議が見つかりません。");
     const {generating,generationRunId,creatingCanvasThread}=assistant.state(id);
-    return {...meetings.detail(id), generating, generationRunId, creatingCanvasThread, ...canvas.state(id)};
+    return {...meetings.detail(id), summaryDrives:driveState?.(id), generating, generationRunId, creatingCanvasThread, ...canvas.state(id)};
   }
   return {
     workspaceId: () => store.workspace,

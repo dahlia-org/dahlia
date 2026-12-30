@@ -66,7 +66,7 @@ export function App({api, changes, workspace}: Props) {
   const title = page?.title.trim() || translate("新しいミーティング");
   const openSettings = () => showSettings("general");
   const workspaceButtons = <WorkspaceButtons open={openSettings} dashboard={()=>visit({page:"home"})} current={place.page==="home"}/>;
-  const openSummarySettings = () => showSettings("generation","summary.model");
+  const openSummarySettings = (focus="summary.model") => showSettings("generation",focus);
   const openAISettings = () => showSettings("providers");
   const checkAccess = () => showSettings("permissions");
   const showMain=useEffectEvent((event:Event)=>{
@@ -130,6 +130,7 @@ export function App({api, changes, workspace}: Props) {
         configureChat={state.generation.chatConfigured ? undefined : openAISettings}/>;
       case "meeting": return page ? <MeetingDetail key={page.id} api={api} state={state} page={page} changes={changes}
         detail={navigation.detail} act={request => act(request, page.id)} notify={setNotice}
+        reportSummarySave={(version,message)=>errors.report(message,page.id,`summaryFile:${version}`)}
         openSummarySettings={openSummarySettings} openAISettings={openAISettings} capture={shooting ? undefined : capture} open={id=>navigate(id)}/> :
         <div className="empty"><CalendarDays/><b>{translate("ミーティングを作成")}</b>
           <button onClick={() => navigate()}>{translate("新しいミーティングを開く")}</button>

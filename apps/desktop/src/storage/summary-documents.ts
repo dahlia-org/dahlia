@@ -5,6 +5,7 @@ import type { DocumentPage } from "../contract/library";
 import type { Documents } from "./documents";
 import { readLabels, saveLabels } from "./meeting-labels";
 import { summaryFromMarkdown, summaryMarkdown } from "./summary-markdown";
+import { summaryOnlyImages } from "./summary-links";
 import { checkSummaryImages, savedStructure, summaryImages } from "./summary-structure";
 
 export class SummaryDocuments {
@@ -13,8 +14,10 @@ export class SummaryDocuments {
   forDisplay(page: DocumentPage, revision?: string): DocumentPage {
     const version = revision && revision !== page.current ? revision : page.currentVersion;
     const structure = version && savedStructure(this.db, version);
-    if (!structure) return page;
-    return {...page, summaryImageIds:summaryImages(structure).map(block => block.screenshot_id)};
+    const imageMarkdown=structure ? summaryMarkdown(structure,true) : undefined;
+    const ids=summaryOnlyImages(page.body,structure || undefined);
+    return {...page, imageMarkdown, summaryOnlyImages:ids && [...ids],
+      summaryImageIds:structure ? summaryImages(structure).map(block => block.screenshot_id) : undefined};
   }
 
   private current(id: string) {

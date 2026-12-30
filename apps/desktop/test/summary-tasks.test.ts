@@ -65,7 +65,7 @@ test("canceling an automatic summary does not leave a meeting failure or save a 
   const {store, id} = fixture;
   const answer = Promise.withResolvers<string>();
   const {service, errors} = assistantService(store, () => answer.promise);
-  service.afterTranscript(id, store.preferences.read());
+  service.afterTranscript(id, store.preferences.recording());
   await Bun.sleep(0);
   const [task] = service.summaryActivity().summaries;
   service.requests(key => store.requireMeeting(key)).interrupt({id,runId:task.runId});
@@ -84,7 +84,7 @@ test("automatic summaries retain only the latest twelve unsuccessful meetings wi
   const ids = Array.from({length:14}, () => crypto.randomUUID());
   for (const id of ids) {
     store.materialize({id, title:"Test", created:1000, note:"test"});
-    service.afterTranscript(id, store.preferences.read());
+    service.afterTranscript(id, store.preferences.recording());
     await Bun.sleep(0);
   }
   expect(service.summaryActivity().summaries.map(task => task.id)).toEqual(ids.slice(-12).reverse());

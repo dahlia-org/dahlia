@@ -48,7 +48,9 @@ export async function instrumentSmoke(resources: string, home: string) {
     if (main.match(new RegExp(agentClipboard,"g"))?.length!==1) throw new Error("Cannot isolate the Agent link clipboard");
     const diagnosticClipboard = /(var localLog = diagnosticLog\(diagnosticFile\(\w+\), )exports_Utils\.clipboardWriteText\);/;
     if ((main.match(new RegExp(diagnosticClipboard,"g")) ?? []).length !== 1) throw new Error("Cannot isolate the log clipboard");
-    const exportsSetup="...exportRequests({";
+    const autoSetup="summaryDriveJobs(driveFiles,";
+    if (main.split(autoSetup).length!==2) throw new Error("Cannot isolate automatic Drive exports");
+    const exportsSetup="var fileRequests = exportRequests({";
     if (main.split(exportsSetup).length!==2) throw new Error("Cannot isolate export dialogs and file launches");
     const backupSetup="var backups = backupRequests({";
     if (main.split(backupSetup).length!==2) throw new Error("Cannot isolate backup dialogs");
@@ -69,7 +71,8 @@ export async function instrumentSmoke(resources: string, home: string) {
       .replace(availability,`${availability}!smokeHoldAgentTurns && `)
       .replace(dictionaries, match => `${match.slice(0, -1)}, async () => new Response(null, {status:503}))`)
       .replace(dictionarySetup, "var dictionaries = smokeDictionaries({")
-      .replace(exportsSetup,"...smokeExports({")
+      .replace(autoSetup,'summaryDriveJobs({...driveFiles,drive:async()=>{throw new Error("Unexpected automatic export");}},')
+      .replace(exportsSetup,"var fileRequests = smokeExports({")
       .replace(backupSetup,"var backups = smokeBackups({")
       .replace(fileSetup,"var chatFiles = smokeFiles({")
       .replace(mcpOpener,`openMcpPage: url => { smokeWrite('mcp-opened',url); return true; },`)
@@ -115,7 +118,7 @@ export async function instrumentSmoke(resources: string, home: string) {
           chooseDirectory:async () => ${JSON.stringify(home)}, show:path => { smokePackagePath = path; }});
       }
       var packages = smokePackages({`).replace(handler, `${handler}
-      smokeTrace: ({step, failure, seedSummary, reviseReference, summaryImages, releaseSummary, batchFixture, reviewFixture, captureAnalysis, saveFailure, recordingSignals, speech, referenceImage, changeLabels, newMeeting, newChat, detachDraft, readCaptions, recoverInputs, openAgentLink, holdAgentTurns}) => {
+      smokeTrace: ({step, failure, seedSummary, reviseReference, summaryImages, releaseSummary, batchFixture, reviewFixture, captureAnalysis, saveFailure, recordingSignals, speech, referenceImage, hideShots, trashReference, changeLabels, newMeeting, newChat, detachDraft, readCaptions, recoverInputs, openAgentLink, holdAgentTurns}) => {
         if (reviewFixture!==undefined) toggleReviewFixture(reviewFixture);
         if (holdAgentTurns!==undefined) smokeHoldAgentTurns=holdAgentTurns;
         if (openAgentLink) links.openAgentLink({href:smokeAgentLinks.at(-1)});
@@ -134,6 +137,20 @@ export async function instrumentSmoke(resources: string, home: string) {
         }
         if (seedSummary) return seedSummaryDocument(seedSummary);
         if (referenceImage) seedReferenceMeeting(referenceImage);
+        if (step==="release-linked-save") releaseLinkedSave();
+        if (step==="hold-file-failure") failedSave=Promise.withResolvers();
+        if (step==="release-file-failure") failedSave.resolve();
+        if (trashReference) {
+          const {id}=store.library.search({query:"画像資料照合"}).items[0];
+          store.library.organize({id,trashed:true});
+          smokeChanged({kind:"meeting",id});
+        }
+        if (hideShots!==undefined) {
+          const {id}=store.library.search({query:"画像資料照合"}).items[0];
+          const shot=store.shots(id).find(item=>item.created===2);
+          store.documents.annotate({id,shot:shot.id,hidden:hideShots,caption:""});
+          smokeChanged({kind:"content",id});
+        }
         if (reviseReference) reviseReferenceSummary(reviseReference);
         if (changeLabels) updateReferenceLabels();
         if (speech) changeSmokeSpeech(speech);
@@ -160,14 +177,39 @@ export async function instrumentSmoke(resources: string, home: string) {
         return dictionaryRequests({...services, choose:async()=>${JSON.stringify(join(home,"dictionary.csv"))},
           show:path=>smokeWrite('dictionary-shown',path)});
       }
+      var releaseLinkedSave,failedSave;
       function smokeExports(services) {
-        return exportRequests({...services,
+        let signedIn=false, saveCount=0;
+        const api=exportRequests({...services,
+          driveAccount:async()=>{if (!signedIn) throw new Error("gcloud の認証情報と Google Drive の書き込み権限を確認してください。");return "fixture@example.invalid";},
+          loginDrive:async()=>{signedIn=true;},
+          drive:async()=>({email:"fixture@example.invalid",upload:async(title,html,images,readTranscript)=>{
+            if (readTranscript?.()!=="00:00:01 マイク テスト用の発話" || html.includes("テスト用の発話")) throw new Error("Invalid Drive transcript");
+            if (!html.includes('<pre><code class="language-mermaid">') || !html.includes('flowchart TD\\nA[未完了')) throw new Error("Invalid Mermaid fallback");
+            if (images!==2 || !html.includes('src="data:image/png;base64,iVBOR') || html.includes('flowchart LR') ||
+                !html.includes('src="data:image/jpeg;base64,') || html.includes('dahlia://images/')) throw new Error("Invalid Drive images");
+            return {href:"https://docs.google.com/document/d/fixture/edit",verified:++saveCount===2,transcriptVerified:true};
+          }}),
           chooseDirectory:async()=>[${JSON.stringify(home)}],
           showItemInFolder:path=>smokeWrite('finder-summary',path),
           openInObsidian:async path=>{smokeWrite('obsidian-summary',path);return true;},
           clipboardWriteText:text=>smokeWrite('plain-summary',text),
           copySummary:({html,markdown})=>smokeWrite(html.includes('<strong>')?'slack-summary':'docs-summary',JSON.stringify({html,markdown})),
         });
+        return {...api,saveSummaryFile:async target=>{
+          if (failedSave) {
+            await failedSave.promise;
+            failedSave=undefined;
+            throw new Error("保存先が変わりました。要約を開き直してください。");
+          }
+          if (target.referenceImages) {
+            const paused=new Promise(resolve=>{releaseLinkedSave=resolve;});
+            const preview=await api.previewSummaryDrive(target);
+            api.uploadSummaryDrive({...target,...preview});
+            await paused;
+          }
+          return api.saveSummaryFile(target);
+        }};
       }`;
   }
   throw new Error("Smoke renderer entry not found");

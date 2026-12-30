@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState,type RefObject} from "react";
 import {Crop,EyeOff,ScanText} from "lucide-react";
 import type {Client} from "../../contract/api";
+import {summaryImageLink} from "../../contract/summary-image-link";
 import type {Shot,ShotRevision} from "../../contract/media";
 import {requestError,translate} from "../language";
 import {date,elapsed} from "../time";
@@ -69,11 +70,15 @@ export function ImageEditor({api,id,shot,button,src,failure,expanded,toggle,gall
     report(editing ? translate("切り抜きと認識結果を更新しました。") : translate("文字を再認識しました。"));
     edit(undefined);
   });
+  const copyLink=shot.hidden ? undefined : ()=>run(async()=>{
+    await api.copySummary({markdown:`![${translate("スクリーンショット")}](${summaryImageLink(shot.id)})`});
+    report(translate("コピーしました"));
+  });
   const exportImage=(copy:boolean)=>run(async()=>{
     if (await api.exportImage({...target,copy})) report(copy ? translate("コピーしました") : translate("画像を保存しました。"));
   });
   return <div className="shot-editor" data-unsaved={busy || !!editing || undefined}>
-    <ImageActions disabled={busy || !src} crop={crop} recognize={()=>save(shot.crop)} exportImage={exportImage}>
+    <ImageActions disabled={busy || !src} crop={crop} recognize={()=>save(shot.crop)} exportImage={exportImage} copyLink={copyLink}>
       <button type="button" ref={button} className="shot" aria-haspopup="dialog" aria-expanded={viewing} aria-disabled={!src} onClick={()=>{
         if (!src) return;
         report(""); setError(""); select({shot:shot.id,info:false});
@@ -93,7 +98,7 @@ export function ImageEditor({api,id,shot,button,src,failure,expanded,toggle,gall
     {!editing && error && <p role="alert">{error}</p>}
     <ImageStatus api={api} id={id} shot={shot} expanded={expanded}/>
     {expanded && <Recognition inline key={`${shot.version}:${!!shot.analysis}`} api={api} target={target}/>}
-    {viewer && !editing && <ImageViewer key={shot.version} src={src} shot={shot} busy={busy} error={failure || error} status={status} crop={crop} exportImage={exportImage}
+    {viewer && !editing && <ImageViewer key={shot.version} src={src} shot={shot} busy={busy} error={failure || error} status={status} crop={crop} exportImage={exportImage} copyLink={copyLink}
       info={viewer.info} toggleInfo={()=>select({...viewer,info:!viewer.info})}
       move={direction=>{
         const destination=direction==="previous" ? previous : next;

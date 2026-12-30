@@ -8,7 +8,7 @@ export function docsExport(store: ReferenceStore,id:string,summary:string,transc
   function validate() {
     const page=store.documents.read({id,kind:"summary"});
     const original=previewReference(store,{id,kind:"transcript"});
-    if (!page.body.trim() || page.current!==summary || original.digest!==transcript) {
+    if (!store.documents.hasSummary(id,page) || page.current!==summary || original.digest!==transcript) {
       throw new Error("共有する会議の内容が変わりました。もう一度確認してください。");
     }
     return {page,original};
@@ -31,8 +31,9 @@ export function previewReference(store: ReferenceStore,{id,kind,position}:Refere
   if (!id || typeof id!=="string" || (kind!=="summary" && kind!=="transcript")) throw new Error("参照先を確認してください。");
   const {meeting,metadata}=store.details(id);
   if (!meeting || !metadata || metadata.trashed) throw new Error("参照できない会議です。");
-  const body=kind==="summary" ? store.documents.read({id,kind}).body : exportText(store,{id,format:"text"});
-  if (!body.trim()) throw new Error(kind==="summary" ? "要約がありません。" : "確定した文字起こしがありません。");
+  const page=kind==="summary" ? store.documents.read({id,kind}) : undefined;
+  const body=page?.body ?? exportText(store,{id,format:"text"});
+  if (page ? !store.documents.hasSummary(id,page) : !body.trim()) throw new Error(kind==="summary" ? "要約がありません。" : "確定した文字起こしがありません。");
   const content={title:meeting.title,date:new Date(meeting.created).toISOString(),body};
   const digest=new Bun.CryptoHasher("sha256").update(JSON.stringify([id,kind,content])).digest("hex");
   return {...content,digest};

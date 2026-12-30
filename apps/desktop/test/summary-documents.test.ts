@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 import { backupFixture } from "./fixtures/backup";
 import type { SummarySource } from "../src/contract/library";
-import { readSummaryDocument, type SummaryDocument } from "../src/contract/summary-document";
+import { summaryByteLimit, readSummaryDocument, type SummaryDocument } from "../src/contract/summary-document";
 import { localMCP } from "../src/main/local-mcp";
 import { exportText } from "../src/main/library";
-import { summaryMarkdown } from "../src/storage/summary-markdown";
+import { summaryFromMarkdown, summaryMarkdown } from "../src/storage/summary-markdown";
 import { LibraryFixture } from "./fixtures/library";
 
 const uuid = () => crypto.randomUUID();
@@ -203,4 +203,179 @@ test("backup remaps summary screenshots, keeps hidden references private and rea
   await downgrade(8);
   expect(await store.backups.restore(generation)).toBe(2);
   expect(store.library.search({}).items).toHaveLength(6);
+});
+
+test("restoring Markdown references inside structured text preserves identical fenced examples",async()=>{
+  using fixture=new LibraryFixture();
+  const {store,id}=fixture;
+  const {token}=start(fixture);
+  const shot=store.addShot(id,Uint8Array.of(1),1000);
+  const document=complete(shot);
+  const example=`![図](dahlia://images/${shot})`;
+  document.sections[0]!.blocks.push({id:uuid(),type:"paragraph",content:{text:example}},
+    {id:uuid(),type:"code",language:"md",content:{text:example}});
+  store.summaryDocuments.correct(id,token,document);
+  await store.backups.restore(await store.backups.create());
+  const restored=store.library.search({query:document.title}).items.find(item=>item.id!==id)!.id;
+  const copy=store.shots(restored)[0]!.id;
+  const page=store.documents.read({id:restored,kind:"summary"});
+  expect(page.body).toContain(`![図](dahlia://images/${copy})`);
+  expect(page.body).toContain("```md\n"+example+"\n```");
+  expect(store.summaryDocuments.forDisplay(page).imageMarkdown).toContain(`![Screenshot 1](dahlia://images/${copy})`);
+});
+
+test("deletion detaches Markdown images in history and structured text without editing examples",async()=>{
+  using fixture=new LibraryFixture();
+  const {id,store}=fixture;
+  const shot=store.addShot(id,Uint8Array.of(1),1000);
+  const embed=`![画面](dahlia://images/${shot})`;
+  const definition=`[画像]: <dahlia://images/${shot}>`;
+  const sample="```md\n"+embed+"\n```";
+  const {key,page,token}=start(fixture,`${embed} ![図][画像]\n\n${definition}\n\n${sample}`);
+  const document=complete(shot);
+  document.sections[0]!.blocks.push({id:uuid(),type:"paragraph",content:{text:embed+" ![図][画像]"}},
+    {id:uuid(),type:"paragraph",content:{text:definition}},{id:uuid(),type:"code",language:"md",content:{text:embed}});
+  store.summaryDocuments.correct(id,token,document);
+  store.documents.deleteShots({id,shots:[{id:shot,version:0}]});
+  const current=store.documents.read(key);
+  for (const {body} of [current,store.documents.read({...key,revision:page.currentVersion})]) {
+    expect(body).toContain("画面 図");
+    expect(body).toContain(sample);
+    expect(body.replace(sample,"")).not.toContain(shot);
+  }
+  expect(summaryMarkdown(store.summaryDocuments.read(id).structured_summary!)).toBe(current.body);
+  expect(await store.backups.restore(await store.backups.create())).toBe(2);
+});
+
+test("structured deletion respects heading, quote, table and list Markdown context",()=>{
+  using fixture=new LibraryFixture();
+  const {id,store}=fixture;
+  const {key,token}=start(fixture);
+  const shot=store.addShot(id,Uint8Array.of(1),1000);
+  const embed=`![図](dahlia://images/${shot})`;
+  const document=complete(shot);
+  const section=document.sections[0]!;
+  section.heading="    "+embed;
+  section.blocks=[
+    {id:uuid(),type:"heading",level:3,content:{text:"    "+embed}},
+    {id:uuid(),type:"quote",content:{text:"一行目\n"+embed}},
+    {id:uuid(),type:"table",headers:[{text:"資料"}],rows:[[{text:"A|B\n    "+embed}]]},
+    {id:uuid(),type:"paragraph",content:{text:"    "+embed}},
+    {id:uuid(),type:"checklist",items:[{text:embed,checked:true}]},
+  ];
+  store.summaryDocuments.correct(id,token,document);
+  store.documents.deleteShots({id,shots:[{id:shot,version:0}]});
+  const updated=store.summaryDocuments.read(id).structured_summary!;
+  expect(updated.sections[0]!.heading).toBe("    図");
+  const body=store.documents.read(key).body;
+  expect(body).toContain("###     図");
+  expect(body).toContain("> 一行目\n> 図");
+  expect(body).toContain("A\\|B<br>    図");
+  expect(body).toContain("- [x] 図");
+  expect(body).toContain("\n\n    "+embed);
+  expect(body.split(shot)).toHaveLength(2);
+  expect(summaryMarkdown(updated)).toBe(body);
+});
+
+test("structured table preserves the cell after a detached image containing a pipe",()=>{
+  using fixture=new LibraryFixture();
+  const {id,store}=fixture;
+  const {key,token}=start(fixture);
+  const shot=store.addShot(id,Uint8Array.of(1),1000);
+  const document=complete(shot);
+  document.sections[0]!.blocks=[{id:uuid(),type:"table",headers:[{text:"画像"},{text:"説明"}],
+    rows:[[{text:`![A|B](dahlia://images/${shot})`},{text:"残す"}]]}];
+  store.summaryDocuments.correct(id,token,document);
+  store.documents.deleteShots({id,shots:[{id:shot,version:0}]});
+  const updated=store.summaryDocuments.read(id).structured_summary!;
+  expect(updated.sections[0]!.blocks[0]).toMatchObject({rows:[[{text:"A|B"},{text:"残す"}]]});
+  const body=store.documents.read(key).body;
+  expect(body).toContain("| A\\|B | 残す |");
+  expect(Bun.markdown.html(body)).toContain("<td>残す</td>");
+});
+
+test("caption definitions follow the display paragraph on restore and deletion, but examples stay literal",async()=>{
+  using fixture=new LibraryFixture();
+  const {store,id}=fixture;
+  const {key,token}=start(fixture);
+  const first=store.addShot(id,Uint8Array.of(1),1000);
+  const second=store.addShot(id,Uint8Array.of(2),2000);
+  const document=complete(first);
+  const example="```md\n![例](dahlia://images/"+second+")\n```";
+  document.sections[0]!.blocks=[
+    {id:uuid(),type:"image",screenshot_id:first,content:{text:"[pic]: dahlia://images/"+second}},
+    {id:uuid(),type:"paragraph",content:{text:"資料 ![図][pic]"}},
+    {id:uuid(),type:"image",screenshot_id:first,content:{text:example}},
+  ];
+  store.summaryDocuments.correct(id,token,document);
+  await store.backups.restore(await store.backups.create());
+  const restored=store.library.search({query:document.title}).items.find(item=>item.id!==id)!.id;
+  const copy=store.shots(restored).find(shot=>shot.created===2000)!.id;
+  const page=store.documents.read({...key,id:restored});
+  expect(page.body).toContain("[pic]: dahlia://images/"+copy);
+  expect(page.body).toContain(example);
+  expect(summaryMarkdown(store.summaryDocuments.read(restored).structured_summary!)).toBe(page.body);
+  store.documents.deleteShots({id,shots:[{id:second,version:0}]});
+  const current=store.documents.read(key);
+  expect(current.body).toContain("資料 図");
+  expect(current.body).toContain(example);
+  expect(current.body.replace(example,"")).not.toContain(second);
+  expect(summaryMarkdown(store.summaryDocuments.read(id).structured_summary!)).toBe(current.body);
+});
+
+test.each([".","|"])("detaching repeated %s near the payload limit leaves a readable version",async char=>{
+  using fixture=new LibraryFixture();
+  const {store,id}=fixture;
+  const {token,document,key}=start(fixture);
+  const shot=store.addShot(id,Uint8Array.of(1),1);
+  const alt=char.repeat(140);
+  const content={text:"!["+alt+"](dahlia://images/"+shot+") "};
+  document.sections[0]!.blocks=[{type:"paragraph",id:uuid(),content}];
+  content.text+="x".repeat(summaryByteLimit-4-Buffer.byteLength(JSON.stringify(document)));
+  store.summaryDocuments.correct(id,token,document);
+  store.documents.deleteShots({id,shots:[{id:shot,version:0}]});
+  const page=store.documents.read(key);
+  expect(page.body).toContain(alt);
+  expect(page.body).not.toContain(shot);
+  expect(summaryMarkdown(store.summaryDocuments.read(id).structured_summary!)).toBe(page.body);
+  expect(await store.backups.restore(await store.backups.create())).toBe(2);
+});
+
+test("escaped Markdown destinations remap and detach in structured text and plain history",async()=>{
+  using fixture=new LibraryFixture();
+  const {store,id}=fixture;
+  const shot=store.addShot(id,Uint8Array.of(1),1);
+  const text="\uFEFF💡 5![直接](dahlia\\://images/"+shot+")\n\n> ![図][pic] [共有][pic]\n>\n> [pic]:\n> <dahlia&#58;//images/"+shot+'> "題"';
+  const {token,document,page,key}=start(fixture,text);
+  document.sections[0]!.blocks=[{id:uuid(),type:"paragraph",content:{text}}];
+  document.title="復元テスト";
+  store.summaryDocuments.correct(id,token,document);
+  await store.backups.restore(await store.backups.create());
+  const restored=store.library.search({query:document.title}).items.find(item=>item.id!==id)!.id;
+  const copy=store.shots(restored)[0]!.id;
+  const restoredBody=store.documents.read({...key,id:restored}).body;
+  expect(restoredBody.split(copy)).toHaveLength(3);
+  expect(restoredBody).not.toContain(shot);
+  store.documents.deleteShots({id,shots:[{id:shot,version:0}]});
+  for (const revision of [undefined,page.currentVersion]) {
+    const body=store.documents.read({...key,revision}).body;
+    expect(body).not.toContain(shot);
+    expect(body).toContain('\uFEFF💡 5直接\n\n> 図 [共有][pic]\n>\n> [pic]:\n> <> "題"');
+  }
+});
+
+test.each([".","","|"])("deleting an image with alt \"%s\" preserves Local MCP access to near-limit plain Markdown",char=>{
+  const alt=char.repeat(240);
+  using fixture=new LibraryFixture();
+  const {id,store}=fixture;
+  const shot=store.addShot(id,Uint8Array.of(1),1);
+  const prefix="a\n!["+alt+"](dahlia://images/"+shot+")\nb";
+  const size=Buffer.byteLength(JSON.stringify(summaryFromMarkdown(uuid(),store.meetingTitle(id)!,prefix)));
+  const {key}=start(fixture,prefix+"x".repeat(summaryByteLimit-size-4));
+  store.documents.deleteShots({id,shots:[{id:shot,version:0}]});
+  const updated=store.summaryDocuments.read(id);
+  expect(summaryMarkdown(updated.structured_summary!)).toBe(store.documents.read(key).body);
+  expect(store.documents.read(key).body).toContain(alt);
+  expect(store.documents.read(key).body).not.toContain(shot);
+  expect(store.summaryDocuments.correct(id,updated.summary_version!,updated.structured_summary)).toMatchObject({changed:false});
 });

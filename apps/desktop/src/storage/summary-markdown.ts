@@ -1,3 +1,4 @@
+import { summaryImageLink } from "../contract/summary-image-link";
 import { summaryByteLimit, type SummaryBlock, type SummaryDocument, type SummaryText } from "../contract/summary-document";
 
 function reference(value: SummaryText) {
@@ -13,7 +14,7 @@ function tableRow(items: SummaryText[]) {
   return `| ${cells.join(" | ")} |`;
 }
 
-function renderBlock(block: SummaryBlock, imageNumber: number): string {
+function renderBlock(block: SummaryBlock, imageNumber: number, embed: boolean | "content"): string {
   switch (block.type) {
     case "paragraph": return inline(block.content);
     case "heading": return `${"#".repeat(Math.max(3, block.level))} ${inline(block.content)}`;
@@ -30,18 +31,21 @@ function renderBlock(block: SummaryBlock, imageNumber: number): string {
       return `${fence}${language}\n${block.content.text}\n${fence}${source ? "\n\n" + source : ""}`;
     }
     case "table": return [tableRow(block.headers), tableRow(block.headers.map(() => ({text:"---"}))), ...block.rows.map(tableRow)].join("\n");
-    case "image": return `[Screenshot ${imageNumber}] ${inline(block.content)}`;
+    case "image": {
+      const label = embed==="content" ? "[]" : `[Screenshot ${imageNumber}]`;
+      return (embed ? `!${label}(${summaryImageLink(block.screenshot_id)})\n\n` : label+" ") + inline(block.content);
+    }
   }
 }
 
-export function summaryMarkdown(document: SummaryDocument) {
+export function summaryMarkdown(document: SummaryDocument, embed: boolean | "content" = false) {
   const parts: string[] = [];
   let imageNumber = 0;
   for (const section of document.sections) {
     if (section.heading) parts.push(`## ${section.heading}`);
     for (const block of section.blocks) {
       if (block.type === "image") imageNumber++;
-      parts.push(renderBlock(block, imageNumber));
+      parts.push(renderBlock(block, imageNumber, embed));
     }
   }
   if (document.action_items?.length) {
@@ -109,7 +113,8 @@ export function summaryFromMarkdown(version: string, title: string, body: string
     if (!section) document.sections.at(-1)!.blocks.push(parseBlock(nextId(), part));
     if (document.sections.length > 200 || document.sections.at(-1)!.blocks.length > 500) break;
   }
-  if (document.sections.length > 200 || document.sections.at(-1)?.blocks.length === 501 || summaryMarkdown(document) !== body) {
+  if (document.sections.length > 200 || document.sections.at(-1)?.blocks.length === 501 || summaryMarkdown(document) !== body ||
+      Buffer.byteLength(JSON.stringify(document)) > summaryByteLimit) {
     document.sections = [{id:derivedId(version, 0), heading:"", blocks:[{id:derivedId(version, 1), type:"paragraph", content:{text:body}}]}];
   }
   return document;

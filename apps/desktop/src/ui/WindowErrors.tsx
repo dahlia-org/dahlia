@@ -2,7 +2,7 @@ import { english, translate, type Message } from "./language";
 import { useState } from "react";
 import type { MeetingError } from "../contract/library";
 
-type ActionError = {meeting?: string; source: "action" | "capture" | "start"; message: string};
+type ActionError = {meeting?: string; source: "action" | "capture" | "start" | `summaryFile:${string}`; message: string};
 
 export function useWindowErrors() {
   const [errors, setErrors] = useState<ActionError[]>([]);

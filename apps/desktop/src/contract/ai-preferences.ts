@@ -9,8 +9,9 @@ export const summaryStyles = {
 export type SummaryStyle = keyof typeof summaryStyles;
 export type FollowUpMode = "queue" | "steer";
 
-export type SummaryAutomation = ImageModels & {autoSummary: boolean; summaryImages: boolean};
-export type AIPreferences = SummaryAutomation & SummaryModels & ChatDefaults & {
+type SummarySettings = ImageModels & {autoSummary: boolean; summaryDriveEmail:string; summaryImages: boolean};
+export type SummaryAutomation = SummarySettings & {driveRevision:number};
+export type AIPreferences = SummarySettings & SummaryModels & ChatDefaults & {
   analyzeCaptures: boolean;
   instructions: string; summaryPrompt: string; language: string;
   profile: string; profilePath: string; applyToSummary: boolean; detail: SummaryStyle;
@@ -21,7 +22,7 @@ export type AIPreferences = SummaryAutomation & SummaryModels & ChatDefaults & {
 };
 
 export const defaultAI: AIPreferences = {
-  provider: "", model: "", chatThinking: "", instructions: "", language: "日本語", autoSummary: false,
+  provider: "", model: "", chatThinking: "", instructions: "", language: "日本語", autoSummary: false, summaryDriveEmail:"",
   intakeProvider:"", intakeModel:"", intakeThinking:"",
   taskProvider:"", taskModel:"", reviewProvider:"", reviewModel:"", triageHost:"", followUp: "queue", continueAfterRestart:true,
   profile: "", profilePath: "", applyToSummary: false, detail: "standard",
@@ -44,6 +45,7 @@ export function intakeChoice({intakeProvider:provider,intakeModel:model,intakeTh
 export function validateAI(input: AIPreferences) {
   intakeChoice(input);
   validateSummaryStyle(input.detail);
+  if (input.summaryDriveEmail && !/^[^\s@]+@[^\s@]+$/.test(input.summaryDriveEmail)) throw new Error("Google アカウントを確認してください。");
   if (input.chatThinking!=="" && (!input.model || !thinkingLevels.includes(input.chatThinking))) throw new Error("このモデルの推論強度を選び直してください。");
   if (input.triageHost!=="" && !isGateway(input.triageHost)) throw new Error("事前審査の接続先を確認してください。");
   if (input.followUp!=="queue" && input.followUp!=="steer") throw new Error("実行中の追加送信の方式を選択してください。");

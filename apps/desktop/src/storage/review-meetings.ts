@@ -1,11 +1,24 @@
 import type { Database } from "bun:sqlite";
 import type { Task } from "../contract/tasks";
+import { savedStructure } from "./summary-structure";
+import { meetingShots } from "./image-analysis";
+import { hasSummaryContent, summaryImagesVisible, summaryOnlyImages } from "./summary-links";
 import type { ReviewState } from "./review-document";
 
 export type ReviewMeeting = {id:string; title:string; created:number; summary:string};
 type Candidate = {id:string; retry:boolean};
-type Source = Pick<ReviewMeeting,"id"|"title"|"created"> & {revision:string};
+type Source = Pick<ReviewMeeting,"id"|"title"|"created"> & {revision:string; images?:ReadonlySet<string>};
 const summaryLimit = 48000;
+
+export function recentSummaries<T extends {id:string;version:string;summary:string}>(db:Database,rows:Iterable<T>,limit:number) {
+  const selected=[];
+  for (const {id,version,...item} of rows) {
+    if (!hasSummaryContent(item.summary,()=>meetingShots(db,id),savedStructure(db,version))) continue;
+    selected.push(item);
+    if (selected.length===limit) break;
+  }
+  return selected;
+}
 
 export class ReviewMeetings {
   constructor(private db:Database, private workspace:string) {}
@@ -49,14 +62,16 @@ export class ReviewMeetings {
       LEFT JOIN meeting_info info ON info.meeting=m.id WHERE m.workspace=? AND m.id=? AND m.title=? AND m.created=?
       AND coalesce(d.change_token,d.current)=? AND coalesce(info.trashed,0)=0 AND NOT EXISTS (
         SELECT 1 FROM recordings r WHERE r.meeting=m.id AND r.status='recording')`);
-    for (const {id,title,created,revision} of sources) {
-      if (!current.get(this.workspace,id,title,created,revision)) throw new Error("対象の会議が変更されました。再試行してください。");
+    for (const {id,title,created,revision,images} of sources) {
+      if (!current.get(this.workspace,id,title,created,revision) || !summaryImagesVisible(images,()=>meetingShots(this.db,id))) {
+        throw new Error("対象の会議が変更されました。再試行してください。");
+      }
     }
   }
 
   private *pages(candidates:Candidate[], retryLater:string[], newlyWaiting:string[], sources:Map<string,Source>) {
-    const read = this.db.query<ReviewMeeting & {active:number;revision:string}, [string,string]>(`SELECT m.id,m.title,m.created,coalesce(d.change_token,d.current) AS revision,
-      coalesce(v.body,'') AS summary, EXISTS(SELECT 1 FROM recordings r WHERE r.meeting=m.id AND r.status='recording') AS active
+    const read = this.db.query<ReviewMeeting & {active:number;revision:string;version:string|null}, [string,string]>(`SELECT m.id,m.title,m.created,coalesce(d.change_token,d.current) AS revision,
+      v.id AS version,coalesce(v.body,'') AS summary, EXISTS(SELECT 1 FROM recordings r WHERE r.meeting=m.id AND r.status='recording') AS active
       FROM meetings m LEFT JOIN meeting_info info ON info.meeting=m.id
       LEFT JOIN documents d ON d.meeting=m.id AND d.kind='summary' LEFT JOIN document_versions v ON v.id=d.current
       WHERE m.workspace=? AND m.id=? AND coalesce(info.trashed,0)=0`);
@@ -65,7 +80,8 @@ export class ReviewMeetings {
     for (const {id,retry} of candidates) {
       const meeting = read.get(this.workspace,id);
       if (!meeting) continue;
-      if (meeting.active || !meeting.summary.trim()) {
+      const images=summaryOnlyImages(meeting.summary,meeting.version ? savedStructure(this.db,meeting.version) : undefined);
+      if (meeting.active || !summaryImagesVisible(images,()=>meetingShots(this.db,id))) {
         (retry ? retryLater : newlyWaiting).push(id);
         continue;
       }
@@ -78,7 +94,7 @@ export class ReviewMeetings {
         }
         let end = Math.min(offset + summaryLimit,summary.length);
         if (end < summary.length && /[\uD800-\uDBFF]/.test(summary[end-1]!)) end--;
-        sources.set(id,{id,title,created,revision});
+        sources.set(id,{id,title,created,revision,images});
         page.push({id,title,created,summary:summary.slice(offset,end)});
         length += end - offset;
         offset = end;

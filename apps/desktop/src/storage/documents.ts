@@ -5,7 +5,9 @@ import { linePageCharacters, type Utterance } from "../contract/media";
 import type { DocumentEdit, DocumentPage, LibraryRequests, SummarySource } from "../contract/library";
 import type { SummaryDocument } from "../contract/summary-document";
 import { readSummarySource, writeSummarySource } from "./summary-sources";
-import { detachSummaryImages } from "./summary-structure";
+import { hasSummaryContent } from "./summary-links";
+import { meetingShots } from "./image-analysis";
+import { detachSummaryImages, savedStructure } from "./summary-structure";
 
 export class Documents {
   constructor(private db: Database, private workspace: string) {}
@@ -42,6 +44,11 @@ export class Documents {
     const page:DocumentPage = {current,currentVersion:currentVersion ?? undefined,body:version.body,history};
     if (kind==="summary") page.source=readSummarySource(this.db,selected);
     return page;
+  }
+
+  hasSummary(id:string,page:DocumentPage) {
+    return hasSummaryContent(page.body,()=>meetingShots(this.db,id),
+      page.currentVersion ? savedStructure(this.db,page.currentVersion) : undefined);
   }
 
   summaryRevisions(id:string) {

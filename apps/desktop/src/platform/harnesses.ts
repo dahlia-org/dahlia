@@ -1,5 +1,5 @@
 import { resolveThinking } from "../contract/generation-models";
-import { homedir } from "node:os";
+import { cliPath } from "./cli-path";
 import { waitForModels, type Completion, type Delta, type Turn, type Model } from "../contract/provider";
 import type { Preferences } from "../contract/preferences";
 import { codex } from "./codex";
@@ -11,10 +11,6 @@ const adapters={
 } as const;
 type Key=keyof typeof adapters;
 type Launch={read():{binary?:string};environment():Promise<Record<string,string>>};
-
-export function cliPath() {
-  return [process.env.PATH,homedir()+"/.local/bin","/opt/homebrew/bin","/usr/local/bin"].filter(Boolean).join(":");
-}
 
 export class Harnesses {
   private cache=new Map<Key,Promise<Model[]>>();

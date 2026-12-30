@@ -2,6 +2,7 @@ import Electrobun, { ApplicationMenu, BrowserView, BrowserWindow, Screen, Update
 import { homedir } from "node:os";
 import { resolve } from "node:path";
 import type { API } from "../contract/api";
+import { notifyObserver } from "./notify-observer";
 import { workspaceChanges } from "./workspace-changes";
 import { gatewayDestination } from "../contract/setting-navigation";
 import { workspaceRequests } from "./workspace";
@@ -25,7 +26,9 @@ import { libraryRequests } from "./library";
 import { rankingRequests } from "./search-benchmark";
 import { dictionaryRequests } from "./search-dictionaries";
 import { SearchDictionaries } from "../platform/search-dictionaries";
-import { exportRequests } from "./export-requests";
+import { loginSummaryDrive } from "../platform/summary-drive";
+import { localFileSaves, summaryDriveJobs, driveShutdown, summaryReferences } from "./summary-export";
+import { exportRequests, fileTransport } from "./export-requests";
 import { Assistant } from "./assistant";
 import { ChatOutboxes } from "./chat-outboxes";
 import { ChatDrafts } from "./chat-drafts";
@@ -141,6 +144,7 @@ const {root,store,provider,launch,registry} = withDataDirectory(homedir(), root 
     ()=>changed({kind:"preferences",providerAccounts:true}),connection,registry);
   return {root,store,provider,launch,registry};
 }, profile);
+const references = summaryReferences(store);
 const plugins = chatPlugins(store.plugins, pluginDownloader(resolve("bun"), launch.registry), () => changed({kind:"plugins"}));
 const webDirectory = resolve(root,"providers/web-access");
 const web = webAccess({
@@ -183,6 +187,20 @@ Electrobun.events.on("open-url", async event=>{
   catch { void Utils.showMessageBox({type:"warning",title:"Dahlia Canvas",message:text("会議が見つかりません。")}); }
 });
 const media = new Media(nativeHelper);
+const fileSaves=localFileSaves();
+const driveStop = new AbortController();
+const driveFiles = {
+  driveSignal:driveStop.signal,
+  store, png: (jpeg:Uint8Array) => media.png(jpeg),
+  renderMermaid:(source:string):Promise<string|null>=>rpc.request.renderMermaid({source}),
+};
+const driveJobs = summaryDriveJobs(driveFiles, id => changed({kind:"status",id}));
+const driveActivity = driveShutdown(driveJobs,()=>fileSaves.confirmQuit(async()=>{
+  revealWindow(window);
+  return mainControls.confirmQuit(text("Google Drive に保存中です"),
+    text("今終了すると、画像や文字起こしが欠けた文書が残る場合があります。"),
+    text("保存を中断して終了"),text("キャンセル"));
+}),Utils.quit,driveStop);
 const diagnostics = microphoneTests((options,signal,publish)=>testMicrophone(nativeHelper,options,signal,publish),
   ()=>!!meetings.active || updates.status==="restarting");
 const speech = new SpeechDirectory(()=>media.speechLocales());
@@ -195,7 +213,7 @@ const assistant: Assistant = new Assistant(store, provider, changed, {
   openMcpPage:Utils.openExternal,
   web:web.session,
   files: chatFiles.session,
-  errors: meetingErrors, canvasState: id => liveCanvas.state(id), media,
+  summarySaved: driveJobs.start, errors: meetingErrors, canvasState: id => liveCanvas.state(id), media,
   calendar:()=>calendar.conversationSource(calendarWriter,()=>{
     changed({kind:"calendar"});
     void tray.updateAgenda(store.preferences.read(),true);
@@ -400,7 +418,7 @@ const chats=chatWindows({store,appearance,changed,
 });
 
 function busy(): boolean {
-  return meetings.busy || diagnostics.busy || images.processing || assistant.busy || outboxes.pending || drafts.pending || automation.processing || intake.processing || liveCanvas.processing || packages.busy || plugins.busy || web.busy;
+  return meetings.busy || fileSaves.busy || mainControls.choosing || driveActivity.busy || diagnostics.busy || images.processing || assistant.busy || outboxes.pending || drafts.pending || automation.processing || intake.processing || liveCanvas.processing || packages.busy || plugins.busy || web.busy;
 }
 
 const updates: ReturnType<typeof appUpdates> = appUpdates({
@@ -419,6 +437,18 @@ const recordingSetupControls = recordingSetupRequests(meetings,store.preferences
   changed({kind:"preferences"});
 },speech);
 const measureStorage = storageUsage(()=>storageBytes(root,databaseName));
+const fileRequests = exportRequests({
+  ...driveFiles, saves:fileSaves, manualDrive:driveJobs.manual, references, snapshotCanvas, openInObsidian,
+  copySummary: data => copySummary(nativeHelper, data),
+  chooseDirectory: () => shutdown || driveActivity.confirming ? Promise.resolve([]) : mainControls.choosePath("directory"),
+  loginDrive:(signal,loginUntil)=>loginSummaryDrive(signal,loginUntil,async()=>{
+    if (shutdown || driveActivity.confirming) return;
+    return (await mainControls.choosePath("oauth",signal))[0];
+  }),
+  showItemInFolder: Utils.showItemInFolder,
+  clipboardWriteText: Utils.clipboardWriteText,
+  clipboardWriteImage: Utils.clipboardWriteImage,
+});
 const rpc = BrowserView.defineRPC<API>({
   maxRequestTime:20_000,
   handlers: {
@@ -470,15 +500,7 @@ const rpc = BrowserView.defineRPC<API>({
       ...plugins.settings,
       ...web.handlers,
       ...plugins.chat,
-      ...exportRequests({
-        store, snapshotCanvas, openInObsidian,
-        png: jpeg => media.png(jpeg),
-        copySummary: data => copySummary(nativeHelper, data),
-        chooseDirectory: () => Utils.openFileDialog({canChooseFiles:false, canChooseDirectory:true, allowsMultipleSelection:false}),
-        showItemInFolder: Utils.showItemInFolder,
-        clipboardWriteText: Utils.clipboardWriteText,
-        clipboardWriteImage: Utils.clipboardWriteImage,
-      }),
+      ...fileTransport(fileRequests,result=>notifyObserver("File export",()=>rpc.send.fileResult(result))),
       ...chatRequests,
       ...outboxes.requests,
       ...drafts.requests,
@@ -550,7 +572,7 @@ const rpc = BrowserView.defineRPC<API>({
         notices.sync();
         void tray.updateAgenda(store.preferences.read(), true);
       }); },
-      ...workspaceRequests(store, meetings, assistant, liveCanvas, calendar),
+      ...workspaceRequests(store, meetings, assistant, liveCanvas, calendar, driveJobs.state),
       dismissMeetingError: meetingErrors.dismiss,
       edit: edit => { meetings.edit(edit); canvases.changed(edit.id); },
       recover: ({ workspace, page }) => store.recover(workspace, page, slot=>calendar.recoverOccurrence(slot)),
@@ -580,7 +602,14 @@ const rpc = BrowserView.defineRPC<API>({
 });
 
 // Hold the SQLite lock until the helper has closed its files and finish() indexed them.
+let shutdown:"draining"|"ready"|undefined;
 Electrobun.events.on("before-quit", event => {
+  if (shutdown==="ready") return;
+  if (shutdown==="draining") {event.response={allow:false}; return;}
+  fileSaves.beginQuit();
+  if (mainControls.holdForPicker() || driveActivity.holdQuit()) {event.response={allow:false}; return;}
+  fileRequests.cancelSummaryDriveLogin({});
+  const saving=fileSaves.shutdown();
   plugins.shutdown();
   web.shutdown();
   dictionaries.close();
@@ -604,9 +633,21 @@ Electrobun.events.on("before-quit", event => {
   provider.cancelSignIn();
   const pending = meetings.shutdown();
   const stoppingTest = diagnostics.shutdown();
-  if (!pending && !stoppingTest) return;
+  if (!pending && !stoppingTest && !saving) {references.close();return;}
+  shutdown="draining";
   event.response = {allow:false};
-  void Promise.all([pending,stoppingTest]).then(() => Utils.quit());
+  void Promise.all([pending,stoppingTest,saving]).then(async ([,,failed])=>{
+    references.close();
+    // The native dialog blocks the event loop. Recording and diagnostics must finish first.
+    if (failed) {
+      const title=text("書き出せなかったファイルがあります");
+      const message=text("保存先を確認し、アプリを開き直してもう一度書き出してください。");
+      await Utils.showMessageBox({type:"warning",title,message,buttons:[text("Dahlia Bun を終了")]})
+        .catch(()=>notifyObserver("File export",()=>Utils.showNotification({title,body:message})));
+    }
+    shutdown="ready";
+    Utils.quit();
+  });
 });
 
 const window = new BrowserWindow({
@@ -617,7 +658,8 @@ const window = new BrowserWindow({
   navigationRules: JSON.stringify(["^*", "views://main/*", "about:srcdoc"]),
   rpc,
 });
-configureWindowControls(window.ptr);
+const mainControls=configureWindowControls(window.ptr,Utils.quit);
+window.on("close",()=>mainControls.close());
 
 function showMeeting(id?:string,start:RecordingStart=false) {
   revealWindow(window);

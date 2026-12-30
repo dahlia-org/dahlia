@@ -950,9 +950,14 @@ function seedSummaryDocument(body) {
 function seedReferenceMeeting(image) {
   const id=crypto.randomUUID();
   store.materialize({id,title:'画像資料照合',created:1000,note:''});
+  const {recording}=store.beginRecording(id);
+  store.recordings.saveTranscript(recording,[{source:'mic',startMs:1000,endMs:2000,text:'テスト用の発話'}]);
+  store.recordings.finish(recording,'finished');
   const blocks=[1,2].map(created=>({id:crypto.randomUUID(),type:'image',content:{text:'資料'},
     screenshot_id:store.addShot(id,Buffer.from(image,'base64'),created)}));
-  store.documents.save({id,kind:'summary',base:null,body:'初版'});
+  blocks.push({id:crypto.randomUUID(),type:'code',language:'mermaid',content:{text:'flowchart LR\\nA[企画] --> B[承認]'}});
+  blocks.push({id:crypto.randomUUID(),type:'code',language:'mermaid',content:{text:'flowchart TD\\nA[未完了'}});
+  store.documents.save({id,kind:'summary',base:null,body:'![][pic]\\n\\n[pic]: dahlia://images/'+blocks[1].screenshot_id});
   const read=store.summaryDocuments.read(id);
   store.summaryDocuments.correct(id,read.summary_version,{...read.structured_summary,
     sections:[{id:crypto.randomUUID(),heading:'議論',blocks}]});
@@ -1226,7 +1231,7 @@ if (${audio}) {
         'thread_list','thread_search','thread_read','thread_update','thread_launch','thread_send','thread_wait','thread_interrupt',
         ...['fetch_content','get_search_content','web_search','source_check'].map(name=>'mcp__dahlia_web_access__'+name),'dahlia_guide','list_mcp_resources','read_mcp_resource'];
       if (tools?.definitions.map(item=>item.name).sort().join()!==expected.sort().join()) throw new Error('Unexpected retry tools: '+tools?.definitions.map(item=>item.name).join());
-      if (!(await tools.execute('dahlia_guide',{topic:'summaries'})).includes('do not upload screenshot images')) throw new Error('Missing bundled guide');
+      if (!(await tools.execute('dahlia_guide',{topic:'summaries'})).includes('Automatic saving is off by default')) throw new Error('Missing bundled guide');
       return '再送できました';
     }
     if (tools && request==='会話を整理して') {
@@ -1435,7 +1440,7 @@ if (editedMeeting?.title !== '資料の確認' || !editedMeeting.note.includes('
 if (!labeled || labeled.matched!=='labels' || store.library.metadata(labeled.id).labels?.tags.join()!=='Design,絞込テスト' ||
   store.library.metadata(labeled.id).labels?.description!=='企画案の比較') throw new Error('Missing labels');
 const restoredSummary=store.documents.read({id:labeled.id,kind:'summary'});
-if (restoredSummary.history.length!==3 || restoredSummary.body!=='## 議論\n\n資料\n\n資料' || store.shots(labeled.id).length) {
+if (restoredSummary.history.length!==3 || restoredSummary.body!=='## 議論\n\n資料\n\n資料\n\n```mermaid\nflowchart LR\nA[企画] --> B[承認]\n```\n\n```mermaid\nflowchart TD\nA[未完了\n```' || store.shots(labeled.id).length) {
   throw new Error('Deleted screenshots persisted or their summary captions were lost');
 }
 console.log('PASS: select all screenshots → cancel → delete → empty gallery and preserved summary captions after reopen');

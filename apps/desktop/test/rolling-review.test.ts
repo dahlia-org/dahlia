@@ -9,7 +9,7 @@ import { reviewChanges } from "../src/main/review-changes";
 import type { Store } from "../src/storage/store";
 import { nextRun } from "../src/storage/schedules";
 import { automaticModel, configureModel } from "./fixtures/assistant";
-import { LibraryFixture } from "./fixtures/library";
+import { LibraryFixture, testImage } from "./fixtures/library";
 
 const start = new Date(2026,11,21,9).getTime();
 const day = 86400000;
@@ -64,6 +64,56 @@ function runner(store:Store, complete:(input:Input)=>string|Promise<string> = ()
   }},()=>"idle",()=>{},()=>notices.push("notice"));
   return {inputs,notices,service};
 }
+
+test.each(["before send","before checkpoint","another visible","structured"])("weekday review rechecks an image-only summary %s",async phase=>{
+  using fixture=new LibraryFixture();
+  const {store}=fixture;
+  const {agent,home}=setup(store);
+  const id=meeting(store,start-1);
+  const shot=store.addShot(id,testImage("png"),1);
+  const other=store.addShot(id,testImage("jpeg"),2);
+  const body=`[^pic]\n\n[^pic]: ![](dahlia://images/${shot})`+(phase==="another visible" ? ` ![](dahlia://images/${other})` : "");
+  store.documents.save({id,kind:"summary",base:null,body});
+  if (phase==="structured") store.summaryDocuments.correct(id,store.summaryDocuments.read(id).summary_version!,{
+    schema_version:3,title:"",sections:[{id:crypto.randomUUID(),heading:"",blocks:[
+      {id:crypto.randomUUID(),type:"image",screenshot_id:shot,content:{text:""}}]}]});
+  let sent=false;
+  const service=new Automation(store,{complete:async input=>{
+    const hide=()=>store.documents.annotate({id,shot,hidden:true,caption:""});
+    if (phase==="before send") hide();
+    input.beforeSend?.();
+    sent=true;
+    if (phase!=="before send") hide();
+    return quiet;
+  }},()=>"idle",()=>{},()=>{});
+  await service.tick(start);
+  expect(sent).toBe(phase!=="before send");
+  if (phase==="another visible") {
+    expect(home.review().state).toEqual({checkpoint:start,waiting:[]});
+  } else {
+    expect(store.tasks.inbox(agent).tasks[0]?.status).toBe("failed");
+    expect(home.review().version).toBeNull();
+  }
+});
+
+test("a deleted screenshot leaves its meeting waiting for a regenerated summary",async()=>{
+  using fixture=new LibraryFixture();
+  const {store}=fixture;
+  const {home}=setup(store);
+  const id=meeting(store,start-1);
+  const shot=store.addShot(id,testImage("jpeg"),1);
+  const key={id,kind:"summary"} as const;
+  store.documents.save({...key,base:null,body:`![][a]\n\n[a]: dahlia://images/${shot}`});
+  store.documents.deleteShots({id,shots:[{id:shot,version:0}]});
+  const first=runner(store);
+  await first.service.tick(start);
+  expect(home.review().state.waiting).toEqual([id]);
+  store.documents.save({...key,base:store.documents.current(key),body:"Ready"});
+  const next=runner(store);
+  await next.service.tick(start+day);
+  expect(next.inputs[0]?.meetings).toMatchObject([{id,summary:"Ready"}]);
+  expect(home.review().state.waiting).toEqual([]);
+});
 
 test("weekday reviews page through new summaries, rotate at most five and preserve the queue on restart",async()=>{
   using fixture = new LibraryFixture();

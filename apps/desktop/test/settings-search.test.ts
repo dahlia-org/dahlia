@@ -104,7 +104,8 @@ test("settings search matches all words, localized aliases and width variants", 
   expect(ids("講演 要約スタイル")).toEqual(["generation"]);
   expect(ids("時系列")).toEqual(["generation"]);
   expect(ids("詳細度")).toEqual(["generation"]);
-  expect(ids("Google Drive")).toEqual(["calendar", "backup", "storage"]);
+  expect(ids("Google Drive")).toEqual(["generation", "calendar", "backup", "storage"]);
+  expect(ids("gcloud ADC")).toEqual(["generation"]);
   expect(ids("カタログ スキーマ")).toEqual(["storage"]);
   expect(ids("Unity Catalog volume")).toEqual(["storage"]);
   expect(ids("Databricks restore")).toEqual(["backup"]);

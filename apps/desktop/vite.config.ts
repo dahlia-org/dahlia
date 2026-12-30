@@ -6,12 +6,20 @@ import { basename, dirname, join } from "node:path";
 import { mascots } from "./src/contract/agent-avatar.ts";
 
 const kumu = dirname(createRequire(import.meta.url).resolve("@mats16/kumu/package.json"));
+const mermaid = dirname(createRequire(import.meta.url).resolve("mermaid/package.json"));
 const assets = join(import.meta.dirname, "assets/Documents");
 
 export default defineConfig({
   root: "src/renderer",
   base: "./",
   plugins: [tailwindcss(), {
+    name: "dahlia-mermaid-notices",
+    generateBundle() {
+      for (const file of ["LICENSE","THIRD_PARTY_NOTICES"]) {
+        this.emitFile({type:"asset",fileName:`mermaid/${file}`,source:readFileSync(join(mermaid,file))});
+      }
+    },
+  }, {
     name: "dahlia-agent-mascots",
     generateBundle() {
       for (const file of [...mascots.map(id=>`AgentMascot${id}.webp`),"AgentMascots-LICENSE.txt"]) {

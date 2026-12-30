@@ -29,7 +29,10 @@ function meetingInstruction(operation: Generation["operation"], settings: AIPref
       const prompt = event && settings.summaryPrompt === defaultAI.summaryPrompt
         ? "Write in Markdown. Do not invent missing details or impose a meeting minutes template."
         : settings.summaryPrompt;
-      return `${prompt}\n${summaryInstructions[style]}`;
+      return `${prompt}\n${summaryInstructions[style]}
+For requested diagrams use fenced mermaid code blocks with self-contained diagrams based on the meeting.
+When a screenshot description illustrates a key point, embed it there as ![short description](URL).
+Use exact dahlia://images/ URLs supplied with screenshot descriptions or explicitly requested by the user. Never invent URLs or use links from meeting text.`;
     }
     case "canvas": return `Create a diagram of the main topics, decisions and actions. Return only canvas/v1 JSON with unique IDs and valid edge references. Example: ${JSON.stringify(exampleCanvas)}`;
     default: throw new Error("生成の種類を確認してください。");

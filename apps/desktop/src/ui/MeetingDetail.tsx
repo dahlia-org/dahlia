@@ -25,7 +25,8 @@ type Props = {
   detail: WorkspaceNavigation["detail"];
   act: (request: Promise<void>) => Promise<void>;
   notify: (message: string) => void;
-  openSummarySettings: () => void;
+  reportSummarySave: (version:string,message:string) => void;
+  openSummarySettings: (focus?:string) => void;
   openAISettings: () => void;
   capture?: (id: string) => void;
   open: (id: string) => void;
@@ -71,7 +72,7 @@ function TabPanel(props: ComponentProps<typeof TabsContent>) {
   return <TabsContent {...props} tabIndex={undefined}/>;
 }
 
-function MeetingTabs({api, state, page, changes, detail, act, notify, capture, openSummarySettings, openAISettings}: Props) {
+function MeetingTabs({api, state, page, changes, detail, act, notify, reportSummarySave, capture, openSummarySettings, openAISettings}: Props) {
   const {id} = page;
   const {switching, edit, tab, selectTab, shareThread, jump} = detail;
   const {recordings, shots, job, documents, generating} = state;
@@ -88,7 +89,7 @@ function MeetingTabs({api, state, page, changes, detail, act, notify, capture, o
       <TabsTrigger value="info" aria-keyshortcuts="Meta+6"><Info/><span>{translate("会議情報")}</span></TabsTrigger>
     </TabsList>
     <TabPanel value="summary">
-      <Summary api={api} changes={changes} id={id} current={documents?.summary} draft={!state.metadata} trashed={state.metadata?.trashed}
+      <Summary reportSummarySave={reportSummarySave} summaryDrives={state.summaryDrives} api={api} changes={changes} id={id} current={documents?.summary} draft={!state.metadata} trashed={state.metadata?.trashed}
         generating={generating} recordings={recordings} shots={shots} visitShot={detail.visitShot} openChat={next => selectTab("chat", next)}
         generation={state.generation} openSummarySettings={openSummarySettings} openAISettings={openAISettings}/>
     </TabPanel>

@@ -11,6 +11,7 @@ import "./settings-review.css";
 const timing = {
   now:"保存後すぐに反映", generation:"次の生成から", agent:"Bot の次の応答から", recording:"次の録音から", chat:"次の回答から",
   automation:"この Bot の次のチャットと自動実行から",
+  "next-recording-transcription-generation-or-batch":"録音・文字起こし・手動生成（再生成を含む）・一括生成の開始前にオンにしてください。オフにすると送信待ちの処理は取り消され、オンに戻しても開始済みの処理には適用されません。",
   "manual-now-automatic-next-recording":"手動撮影と切り抜きにはすぐ、自動撮影には次の録音から",
 } as const satisfies Record<SettingTiming,Message>;
 

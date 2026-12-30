@@ -128,6 +128,9 @@ test("the setting catalog is opt-in, localized, and never projects arbitrary use
   expect(entries.find(item=>item.id==="agents.memory")).toBeUndefined();
   expect(entries.some(item=>item.id.startsWith("agents.memory"))).toBe(false);
   expect(entries.some(item=>["agents.chatModel","agents.chatEffort"].includes(item.id))).toBe(false);
+  expect(entries.find(item=>item.id==="summary.autoDrive")).toMatchObject({
+    changeable:false,applies:"next-recording-transcription-generation-or-batch",reason:expect.stringContaining("cancels queued uploads"),
+  });
   expect(entries.find(item=>item.id==="summary.imageModel")).toMatchObject({options:["","fixture/vision"]});
   expect(JSON.parse(await tools.execute("settings_search",{query:"ＤＡＲＫ mode"})).settings).toMatchObject([
     {label:"配色",id:dark.id,current:"system",location:"設定 → 外観",applies:"now"},

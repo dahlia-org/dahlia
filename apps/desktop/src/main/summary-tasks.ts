@@ -3,7 +3,7 @@ import type { AssistantRequests, Generation, SummaryBatch, SummaryTask } from ".
 import { requireMeetingSelection } from "../contract/meeting-selection";
 import type { Store } from "../storage/store";
 
-type Generate = (input: Generation, options: {batchSignal: AbortSignal; settings: AIPreferences}) => Promise<string>;
+type Generate = (input: Generation, options: {batchSignal: AbortSignal; driveRevision:number; settings: AIPreferences}) => Promise<string>;
 type BatchRequest = AssistantRequests["summarizeMany"]["params"];
 const recentResultLimit = 12;
 
@@ -66,6 +66,7 @@ export class SummaryTasks {
     if (detail !== undefined) validateSummaryStyle(detail);
     requireMeetingSelection(ids);
     const settings = this.store.preferences.read();
+    const driveRevision=this.store.preferences.summaryDriveRevision;
     if (summaryImages !== undefined && summaryImages !== settings.summaryImages) throw new Error("画像の送信設定が変更されました。内容を確認し直してください。");
     const queue = ids.map(id => ({id, base:this.store.documents.current({id, kind:"summary"})}));
     const batch: SummaryBatch = {runId:crypto.randomUUID(), total:ids.length, saved:0, failures:[], status:"running"};
@@ -77,7 +78,7 @@ export class SummaryTasks {
       for (const {id, base} of queue) {
         if (controller.signal.aborted) break;
         try {
-          await generate({id, base, operation:"summary", prompt:"", detail}, {batchSignal:controller.signal, settings});
+          await generate({id, base, operation:"summary", prompt:"", detail}, {batchSignal:controller.signal, driveRevision, settings});
           batch.saved++;
         } catch (error) {
           if (!controller.signal.aborted) batch.failures.push({id, message:String(error)});

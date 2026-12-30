@@ -1,16 +1,15 @@
-import type { ExportRequests } from "../contract/library";
+import type { ExportRequests, FileOperation, FileResult } from "../contract/library";
 import type { Handlers } from "../contract/request";
 import { imageFormat } from "../contract/screenshot-format";
-import type { Store } from "../storage/store";
 import { writeExport, type ExportFile } from "../platform/export";
 import type { canvasImages } from "./canvas-image";
+import { rewriteSummaryLinks } from "../storage/summary-links";
 import { exportText } from "./library";
-import { summaryExportRequests, type SummaryFileServices } from "./summary-export";
+import { localFileSaves, localSelection, summaryExportRequests, type SummaryFileServices } from "./summary-export";
 
 type Services = SummaryFileServices & {
-  store: Pick<Store,"documents"|"details"|"imageBytes"|"requireImageVersion">;
+  saves: ReturnType<typeof localFileSaves>;
   snapshotCanvas: ReturnType<typeof canvasImages>;
-  png: (jpeg: Uint8Array) => Promise<Uint8Array>;
   clipboardWriteText: (text: string) => void;
   clipboardWriteImage: (png: Uint8Array) => void;
   copySummary: (data:Required<ExportRequests["copySummary"]["params"]>) => void | Promise<void>;
@@ -19,26 +18,33 @@ type Services = SummaryFileServices & {
 export function exportRequests(services: Services): Handlers<ExportRequests> {
   const {store, snapshotCanvas, png, copySummary} = services;
 
-  async function save(prepare: () => ExportFile | Promise<ExportFile>) {
-    const path = await writeExport(await services.chooseDirectory(), prepare);
+  async function save(prepare: (directory:string) => ExportFile | Promise<ExportFile>) {
+    const selection=await services.chooseDirectory();
+    const path=await services.saves.run(()=>writeExport(selection,prepare));
     if (!path) return false;
     services.showItemInFolder(path);
     return true;
   }
 
   return {
-    ...summaryExportRequests(services),
+    ...summaryExportRequests(services,services.saves),
     copy: input => services.clipboardWriteText(exportText(store, input)),
     copySummary: ({html,markdown})=>{
       if (typeof markdown!=="string" || !markdown.trim()) throw new Error("コピーする要約の内容または長さを確認してください。");
       if (html===undefined) return services.clipboardWriteText(markdown);
-      return copySummary({html,markdown});
+      const text=rewriteSummaryLinks(markdown,()=>undefined,"text");
+      return copySummary({html,markdown:text.trim() ? text : "Screenshot"});
     },
-    saveExport: input => {
-      const data = exportText(store, input);
-      const title = store.details(input.id).meeting!.title;
-      return save(() => ({title, format: input.format, data}));
-    },
+    saveExport: input => save(()=>{
+      const {id,format}=input;
+      const {meeting}=store.details(id);
+      const title=meeting!.title;
+      const page=format==="markdown" && store.documents.read({id,kind:"summary"});
+      if (!page || !page.current || !store.documents.hasSummary(id,page)) return {title,format,data:exportText(store,input,"export","")};
+      const selection=localSelection(store,{id,current:page.current});
+      return {title,format,validate:selection.validate,
+        data:async write=>exportText(store,input,"export",await selection.portable(write))};
+    }),
     exportImage: async input => {
       const bytes=()=>{
         store.requireImageVersion(input);
@@ -66,4 +72,23 @@ export function exportRequests(services: Services): Handlers<ExportRequests> {
       return true;
     },
   };
+}
+
+export function fileTransport(handlers:Handlers<ExportRequests>,finish:(result:FileResult)=>void) {
+  const {saveSummaryFile,saveExport,exportImage,exportCanvas,...other}=handlers;
+  async function perform(request:FileOperation) {
+    switch(request.method) {
+      case "saveSummaryFile": return saveSummaryFile(request.input);
+      case "saveExport": return saveExport(request.input);
+      case "exportImage": return exportImage(request.input);
+      case "exportCanvas": return exportCanvas(request.input);
+    }
+  }
+  return {...other,startFileOperation(request:FileOperation & {requestId:string}) {
+    const {requestId}=request;
+    void perform(request).then(
+      value=>finish({requestId,value}),
+      error=>finish({requestId,error:String(error)}),
+    );
+  }};
 }

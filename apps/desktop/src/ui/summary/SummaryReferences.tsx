@@ -7,14 +7,17 @@ import { translate } from "../language";
 
 type Controls = {api: Pick<Client, "image">; id: string; visit: (shot:string) => void; disabled: boolean};
 
-function Reference({api, id, shot, number, visit, disabled}: Controls & {shot:Shot; number:number}) {
+export function Reference({api, id, shot, number, alt, visit, disabled}: Controls & {shot:Shot; number?:number; alt?:string}) {
   const ref = useRef<HTMLButtonElement>(null);
   const preview = useShotPreview(api, id, shot, ref);
-  const label = translate("画像 {0} を表示", number);
-  return <button type="button" ref={ref} aria-label={label} aria-description={preview?.failure || shot.caption || label}
+  const label = number ? translate("画像 {0} を表示", number) : alt || translate("参照画像");
+  return <button type="button" ref={ref} className={number ? undefined : "summary-image"} aria-label={label} aria-description={preview?.failure || shot.caption || label}
     onClick={() => visit(shot.id)} disabled={disabled}>
-    {preview?.src ? <img src={preview.src} alt=""/> : preview?.failure ? <ImageOff/> : <Image/>}
-    <span>{number}</span>
+    {preview?.src ? <img src={preview.src} alt="" onLoad={number ? undefined : ()=>{
+      const button=ref.current;
+      if (button) button.style.setProperty("--preview-height",button.getBoundingClientRect().height+"px");
+    }}/> : preview?.failure ? <ImageOff/> : <Image/>}
+    {number && <span>{number}</span>}
   </button>;
 }
 

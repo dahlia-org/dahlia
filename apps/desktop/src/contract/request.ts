@@ -1,3 +1,5 @@
+export const viewRequestTimeoutMs=300_000;
+
 export type Request<Params, Result = void> = { params: Params; response: Result };
 
 type Requests = Record<string, Request<unknown, unknown>>;
