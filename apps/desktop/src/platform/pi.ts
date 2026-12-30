@@ -207,7 +207,7 @@ export class ManagedPi implements IntakeProvider, ProviderRuntime {
     } finally { reviews?.end(); steering?.end(completed); }
   }
 
-  private listModels(refresh=false):Promise<PiCatalog> {
+  listModels(refresh=false):Promise<PiCatalog> {
     const routes=this.unity?.models();
     if (refresh || !this.catalog || this.catalogRoutes!==routes) {
       this.catalogRoutes=routes;

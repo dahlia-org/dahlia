@@ -45,6 +45,7 @@ export function SettingsDialog({workspace, initial, pages, close, pending, statu
   const search = useRef<HTMLInputElement>(null);
   const navigation = useRef<HTMLElement>(null);
   const activePage = useRef<HTMLElement>(null);
+  const [accountReady,setAccountReady]=useState(0);
   const revealed = useRef<Props["initial"]>(undefined);
   const validation = useRef<HTMLFormElement>(null);
   const flowFocus = useRef(false);
@@ -73,20 +74,32 @@ export function SettingsDialog({workspace, initial, pages, close, pending, statu
   }, [loaded, active, query, initial]);
   useEffect(()=>{
     if (!initial.focus || !ready || active?.id!==initial.page || revealed.current===initial) return;
-    revealed.current = initial;
     const page = activePage.current;
-    const target = page?.querySelector<HTMLElement>(`[data-setting="${CSS.escape(initial.focus)}"]`);
-    if (!target) { page?.focus(); return; }
+    if (!page) return;
+    const selector = `[data-setting="${CSS.escape(initial.focus)}"]:not([aria-busy=true])`;
+    const target = page.querySelector<HTMLElement>(selector);
+    if (!target && initial.page==="providers") {
+      page.focus();
+      const observer = new MutationObserver(() => {
+        if (!page.querySelector(selector)) return;
+        observer.disconnect();
+        setAccountReady(n=>n+1);
+      });
+      observer.observe(page,{childList:true,subtree:true,attributeFilter:["aria-busy"]});
+      return ()=>observer.disconnect();
+    }
+    revealed.current = initial;
+    if (!target) { page.focus(); return; }
     const input = target.querySelector<HTMLElement>('button[aria-pressed="true"]:enabled,input[type=radio]:enabled:checked') ??
       target.querySelector<HTMLElement>("input:enabled,select:enabled,textarea:enabled,button:enabled");
     const control = target.hasAttribute("tabindex") ? target : input ?? page;
     control?.focus({preventScroll:true});
-    const anchor = control?.matches("input[type=radio]") && page && target.offsetHeight > page.clientHeight ? control : target;
+    const anchor = control?.matches("input[type=radio]") && target.offsetHeight > page.clientHeight ? control : target;
     anchor.scrollIntoView({block:"center"});
     target.classList.add("setting-target");
     const timer = setTimeout(()=>target.classList.remove("setting-target"),3000);
     return ()=>{clearTimeout(timer);target.classList.remove("setting-target");};
-  },[initial,ready,active]);
+  },[initial,ready,active,accountReady]);
   useLayoutEffect(() => {
     validation.current?.reportValidity();
     validation.current = null;
@@ -111,7 +124,7 @@ export function SettingsDialog({workspace, initial, pages, close, pending, statu
   }
   const leave = () => { if (!operationBusy) saving.leave(close); };
 
-  return <dialog className="settings settings-dialog" aria-label={translate("設定")} ref={dialog}
+  return <dialog closedby={operationBusy ? "none" : undefined} className="settings settings-dialog" aria-label={translate("設定")} ref={dialog}
     onPointerDown={event=>{backdrop.current=event.button===0 && outside(event.currentTarget,event);}}
     onClick={event=>{
       const dismiss=backdrop.current && outside(event.currentTarget,event);

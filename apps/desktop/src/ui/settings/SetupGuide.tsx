@@ -74,7 +74,7 @@ export function SetupGuide({progress, settings, children, pending, status, error
     saving.leave(() => move(target));
   }
 
-  return <dialog className="settings setup-guide" ref={dialog} aria-label={translate("初期設定ガイド")}
+  return <dialog closedby={pending ? "none" : undefined} className="settings setup-guide" ref={dialog} aria-label={translate("初期設定ガイド")}
     onCancel={event => {
       if (event.target !== event.currentTarget) return;
       event.preventDefault();

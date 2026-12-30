@@ -900,11 +900,12 @@ let restoreBatchFixture;
 let restoreReviewFixture;
 function toggleReviewFixture(enabled) {
   if (!enabled) return restoreReviewFixture();
-  const settings=store.preferences.read(),models=smokeProvider.models;
+  const settings=store.preferences.read(),models=smokeProvider.models,listModels=smokeProvider.listModels;
   const choice={provider:'fixture',model:'review-test',name:'Review fixture'};
   const chat={provider:'Pi',model:'unity-fixture',service:'system.ai.gpt-6-luna',workspace:'fixture.cloud.databricks.com',
     name:'gpt-6-luna',levels:['low','medium','high','max']};
   smokeProvider.models=async()=>[choice,chat];
+  smokeProvider.listModels=async()=>({models:[choice,chat],keyProviders:[]});
   store.preferences.save({...settings,provider:chat.provider,model:chat.model,chatThinking:'medium'});
   smokeChanged({kind:'preferences'});
   restoreReviewFixture=()=>{
@@ -914,7 +915,7 @@ function toggleReviewFixture(enabled) {
       if (store.assistant.draftModel(address)?.model===chat.model)
         drafts.requests.changeChatDraft({...address,change:{action:'model',choice:null}});
     }
-    smokeProvider.models=models;
+    Object.assign(smokeProvider,{models,listModels});
     store.preferences.save(settings);
     smokeChanged({kind:'preferences'});
   };
@@ -923,9 +924,10 @@ function toggleBatchFixture(enabled) {
   if (${audio}) throw new Error('Unexpected batch fixture');
   if (!enabled) return restoreBatchFixture();
   const settings=store.preferences.read();
-  const {models,complete}=smokeProvider;
+  const {models,complete,listModels}=smokeProvider;
   let calls=0;
   smokeProvider.models=async()=>[{provider:'fixture',model:'batch'}];
+  smokeProvider.listModels=async()=>({models:await smokeProvider.models(),keyProviders:[]});
   smokeProvider.complete=async(input,signal)=>{
     if (input.model!=='batch' || !input.background || input.images || input.tools) throw new Error('Unexpected batch request');
     if (++calls===1) throw new Error('Batch fixture unavailable');
@@ -936,7 +938,7 @@ function toggleBatchFixture(enabled) {
   smokeChanged({kind:'preferences'});
   restoreBatchFixture=()=>{
     if (calls!==2) throw new Error('Batch request count: '+calls);
-    Object.assign(smokeProvider,{models,complete});
+    Object.assign(smokeProvider,{models,complete,listModels});
     store.preferences.save(settings);
     smokeChanged({kind:'preferences'});
   };
@@ -1031,7 +1033,7 @@ if (${audio}) {
   let chatAttempts=0;
   smokeProvider.signedIn=async()=>[];
   let keySaved=false;
-  smokeProvider.modelKeyProviders=async()=>[{provider:'key-fixture',saved:keySaved}];
+  smokeProvider.listModels=async()=>({models:await smokeProvider.models(),keyProviders:[{provider:'test',saved:true},{provider:'fixture',saved:true},{provider:'key-fixture',saved:keySaved}]});
   smokeProvider.credential=async(provider,key)=>{
     if (provider!=='key-fixture' || key!==null && key!=='test-value') throw new Error('Unexpected credential change');
     keySaved=key!==null;

@@ -5,6 +5,7 @@ import type { Request } from "./request";
 import type { ProjectFilter } from "./search";
 import type { ChatCursor, ChatProgress } from "./chat-progress";
 import type { ChatWork, NoticeWorkPage, OperationPage } from "./chat-work";
+import type { ModelOption } from "./model-visibility";
 import type { ModelChoice } from "./provider";
 import type { AgentModelEdits, AgentModelState } from "./agent-model";
 import type { ScheduleDraft, WorkerSummary, WorkerThread } from "./tasks";
@@ -21,7 +22,7 @@ export const subscriptions = {"openai-codex":"ChatGPT Subscription",anthropic:"C
 export type Subscription = keyof typeof subscriptions;
 export type ModelKeyProvider = {provider:string; saved:boolean};
 export type SubscriptionRequests = {
-  modelKeyProviders: Request<{},ModelKeyProvider[]>;
+  settingsModels: Request<{refresh:boolean},{models:ModelOption[];keyProviders?:ModelKeyProvider[]}>;
   changeModelKey: Request<{provider:string;key:string|null}>;
   signedIn: Request<{},Subscription[]>;
   signIn: Request<{provider:Subscription}>;

@@ -1,3 +1,4 @@
+import { modelCatalog } from "../contract/model-visibility";
 import Electrobun, { ApplicationMenu, BrowserView, BrowserWindow, Screen, Updater, Utils } from "electrobun/bun";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
@@ -519,7 +520,10 @@ const rpc = BrowserView.defineRPC<API>({
         if (!(await provider.models(true,name)).some(item=>item.provider===name))
           throw new Error("モデルを取得できません。接続と利用権限を確認してください。");
       },
-      modelKeyProviders:()=>provider.modelKeyProviders(),
+      settingsModels:async({refresh})=>{
+        const {models,keyProviders}=await provider.listModels(refresh===true);
+        return {models:modelCatalog(models,store.preferences.read().modelVisibility,registry.workspaceNames()),keyProviders};
+      },
       changeModelKey:({provider:name,key})=>provider.credential(name,key),
       cancelSignIn:()=>provider.cancelSignIn(),
       signOut:({provider:name})=>provider.signOut(name),

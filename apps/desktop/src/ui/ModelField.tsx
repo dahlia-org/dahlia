@@ -96,7 +96,7 @@ export function ModelList({empty,value,choices,choose}:ListProps) {
             <span><bdi>{name}</bdi><small>{detail}{item.vision && translate(" · 画像対応")}{item.levels?.some(level=>level!=="off") && translate(" · 推論対応")}</small></span>{selected && <Check/>}
           </button>{star(item)}</div>;
         })}
-        {!matches.length && <p>{translate(starred && !models.length ? "モデルの星を押すと、ここに表示されます。" : !available.length ? "「AI アカウント」の詳細設定で表示するモデルを選んでください。" : "一致するモデルがありません。")}</p>}
+        {!matches.length && <p>{translate(starred && !models.length ? "モデルの星を押すと、ここに表示されます。" : !available.length ? "「AI アカウント」で表示するモデルを選んでください。" : "一致するモデルがありません。")}</p>}
         {limit<matches.length && <button type="button" onClick={()=>show(limit+40)}>{translate("さらに表示")}</button>}
       </div>
   </div>;

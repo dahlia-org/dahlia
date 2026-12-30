@@ -181,11 +181,13 @@ test("bundled worker receives variables and uses the existing profile without in
   const connected=confirmed.map(provider=>({provider,model:"available"}));
   writeFileSync(worker,`console.log(JSON.stringify(${JSON.stringify({models:connected,accounts:confirmed,keyProviders:["fixture"]})}));`);
   locked=true;
+  expect(await provider.listModels(true)).toEqual({models:connected,keyProviders:undefined});
   expect(await provider.models(true)).toEqual(connected);
   for (const id of confirmed) expect(await provider.models(false,id)).toEqual(connected);
   await expect(provider.models(false,"fixture")).rejects.toThrow("キーチェーン");
   writeFileSync(worker,previous);
   locked=false;
+  expect(await provider.listModels(true)).toEqual({models:[{provider:"fixture",model:"changed"}],keyProviders:[{provider:"fixture",saved:true}]});
   expect(await provider.models(false,"fixture")).toEqual([{provider:"fixture",model:"changed"}]);
   expect(await provider.modelKeyProviders()).toEqual([{provider:"fixture",saved:true}]);
   await expect(provider.credential("unknown","test")).rejects.toThrow("接続先");
