@@ -34,6 +34,10 @@ type AutomationStore = MeetingSearchStore & Pick<Store,"assistant"|"preferences"
 
 type Availability = "idle" | "recording" | "busy";
 
+function usesHomeContext(task:Task) {
+  return task.homeContext===1 && task.runMode==="automatic" && !task.thread;
+}
+
 export function taskAvailability(phase:RecordingJob["phase"]|undefined,occupied:boolean):Availability {
   if (occupied) return "busy";
   if (phase==="recording") return "recording";
@@ -197,7 +201,7 @@ export class Automation {
         throw new Error("この Bot は会議検索を利用できません。");
       }
       const profile = settings.profilePath ? await readProfile(settings.profilePath,signal) : settings.profile;
-      const system = [profile,botInstructions(assistant,agent,true),
+      const system = [profile,botInstructions(assistant,agent,usesHomeContext(task)),
         agentLanguageRule(this.language(),!!task.thread)].join("\n");
       return {provider,model,thinking,system};
     };
@@ -271,7 +275,7 @@ export class Automation {
     const search = policy ? meetingSearch(this.store, signal, {
       policy, worker:true, current:()=>assistant.agent(task.agent).revision===agent.revision && this.store.tasks.running(task),
     }) : undefined;
-    const context=task.homeContext===1 && task.runMode==="automatic" && !task.thread ? automationContext(assistant,agent,{provider,model},this.services?.approvals) : undefined;
+    const context=usesHomeContext(task) ? automationContext(assistant,agent,{provider,model},this.services?.approvals) : undefined;
     if (context && context.home.last===null) this.changed(agent.id);
     const restrictions=chatToolPolicy(agent,true);
     const recording=context && recordingTools(this.store,task,restrictions);

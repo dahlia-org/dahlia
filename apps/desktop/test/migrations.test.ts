@@ -197,6 +197,40 @@ for (const version of [2,6]) test(`v${version} queued, timed and reminder runs d
   expect(sent[4]?.system).toContain("Private memory");
 });
 
+test("the first rolling review after v6 migration keeps summary and checklist access without Bot memory",async()=>{
+  using fixture=new LibraryFixture();
+  const {store}=fixture;
+  const now=new Date(2026,11,21,9).getTime();
+  const agent=store.assistant.saveAgent({...initial,...automaticModel,paused:false,dreaming:false,memory:initial.memory+"\nPrivate memory"});
+  store.assistant.append({scope:"agent",id:agent},undefined,"user","Private chat");
+  const home=store.assistant.home(agent);
+  home.saveReview({...home.review(),body:"- [ ] Existing item"});
+  const id=crypto.randomUUID();
+  store.materialize({id,title:"Recent meeting",created:now-1000,note:""});
+  store.documents.save({id,kind:"summary",base:null,body:"Recent summary"});
+  const draft={agent,trigger:"rollingReview",minutes:540,prompt:"Review items"} as const;
+  const old=store.tasks.schedule(draft,now-1);
+  store.close();
+  const db=new Database(join(fixture.root,databaseName));
+  db.exec(removeHomeScope+"PRAGMA user_version=6");
+  db.close();
+  const migrated=fixture.reopen();
+  const sent:Completion[]=[];
+  const runner=new Automation(migrated,{complete:async request=>{
+    sent.push(request);
+    return JSON.stringify({changes:[],report:null});
+  }},()=>"idle",()=>{},()=>{});
+  await runner.tick(now);
+  expect(sent).toHaveLength(1);
+  expect(JSON.parse(sent[0]!.prompt)).toMatchObject({list:"- [ ] Existing item",meetings:[{id,summary:"Recent summary"}]});
+  expect(sent[0]!.piSession).toBeUndefined();
+  expect(sent[0]!.system+sent[0]!.prompt).not.toMatch(/Private memory|Private chat/);
+  migrated.tasks.changeSchedule({agent,id:old,action:"pause"});
+  migrated.tasks.schedule(draft,now);
+  await runner.tick(now+86400000);
+  expect(sent[1]?.system).toContain("Private memory");
+});
+
 test("v2 schedules and active work keep their original sharing defaults on upgrade",()=>{
   using db=new Database(":memory:");
   migrate(db);
