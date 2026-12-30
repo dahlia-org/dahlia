@@ -37,7 +37,8 @@ export function initialSoul(draft:AgentDraft,name:string,description:string) {
   const unchanged=work && text===oneLine(draft.description);
   const purpose=unchanged || !text ? work?.purpose : text;
   if (!purpose) return "";
-  const sections=[`# ${name.trim()}`,purpose];
+  const heading=name.trim().replace(/[\\`*_~\[\]<&#]/g,"\\$&");
+  const sections=[`# ${heading}`,purpose];
   if (work) {
     const steps=unchanged ? [draft.description,work.source] : [work.source];
     sections.push(`## ${work.heading}`,steps.map(step=>`- ${step}`).join("\n"));

@@ -1,10 +1,23 @@
 import { afterEach, expect, test } from "bun:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { ChatMarkdown } from "../lib/screens/ChatMarkdown";
 import { templates } from "../src/contract/agents";
 import { emptyMemory } from "../src/contract/assistant";
 import { initialSoul, newAgentDraft } from "../src/ui/agents/agent-draft";
 import { setLanguage, translate } from "../src/ui/language";
 
 afterEach(()=>setLanguage("ja"));
+
+test("the SOUL preview displays the literal Bot name in its heading",()=>{
+  for (const draft of [newAgentDraft(),newAgentDraft(templates[0])]) {
+    for (const name of ["Support <EU>","**Ops** [team](url) #","R&amp;D \\_test_"]) {
+      const content=initialSoul(draft,name,draft.description || "Help");
+      expect(renderToStaticMarkup(createElement(ChatMarkdown,{content})))
+        .toContain(renderToStaticMarkup(createElement("h1",null,name)));
+    }
+  }
+});
 
 test("an empty agent draft is local, paused and has no selected sources",()=>{
   const draft=newAgentDraft();
