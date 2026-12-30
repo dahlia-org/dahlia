@@ -54,7 +54,8 @@ export async function exerciseStorage(
   await click(`${page} button:enabled`,"保存場所を管理");
   await find(`${location} code`,"Dahlia Bun/Backups");
   if (!connected) {
-    await find(`${location} small`,"ワークスペースに接続");
+    await find(`${location} .storage-row strong`,"accounts.cloud.databricks.com");
+    await find(`${location} .storage-row small`,"カタログとスキーマは未設定です。");
     await click(`${location} button:enabled`,"バックアップを開く");
     return;
   }

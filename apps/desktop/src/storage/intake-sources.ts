@@ -7,10 +7,10 @@ export type SourceRow=IntakeTarget & {
 };
 
 export function decodeSource(row:SourceRow):IntakeSource {
-  const {connection,rule,destination,packageKey,bindingState,...state}=row;
+  const {connection,rule,destination:_legacy,packageKey,bindingState,...state}=row;
   const binding=packageKey && bindingState ? {key:packageKey,state:bindingState} : undefined;
   return {...state,binding,enabled:!!row.enabled,keepToolDetails:!!row.keepToolDetails,...normalizeIntake({agent:row.agent,connection:JSON.parse(connection),
-    rule:JSON.parse(rule),destination:JSON.parse(destination)})};
+    rule:JSON.parse(rule)})};
 }
 
 export function currentSources(db:Database,agent:string) {
@@ -31,11 +31,11 @@ export function pauseAgentIntake(db:Database,agent:string,now:number) {
   db.run<[string]>("UPDATE intake_sources SET enabled=0,keepToolDetails=0,revision=revision+1 WHERE agent=? AND enabled=1",[agent]);
 }
 
-export function insertSource(db:Database,{agent,connection,rule,destination}:IntakeDraft,now:number,
+export function insertSource(db:Database,{agent,connection,rule}:IntakeDraft,now:number,
   {enabled,keepToolDetails=false,key}:{enabled:boolean;keepToolDetails?:boolean;key?:string}) {
   const id=crypto.randomUUID();
-  db.run<[string,string,string,string,string,number,number,number,string|null,string|null]>(`INSERT INTO intake_sources(id,agent,connection,rule,destination,enabled,keepToolDetails,due,packageKey,bindingState) VALUES(?,?,?,?,?,?,?,?,?,?)`,
-    [id,agent,JSON.stringify(connection),JSON.stringify(rule),JSON.stringify(destination),Number(enabled),Number(keepToolDetails),now,key ?? null,key ? "assigned" : null]);
+  db.run<[string,string,string,string,number,number,number,string|null,string|null]>(`INSERT INTO intake_sources(id,agent,connection,rule,destination,enabled,keepToolDetails,due,packageKey,bindingState) VALUES(?,?,?,?,'{}',?,?,?,?,?)`,
+    [id,agent,JSON.stringify(connection),JSON.stringify(rule),Number(enabled),Number(keepToolDetails),now,key ?? null,key ? "assigned" : null]);
   return id;
 }
 

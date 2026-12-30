@@ -5,7 +5,7 @@ import { affectsConversation, affectedMeeting } from "../src/ui/workspace-change
 import { LibraryFixture } from "./fixtures/library";
 import { configureModel } from "./fixtures/assistant";
 
-const blank = {id:"", soul:"", skills:[], memory:emptyMemory, dreaming:false, paused:false, revision:0, language:"日本語"};
+const blank = {id:"", soul:"", skills:[], memory:emptyMemory, dreaming:false, paused:false, revision:0};
 
 test("all-agent inbox pages retain equal timestamps, read state and ownership across new arrivals", () => {
   using fixture = new LibraryFixture();
@@ -51,7 +51,7 @@ test("schedule edits keep the current due time, disabled state, queued prompt an
   tasks.changeSchedule({agent, id, action:"pause"});
   const edit = {...original, id, prompt:"New prompt"};
   expect(tasks.schedule(edit, 1000)).toBe(id);
-  expect(tasks.inbox(agent).schedules).toEqual([{...edit, name:"Weekly tasks", due:1_800_000, enabled:false}]);
+  expect(tasks.inbox(agent).schedules).toEqual([{...edit, name:"Weekly tasks", due:1_800_000, enabled:false, homeContext:1}]);
   expect(tasks.inbox(agent).tasks[0]?.prompt).toBe(original.prompt);
   expect(() => tasks.schedule({...edit, agent:other})).toThrow();
   expect(() => tasks.schedule({...edit, minutes:1})).toThrow();

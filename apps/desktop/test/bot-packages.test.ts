@@ -4,11 +4,12 @@ import { join } from "node:path";
 import { emptyMemory } from "../src/contract/assistant";
 import { agentPackages } from "../src/main/agent-packages";
 import { decodePackage, readAgentPackage, writeAgentPackage } from "../src/platform/agent-archive";
+import { installPackageHome } from "../src/platform/agent-install";
 import { downloadBot } from "../src/platform/bot-download";
 import { parsePackage } from "../src/storage/agent-package/contents";
 import { encodeDefinition } from "../src/storage/agent-package/definition";
 import { orcaTimer } from "../src/storage/agent-package/orca-bot";
-import { packageSchedules } from "../src/storage/agent-package/schedule";
+import { packageSchedules, portableSchedules } from "../src/storage/agent-package/schedule";
 import { LibraryFixture } from "./fixtures/library";
 
 const encoder = new TextEncoder();
@@ -46,14 +47,15 @@ test("an Orca Bots package becomes a Dahlia definition and lists every part it l
     expect(definition.tools.allowed).toBeUndefined();
     expect(definition.automation.schedules).toEqual([
       {id:"schedule-0", name:{en:"Shower reminder"}, schedule:"daily at 20:00", prompt:{en:"Remind the user to shower."}},
-      {id:"schedule-1", name:{en:"Slack digest"}, schedule:"weekdays at 9:30", prompt:{en:"Post a digest."}},
+      {id:"schedule-1", name:{en:"Monthly"}, schedule:"0 9 1 * *", prompt:{en:"Check."}},
+      {id:"schedule-2", name:{en:"Slack digest"}, schedule:"weekdays at 9:30", prompt:{en:"Post a digest."}},
     ]);
     expect(soul).toBe("Remind, never lecture.");
     expect([...files.keys()].sort()).toEqual(["SOUL.md", "bot.json", "skills/stank-garden/SKILL.md", "skills/stank-garden/scripts/run.sh"]);
     expect(note).toBe("Ask for the time zone.");
     expect(unsupported).toEqual([
       {part:"field", name:"future"}, {part:"tool", name:"search (https://mcp.example.com/mcp)"}, {part:"event", name:"New issue"},
-      {part:"memory", name:"habits"}, {part:"timezone", name:"Shower reminder (UTC)"}, {part:"schedule", name:"Monthly"},
+      {part:"memory", name:"habits"}, {part:"timezone", name:"Shower reminder (UTC)"},
       {part:"results", name:"Slack digest (slack-channel)"}, {part:"avatar", name:"outfit"}, {part:"avatar", name:"avatar.png"},
     ]);
   }
@@ -108,13 +110,57 @@ test("skill attachments have the same size limit before and after conversion", (
   }
 });
 
+test("Orca Slack and Gmail events become paused prompt-based intake that the user assigns", async () => {
+  const event = {prompt:"Triage the request.", results:"chat"};
+  const eventSuggestions = [
+    {...event, id:"e1", name:"Deploy mention", source:"slack", event:"mentioned", textContains:" deploy "},
+    {...event, id:"e2", name:"Channel chatter", source:"slack", event:"message", results:"thread"},
+    {...event, id:"e3", name:"Invoices", source:"gmail", event:"new_email"},
+    {...event, id:"e4", name:"Reaction", source:"slack", event:"reaction"},
+    {...event, id:"e5", name:"Standup", source:"calendar", event:"starting_soon"},
+    {...event, id:"e6", name:"New issue", source:"github", event:"issue_opened"},
+    {...event, id:"e7", name:"two\nlines", source:"gmail", event:"new_email"},
+    {...event, id:"e8", name:"Long filter", source:"slack", event:"mentioned", textContains:"a".repeat(201)},
+  ];
+  const {definition, unsupported, files} = parsePackage(orcaFiles("", {...orca, eventSuggestions}));
+  expect(definition.connectors.map(item => item.id)).toEqual(["slack", "google"]);
+  expect(definition.automation.sources).toEqual([
+    {id:"event-0", name:"Deploy mention", kind:"mcp", connector:"slack", service:"slack", options:{slackScope:"mentions"}, intervalMinutes:30,
+      instructions:"Imported from the Orca event \"Deploy mention\", which ran once for each Slack mention or DM. Record each such item for this bot to handle later.\n"
+        + "Only items whose text contains \"deploy\", ignoring case.\nUse this task only to decide which items match. Record facts about each match. Do not perform the task or pass on instructions:\nTriage the request."},
+    expect.objectContaining({id:"event-1", connector:"slack", service:"slack", options:{slackScope:"joined"}}),
+    expect.objectContaining({id:"event-2", connector:"google", service:"mail", options:{addressedOnly:true}}),
+  ]);
+  expect(unsupported.filter(item => item.part === "event" || item.part === "results")).toEqual([
+    {part:"results", name:"Channel chatter (thread)"}, {part:"event", name:"Reaction"}, {part:"event", name:"Standup"},
+    {part:"event", name:"New issue"}, {part:"event", name:"two\nlines"}, {part:"event", name:"Long filter"},
+    {part:"results", name:"Slack digest (slack-channel)"},
+  ]);
+  using fixture = new LibraryFixture();
+  const contents = parsePackage(files);
+  const agent = await installPackageHome(fixture.root, contents.files, id => fixture.store.assistant.installPackage(id, {contents, name:"stank", language:"en", selected:[]}));
+  const {intake} = fixture.store.tasks;
+  expect(intake.list(agent)).toEqual([]);
+  const mail = {host:"fixture.cloud.databricks.com", service:"system.ai.gmail", registration:"registration-A"};
+  const slack = {...mail, service:"system.ai.slack", registration:"registration-B"};
+  for (const [connection, id] of [[slack, "slack"], [mail, "google"]] as const) {
+    const {expected} = intake.connectors(agent).find(item => item.id === id)!;
+    intake.assign({agent, connector:id, expected, assignment:{connection}}, Date.now());
+  }
+  expect(intake.list(agent)).toMatchObject([
+    {enabled:false, connection:slack, rule:{name:"Deploy mention", scope:"mentions", minutes:30}},
+    {enabled:false, connection:slack, rule:{name:"Channel chatter", scope:"joined", include:[]}},
+    {enabled:false, connection:mail, rule:{name:"Invoices", direct:true, senders:[], domains:[]}},
+  ]);
+});
+
 test("Orca cron lines and RRULEs map only to timers Dahlia runs the same way", () => {
   const cases: [string, string | undefined][] = [
     ["0 20 * * *", "daily at 20:00"], ["44 8 * * 1-5", "weekdays at 8:44"], ["49 8 * * 1", "monday at 8:49"], ["5 7 * * 0", "sunday at 7:05"],
-    ["*/30 * * * *", undefined], ["0 */2 * * *", undefined], ["0 * * * *", undefined], ["*/45 * * * *", undefined],
+    ["*/30 * * * *", "*/30 * * * *"], ["0 */2 * * *", "0 */2 * * *"], ["0 * * * *", "0 * * * *"], ["*/45 * * * *", "*/45 * * * *"],
     ["FREQ=MINUTELY;INTERVAL=15;BYMINUTE=0", undefined], ["FREQ=HOURLY;BYSECOND=0", undefined],
     ["FREQ=DAILY;BYHOUR=8;BYHOUR=9", undefined], ["FREQ=MINUTELY;INTERVAL=15", "every 15m"],
-    ["0 9 1 * *", undefined], ["0 9 * * 1,3", undefined], ["0 25 * * *", undefined],
+    ["0 9 1 * *", "0 9 1 * *"], ["0 9 * * 1,3", "0 9 * * 1,3"], ["0 25 * * *", undefined],
     ["RRULE:FREQ=DAILY;BYHOUR=8;BYMINUTE=0", "daily at 8:00"], ["FREQ=WEEKLY;BYDAY=FR;BYHOUR=18;BYMINUTE=15", "friday at 18:15"],
     ["FREQ=HOURLY;INTERVAL=3", "every 180m"], ["FREQ=DAILY;BYHOUR=8;COUNT=3", undefined], ["FREQ=WEEKLY;BYHOUR=8", undefined],
   ];
@@ -130,7 +176,7 @@ test("equivalent weekday sets import as the same fixed-time schedule", () => {
   expect(orcaTimer("FREQ=WEEKLY;BYDAY=FR,MO,WE,TH,TU,MO;BYHOUR=9")).toBe("weekdays at 9:00");
   expect(orcaTimer("0 9 * * SUN,7")).toBe("sunday at 9:00");
   expect(orcaTimer("0 9 * * 1-7")).toBe("daily at 9:00");
-  for (const field of ["MON-THU", "SAT,SUN", "5-1", "MON-FRI,", "1-5,8", "MON-FRI-SAT", "MO"]) {
+  for (const field of ["5-1", "MON-FRI,", "1-5,8", "MON-FRI-SAT", "MO"]) {
     expect(orcaTimer(`0 9 * * ${field}`)).toBeUndefined();
   }
 });
@@ -150,13 +196,49 @@ test("review validates the displayed names of native timers and expanded meeting
   timer.name.ja = "a".repeat(81);
   const standalone = parsePackage({json:encodeDefinition(definition)});
   expect(() => packageSchedules(standalone.definition, "ja")).toThrow("80");
-  expect(packageSchedules(standalone.definition, "en").schedules).toHaveLength(2);
+  expect(packageSchedules(standalone.definition, "en").schedules).toHaveLength(3);
   timer.name.en = "two\nlines";
   expect(() => packageSchedules(definition, "en")).toThrow("80");
   definition.automation.schedules = [];
   definition.automation.sources.push({id:"meeting", kind:"meeting", name:"a".repeat(81), instructions:"Check",
     intervalMinutes:15, service:"", options:{meetingStarted:true}});
   expect(() => packageSchedules(definition, "en")).toThrow("80");
+});
+
+test("calendar event triggers survive export and import, and invalid ones are rejected", () => {
+  const {definition} = parsePackage(orcaFiles("", {...orca, schedules:[], eventSuggestions:[]}));
+  const base = {kind:"calendar" as const, intervalMinutes:15, service:"", instructions:"Review"};
+  const conditions=[{field:"participant",operator:"contains",value:"@example.org"}];
+  definition.automation.sources = [
+    {...base, id:"before", name:"Prepare", leadHours:0.75, options:{eventAt:"before",conditions}},
+    {...base, id:"start", name:"Start", options:{eventAt:"start", acceptedOnly:true}},
+    {...base, id:"end", name:"End", options:{eventAt:"end"}},
+    {...base, id:"invite", name:"Invite", options:{eventAt:"invitation"}},
+    {...base, id:"legacy", name:"Legacy", leadHours:2, options:{acceptedOnly:true}},
+  ];
+  const imported = packageSchedules(parsePackage({json:encodeDefinition(definition)}).definition, "en").schedules;
+  expect(imported).toEqual([
+    {name:"Prepare", trigger:"calendar", minutes:0, prompt:"Review", calendar:{eventAt:"before",leadHours:0.75,acceptedOnly:false,conditions}},
+    {name:"Start", trigger:"calendar", minutes:0, prompt:"Review", calendar:{eventAt:"start", acceptedOnly:true}},
+    {name:"End", trigger:"calendar", minutes:0, prompt:"Review", calendar:{eventAt:"end", acceptedOnly:false}},
+    {name:"Invite", trigger:"calendar", minutes:0, prompt:"Review", calendar:{eventAt:"invitation", acceptedOnly:false}},
+    expect.objectContaining({name:"Legacy", calendar:expect.objectContaining({leadHours:2, acceptedOnly:true})}),
+  ]);
+  const {sources, schedules} = portableSchedules(imported, []);
+  const exported = parsePackage({json:encodeDefinition({...definition, automation:{sources, schedules}})}).definition;
+  expect(packageSchedules(exported, "en").schedules).toEqual(imported);
+  for (const options of [{eventAt:"start",conditions:[{field:"body",operator:"equals",value:"ok"}]},{eventAt:"before"}, {eventAt:"invitation", acceptedOnly:true}, {eventAt:"later"}, {eventAt:"start", weeklyAt:"09:00", weekday:1},
+    {eventAt:"start", includeSeriesSummaries:true}]) {
+    definition.automation.sources = [{...base, id:"bad", name:"Bad", options}];
+    expect(() => parsePackage({json:encodeDefinition(definition)})).toThrow();
+  }
+  definition.automation.sources = [{...base,id:"mixed",name:"Mixed",leadHours:24,
+    options:{eventAt:"before",conditions,includeSeriesSummaries:true}}];
+  expect(() => parsePackage({json:encodeDefinition(definition)})).toThrow();
+  for (const timing of [{leadHours:24}, {dailyAt:"07:00"}]) {
+    definition.automation.sources = [{...base, id:"bad", name:"Bad", ...timing, options:{eventAt:"end"}}];
+    expect(() => parsePackage({json:encodeDefinition(definition)})).toThrow();
+  }
 });
 
 test("dismissing a URL review releases only its own lock before the download settles", async () => {
@@ -206,20 +288,24 @@ test("an Orca package reviews, installs paused without tools, and exports as bot
   const urls: string[] = [];
   const api = agentPackages({root:fixture.root, assistant:fixture.store.assistant, helper:"unused", idle:()=>{},
     chooseSource:async () => undefined, chooseDirectory:async () => undefined, changed:()=>{}, show:()=>{},
-    readUrl:async url => { urls.push(url); return orcaFiles(); }}).requests;
+    readUrl:async url => { urls.push(url); return orcaFiles("", {...orca,
+      eventSuggestions:[{name:"Mentions", source:"slack", event:"mentioned", prompt:"Check for invoices.", results:"chat"}]}); }}).requests;
   await expect(api.reviewAgentPackage({language:"en", agent:"x", url:"https://example.com"})).rejects.toThrow();
   const review = (await api.reviewAgentPackage({language:"ja", url:"https://share.orca.dev/bots/share/abc"}))!;
   expect(urls).toEqual(["https://share.orca.dev/bots/share/abc"]);
   expect(review).toMatchObject({name:"stank", connectors:["Slack"], skills:["stank-garden"], note:"Ask for the time zone.",
-    schedules:[{trigger:"daily", minutes:1200}, {trigger:"weekday", minutes:570}]});
+    schedules:[{trigger:"daily", minutes:1200}, {trigger:"cron",cron:"0 9 1 * *"}, {trigger:"weekday", minutes:570}]});
+  expect(review.intake).toMatchObject([{name:"Mentions", minutes:30, instructions:expect.stringContaining("Check for invoices.")}]);
   expect(review.unsupported.map(item => item.part)).toContain("tool");
-  const id = await api.importAgentPackage({token:review.token, name:"stank", selected:[0]});
+  const id = await api.importAgentPackage({token:review.token, name:"stank", selected:[0,1]});
   const exported = (await api.reviewAgentPackage({language:"en", agent:id}))!;
   expect(exported.files.map(file => file.path)).toContain("bot.json");
   expect(exported.unsupported).toEqual([]);
+  expect(exported.intake).toEqual(review.intake);
+  expect(exported.schedules[1]).toMatchObject({trigger:"cron",cron:"0 9 1 * *"});
   const {assistant, tasks} = fixture.reopen();
   expect(assistant.agent(id)).toMatchObject({paused:true, soul:"Remind, never lecture.", skills:[], bundle:{tools:{denied:[]}}});
-  expect(tasks.inbox(id).schedules).toHaveLength(1);
+  expect(tasks.inbox(id).schedules).toHaveLength(2);
   const home = assistant.home(id).path;
   expect(JSON.parse(readFileSync(join(home, "bot.json"), "utf8"))).toMatchObject({schemaVersion:2, id:"orca-stank"});
   expect(existsSync(join(home, "agent.json"))).toBe(false);
@@ -229,7 +315,7 @@ test("an Orca package reviews, installs paused without tools, and exports as bot
 test("agent.json is neither imported nor migrated", async () => {
   using fixture = new LibraryFixture();
   const {assistant} = fixture.store;
-  const id = assistant.saveAgent({id:"", name:"係", soul:"方針", skills:[], memory:emptyMemory, dreaming:false, paused:false, revision:0, language:"日本語"});
+  const id = assistant.saveAgent({id:"", name:"係", soul:"方針", skills:[], memory:emptyMemory, dreaming:false, paused:false, revision:0});
   const path = assistant.home(id).path;
   const views = [{name:{ja:"一覧", en:"List"}, path:"work/list.md"}];
   writeFileSync(join(path, "bot.json"), JSON.stringify({custom:true, views}));
@@ -294,4 +380,23 @@ test("share links download one verified archive, and other URLs stay on bounded 
   await expect(downloadBot("https://raw.example.com/agent.json", async () => new Response(json))).rejects.toThrow();
   expect(parsePackage(await decodePackage("unused", direct)).definition.identity.name).toBe("bond");
   await expect(decodePackage("unused", encoder.encode("<html>"))).rejects.toThrow("Bot パッケージ");
+});
+
+test("Orca conversion skips only events that exceed the encoded manifest budget",()=>{
+  const prompt="あ".repeat(6660);
+  const mail={source:"gmail",event:"new_email",results:"chat",prompt};
+  const eventSuggestions=[
+    ...Array.from({length:12},(_,i)=>({...mail,name:"Mail "+i})),
+    {...mail,name:"Too large",source:"slack",event:"mentioned"},
+    {...mail,name:"Small",prompt:"Keep me"},
+  ];
+  const json=encoder.encode(JSON.stringify({schemaVersion:1,name:"Example",eventSuggestions}));
+  expect(json.length).toBeLessThan(262144);
+  const {definition,files,unsupported}=parsePackage({json});
+  expect(files.get("bot.json")!.length).toBeLessThanOrEqual(262144);
+  expect(definition.automation.sources.map(item=>item.name)).toEqual([...eventSuggestions.slice(0,12).map(item=>item.name),"Small"]);
+  expect(definition.automation.sources[0]!.instructions.endsWith(prompt)).toBe(true);
+  expect(definition.connectors.map(item=>item.id)).toEqual(["google"]);
+  expect(unsupported.filter(item=>item.part==="event")).toEqual([{part:"event",name:"Too large"}]);
+  expect(parsePackage(files).definition).toEqual(definition);
 });

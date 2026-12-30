@@ -1,8 +1,9 @@
 import { translate } from "../language";
 import { modelDisplayName } from "../model-name";
-import type { Model } from "../../contract/provider";
+import { BotModel } from "../agents/BotModel";
+import { harnessName, type Model } from "../../contract/provider";
 import { imagePlan, sameModel, summaryPlan, type GenerationKind } from "../../contract/generation-models";
-import type { AIPreferences } from "../../contract/ai-preferences";
+import { intakeChoice, type AIPreferences } from "../../contract/ai-preferences";
 import { SummaryStyleSelect, summaryStyleDescriptions } from "../GenerationOptions";
 import { ModelField } from "../ModelField";
 import { FallbackNotice } from "../FallbackNotice";
@@ -41,7 +42,7 @@ function ModelGroup({settings,update,catalog,kind}:ModelProps & {kind:Generation
   </div>;
 }
 
-export function ChatSettings(props: ModelProps & {openReview:()=>void}) {
+export function ChatSettings(props: ModelProps & {openReview:()=>void;refreshModels:()=>void}) {
   const {settings, update, disabled} = props;
   const reviewer=props.catalog.find(item=>item.provider===settings.reviewProvider && item.model===settings.reviewModel);
   return <fieldset disabled={disabled} className="details">
@@ -51,6 +52,17 @@ export function ChatSettings(props: ModelProps & {openReview:()=>void}) {
         <ModelField label={translate("手動タスクのモデル")} empty={translate("未選択")} choices={props.catalog}
           value={settings.taskModel ? {provider:settings.taskProvider,model:settings.taskModel} : undefined}
           onChange={item=>update({taskProvider:item?.provider ?? "",taskModel:item?.model ?? ""})}/>
+      </div>
+    </SettingsSection>
+    <SettingsSection title={translate("自動取り込み")}>
+      <div data-setting="agents.intakeModel" className="automation-model">
+        <div data-setting="agents.intakeEffort">
+          <BotModel label={translate("取り込みのモデル")} value={intakeChoice(settings)}
+            models={{catalog:props.catalog.filter(item=>harnessName(item)==="Pi"),error:"",retry:props.refreshModels}}
+            empty={translate("未選択")} reset={translate("取り込みのモデルを解除")}
+            choose={item=>update({intakeProvider:item?.provider ?? "",intakeModel:item?.model ?? "",intakeThinking:item?.thinking ?? ""})}/>
+        </div>
+        <small>{translate("すべての Bot の取り込みに次回から適用されます。未選択の間は取り込みを停止します。")}</small>
       </div>
     </SettingsSection>
     <SettingsSection title={translate("AI 審査")}>

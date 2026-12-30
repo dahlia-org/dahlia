@@ -15,7 +15,7 @@ export function noticeLabel(kind:Task["notice"]) {
 }
 
 export function taskLabel(task:Pick<Task,"status"|"notice"|"waiting"|"hold"|"waitingForRecording"|"calendarRetryAt">) {
-  if (task.status === "pending" && task.hold === "paused") return translate("予定の再開待ち");
+  if (task.status === "pending" && task.hold === "paused") return translate("オートメーションの再開待ち");
   if (task.waiting) return translate("文字起こし待ち");
   if (task.waitingForRecording) return translate("録音終了待ち");
   if (task.calendarRetryAt) return translate("カレンダーの再確認待ち");

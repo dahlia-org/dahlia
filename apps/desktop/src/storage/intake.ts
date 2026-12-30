@@ -5,13 +5,13 @@ import { canResume, intakeChanged, intakeLimit, intakeRequest, normalizeDestinat
 import { assignIntake, forgetSource, intakeConnectors } from "./agent-package/intake";
 import type { AssistantStore } from "./assistant";
 import { decodeSource, insertSource, stopIntake, type SourceRow } from "./intake-sources";
-import { IntakeItems, type IntakeItem } from "./intake-items";
+import { IntakeItems, type IntakeItem, type RunningSource } from "./intake-items";
 import type { ReadObservation } from "../contract/provider";
 import { appendIntakeTool, IntakeToolLog } from "./intake-tool-log";
 import type { TaskModels } from "./task-models";
 
 type HistoryRow=Omit<IntakeHistory,"destination"> & {destination:string};
-export type IntakeAttempt={source:IntakeSource; id:string; started:number; prompt:string};
+export type IntakeAttempt={source:RunningSource; id:string; started:number; prompt:string};
 type Outcome={status:Exclude<IntakeResult,"running">; observed:number; items:IntakeItem[]; response:string};
 const sources="FROM intake_sources s JOIN agents a ON a.id=s.agent WHERE a.workspace=?";
 const overview="id,started,since,finished,status,observed,added";
@@ -21,11 +21,17 @@ export class IntakeStore {
   readonly items:IntakeItems;
   readonly tools:IntakeToolLog;
 
-  constructor(private db:Database,private workspace:string,private assistant:AssistantStore,models:TaskModels) {
+  constructor(private db:Database,private workspace:string,private assistant:AssistantStore,private models:TaskModels) {
     this.items=new IntakeItems(db,workspace,assistant,models);
     this.tools=new IntakeToolLog(db,workspace);
     db.run<[number|null,string]>(`UPDATE intake_runs SET status='stopped',finished=? WHERE finished IS NULL
       AND source IN (SELECT s.id ${sources})`,[Date.now(),workspace]);
+  }
+
+  requireModel() {
+    const model=this.models.intake();
+    if (!model) throw new Error("「設定」→「チャット」で取り込みのモデルを選択してください。");
+    return model;
   }
 
   list(agent:string) {
@@ -60,18 +66,19 @@ export class IntakeStore {
   }
 
   save(input:IntakeRequests["saveIntake"]["params"],now:number) {
-    const {agent,rule,connection,destination}=normalizeIntake(input);
+    const {agent,rule,connection}=normalizeIntake(input);
     const {previous,enabled}=input;
+    if (enabled) this.requireModel();
     this.assistant.agent(agent);
     if (typeof enabled!=="boolean" || input.keepToolDetails!==undefined && typeof input.keepToolDetails!=="boolean") throw stale();
     const keepToolDetails=enabled && input.keepToolDetails===true;
     return this.db.transaction(()=>{
-      if (!previous) return insertSource(this.db,{agent,connection,rule,destination},now,{enabled,keepToolDetails});
+      if (!previous) return insertSource(this.db,{agent,connection,rule},now,{enabled,keepToolDetails});
       const source=this.get(agent,previous.id);
       if (source.revision!==previous.revision || !sameRegistration(source.connection,connection) || enabled && !canResume(source)) throw stale();
       stopIntake(this.db,source.id,now);
-      this.db.run<[string,string,number,number,number,string]>(`UPDATE intake_sources SET rule=?,destination=?,enabled=?,keepToolDetails=?,revision=revision+1,due=? WHERE id=?`,
-        [JSON.stringify(rule),JSON.stringify(destination),Number(enabled),Number(keepToolDetails),now,source.id]);
+      this.db.run<[string,number,number,number,string]>(`UPDATE intake_sources SET rule=?,enabled=?,keepToolDetails=?,revision=revision+1,due=? WHERE id=?`,
+        [JSON.stringify(rule),Number(enabled),Number(keepToolDetails),now,source.id]);
       return source.id;
     })();
   }
@@ -81,6 +88,7 @@ export class IntakeStore {
       const source=this.get(agent,id);
       if (source.revision!==revision) throw stale();
       if (action==="run") {
+        this.requireModel();
         if (!source.enabled || this.assistant.agent(agent).paused || this.db.query<{"1":number}, [string]>("SELECT 1 FROM intake_runs WHERE source=? AND finished IS NULL").get(id)) throw stale();
         this.db.run<[number,string]>("UPDATE intake_sources SET due=? WHERE id=?",[now,id]);
         return;
@@ -99,14 +107,16 @@ export class IntakeStore {
       const row=this.db.query<SourceRow, [string,number]>(`SELECT s.* ${sources} AND s.enabled=1 AND s.due<=? AND a.paused=0
         AND NOT EXISTS(SELECT 1 FROM intake_runs WHERE finished IS NULL) ORDER BY s.due,s.rowid LIMIT 1`).get(this.workspace,now);
       if (!row) return;
+      const destination=this.models.intake();
+      if (!destination) return;
       const source=decodeSource(row);
       const since=source.since ?? now-86400000;
       const prompt=intakeRequest(source.connection.service,source.rule,since);
       const id=crypto.randomUUID();
       this.db.run<[number|null,number,string]>("UPDATE intake_sources SET since=?,due=? WHERE id=?",[since,now+source.rule.minutes*60000,source.id]);
       this.db.run<[string,string,number,number,string,string]>(`INSERT INTO intake_runs(id,source,started,since,status,prompt,destination) VALUES(?,?,?,?,'running',?,?)`,
-        [id,source.id,now,since,prompt,row.destination]);
-      return {source:{...source,since},id,started:now,prompt};
+        [id,source.id,now,since,prompt,JSON.stringify(destination)]);
+      return {source:{...source,since,destination},id,started:now,prompt};
     })();
   }
 

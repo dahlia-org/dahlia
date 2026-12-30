@@ -19,7 +19,7 @@ const operations:Record<string,Message>={
   settings_search:"設定を検索",settings_open:"設定を開く",settings_set:"設定を変更",
   calendar_event_list:"予定の一覧を確認",calendar_event_get:"予定の詳細を確認",calendar_freebusy_query:"空き時間を確認",
   calendar_event_create:"予定を作成",calendar_event_update:"カレンダーの予定を変更",calendar_event_delete:"カレンダーの予定を削除",
-  calendar_event_respond:"出欠を回答",schedule:"自動実行の予定を管理",remind:"リマインダーを管理",review_list:"継続リストを確認・編集",
+  calendar_event_respond:"出欠を回答",schedule:"オートメーションを管理",remind:"リマインダーを管理",review_list:"継続リストを確認・編集",
   soul_write:"役割を更新",inbox_read:"受信箱を確認",event_close:"イベントを対応済みにする",item_create:"受信箱に追加",
 };
 const statuses:Record<OperationStatus,Message>={

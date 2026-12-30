@@ -1,6 +1,6 @@
 import type { Database } from "bun:sqlite";
 import { intakeKind } from "../../contract/gateway";
-import { initialRule, intakeChanged, normalizeIntake, sameRegistration, slackScopes,
+import { triggerOptions, initialRule, intakeChanged, normalizeIntake, sameRegistration, slackScopes,
   type IntakeAssignment, type IntakeConnector, type IntakeRule, type IntakeSource } from "../../contract/intake";
 import { currentSources, insertSource, stopIntake } from "../intake-sources";
 import { invalid, type Source } from "./definition";
@@ -15,8 +15,9 @@ function kindOf({service}:Source):IntakeConnector["kind"] {
 
 function packageRule(source:Source):IntakeRule {
   const {name,intervalMinutes:minutes,instructions,options,service}=source;
+  if (options.naturalLanguage===true) return {...initialRule(service),name,minutes,prompt:instructions};
   const scope=slackScopes.find(value=>value===options.slackScope) ?? "mentions";
-  const rule={...initialRule(service),name,minutes,instructions,direct:options.addressedOnly===true,
+  const rule:IntakeRule={...initialRule(service),...triggerOptions(kindOf(source) ?? "other",options),name,minutes,instructions,direct:options.addressedOnly===true,
     domains:(options.allowedDomains ?? []) as string[],scope,include:(options.includeChannels ?? []) as string[],
     exclude:(options.excludeChannels ?? []) as string[]};
   if (service!=="mail" && rule.direct || service==="slack" && rule.domains.length ||
@@ -55,9 +56,7 @@ function replaceSource(db:Database,{agent,assignment}:IntakeAssignment,{definiti
       [assignment ? "retired" : "unbound",current.id]);
   }
   if (!assignment) return;
-  const destination=current?.destination ?? assignment.destination;
-  if (!destination) throw stale();
-  const draft=normalizeIntake({agent,connection:assignment.connection,rule:current?.rule ?? packageRule(definition),destination});
+  const draft=normalizeIntake({agent,connection:assignment.connection,rule:current?.rule ?? packageRule(definition)});
   insertSource(db,draft,now,{enabled:false,key:definition.id});
 }
 

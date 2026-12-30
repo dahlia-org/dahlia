@@ -10,7 +10,7 @@ import { IntakePages } from "./pages";
 
 const fields={key:text,topic:text,sender:text,note:text,ref:{type:"object"},url:text,occurred_at:text};
 const itemSchema={type:"object",properties:fields,required:["key","note"],additionalProperties:false};
-const definitions=[tool("event_record","Record only messages worth attention. Use the stable message ID as key, sender address, conversation ID as topic, ID fields in ref, ISO 8601 occurred_at and a note of at most 500 characters. Omit links.",
+const definitions=[tool("event_record","Record only new messages matching the selection criteria. Use the stable message ID as key, sender address, conversation ID as topic, ID fields in ref, ISO 8601 occurred_at and a note of at most 500 characters. Omit links.",
   {items:{type:"array",items:itemSchema,minItems:1,maxItems:100}})];
 
 export class IntakeSelection implements ToolAccess {

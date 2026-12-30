@@ -1,16 +1,15 @@
 import { expect, test } from "bun:test";
-import { agentLanguages, automaticLanguage } from "../src/contract/agent-language";
 import type { DisplayLanguage } from "../src/contract/appearance";
 import { Automation } from "../src/main/automation";
 import { generationContext } from "../src/main/generation-context";
 import { initial } from "./fixtures/agent-conversation";
-import { assistantService, configureModel } from "./fixtures/assistant";
+import { assistantService, configureModel, automaticModel } from "./fixtures/assistant";
 import { LibraryFixture } from "./fixtures/library";
 
 test("automatic responses follow display language for the first turn and use conversation history including recaps thereafter",async()=>{
   using fixture=new LibraryFixture();
   const {store}=fixture;
-  const id=store.assistant.saveAgent({...initial,language:automaticLanguage});
+  const id=store.assistant.saveAgent({...initial,...automaticModel});
   const target={id,scope:"agent" as const};
   const systems:string[]=[];
   let display:DisplayLanguage="ja";
@@ -45,20 +44,17 @@ test("automatic responses follow display language for the first turn and use con
   for (const system of systems) expect(system).not.toMatch(/\bauto\b/);
 });
 
-test("fixed and custom language rules override SOUL without changing the personal or meeting language",()=>{
+test("memory can guide reply language without changing the personal or meeting language",()=>{
   using fixture=new LibraryFixture();
   const {store}=fixture;
   configureModel(store);
   const settings={...store.preferences.read(),language:"English"};
   const base={operation:"chat" as const,prompt:"Hello"};
-  for (const language of [...Object.values(agentLanguages).slice(1),"Italiano"]) {
-    const id=store.assistant.saveAgent({...initial,name:`Agent ${language}`,language,soul:"Always answer in Latin"});
-    const context=generationContext(store,{...base,id,scope:"agent"},settings,{display:"ja"});
-    const {system}=context.completion("");
-    expect(system.indexOf(`Write in ${language}.`)).toBeGreaterThan(system.indexOf("Always answer in Latin"));
-    expect(system).toContain("Honor an explicit request");
-    expect(system).toContain("Do not switch");
-  }
+  const id=store.assistant.saveAgent({...initial,memory:initial.memory+"I prefer Italian."});
+  expect(store.assistant.agent(id)).not.toHaveProperty("language");
+  const {system}=generationContext(store,{...base,id,scope:"agent"},settings,{display:"ja"}).completion("");
+  expect(system).toContain("I prefer Italian.");
+  expect(system).toContain("Honor the user's explicit request, then any language preference in the supplied memory");
   for (const target of [{scope:"personal" as const,id:""},{id:fixture.id}]) {
     const {system}=generationContext(store,{...base,...target},settings,{display:"ja"}).completion("");
     expect(system).toContain("Language: English");
@@ -70,7 +66,7 @@ test("a new task uses display language and accepting the suggestion continues it
   using fixture=new LibraryFixture();
   const {store}=fixture;
   configureModel(store);
-  const agent=store.assistant.saveAgent({...initial,language:automaticLanguage,paused:false,dreaming:false});
+  const agent=store.assistant.saveAgent({...initial,paused:false,dreaming:false});
   const calls:{system:string;prompt:string}[]=[];
   const automation=new Automation(store,{complete:async input=>{
     calls.push(input);

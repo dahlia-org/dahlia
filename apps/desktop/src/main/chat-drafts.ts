@@ -1,3 +1,4 @@
+import { unattendedModelMissing } from "../contract/agent-model";
 import { chatImageLimits } from "../contract/assistant";
 import { hasMaterials, isDraftAddress, type ChatDraft, type ChatDraftRequests, type DraftMarker } from "../contract/chat-draft";
 import { chatKey, type ChatAddress } from "../contract/chat-queue";
@@ -59,7 +60,7 @@ export class ChatDrafts {
   readonly requests:Handlers<ChatDraftRequests>={
     chatDraftMarkers:target=>{
       const markers=new Map<string,DraftMarker>();
-      for (const thread of this.models?.modelDrafts(target) ?? []) markers.set(thread,{thread,attached:false,model:true});
+      if (target.scope!=="agent") for (const thread of this.models?.modelDrafts(target) ?? []) markers.set(thread,{thread,attached:false,model:true});
       for (const {address:{id,scope,thread},draft} of this.drafts.values()) {
         if (target.id!==id || target.scope!==scope || !isDraftAddress(thread)) continue;
         const attached=hasMaterials(draft);
@@ -70,7 +71,7 @@ export class ChatDrafts {
     },
     chatDraft:address=>{
       const draft=this.drafts.get(chatKey(address))?.draft ?? empty();
-      const choice=draft.choice===undefined && isDraftAddress(address.thread) ? this.models?.draftModel(address) : undefined;
+      const choice=address.scope!=="agent" && draft.choice===undefined && isDraftAddress(address.thread) ? this.models?.draftModel(address) : undefined;
       return choice ? {...draft,choice} : draft;
     },
     changeChatDraft:({id,scope,thread,change})=>{
@@ -90,6 +91,7 @@ export class ChatDrafts {
           entry.batch=undefined;
           return this.commit(entry,draft.recovery ? {...empty(),recovery:draft.recovery} : empty());
         case "model":
+          if (scope==="agent") throw new Error(unattendedModelMissing);
           this.models?.saveChatModel(address,change.choice);
           if (change.choice && this.models) this.changed({kind:"recentChatModel"});
           return this.commit(entry,{...draft,choice:change.choice});

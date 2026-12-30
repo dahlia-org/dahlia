@@ -39,7 +39,7 @@ type Context = {
   dispatch:ThreadDispatch; waiting:()=>string[]; updateThread:(input:AssistantRequests["updateThread"]["params"])=>void;
 };
 
-function combineTools(signal:AbortSignal, beforeTool:()=>void, ...groups:(ToolAccess | undefined)[]):ToolAccess | undefined {
+export function combineTools(signal:AbortSignal, beforeTool:()=>void, ...groups:(ToolAccess | undefined)[]):ToolAccess | undefined {
   const routes = new Map<string,ToolAccess>();
   const definitions = groups.flatMap(group=>{
     if (!group) return [];

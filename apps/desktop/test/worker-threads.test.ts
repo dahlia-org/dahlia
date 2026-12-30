@@ -5,7 +5,7 @@ import { configureModel } from "./fixtures/assistant";
 import { LibraryFixture } from "./fixtures/library";
 
 const initial = {id:"", name:"Worker", soul:"", skills:[], memory:emptyMemory, dreaming:false,
-  paused:false, revision:0, language:"English"};
+  paused:false, revision:0};
 
 function assigned(fixture: LibraryFixture) {
   const {assistant, tasks} = fixture.store;

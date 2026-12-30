@@ -5,6 +5,7 @@ import type { ScheduleDraft } from "../contract/tasks";
 import type { ModelChoice } from "../contract/provider";
 import { ModelCatalog, useDestinationLabel } from "./model-catalog";
 import { resolveDestination } from "./reasoning";
+import { runsInHome } from "../contract/tasks";
 import { scheduleLabel, sharingScope, usesClock } from "./agents/schedule-options";
 import { translate } from "./language";
 import { ProjectDetails, projectReviewTitle } from "./chat/ProjectReview";
@@ -22,7 +23,7 @@ import { ExternalToolReview } from "./chat/ExternalToolReview";
 import { operationName } from "./chat/operation-labels";
 import "./chat/tool-review.css";
 
-const scheduleActions = {create:"予定を追加",update:"予定を編集",pause:"予定を一時停止",resume:"予定を再開",delete:"予定を削除"} as const;
+const scheduleActions = {create:"オートメーションを作成",update:"オートメーションを編集",pause:"オートメーションを一時停止",resume:"オートメーションを再開",delete:"オートメーションを削除"} as const;
 const fallbackNotice = {
   tooLarge:"AI の審査上限を超えています。操作の全文を確認してください。",
   unavailable:"AI 審査を利用できません。今回の操作を確認してください。",
@@ -46,15 +47,18 @@ function title(request:Confirmation) {
     case "reminders": return request.action==="create" ? translate("リマインダーを追加") : translate("リマインダーを取り消す");
     case "external": return translate("この内容を送信して実行しますか？");
     case "mcpPage": return translate(request.action==="open" ? "ブラウザでこのページを開きますか？" : "ブラウザでの操作は完了しましたか？");
-    case "schedules": return translate("予定をモデルに共有");
+    case "schedules": return translate("オートメーションをモデルに共有");
     case "schedule": return translate(scheduleActions[request.action]);
     case "soul": return translate("Bot の役割を変更");
     case "checklist": return request.action === "read" ? translate("継続リストをモデルに共有") : translate("継続リストを更新");
   }
 }
 
-function ScheduleSummary({item}:{item:ScheduleDraft}) {
-  return <div className="review-schedule"><bdi>{scheduleLabel(item)}</bdi><pre>{item.prompt}</pre></div>;
+function ScheduleSummary({item,automatic}:{item:ScheduleDraft;automatic?:ModelChoice}) {
+  const label=useDestinationLabel();
+  return <div className="review-schedule"><bdi>{scheduleLabel(item)}</bdi>
+    {automatic && <small>{translate("モデル：{0}",automatic.model ? label(automatic) : translate("未選択"))}</small>}
+    <pre>{item.prompt}</pre></div>;
 }
 
 function Details({request}:{request:Confirmation}) {
@@ -78,19 +82,19 @@ function Details({request}:{request:Confirmation}) {
     case "mcpPage":
     case "external": return <ExternalToolReview request={request}/>;
     case "schedules": return request.schedules.length ? request.schedules.map(item=><div key={item.id}>
-      {!item.enabled && <small>{translate("停止中")}</small>}<ScheduleSummary item={item}/></div>) : translate("予定はありません");
+      {!item.enabled && <small>{translate("停止中")}</small>}<ScheduleSummary item={item}/></div>) : translate("オートメーションはありません");
     case "schedule": {
       const {action,previous,draft} = request;
-      const replaces = previous && (previous.trigger !== draft.trigger || previous.minutes !== draft.minutes || previous.prompt !== draft.prompt);
+      const replaces = previous && (previous.trigger !== draft.trigger || previous.cron!==draft.cron || previous.minutes !== draft.minutes || previous.prompt !== draft.prompt);
       return <>
         {action === "update" && previous && <details><summary>{translate("変更前")}</summary><ScheduleSummary item={previous}/></details>}
-        <ScheduleSummary item={draft}/>
+        <ScheduleSummary item={draft} automatic={request.automatic}/>
         {usesClock(draft.trigger) && <small>{translate("Mac の現地時刻（{0}）に合わせます。移動しても同じ日には繰り返しません。", Intl.DateTimeFormat().resolvedOptions().timeZone)}</small>}
-        {action === "delete" || action === "update" && replaces ? <small>{translate("変更を保存すると、この予定で待機中のタスクは中止されます。")}</small> : null}
+        {action === "delete" || action === "update" && replaces ? <small>{translate("変更を保存すると、このオートメーションで待機中のタスクは中止されます。")}</small> : null}
         {action === "pause" ? <small>{translate("一時停止すると、待機中のタスクも再開まで保留されます。")}</small> : action !== "delete" && <>
-          <small>{translate("アプリ起動中、録音・文字起こしが終わってから実行します。指示と役割を設定中のモデルに送ります。メモリーは送りません。")}</small>
-          {sharingScope(draft.trigger) && <p className="review-disclosure">{sharingScope(draft.trigger)}</p>}
-          {action === "update" && !previous?.enabled && <small>{translate("この予定は一時停止のままです。")}</small>}
+          {runsInHome(draft.trigger) && <small>{translate("Bot のホームチャットで実行します。新着の確認には Slack または Gmail を選んでください。")}</small>}
+          {sharingScope(draft.trigger,draft.calendar) && <p className="review-disclosure">{sharingScope(draft.trigger,draft.calendar)}</p>}
+          {action === "update" && !previous?.enabled && <small>{translate("このオートメーションは一時停止のままです。")}</small>}
         </>}
         {request.paused && <small>{translate("自動実行は停止中です。Bot の設定から有効にできます。")}</small>}
       </>;
@@ -151,6 +155,9 @@ export function ToolConfirmation({request,noticeModel,decide,stop}:{request:Tool
   const catalog=useContext(ModelCatalog)?.catalog;
   const destinations:ModelChoice[]=[];
   if (noticeModel) destinations.push(noticeModel);
+  if (request.kind==="schedule" && request.action!=="delete" && request.action!=="pause") {
+    if (request.automatic) destinations.push(request.automatic);
+  }
   if (request.kind==="settings") for (const {id,after} of request.changes) {
     const choice=unitySetting(id,after);
     if (choice) destinations.push(choice);

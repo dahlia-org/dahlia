@@ -4,20 +4,18 @@ export async function exercisePackageIntake(
   waitFor:(check:()=>boolean)=>Promise<void>,
   stage:"prepare"|"exported"|"imported",
 ) {
-  const dialog='.intake-sources .editor-dialog[open]';
+  const dialog='.editor-dialog[open]';
   const close=()=>waitFor(()=>!document.querySelector(dialog));
   const click=async(selector:string,label?:string)=>(await find(selector,label)).click();
-  const model=async()=>{
-    await click(`${dialog} .model-field > button:enabled`);
-    await click(`${dialog} .model-results button`,'reasoning');
-  };
   const source='.intake-sources > .intake-source';
   if (stage==='prepare') {
-    await click('.intake-heading button','取り込み元を追加');
+    await click('.agent-task-toolbar button','オートメーションを作成');
+    await click('.automation-trigger');
+    await click('.automation-menu:popover-open button[value=gmail]');
+    await click('.intake-filters summary');
     await type('.intake-filters input[placeholder="example.com"]','example.org');
     await type('.intake-filters input[placeholder="name@example.com"]','private@example.net');
-    await model();
-    await click(`${dialog} .primary:enabled`,'停止中で保存');
+    await click(`${dialog} .editor-dialog-actions button:enabled`,'停止中で保存');
     await close();
     await find(source,'停止中');
     return;
@@ -37,13 +35,13 @@ export async function exercisePackageIntake(
     if (select.value || select.options.length!==2 || !select.options[1].textContent?.includes('gmail')) throw new Error('Wrong connection choices');
     select.value='0';
     select.dispatchEvent(new Event('change',{bubbles:true}));
-    if (first) await model();
     await click(`${dialog} .primary:enabled`,'停止状態で割り当てる');
     await close();
     await find(`${connector} button`,'割り当てを解除');
     await find(source,'停止中');
     await find(`${source} button`,'再開');
     await click(`${source} button`,'編集');
+    await click('.intake-filters > summary');
     const senders=await find('.intake-filters input[placeholder="name@example.com"]') as HTMLInputElement;
     const domains=await find('.intake-filters input[placeholder="example.com"]') as HTMLInputElement;
     if (senders.value || domains.value!=='example.org' || document.querySelector('.intake-sharing input:checked')) throw new Error('Wrong exported intake rules');
@@ -65,75 +63,113 @@ export async function exerciseIntake(
   type:(selector:string,value:string)=>Promise<void>,
   waitFor:(check:()=>boolean)=>Promise<void>,
   withModel:boolean,
+  slide:(index:number,label:string)=>Promise<void>,
 ) {
   async function click(selector:string,text?:string) {
     const element=await find(selector,text);
     if (element.matches(":disabled")) throw new Error(`Disabled intake action: ${selector}`);
     element.click();
   }
-  const editor='.intake-sources .editor-dialog[open]';
+  const editor='.editor-dialog[open]:has(.external-automation)';
   const source='.intake-source';
-  const consent='.intake-consent input';
   const retention='.intake-retention input';
   const close=()=>waitFor(()=>!document.querySelector(editor));
+  const popup='.chat-model-popup:popover-open';
   await click('.agent-heading .agent-settings');
-  await click('.schedule-link:enabled');
-  await click('.intake-heading button','取り込み元を追加');
+  await click('[data-detail=schedules]:enabled');
+  await click('.agent-task-toolbar button','オートメーションを作成');
+  await click('.automation-trigger');
+  await click('.automation-menu:popover-open button[value=gmail]');
   if (!withModel) {
     await find('.intake-setup button','コネクタを開く');
     await click(`${editor} .editor-dialog-actions button`,'キャンセル');
     await close();
     return;
   }
-  const service=await find(`${editor} .editor-fields > label select`) as HTMLSelectElement;
-  if (service.selectedOptions[0]?.textContent?.includes('gmail')!==true) throw new Error('Mail was not first');
+  await find('.automation-trigger','Gmail');
   await find('.intake-sharing','fixture / reasoning · 低');
-  await find(`${consent}:enabled:not(:checked)`);
-  await find(`${editor} .primary:enabled`,'停止中で保存');
-  service.value='1';
-  service.dispatchEvent(new Event('change',{bubbles:true}));
-  const scope=await find('.intake-filters select') as HTMLSelectElement;
+  if (document.querySelector(`${editor} .trigger-target select:not([aria-label=Bot])`)) throw Error('Redundant Gmail picker');
+  if (document.querySelector('.intake-sharing input')) throw Error('Unexpected sharing checkbox');
+  await find(`${editor} .primary:enabled`,'保存して有効にする');
+  await click('.automation-trigger');
+  await click('.automation-menu:popover-open button[value=slack]');
+  await find('.intake-sharing','fixture / reasoning · 低');
+  if (document.querySelector(`${editor} .trigger-target select:not([aria-label=Bot])`)) throw Error('Redundant Slack picker');
+  const scope=await find('.slack-event') as HTMLSelectElement;
   scope.value='all';
   scope.dispatchEvent(new Event('change',{bubbles:true}));
-  const warning=await find(`${editor} .editor-fields > [role=alert]`);
+  const warning=await find(`${editor} .external-automation > [role=alert]`);
   if (!warning.innerText.includes('対象チャンネル') || warning.clientHeight<12 || warning.scrollHeight>warning.clientHeight+1) {
     throw new Error(`Hidden scope warning: ${warning.innerText} ${warning.clientWidth} × ${warning.clientHeight} / ${warning.scrollHeight}`);
   }
-  service.value='0';
-  service.dispatchEvent(new Event('change',{bubbles:true}));
-  await find('.intake-filters input:checked');
+  await click('.automation-trigger');
+  await click('.automation-menu:popover-open button[value=gmail]');
+  await click('.trigger-conditions button','条件を追加');
+  await type('.trigger-condition input','example.org');
+  await find('.trigger-conditions','対応は Bot が判断します');
+  if (document.querySelector('.external-automation > textarea, .trigger-tabs')) throw Error('Unexpected follow-up instructions');
+  await click('.intake-filters summary');
+  await find('.trigger-conditions input:checked');
   await type('.intake-filters input[placeholder="example.com"]','@Example.ORG');
   await click('.intake-preview summary');
   await find('.intake-preview p','sender domain is example.org');
-  await click(`${editor} .model-field > button:enabled`);
-  await click(`${editor} .model-results button`,'reasoning');
+  if (document.querySelector(`${editor} .bot-model`)) throw new Error('Unexpected per-source model');
   await find('.intake-sharing','fixture / reasoning · 低');
-  await click(`${consent}:enabled:not(:checked)`);
-  const effort=await find(`${editor} .editor-fields > label select:has(option[value="high"])`) as HTMLSelectElement;
-  effort.value='high';
-  effort.dispatchEvent(new Event('change',{bubbles:true}));
-  await find(`${consent}:not(:checked)`);
   const fields=await find(`${editor} .editor-fields`);
   if (fields.scrollWidth>fields.clientWidth+1) throw new Error('Intake editor overflow');
-  await click(`${editor} .primary:enabled`,'停止中で保存');
+  async function mode(label:string) {
+    const tab=await find('.intake-mode [role=tab]',label);
+    tab.dispatchEvent(new MouseEvent('mousedown',{bubbles:true}));
+    await waitFor(()=>tab.getAttribute('aria-selected')==='true');
+  }
+  await mode('自由記述');
+  const generated=(await find('.intake-prompt textarea') as HTMLTextAreaElement).value;
+  if (!['To','Cc','example.org','送信者','サブドメイン'].every(value=>generated.includes(value)) || generated.includes('event_record')) throw Error('Missing mail filters or leaked system instructions');
+  await type('.intake-prompt textarea','');
+  await find(`${editor} .primary:disabled`);
+  await type('.intake-prompt textarea','契約更新の依頼だけ');
+  const prompt=await find('.intake-preview p','契約更新の依頼だけ');
+  if (/example.org|explicitly addressed/.test(prompt.innerText)) throw Error('Inactive mail filters in prompt');
+  await mode('条件指定');
+  await find('.intake-preview p','sender domain is example.org');
+  const botPicker='.trigger-target select[aria-label=Bot]';
+  const bot=(await find(botPicker) as HTMLSelectElement).value;
+  for (const value of ["",bot]) {
+    const select=await find(botPicker) as HTMLSelectElement;
+    select.value=value;
+    select.dispatchEvent(new Event("change",{bubbles:true}));
+    await waitFor(()=>(document.querySelector(botPicker) as HTMLSelectElement)?.value===value);
+  }
+  await find('.intake-sharing','fixture / reasoning · 低');
+  await mode('自由記述');
+  if ((await find('.intake-prompt textarea') as HTMLTextAreaElement).value!=='契約更新の依頼だけ') throw Error('Lost prompt');
+  await mode('条件指定');
+  await type('.trigger-condition input','new.example.org');
+  await mode('自由記述');
+  if (!(await find('.intake-prompt textarea') as HTMLTextAreaElement).value.includes('new.example.org')) throw Error('Stale generated criteria');
+  await mode('条件指定');
+  await mode('自由記述');
+  await click('.intake-prompt button','前の自由記述に戻す');
+  await waitFor(()=>(document.querySelector('.intake-prompt textarea') as HTMLTextAreaElement).value==='契約更新の依頼だけ');
+  await mode('条件指定');
+  await type('.trigger-condition input','example.org');
+  await click(`${editor} .editor-dialog-actions button:enabled`,'停止中で保存');
   await close();
   await find(source,'停止中');
   await click('.intake-default','fixture / reasoning · 低');
-  const defaults='.editor-dialog[open] .automation-model[data-kind="intake"]';
-  await waitFor(()=>!!document.activeElement?.matches(`${defaults} .model-field > button`));
-  await click(`${defaults} .model-field > button`);
-  await click(`${defaults} .model-results button:has(bdi)`,'test');
-  await click('.editor-dialog[open] .primary:enabled','Bot を保存');
-  await waitFor(()=>!document.querySelector('.editor-dialog[open]'));
-  await find('.intake-default','test / test');
-  await find(source,'fixture / reasoning · 高');
+  const defaults='.settings-dialog [data-setting="agents.intakeModel"]';
+  await click(`${defaults} .chat-model`);
+  await slide(2,'高');
+  await waitFor(()=>!document.querySelector(popup));
+  await find(defaults,'高');
+  await click('.settings-dialog .session button:enabled','閉じる');
+  await find('.intake-default','fixture / reasoning · 高');
   await find(source,'停止中');
   await click(`${source} button`,'再開');
   await find('.intake-sharing','fixture / reasoning · 高');
-  await click(`${consent}:enabled:not(:checked)`);
+  await click('.intake-filters > summary');
   await click(`${retention}:not(:checked)`);
-  await click(`${consent}:enabled:not(:checked)`);
-  await click(`${editor} .primary:enabled`,'保存して有効にする');
+  await click(`${editor} .primary:enabled`,'再開');
   await close();
   await find(source,'確認 1 件、追加 1 件');
   await find(source,'ツールの詳細を保存中');
@@ -171,7 +207,7 @@ export async function exerciseIntake(
   await click('.event-detail button:enabled','見送る');
   await find('.event-detail .agent-task[data-unread=false]','見送り済み');
   await click('.agent-heading .agent-settings');
-  await click('.schedule-link:enabled');
+  await click('[data-detail=schedules]:enabled');
   await click(`${source} > .actions > button`,'取り込み元を削除');
   await click(`${source} dialog[open] button`,'取り込み元を削除');
   await waitFor(()=>!document.querySelector(source));

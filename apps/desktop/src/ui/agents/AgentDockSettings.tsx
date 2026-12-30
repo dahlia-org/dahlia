@@ -10,13 +10,13 @@ export type SettingsNavigation={
 };
 
 type Props=SettingsNavigation & {
-  profile:ReactNode; automation:ReactNode; tools:ReactNode;
+  identity:ReactNode; modelOptions:ReactNode; automation:ReactNode; tools:ReactNode;
   soul:ReactNode; dreaming:ReactNode; memory:ReactNode; skills:ReactNode; actions:ReactNode;
   disabled:boolean; dirty:boolean; loading:boolean; error:string;
   save:()=>Promise<void>; close:()=>void;
 };
 
-export function AgentDockSettings({page,open,profile,automation,tools,soul,dreaming,memory,skills,actions,disabled,dirty,loading,error,save,close}:Props) {
+export function AgentDockSettings({page,open,identity,modelOptions,automation,tools,soul,dreaming,memory,skills,actions,disabled,dirty,loading,error,save,close}:Props) {
   const [saving,setSaving]=useState(false);
   const [failure,fail]=useState("");
   const [typing,setTyping]=useState(false);
@@ -47,16 +47,18 @@ export function AgentDockSettings({page,open,profile,automation,tools,soul,dream
   return <form className="details agent-panel-settings" aria-label={translate("Bot の設定")}
     onChangeCapture={event=>{
       const field=event.target;
-      setTyping(field.matches('textarea,input:not([type=checkbox],[type=radio])') && field===document.activeElement);
+      setTyping(field.matches('textarea,input:not([type]),input[type=text]') && field===document.activeElement);
     }}
     onBlur={()=>setTyping(false)}
     data-unsaved={dirty || busy || undefined} onSubmit={event=>{event.preventDefault();void commit();}}>
     <fieldset ref={fields} className="editor-fields" disabled={busy}>
       {page==="tools" ? tools : page==="skills" ? skills : page==="Soul" ? soul : page==="Memory" ? <section className="memory-options">{memory}</section> : <>
-        <section>{profile}</section>
-        <h3>{translate("自動実行")}</h3>
+        <section>{identity}</section>
+        <h3>{translate("エージェント")}</h3>
+        <section className="agent-options">{modelOptions}</section>
+        <h3>{translate("スケジュール")}</h3>
         <section className="agent-options">{automation}</section>
-        <h3>{translate("役割とメモリー")}</h3>
+        <h3>{translate("ソウルとメモリー")}</h3>
         <section className="agent-files">
           <button type="button" className="quiet" data-detail="Soul" onClick={()=>open("Soul")}><Smile aria-hidden/>Soul<ChevronRight aria-hidden/></button>
           <button type="button" className="quiet" data-detail="Memory" onClick={()=>open("Memory")}><Brain aria-hidden/>Memory<ChevronRight aria-hidden/></button>

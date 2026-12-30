@@ -23,12 +23,13 @@ async function deliver(api:Delivery,{request}:WaitingQuestion,attempt?:string) {
 }
 
 export class ChatOutboxes {
+  private services=new WeakMap<WaitingQuestion["request"]["expected"],AbortSignal>();
   private entries=new Map<string,Entry>();
   private scheduled=new Set<Entry>();
   private stopped=false;
 
   constructor(private api:Delivery,private deliveryState:(address:ChatAddress)=>DeliveryState,
-    private changed:(change:WorkspaceChange)=>void) {}
+    private changed:(change:WorkspaceChange)=>void,private serviceSignal?:(host:string,name:string)=>AbortSignal|undefined) {}
 
   get pending() {
     return Array.from(this.entries.values()).some(({state})=>state.queue.items.length || state.proposal);
@@ -62,6 +63,13 @@ export class ChatOutboxes {
       else if (command.action==="dismiss") this.write(entry,{...state,unchanged:undefined});
       else {
         const queue=updateQueue(address,state.queue,command,this.deliveryState(address));
+        const question=command.action==="add" ? command.item : command.action==="reconfirm" ? queue.items[0] : undefined;
+        const external=question?.request.external;
+        if (question && external) {
+          const signal=this.serviceSignal?.(external.host,external.service);
+          if (signal?.aborted) throw new Error("接続が変更されました。送信先を確認してください。");
+          if (signal) this.services.set(question.request.expected,signal);
+        }
         this.write(entry,{...state,queue,unchanged:undefined});
       }
       this.schedule(entry);
@@ -110,7 +118,7 @@ export class ChatOutboxes {
       if (!selected || selected.id!==address.thread || selected.archived || selected.worker && workerActive(selected.worker) || data.review || blocked || paused) return;
       const attempt=queue.steerAttempt;
       if (data.atCapacity || data.running && (!attempt || attempt!==data.steerAttempt)) return;
-      if (head.request.expected.accountRevision!==data.accountRevision) throw new Error("接続が変更されました。送信先を確認してください。");
+      if (this.services.get(head.request.expected)?.aborted || head.request.expected.accountRevision!==data.accountRevision) throw new Error("接続が変更されました。送信先を確認してください。");
       this.write(entry,{queue:{...queue,sending:head.id,steerAttempt:undefined}});
       const result=await deliver(this.api,head,data.running ? attempt : undefined);
       const next={...entry.state.queue,sending:undefined};
@@ -118,6 +126,10 @@ export class ChatOutboxes {
         unchanged:result==="unchanged"});
       this.schedule(entry);
     } catch (reason) {
+      if (this.services.get(head.request.expected)?.aborted) {
+        // Reuse the per-question account confirmation after a service-only sign-in.
+        head.request.expected={...head.request.expected,accountRevision:undefined};
+      }
       if (reason instanceof ChatCapacityError) {
         this.write(entry,{queue:{...entry.state.queue,sending:undefined}});
         this.schedule(entry);

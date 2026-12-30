@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { conversation, initial } from "./fixtures/agent-conversation";
-import { assistantRequests } from "./fixtures/assistant";
+import { assistantRequests, automaticModel } from "./fixtures/assistant";
 import { LibraryFixture } from "./fixtures/library";
 
 const create = {action:"create",name:"Daily check",trigger:"rollingReview",minutes:540,prompt:"Track all open items"};
@@ -18,6 +18,24 @@ test("agent schedule writes follow the conversation choice while listing stays a
   expect(card.fallback).toBeUndefined();
   await decide(card.id,false);
   expect(JSON.parse(await list).success).toBe(false);
+  await finish();
+});
+
+test("chat-created automations use Home without a destination selector",async()=>{
+  using fixture=new LibraryFixture();
+  const {id,tools,api,target,thread,review,decide,finish}=await conversation(fixture.store);
+  await api.setChatApproval({...target,thread,mode:"fullAccess",previous:"autoReview"});
+  const automatic=automaticModel.unattended.choice;
+  await expect(Promise.resolve(tools.execute("schedule",{...create,trigger:"daily",runs_in:"here",results_to:"inbox"}))).rejects.toThrow("Action unavailable");
+  await expect(Promise.resolve(tools.execute("schedule",{...create,trigger:"daily",runs_in:"here"}))).rejects.toThrow();
+  const request=tools.execute("schedule",{...create,trigger:"daily"});
+  const proposal=(await review())!;
+  expect(proposal).toMatchObject({kind:"schedule",draft:{trigger:"daily"},automatic});
+  await decide(proposal.id);
+  const {schedule_id}=JSON.parse(await request);
+  const update=await tools.execute("schedule",{action:"update",schedule_id,prompt:"Updated"});
+  expect(JSON.parse(update).success).toBe(true);
+  expect(fixture.store.tasks.findSchedule(id,schedule_id)).toMatchObject({prompt:"Updated",enabled:true});
   await finish();
 });
 
@@ -68,7 +86,7 @@ test("declines, interrupts and changes while awaiting approval cannot create or 
     const current = (await review())!;
     if (scenario === "edit") store.tasks.schedule({...original,id:schedule_id,prompt:"Manual"});
     if (scenario === "owner") store.assistant.saveAgent({...store.assistant.agent(id),name:"Renamed"});
-    if (scenario === "model") store.preferences.save({...store.preferences.read(),model:"other"});
+    if (scenario === "model") store.assistant.saveModels(id,{unattended:{expected:automaticModel.unattended.choice,choice:null}});
     if (scenario === "stop") await api.interrupt({...target,thread,runId:(await api.conversations({...target,thread})).runId!});
     else await decide(current.id,scenario !== "decline");
     expect(await pending).not.toContain('"success":true');
@@ -128,7 +146,7 @@ test("checklist access is limited to reviewed lines and preserves checkpoint and
 test("worker continuations, programmatic calls, external, personal and meeting chats never receive agent actions",async()=>{
   using fixture = new LibraryFixture();
   const {store} = fixture;
-  const id = store.assistant.saveAgent({...initial,paused:false});
+  const id = store.assistant.saveAgent({...initial,...automaticModel,paused:false});
   store.tasks.assign({agent:id,prompt:"Task"});
   store.tasks.finish(store.tasks.claim()!,{body:"Report"});
   const thread = store.tasks.inbox(id).tasks[0]!.thread!;
@@ -151,4 +169,16 @@ test("worker continuations, programmatic calls, external, personal and meeting c
   const interactive=[...direct,"list_mcp_resources","read_mcp_resource"];
   expect(calls).toEqual([undefined, undefined, undefined, interactive, ["get_meeting_canvas","update_meeting_canvas",...interactive]]);
   expect(prompts.join("\n")).not.toContain("Smart routing");
+});
+
+test("a schedule cannot use a different default model during review",async()=>{
+  using fixture=new LibraryFixture();
+  const {id,tools,review,decide,finish}=await conversation(fixture.store);
+  const request=tools.execute("schedule",{...create,trigger:"daily"});
+  const proposal=(await review())!;
+  fixture.store.assistant.saveModels(id,{unattended:{expected:automaticModel.unattended.choice,choice:{provider:"Pi",model:"different"}}});
+  await decide(proposal.id);
+  await expect(Promise.resolve(request)).rejects.toThrow();
+  expect(fixture.store.tasks.inbox(id).schedules).toEqual([]);
+  await finish();
 });

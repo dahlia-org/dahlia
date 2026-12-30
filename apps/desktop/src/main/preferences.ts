@@ -1,3 +1,5 @@
+import { intakeChoice } from "../contract/ai-preferences";
+import { sameChoice } from "../contract/agent-model";
 import type { Handlers } from "../contract/request";
 import { includesCalendar } from "../contract/calendar-selection";
 import { validatePreferences, type PreferenceRequests, type Preferences } from "../contract/preferences";
@@ -39,6 +41,8 @@ async function validateModels(runtime: Services["runtime"], previous: Preference
       validateModelChange(kind,before,after,catalog);
     }
   }
+  const intake=intakeChoice(settings);
+  if (intake && !sameChoice(intakeChoice(previous),intake)) requireChatModel(await runtime.models(false,undefined,true),intake);
   if (settings.taskModel && (settings.taskModel!==previous.taskModel || settings.taskProvider!==previous.taskProvider)) {
     await requireModel(settings.taskProvider,settings.taskModel);
   }
@@ -67,10 +71,7 @@ export function preferenceRequests({
       const {recognition,locale} = preferences.read();
       return {...catalog,choices:recognitionLocales(catalog.locales,recognition,locale)};
     },
-    settings: async () => {
-      const [installed,managedInstalled,version]=await Promise.all([runtime.installed(),runtime.managedInstalled(),runtime.activeVersion()]);
-      return {preferences:preferences.read(),installed,managedInstalled,managed:runtime.managed,version:version || runtime.version};
-    },
+    settings: () => ({preferences:preferences.read(),version:runtime.version}),
     switchProfile: async ({source, draft}) => {
       if (typeof draft !== "string" || !["file", "managed"].includes(source)) throw new Error("プロフィールの設定を確認してください。");
       const previous = preferences.read();
@@ -131,6 +132,5 @@ export function preferenceRequests({
       await didSave(previous, settings);
     },
     models: async ({refresh,piOnly}) => modelCatalog(await runtime.models(refresh===true,undefined,piOnly===true),preferences.read().modelVisibility,workspaceNames?.()),
-    uninstallPi: ({revision}) => runtime.uninstall(revision),
   };
 }

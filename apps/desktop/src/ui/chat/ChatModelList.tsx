@@ -16,10 +16,10 @@ function AccountIcon({logo}:{logo?:string}) {
 
 type Props={
   current?:ModelChoice; custom?:ModelChoice; catalog?:ModelOption[]; error:string;
-  allowReset?:boolean; retry:()=>void; choose:(item:ModelOption|null)=>void;
+  resetLabel?:string; retry:()=>void; choose:(item:ModelOption|null)=>void;
 };
 
-export function ChatModelList({current,custom,catalog,error,retry,choose,allowReset}:Props) {
+export function ChatModelList({current,custom,catalog,error,retry,choose,resetLabel}:Props) {
   const rows=useRef<HTMLDivElement>(null);
   const search=useRef<HTMLInputElement>(null);
   const [query,filter]=useState<string>();
@@ -108,14 +108,14 @@ export function ChatModelList({current,custom,catalog,error,retry,choose,allowRe
     </div>
     <div className="chat-model-rows" ref={rows}>
       {starError}
-      {allowReset && (current || custom) && !query?.trim() && <button className="quiet model-default" type="button" aria-description={current && destinationLabel(current,catalog)} aria-pressed={!custom}
-        onClick={()=>choose(null)}>{translate("デフォルト")}{!custom && <Check aria-hidden/>}</button>}
+      {resetLabel && (current || custom) && !query?.trim() && <button className="quiet model-default" type="button" aria-description={current && destinationLabel(current,catalog)} aria-pressed={!custom}
+        onClick={()=>choose(null)}>{resetLabel}{!custom && <Check aria-hidden/>}</button>}
       {error ? <div role="alert">{error}<button type="button" onClick={retry}>{translate("再試行")}</button></div> :
         !catalog ? <p role="status">{translate("読み込み中…")}</p> : <>
           {invalid ? <p role="alert">{translate("利用できない組み合わせです。モデルか推論強度を選び直してください。")}</p> :
             selected?.hidden && <p>{translate("候補では非表示・選択は維持されます")}</p>}
           {matches.slice(0,limit).map(item=>{
-            const checked=sameModel(item,allowReset ? custom : chosen);
+            const checked=sameModel(item,resetLabel ? custom : chosen);
             const origin=starred ? accounts.get(accountID(item)) : undefined;
             return <div key={modelID(item)} className="model-row"
               onMouseEnter={()=>showPreview(item)} onMouseLeave={()=>showPreview(undefined)}

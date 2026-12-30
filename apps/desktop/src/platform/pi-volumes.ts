@@ -22,16 +22,19 @@ export class PiVolumes {
   private changeInProgress?:AbortController;
   private connection=new AbortController();
 
-  constructor(private invoke:Invoke,private guard:()=>()=>void,private installed:()=>Promise<boolean>) {}
+  constructor(private invoke:Invoke,private guard:()=>()=>void, private gatewayBusy=()=>false) {}
+
+  requireIdle() {
+    if (this.changeInProgress) throw new Error("別の接続操作が進行中です。");
+  }
 
   invalidate() {
-    if (this.changeInProgress) throw new Error("別の接続操作が進行中です。");
+    this.requireIdle();
     this.connection.abort();
     this.connection=new AbortController();
   }
 
   async accounts() {
-    if (!await this.installed()) return [];
     const check=this.guard();
     const result=await this.invoke({listStorage:true},AbortSignal.timeout(30_000),{beforeSend:check});
     check();
@@ -53,6 +56,7 @@ export class PiVolumes {
 
   async change(input:VolumeChange,open:(url:string)=>void) {
     const {host,previous,namespace}=checkedVolumeChange(input);
+    if (this.gatewayBusy()) throw new Error("別の接続操作が進行中です。");
     const check=this.guard();
     this.invalidate();
     const controller=this.changeInProgress=new AbortController();

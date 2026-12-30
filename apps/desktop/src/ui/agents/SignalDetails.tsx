@@ -2,7 +2,7 @@ import type { AgentInboxPage, InboxSignal } from "../../contract/inbox-items";
 import { language, translate } from "../language";
 import { RelatedTasks } from "./RelatedTasks";
 
-const labels={reminder:"リマインダー",incoming:"取り込み",reply:"受信箱への回答",
+const labels={reminder:"リマインダー",incoming:"取り込み・予定の結果",reply:"受信箱への回答",
   "meeting.started":"録音開始時（合図のみ）","meeting.ended":"録音終了時（合図のみ）"} as const;
 
 export function received(at:number) {

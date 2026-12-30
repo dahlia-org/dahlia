@@ -1,6 +1,5 @@
 import { ArrowRight } from "lucide-react";
 import { readingWidths } from "../../contract/appearance";
-import { agentLanguageCodes } from "../../contract/agent-language";
 import { summaryStyles } from "../../contract/ai-preferences";
 import { intensity } from "../reasoning";
 import { useDestinationLabel } from "../model-catalog";
@@ -11,21 +10,18 @@ import "./settings-review.css";
 
 const timing = {
   now:"保存後すぐに反映", generation:"次の生成から", agent:"Bot の次の応答から", recording:"次の録音から", chat:"次の回答から",
-  automation:"次に追加・再試行する自動タスクから",
-  intake:"新しい取り込み元の初期値。既存の送信先は変わりません",
+  automation:"この Bot の次のチャットと自動実行から",
   "manual-now-automatic-next-recording":"手動撮影と切り抜きにはすぐ、自動撮影には次の録音から",
 } as const satisfies Record<SettingTiming,Message>;
 
 const names = new Map<string,Message>(Object.entries({
   system:"システムに従う",light:"ライト",dark:"ダーク",...readingWidths,...summaryStyles,...intensity,concise:"簡潔",
 } as const));
-const languageCodes:Record<string,string> = agentLanguageCodes;
 
 function describe(id:string,value:SettingValue) {
   if (typeof value==="boolean") return value ? translate("オン") : translate("オフ");
   if (id==="appearance.textSize") return `${value} pt`;
-  if ((id==="agent.language" || id==="summary.reasoningEffort" || id==="agent.unattendedEffort" || id==="agent.intakeEffort") && value==="") return translate("自動");
-  if (id==="agent.intakeModel" && value==="") return translate("取り込み元ごとに選択");
+  if ((id==="summary.reasoningEffort" || id==="agent.unattendedEffort") && value==="") return translate("自動");
   if (id==="summary.fallbackModel" && value==="") return translate("使わない");
   if (id==="agents.autoReviewModel" && value==="") return translate("使わない（毎回手動で確認）");
   if (value==="") return id==="summary.model" || id==="agent.unattendedModel" ? translate("未選択") : translate("未設定");
@@ -37,8 +33,8 @@ function describe(id:string,value:SettingValue) {
   }
   const label = names.get(value);
   if (label) return translate(label);
-  if (id==="agent.language" || id==="appearance.language" || id==="workspace.outputLanguage") {
-    return new Intl.DisplayNames(language(),{type:"language"}).of(languageCodes[value] ?? value) ?? value;
+  if (id==="appearance.language" || id==="workspace.outputLanguage") {
+    return new Intl.DisplayNames(language(),{type:"language"}).of(value) ?? value;
   }
   return value;
 }

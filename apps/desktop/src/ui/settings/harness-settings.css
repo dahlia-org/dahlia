@@ -12,21 +12,14 @@
 .harness-body { padding:18px 22px; min-width:0 }
 .harness-body .details { min-inline-size:0 }
 .harness-body .harness-config { padding:0; gap:6px }
-.harness-heading,.settings-pages .harness-managed > label { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 12px }
+.harness-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 12px }
 .harness-heading h2 { display:flex; align-items:center; gap:8px; min-height:28px }
 .harness-heading button:is(.quiet,.pi-secondary) { align-self:center; border:0; gap:6px; padding:5px 7px; margin-right:-7px; font-size:var(--secondary) }
 .harness-heading button svg { width:14px; height:14px }
 .harness-heading .pi-secondary { color:var(--color-primary) }
 .harness-launch { border:0; padding:0; margin:16px 0 10px; min-inline-size:0; display:grid; grid-template-columns:minmax(0,1fr); gap:6px }
-.harness-field { display:grid; gap:6px; margin-bottom:12px }
-.harness-field label,.harness-heading h3 { font-size:var(--control); font-weight:550 }
-.harness-field input,.harness-launch .pi-edit input:not([type=checkbox]) { font-family:ui-monospace,monospace }
-.harness-managed { display:grid; gap:5px; margin-bottom:12px }
-.settings-pages .details .harness-managed > label { display:flex; font-weight:550 }
-.harness-managed > button.quiet { justify-self:start; padding:3px 0; font-size:var(--secondary) }
-.harness-remove { display:flex; gap:8px; flex-wrap:wrap; align-items:center }
-.harness-remove small { flex-basis:100% }
-.harness-remove button:last-child { color:var(--red) }
+.harness-heading h3 { font-size:var(--control); font-weight:550 }
+.harness-launch .pi-edit input:not([type=checkbox]) { font-family:ui-monospace,monospace }
 .harness-error { color:var(--red); font-size:var(--control) }
 @container (max-width:580px) {
   .harness-settings { grid-template-columns:minmax(0,1fr) }

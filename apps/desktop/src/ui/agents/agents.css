@@ -99,6 +99,7 @@
 .agent-sharing { background:var(--tint); padding:12px; border-radius:10px; line-height:1.7 }
 .agent-sharing small { display:block; padding-inline-start:23px; line-height:1.5; margin-top:3px }
 .worker-routing,.agent-greeting { display:grid; gap:4px }
+.automation-route { display:grid; gap:8px; min-width:0 }
 .worker-routing small,.agent-greeting small { padding-inline-start:23px; line-height:1.55; color:var(--sub); overflow-wrap:anywhere }
 .template-schedules,.template-schedules label > span { display:grid; gap:5px; line-height:1.5 }
 .template-schedules label { display:flex; align-items:start; gap:10px; margin-top:4px; padding:12px; border:1px solid var(--line); border-radius:11px; cursor:pointer }

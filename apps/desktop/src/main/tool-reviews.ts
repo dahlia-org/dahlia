@@ -1,5 +1,5 @@
 import { gatewayHost, serviceName, type ServiceSelection } from "../contract/gateway";
-import type { ReviewFallback, ToolProposal, ToolReview } from "../contract/tool-review";
+import { escapeDirection, type ReviewFallback, type ToolProposal, type ToolReview } from "../contract/tool-review";
 import type { ActionReviewer, ExternalAccess, RegisterReviewer, ReviewVerdict } from "../contract/provider";
 import { reviewAction, type ApprovalPolicy } from "./chat-approval";
 
@@ -8,10 +8,6 @@ const maxReviews=8;
 
 export function declinedAction(reason="Declined. Do not retry.") {
   return {success:false,approval:"declined",error:reason} as const;
-}
-
-function escapeDirection(unit:string) {
-  return `\\u${unit.charCodeAt(0).toString(16).padStart(4,"0")}`;
 }
 
 function reviewSnapshot(details:ToolProposal):ToolProposal|undefined {
@@ -44,7 +40,7 @@ export class ToolReviews {
     return false;
   }
 
-  constructor(private signal:AbortSignal, private changed:()=>void) {
+  constructor(private signal:AbortSignal, private changed:()=>void,private interactive=true) {
     signal.addEventListener("abort",()=>{
       for (const entry of this.pending.values()) entry.resolve(false);
       this.pending.clear();
@@ -127,6 +123,10 @@ export class ToolReviews {
         }
         fallback=verdict.cause;
       }
+    }
+    if (!this.interactive) {
+      denied?.("Manual approval required. Ask the user in chat.");
+      return this.block();
     }
     if (this.signal.aborted || this.full) return this.block();
     const id=crypto.randomUUID();

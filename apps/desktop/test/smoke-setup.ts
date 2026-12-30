@@ -79,13 +79,9 @@ export async function exerciseSetup(
   (await find(`${picker} button[aria-label=Close]:enabled`)).click();
   (await find(`${current} details:not([open]) > summary`,"Advanced settings")).click();
   await find(`${current} #harness-title`, "Pi SDK");
-  const binary = await find(`${current} #harness-binary:enabled`);
-  if (binary.clientWidth < binary.parentElement!.clientWidth - 4) throw new Error("Provider path input is cramped");
-  if (document.querySelector(`${current} .harness-nav`)) throw new Error("Unexpected harness picker");
-  await find(`${current} .harness-managed input[role=switch]:enabled`);
-  await find(`${current} #harness-binary[placeholder=pi]:enabled`);
-  binary.focus();
-  await check("providers", "#harness-binary");
+  if (document.querySelector(".harness-nav,.harness-managed,#harness-binary")) throw new Error("Unexpected runtime controls");
+  (await find(".harness-heading .pi-secondary:enabled")).focus();
+  await check("providers", ".harness-heading .pi-secondary");
   (await find(next)).click();
   await check("calendar");
   (await find(next, "Set up later")).click();

@@ -1,6 +1,6 @@
 import { agentChoice, agentModelKinds, type AgentModelKind } from "../../contract/agent-model";
 import type { Preferences } from "../../contract/preferences";
-import { harnessName, thinkingLevels, type Model, type Thinking } from "../../contract/provider";
+import { thinkingLevels, type Model, type Thinking } from "../../contract/provider";
 import type { AgentPreference } from "../../storage/preferences";
 import { requireModel } from "../chat-model";
 import { modelID } from "../../contract/model-visibility";
@@ -12,18 +12,16 @@ export function agentModelSettings(agent:AgentPreference,models:Model[]):Setting
 }
 
 function fields(agent:AgentPreference,models:Model[],kind:AgentModelKind):Setting[] {
-  const intake=kind==="intake";
-  if (intake) models=models.filter(item=>harnessName(item)==="Pi");
-  const common = {agent,page:"agent",applies:intake ? "intake" : "automation",defaultValue:"",
-    terms:intake ? "取り込み元 MCP メール Slack intake source" : "スケジュール 予定 イベント schedule events"} as const;
+  const common = {agent,page:"agent",applies:"automation",defaultValue:"",
+    terms:"Bot のモデル Bot model チャット スケジュール 予定 イベント chat schedule events"} as const;
   return [
-    {...common,id:`agent.${kind}Model`,label:intake ? {ja:"取り込みの既定モデル",en:"Default intake model"} : {ja:"自動実行のモデル",en:"Automation model"},
+    {...common,id:`agent.${kind}Model`,label:{ja:"モデル",en:"Model"},
       value:modelID({provider:agent[`${kind}Provider`],model:agent[`${kind}Model`]}),options:["",...models.map(modelID)],
       patch:value=>{
         const selected = selectedModel(models,value);
         return {[`${kind}Provider`]:selected?.provider ?? "",[`${kind}Model`]:selected?.model ?? ""};
       }},
-    {...common,id:`agent.${kind}Effort`,label:intake ? {ja:"取り込みの推論強度",en:"Intake reasoning effort"} : {ja:"自動実行の推論強度",en:"Automation reasoning effort"},
+    {...common,id:`agent.${kind}Effort`,label:{ja:"Bot の推論強度",en:"Bot reasoning effort"},
       value:agent[`${kind}Thinking`],options:["",...thinkingLevels],patch:value=>({[`${kind}Thinking`]:value as Thinking | ""})},
   ];
 }

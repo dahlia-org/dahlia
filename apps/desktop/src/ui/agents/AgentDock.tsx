@@ -22,6 +22,7 @@ const tabs=[
   ["events","イベント履歴",History], ["settings","設定",Settings2],
 ] as const;
 type Tab=typeof tabs[number][0];
+const detailLabels={schedules:"オートメーション",skills:"スキル",tools:"ツール"} as const;
 
 function PanelTabs({active,select,overlay}:{active:Tab;select:(tab:Tab)=>void;overlay:boolean}) {
   const list=useRef<HTMLDivElement>(null);
@@ -63,7 +64,7 @@ export function AgentDock({api,settings,changes,agent,dock,visit}:Props) {
     requestAnimationFrame(()=>document.getElementById("agent-panel-settings")?.focus());
   });
   const tab=active==="events" ? active : "settings";
-  const detail=active===tab ? undefined : active;
+  const detail=active==="events" || active==="settings" ? undefined : active;
   const previous=useRef(detail);
   useLayoutEffect(()=>{
     if (detail) document.querySelector<HTMLButtonElement>(".agent-settings-path button")?.focus();
@@ -76,8 +77,7 @@ export function AgentDock({api,settings,changes,agent,dock,visit}:Props) {
   if (!dock.open) return null;
   function navigate(place:AgentPlace) {
     if (pendingDockEdit()) return;
-    if (place.agent===agent.id && place.section==="schedules") select("schedules");
-    else if (place.agent===agent.id && place.section==="events") setEvents(place);
+    if (place.agent===agent.id && place.section==="events") setEvents(place);
     else {if (dock.overlay) dock.toggle();visit(place);}
   }
   return <SideDock dock={dock} label={translate("{0} のパネル",agent.name)}>
@@ -88,9 +88,9 @@ export function AgentDock({api,settings,changes,agent,dock,visit}:Props) {
         <button type="button" className="quiet" onClick={()=>open("settings")}>
           <ChevronLeft aria-hidden/>{translate("設定")}
         </button>
-        <span aria-hidden>/</span><strong aria-current="page">{detail==="schedules" ? translate("自動実行") : detail==="skills" ? translate("スキル") : detail==="tools" ? translate("Bot のツール") : detail}</strong>
+        <span aria-hidden>/</span><strong aria-current="page">{detail==="Soul" || detail==="Memory" ? detail : translate(detailLabels[detail])}</strong>
       </nav>}
-      {active==="events" ? <EventTimeline agent={agent} place={events} api={api} changes={changes} visit={navigate}/>
+      {active==="events" ? <EventTimeline agent={agent} place={events} settings={()=>open("settings")} api={api} changes={changes} visit={navigate}/>
         : active==="schedules" ? <Schedules agent={agent} api={api} changes={changes} visit={navigate}
           settings={kind=>edit({agent,focus:`agent.${kind}Model`})}/>
         : <PanelEditor page={active} open={open} agent={agent} api={api} changes={changes}/>}

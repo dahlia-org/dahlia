@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronDown, Clock3, Inbox, LayoutGrid, Plus } from "lucide-react";
+import { CalendarClock, ChevronDown, Clock3, Inbox, LayoutGrid, Plus } from "lucide-react";
 import type { Thread } from "../../contract/assistant";
 import { translate } from "../language";
 import { inboxPlace, type AgentPlace } from "../navigation";
@@ -9,9 +9,9 @@ import { AgentRowActions } from "./AgentRowActions";
 import { Unread } from "./Unread";
 import "./agent-sidebar.css";
 
-type Props = {place?:AgentPlace; visit:(place:AgentPlace)=>void; dialogue?:Thread; otherSelected?:boolean};
+type Props = {showAutomations:()=>void; place?:AgentPlace; visit:(place:AgentPlace)=>void; dialogue?:Thread; otherSelected?:boolean};
 
-export function AgentSidebar({place,visit,dialogue,otherSelected}:Props) {
+export function AgentSidebar({showAutomations,place,visit,dialogue,otherSelected}:Props) {
   const {roster,counts,error,retry,edit}=useAgentDirectory();
   const [expanded,setExpanded]=useState(true);
   function create(start:"blank"|"templates") {
@@ -24,6 +24,7 @@ export function AgentSidebar({place,visit,dialogue,otherSelected}:Props) {
     </button>;
   return <section className="agent-sidebar" aria-label={translate("すべての Bot")}>
     {inboxButton}
+    <button type="button" className="sidebar-automations" onClick={showAutomations}><CalendarClock/>{translate("オートメーション")}</button>
     <div className="agent-sidebar-heading">
       <button type="button" aria-expanded={expanded} aria-controls="sidebar-agents" onClick={()=>setExpanded(!expanded)}>
         {translate("Bots")}<ChevronDown/>

@@ -2,21 +2,22 @@ import type { InputId } from "../contract/ids";
 import type { Database } from "bun:sqlite";
 import { normalizeSearch, searchTerms } from "../contract/search";
 import type { WorkerSummary } from "../contract/tasks";
+import { resultThread } from "./task-replies";
 
 type Page = {items:WorkerSummary[]; next:string|null};
 
 function *workerText(db:Database,worker:WorkerSummary) {
-  const task=db.query<{title:string|null; prompt:string}, [string]>(`SELECT c.title,t.prompt FROM tasks t
+  const task=db.query<{thread:InputId<"thread">|null; title:string|null; prompt:string}, [string]>(`SELECT ${resultThread} AS thread,c.title,t.prompt FROM tasks t
     LEFT JOIN threads c ON c.id=t.thread WHERE t.id=?`).get(worker.id);
   if (!task) return;
   if (task.title) yield task.title;
   yield task.prompt;
-  if (!worker.thread) return;
+  if (!task.thread) return;
   const messages=db.query<{position:number; body:string}, [string,InputId<"thread">,number]>(`SELECT rowid AS position,body FROM messages
     WHERE task=? AND thread=? AND rowid<? ORDER BY rowid DESC LIMIT 8`);
   let before=Number.MAX_SAFE_INTEGER;
   while (true) {
-    const rows=messages.all(worker.id,worker.thread,before);
+    const rows=messages.all(worker.id,task.thread,before);
     for (const row of rows) yield row.body;
     if (rows.length<8) return;
     before=rows.at(-1)!.position;

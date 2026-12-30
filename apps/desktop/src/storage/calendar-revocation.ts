@@ -7,6 +7,9 @@ export function revokeCalendarTask(db:Database,id:string) {
 }
 
 export function revokeCalendarAccess(db:Database,workspace:string,previous:CalendarScope,next:CalendarScope,account?:CalendarProvider) {
+  if (account && !includesCalendar(previous.calendarSource,account)) return;
+  db.run<[number,string]>(`UPDATE calendar_watches SET since=?,until=NULL,known=NULL WHERE schedule IN
+    (SELECT s.id FROM schedules s JOIN agents a ON a.id=s.agent WHERE a.workspace=?)`,[Date.now(),workspace]);
   const removed = (["mac","google"] as const).filter(provider=>{
     if (!includesCalendar(previous.calendarSource,provider)) return false;
     if (!next.calendar || account===provider || !includesCalendar(next.calendarSource,provider)) return true;

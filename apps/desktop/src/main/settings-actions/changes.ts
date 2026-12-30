@@ -46,7 +46,7 @@ function proposal(context:Context,previous:Preferences,models:Model[],input:unkn
     if (!item || typeof item!=="object" || Array.isArray(item) ||
       Object.keys(item).some(key=>!["id","value","expected","workspace","agent"].includes(key))) throw new Error("Invalid change");
     const {id,workspace,agent:target} = item as Args;
-    const agent = id==="agent.language" || modelGroup(id)==="agent" ? findAgent(context,target) : undefined;
+    const agent = modelGroup(id)==="agent" ? findAgent(context,target) : undefined;
     const setting = (agent ? settingsCatalog(previous,models,agent) : catalog).find(entry=>entry.id===id);
     if (!setting?.patch || setting.value===undefined || setting.reason || target!==undefined && !agent ||
       workspace!==(setting.scope==="workspace" ? context.workspace : undefined)) throw new Error("Not editable");

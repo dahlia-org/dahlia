@@ -31,7 +31,7 @@ test("failed task insertion replays once after restart, only for subscriptions a
     BEGIN SELECT raise(ABORT,'busy'); END`);
   configureModel(store);
   const agent=store.assistant.saveAgent(active);
-  store.assistant.saveModels(agent,{intake:{expected:null,choice:{provider:"other",model:"reader"}}});
+  store.preferences.save({...store.preferences.read(),intakeProvider:"other",intakeModel:"reader"});
   const inactive=store.assistant.saveAgent({...active,name:"Later",paused:true});
   store.tasks.schedule({...started,agent});
   store.tasks.schedule({...finished,agent});

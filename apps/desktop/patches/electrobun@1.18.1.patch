@@ -1,0 +1,81 @@
+diff --git a/dist/api/bun/proc/native.ts b/dist/api/bun/proc/native.ts
+--- a/dist/api/bun/proc/native.ts
++++ b/dist/api/bun/proc/native.ts
+@@ -2035,7 +2035,11 @@
+ );
+ 
++function callbackText(value: string | number) {
++	return typeof value === "string" ? value : new CString(value as Pointer).toString();
++}
++
+ const getMimeType = new JSCallback(
+ 	(filePath) => {
+-		const _filePath = new CString(filePath).toString();
++		const _filePath = callbackText(filePath);
+ 		const mimeType = Bun.file(_filePath).type; // || "application/octet-stream";
+ 
+@@ -2075,5 +2079,5 @@
+ 	const urlOpenCallback = new JSCallback(
+ 		(urlPtr) => {
+-			const url = new CString(urlPtr).toString();
++			const url = callbackText(urlPtr);
+ 			const handler = electrobunEventEmitter.events.app.openUrl;
+ 			const event = handler({ url });
+@@ -2112,5 +2116,5 @@
+ 	const globalShortcutCallback = new JSCallback(
+ 		(acceleratorPtr) => {
+-			const accelerator = new CString(acceleratorPtr).toString();
++			const accelerator = callbackText(acceleratorPtr);
+ 			const handler = globalShortcutHandlers.get(accelerator);
+ 			if (handler) handler();
+@@ -2506,6 +2510,6 @@
+ 		try {
+ 			// Convert cstring pointers to actual strings
+-			eventName = new CString(_eventName).toString();
+-			detail = new CString(_detail).toString();
++			eventName = callbackText(_eventName);
++			detail = callbackText(_detail);
+ 		} catch (err) {
+ 			console.error("[webviewEventJSCallback] Error converting strings:", err);
+@@ -2529,5 +2533,5 @@
+ 	(id, msg) => {
+ 		try {
+-			const msgStr = new CString(msg);
++			const msgStr = callbackText(msg);
+ 
+ 			if (!msgStr.length) {
+@@ -2565,5 +2569,5 @@
+ 	(_id: number, msg: number) => {
+ 		try {
+-			const message = new CString(msg as unknown as Pointer);
++			const message = callbackText(msg);
+ 			const rawMessage = message.toString().trim();
+ 			if (!rawMessage || (rawMessage[0] !== "{" && rawMessage[0] !== "[")) {
+@@ -2594,5 +2598,5 @@
+ 	(_id: number, msg: number) => {
+ 		try {
+-			const batchMessage = new CString(msg as unknown as Pointer);
++			const batchMessage = callbackText(msg);
+ 			const jsonBatch = JSON.parse(batchMessage.toString());
+ 
+@@ -2665,5 +2669,5 @@
+ 		// Note: Some invisible character that doesn't appear in .length
+ 		// is causing issues
+-		const actionString = (new CString(action).toString() || "").trim();
++		const actionString = (callbackText(action) || "").trim();
+ 
+ 		// Use shared deserialization method
+@@ -2689,5 +2693,5 @@
+ const applicationMenuHandler = new JSCallback(
+ 	(id, action) => {
+-		const actionString = new CString(action).toString();
++		const actionString = callbackText(action);
+ 
+ 		// Use shared deserialization method
+@@ -2712,5 +2716,5 @@
+ const contextMenuHandler = new JSCallback(
+ 	(_id, action) => {
+-		const actionString = new CString(action).toString();
++		const actionString = callbackText(action);
+ 
+ 		// Use shared deserialization method

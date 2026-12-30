@@ -1,4 +1,5 @@
-.intake-sources { margin-top:14px; border-block:1px solid var(--line); container-type:inline-size }
+.intake-sources { container-type:inline-size }
+.intake-sources:first-child .intake-heading { padding-top:0 }
 .intake-heading { display:flex; align-items:center; gap:8px; justify-content:space-between; flex-wrap:wrap; padding:14px 0 }
 .intake-heading h3 { font-size:var(--control); font-weight:600 }
 .intake-title { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:3px 8px; min-width:0; flex:1 1 220px }
@@ -29,15 +30,24 @@
 .intake-source > .actions { margin-top:6px }
 .intake-sources :is([data-result=failed],[data-result=incomplete]) { color:var(--red) }
 .intake-setup,.intake-filters,.intake-sharing { display:grid; gap:10px; min-width:0; line-height:1.55 }
-.intake-sources .editor-fields { grid-template-columns:minmax(0,1fr) }
-.intake-sources .editor-fields > [role=alert] { overflow:visible; max-height:none; padding:0; min-height:1.6em }
-.intake-filters { background:var(--color-muted); padding:14px; border-radius:12px }
+.editor-fields:has(.external-automation),.intake-sources .editor-fields { grid-template-columns:minmax(0,1fr) }
+.external-automation > [role=alert] { overflow:visible; max-height:none; padding:0; min-height:1.6em }
+.intake-filters[open] { background:var(--color-muted); padding:14px; border-radius:12px }
 .intake-address,.intake-sharing,.intake-log { overflow-wrap:anywhere }
 .intake-sharing { padding:14px; border-radius:12px; background:var(--tint); font-size:var(--secondary) }
 .intake-sharing :is(strong,label),.intake-log h2 { display:flex; gap:8px; align-items:center; font-size:var(--control) }
-.intake-sharing label { align-items:start; cursor:pointer; font-weight:550 }
-.intake-sharing input { flex:none; margin-top:3px }
-.intake-sharing .intake-retention { padding-block:10px; border-block:1px solid var(--line) }
+.intake-criteria { border:1px solid var(--line); background:var(--surface); border-radius:11px; min-width:0 }
+.intake-criteria .intake-mode { display:flex; align-items:stretch; gap:0; height:auto; padding:0; border-radius:10px 10px 0 0; background:var(--color-muted); border-bottom:1px solid var(--line) }
+.details .intake-mode [role=tab] { font-size:var(--control); padding:9px 18px; height:auto; margin-bottom:-1px; border-radius:0; border:1px solid transparent; border-top:none; box-shadow:none; color:var(--sub) }
+.details .intake-mode [role=tab]:first-child { border-radius:10px 0 0; border-left:0 }
+.details .intake-mode [aria-selected=true] { border-inline-color:var(--line); background:var(--surface); color:var(--color-primary); font-weight:600 }
+.intake-criteria [role=tabpanel] { margin:0; padding:14px; border-radius:0 0 10px 10px }
+.intake-criteria [role=tab]:focus-visible { outline-offset:-4px }
+.intake-prompt { display:grid; gap:8px; min-width:0; grid-template-columns:minmax(0,1fr) }
+.intake-prompt > button { justify-self:start }
+.intake-criteria .intake-prompt textarea { padding:4px; border:0; line-height:1.6; background:transparent }
+.external-automation .intake-sharing { gap:4px; background:transparent; padding:0; color:var(--sub) }
+.intake-retention { display:flex; align-items:baseline; gap:8px }
 .intake-retention small { display:block; font-weight:400; margin-top:4px }
 .intake-source .intake-retaining { color:var(--color-primary) }
 .intake-preview summary,.intake-run summary { cursor:pointer; font-weight:550; padding-block:5px }

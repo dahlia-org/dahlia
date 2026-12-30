@@ -24,7 +24,7 @@ export function limitedApproval(requested:ApprovalMode,limit:ApprovalMode) {
 export type ReviewFallback="unavailable"|"tooLarge"|"unconfigured";
 export type ScheduleReview =
   | {kind:"schedules"; schedules:Schedule[]}
-  | {kind:"schedule"; action:"create"|"update"|"pause"|"resume"|"delete"; previous?:Schedule; draft:ScheduleDraft};
+  | {kind:"schedule"; action:"create"|"update"|"pause"|"resume"|"delete"; previous?:Schedule; draft:ScheduleDraft; automatic?:ModelChoice};
 export type DocumentReview =
   | {kind:"checklist"; action:"read"; body:string}
   | {kind:"checklist"|"soul"; action:"edit"; before:string; after:string};
@@ -52,3 +52,7 @@ export type ProjectReview = {kind:"project"} & (
 );
 export type ToolProposal = ExternalReview | McpPageReview | AgentReview | SettingsReview | CalendarReview | CalendarEditReview | DelegationReview | ThreadReview | ProjectReview | FileReview | WebReview;
 export type ToolReview = {id:string; remainingReviews?:number; fallback?:ReviewFallback} & (ToolProposal | {kind:"workerWait"; item:{title:string}; deadline:number});
+
+export function escapeDirection(unit:string) {
+  return `\\u${unit.charCodeAt(0).toString(16).padStart(4,"0")}`;
+}

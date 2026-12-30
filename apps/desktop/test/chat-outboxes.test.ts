@@ -9,7 +9,7 @@ const expected={provider:"test",model:"fixture"};
 const item=(prompt:string,address=target):WaitingQuestion=>({id:prompt,request:{...address,prompt,expected}});
 const flush=()=>Bun.sleep(0);
 
-function setup() {
+function setup(serviceSignal?:(host:string,name:string)=>AbortSignal) {
   const sent:string[]=[];
   const data:DeliveryState={selected:{id:"one",title:"Test",archived:false},running:true};
   const api={
@@ -18,12 +18,34 @@ function setup() {
     learn:async ()=>({name:"skill",description:"demo",instructions:"content",revision:0}),
     compactChat:async ()=>"unchanged" as const,
   };
-  const box=new ChatOutboxes(api,()=>data,()=>{});
+  const box=new ChatOutboxes(api,()=>data,()=>{},serviceSignal);
   const change=(command:OutboxCommand)=>box.requests.changeOutbox({...target,command});
   const read=()=>box.requests.chatOutbox(target);
   const wake=()=>box.wake({kind:"conversation",target});
   return {data,sent,api,box,change,read,wake};
 }
+
+test("service reauthentication holds only the affected queued question through retry",async()=>{
+  let controller=new AbortController();
+  const {data,sent,change,read,wake}=setup(()=>controller.signal);
+  data.accountRevision=1;
+  for (const prompt of ["plain","external"]) {
+    const question=item(prompt);
+    question.request.expected={...expected,accountRevision:1};
+    if (prompt==="external") question.request.external={host:"fixture.cloud.databricks.com",service:"system.ai.google_drive"};
+    await change({action:"add",item:question});
+  }
+  controller.abort();
+  controller=new AbortController();
+  data.running=false;
+  wake();
+  await flush();
+  expect(sent).toEqual(["plain"]);
+  expect((await read()).queue.error).toContain("接続");
+  await change({action:"reconfirm",id:"external",accountRevision:1});
+  await flush();
+  expect(sent).toEqual(["plain","external"]);
+});
 
 test("a changed account holds each queued question until that item is confirmed against the latest connection",async()=>{
   const {data,sent,change,read,wake}=setup();

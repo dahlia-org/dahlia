@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { newDraftAddress } from "../src/contract/chat-draft";
 import type { Completion, Model, ModelChoice } from "../src/contract/provider";
 import { unattendedModelMissing } from "../src/contract/agent-model";
 import { Automation } from "../src/main/automation";
@@ -78,29 +79,23 @@ test("reopening preserves the task destination without inventing a default for i
   configureModel(store);
   const id=store.assistant.saveAgent({...active,unattended:{expected:null,choice}});
   const reopened=fixture.reopen();
-  expect(reopened.preferences.agentModels(id)).toEqual({unattended:choice,intake:null,defaultModel:defaults});
-  reopened.assistant.saveModels(id,{intake:{expected:null,choice:defaults}});
+  expect(reopened.preferences.agentModels(id)).toEqual({unattended:choice,intake:null});
+  reopened.preferences.save({...reopened.preferences.read(),intakeProvider:defaults.provider,intakeModel:defaults.model});
   expect(fixture.reopen().preferences.agentModels(id)).toMatchObject({unattended:choice,intake:defaults});
 });
 
-test("task and intake defaults save together, roll back on conflict and reset independently offline",async()=>{
+test("intake follows the app setting across bots and is independent of bot edits",async()=>{
   using fixture=new LibraryFixture();
   const {store}=fixture;
-  const {api,provider}=settings(store);
+  const {api}=settings(store);
   const id=await api.saveAgent(active);
-  let calls=0;
-  provider.models=async()=>{calls++;return catalog;};
-  const unattended={expected:null,choice};
+  const other=await api.saveAgent({...active,name:"Another"});
   const reader={...choice,thinking:"low"} as const;
-  await api.saveAgentModels({id,unattended,intake:{expected:null,choice:reader}});
-  expect(calls).toBe(1);
-  const reset={expected:choice,choice:null};
-  await expect(api.saveAgentModels({id,unattended:reset,intake:{expected:null,choice:defaults}})).rejects.toThrow("取り込み");
-  await expect(api.saveAgentModels({id,unattended:reset,intake:{expected:reader,choice:{...reader,thinking:"max"}}})).rejects.toThrow("推論");
+  store.preferences.save({...store.preferences.read(),intakeProvider:reader.provider,intakeModel:reader.model,intakeThinking:reader.thinking});
+  await api.saveAgentModels({id,unattended:{expected:null,choice}});
   expect(await api.agentModels({id})).toMatchObject({unattended:choice,intake:reader});
-  provider.models=async()=>{throw new Error("offline");};
-  await api.saveAgentModels({id,intake:{expected:reader,choice:null}});
-  expect(store.assistant.agent(id).revision).toBe(1);
+  expect(await api.agentModels({id:other})).toMatchObject({unattended:null,intake:reader});
+  store.preferences.save({...store.preferences.read(),intakeProvider:"",intakeModel:"",intakeThinking:""});
   expect(fixture.reopen().preferences.agentModels(id)).toMatchObject({unattended:choice,intake:null});
 });
 
@@ -108,7 +103,7 @@ test("the editor validates the current catalog and saves agent, schedules and mo
   using fixture = new LibraryFixture();
   const {store} = fixture;
   const {api,provider} = settings(store);
-  expect(await api.agentModels({})).toEqual({unattended:null,intake:null,defaultModel:defaults});
+  expect(await api.agentModels({})).toEqual({unattended:null,intake:null});
   const unattended = {expected:null,choice};
   await expect(api.saveAgent({...active,unattended:{expected:null,choice:{...choice,thinking:"max"}}})).rejects.toThrow("推論");
   await expect(api.saveAgent({...active,unattended,initialSchedules:[{...timer,minutes:0}]})).rejects.toThrow();
@@ -129,10 +124,10 @@ test("the editor validates the current catalog and saves agent, schedules and mo
   await expect(api.saveAgentModels({id,unattended:{expected:changed,choice}})).rejects.toThrow("offline");
   await api.saveAgentModels({id,unattended:{expected:changed,choice:null}});
   expect(store.assistant.agent(id).revision).toBe(snapshot.revision);
-  expect(fixture.reopen().preferences.agentModels(id)).toEqual({unattended:null,intake:null,defaultModel:defaults});
+  expect(fixture.reopen().preferences.agentModels(id)).toEqual({unattended:null,intake:null});
 });
 
-test("a scheduled task keeps its destination across restart, while manual replies and assignments use their own model",async()=>{
+test("a scheduled task picks up the current Bot effort across restart, while manual replies and assignments use their own model",async()=>{
   using fixture = new LibraryFixture();
   const {store} = fixture;
   const {api} = settings(store);
@@ -141,21 +136,21 @@ test("a scheduled task keeps its destination across restart, while manual replie
   expect(store.preferences.agentPreference(agent)).toBeUndefined();
   store.tasks.schedule({...timer,agent},0);
   expect(store.tasks.dispatch(due)).toBe(1);
-  await api.saveAgentModels({id:agent,unattended:{expected:choice,choice:null}});
+  const latest={...choice,thinking:"low"} as const;
+  await api.saveAgentModels({id:agent,unattended:{expected:choice,choice:latest}});
   const reopened = fixture.reopen();
-  expect(reopened.tasks.inbox(undefined,"active").tasks[0]?.executionModel).toEqual(choice);
+  expect(reopened.tasks.inbox(undefined,"active").tasks[0]?.executionModel).toEqual(latest);
   const sent:Completion[] = [];
   const service = runner(reopened,input=>{
     sent.push(input);
     return sent.length===1 ? JSON.stringify({kind:"question",body:"When?"}) : "Done";
   });
   await service.tick(due);
-  expect(sent[0]).toMatchObject(choice);
-  expect(sent[0]?.tools).toBeUndefined();
+  expect(sent[0]).toMatchObject(latest);
+  expect(sent[0]?.tools?.definitions.map(tool=>tool.name)).toEqual(["dahlia_guide"]);
   expect(sent[0]?.external).toBeUndefined();
   const {id,revision} = reopened.tasks.inbox(agent).tasks[0]!;
-  expect(reopened.tasks.inbox(agent,"unread").tasks[0]?.executionModel).toEqual(choice);
-  reopened.assistant.saveModels(agent,{unattended:{expected:null,choice}});
+  expect(reopened.tasks.inbox(agent,"unread").tasks[0]?.executionModel).toEqual(latest);
   reopened.preferences.save({...reopened.preferences.read(),model:"another-chat"});
   reopened.tasks.reply({id,revision,agent,action:"answer",prompt:"Tomorrow"});
   expect(reopened.tasks.inbox(agent).tasks[0]).toMatchObject({executionModel:defaults,origin:"automatic",runMode:"manual"});
@@ -225,7 +220,7 @@ test("automatic tasks never use the chat default, and explicit retry picks up th
   expect(sent).toMatchObject([choice]);
 });
 
-test("meeting preparations keep the automatic model selected at dispatch across restart",()=>{
+test("meeting preparations resolve the current Bot model after restart",()=>{
   using fixture = new LibraryFixture();
   const {store} = fixture;
   configureModel(store);
@@ -235,6 +230,48 @@ test("meeting preparations keep the automatic model selected at dispatch across 
   store.assistant.saveModels(agent,{unattended:{expected:choice,choice:defaults}});
   const {tasks}=fixture.reopen();
   const preparation = tasks.inbox(agent).tasks[0]!;
-  expect(preparation.executionModel).toEqual(choice);
-  expect(tasks.models.resolve(preparation)).toEqual(choice);
+  expect(preparation.executionModel).toEqual(defaults);
+  expect(tasks.models.resolve(preparation)).toEqual(defaults);
+  fixture.store.assistant.saveModels(agent,{unattended:{expected:defaults,choice:null}});
+  expect(tasks.inbox(agent).tasks[0]?.executionModel).toBeNull();
+});
+
+test("Bot settings and chat share the model and effort across conversations, drafts and automation",async()=>{
+  using fixture=new LibraryFixture();
+  const {store}=fixture;
+  const sent:Completion[]=[];
+  const {api,provider}=settings(store);
+  provider.complete=async request=>{
+    request.beforeSend?.();
+    sent.push(request);
+    return "Done";
+  };
+  const id=await api.saveAgent(active);
+  const other=await api.saveAgent({...active,name:"Other"});
+  const target={id,scope:"agent"} as const;
+  const thread=store.assistant.append(target,undefined,"user","Earlier question");
+  const sibling=store.assistant.append(target,undefined,"user","Another question");
+  const draft=newDraftAddress();
+  const recent=store.preferences.recentChatModel();
+  await expect(api.sendChat({...target,prompt:"No implicit fallback"})).rejects.toThrow(unattendedModelMissing);
+  await api.saveAgent({...store.assistant.agent(id),unattended:{expected:null,choice}});
+  for (const address of [thread,sibling,draft,""]) {
+    const page=await api.conversations({...target,thread:address});
+    expect(page.choice).toEqual(choice);
+    expect(page.defaultModel).toBeUndefined();
+    expect(page.recentModel).toBeUndefined();
+  }
+  const low={...choice,thinking:"low"} as const;
+  await api.saveAgentModels({id,unattended:{expected:choice,choice:low}});
+  expect((await api.agentModels({id})).unattended).toEqual(low);
+  expect(store.tasks.models.automatic(id)).toEqual(low);
+  expect((await api.conversations({...target,thread:sibling})).choice).toEqual(low);
+  await expect(api.sendChat({...target,thread,prompt:"Stale",choice})).rejects.toThrow("送信先");
+  await api.sendChat({...target,thread,prompt:"Use the shared model"});
+  await Bun.sleep(0);
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toMatchObject(low);
+  expect(store.preferences.recentChatModel()).toEqual(recent);
+  expect(store.assistant.botModel(other)).toBeUndefined();
+  expect(fixture.reopen().assistant.threadModel(target,thread)).toEqual(low);
 });

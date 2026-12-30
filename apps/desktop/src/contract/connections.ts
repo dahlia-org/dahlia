@@ -9,7 +9,7 @@ export type Connection={id:string;name:string;enabled:Harness[]} & (
   | {source:Source;endpoint:string}
 );
 export type UnityModel={host:string;service:string;harness:Harness;id:string;vision?:boolean};
-export type Connections={accounts:string[];workspaceNames?:Record<string,string>;toolAccounts:string[];servers:Connection[];models:UnityModel[]};
+export type Connections={automationScope?:true;accounts:string[];serviceRevisions?:Record<string,string>;workspaceNames?:Record<string,string>;toolAccounts:string[];servers:Connection[];models:UnityModel[]};
 export type ConnectionAction=
   | {action:"read"|"cancel"}
   | {action:"login";host:string;workspaceName?:string;tools?:boolean;service?:string}
@@ -23,10 +23,6 @@ export type ConnectionAction=
   | {action:"remove";id:string}
   | {action:"enable";id:string;harness:"Pi";enabled:boolean}
   | {action:"link";enabled:boolean};
-export type AccountRequests={
-  prepareAccount:Request<{}>;
-  cancelAccount:Request<{}>;
-};
 export type ConnectionRequests={
   connections:Request<ConnectionAction,Connections & {linked:boolean;link:string;unavailable:Record<string,Harness[]>}>;
   discoverMcp:Request<{host:string},string[]>;

@@ -127,7 +127,7 @@ test("failed runs and task replies leave the last manual receipt and task decisi
   using fixture=new LibraryFixture();
   const {assistant,tasks}=fixture.store;
   const id=assistant.saveAgent({id:"",name:"Guide",soul:"",memory:emptyMemory,skills:[],dreaming:false,
-    paused:false,revision:0,language:"日本語"});
+    paused:false,revision:0});
   const agent={id,scope:"agent"} as const;
   const task=tasks.assign({agent:id,prompt:"Check"});
   tasks.finish(tasks.claim()!,{body:"Question",kind:"question"});

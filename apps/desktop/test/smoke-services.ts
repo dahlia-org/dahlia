@@ -30,11 +30,11 @@ export async function exerciseMcpPage(find:Find,waitFor:Wait,type:(selector:stri
   await waitFor(()=>!document.querySelector(".tool-review,.composer .service-grant"));
 }
 
-export async function checkGatewaySettings(find:Find, waitFor:Wait, installed:boolean, change=false) {
+export async function checkGatewaySettings(find:Find, waitFor:Wait, hasServices:boolean, change=false) {
   const gateway='.settings-dialog[open] [data-category=connectors]:not([hidden]) [data-setting="connectors.services"]';
   const field=await find(gateway);
   await waitFor(()=>document.activeElement===field);
-  if (!installed) await find('[data-category=connectors] button:enabled','プロバイダーを開く');
+  if (!hasServices) await find('[data-category=connectors] button:enabled','AI アカウントを開く');
   if (change) {
     (await find(`${gateway} details summary`,'fixture.cloud.databricks.com')).click();
     const drive=await find(`${gateway} details label`,'system.ai.google_drive');
@@ -49,19 +49,20 @@ export async function checkGatewaySettings(find:Find, waitFor:Wait, installed:bo
     await waitFor(()=>!restore.checked && !restore.disabled);
     restore.click();
     await waitFor(()=>restore.checked && !restore.disabled);
+    if (!restore.isConnected || !restore.closest("details[open]")) throw new Error("Service list closed during save");
     await find('.composer .service-picker[aria-busy=false] option','system.ai.google_drive');
   }
   (await find('.settings-dialog button','閉じる')).click();
   await waitFor(()=>!document.querySelector('.settings-dialog[open]'));
 }
 
-export async function openServices(find:Find, waitFor:Wait, installed:boolean, select:boolean) {
+export async function openServices(find:Find, waitFor:Wait, hasServices:boolean, select:boolean) {
   const tools='.composer .chat-options:popover-open';
   (await find('.composer-add:enabled')).click();
   (await find(`${tools} button.service-start:enabled`)).click();
   const picker=await find(`${tools} .service-picker[aria-busy=false]`);
   if (picker.scrollWidth>picker.clientWidth+1 || !picker.clientWidth) throw new Error('Service picker does not fit');
-  if (installed) {
+  if (hasServices) {
     const list=await find(`${tools} .service-picker select:enabled`) as HTMLSelectElement;
     if (list.value!=='-1' || list.options.length!==3) throw new Error('Unexpected default service');
     if (select) {

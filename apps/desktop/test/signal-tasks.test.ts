@@ -9,13 +9,14 @@ const active={...initial,paused:false,dreaming:false};
 
 function channel(store:Store,agent:string,registration:string) {
   const {intake,signals}=store.tasks;
+  store.preferences.save({...store.preferences.read(),intakeProvider:"fixture",intakeModel:"model"});
   const connection={host:"fixture.cloud.databricks.com",service:"system.ai.gmail",registration};
-  const id=intake.save({agent,connection,destination:{provider:"fixture",model:"model"},enabled:true,
+  const id=intake.save({agent,connection,enabled:true,
     rule:initialRule(connection.service)},Date.now());
   const source=intake.get(agent,id);
   return (note:string,topic?:string)=>{
     const now=Date.now();
-    intake.items.deliver(source,{key:crypto.randomUUID(),occurred:now,note,topic},now,"ja");
+    intake.items.deliver({...source,destination:intake.requireModel()},{key:crypto.randomUUID(),occurred:now,note,topic},now,"ja");
     return signals.list(agent,0,50).find(event=>event.note===note)!.id;
   };
 }

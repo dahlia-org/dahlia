@@ -15,8 +15,8 @@ const activityIcons={pending:Clock3,running:LoaderCircle};
 const pageSize=25;
 
 type Props={
-  agentThread?:string; group:ThreadGroup; rows:Thread[]; selected?:Thread; marked?:Set<string>; disabled:boolean;
-  hits?:Map<string,ChatHit>; sidebar:boolean; supplemental:boolean; drafts?:DraftDirectory; clear:()=>void; openDraft:(thread:string)=>void;
+  group:ThreadGroup; rows:Thread[]; selected?:Thread; marked?:Set<string>; disabled:boolean;
+  hits?:Map<string,ChatHit>; sidebar:boolean; drafts?:DraftDirectory; clear:()=>void; openDraft:(thread:string)=>void;
   choose:(row:Thread,visible:Thread[],event:MouseEvent)=>void;
   branch?:(row:Thread)=>ReactNode;
   move:(row:Thread)=>void; menu:(row:Thread,event:MouseEvent)=>void;
@@ -29,7 +29,7 @@ function ThreadStatus({row}:{row:Thread}) {
   return timestamp===undefined ? null : <ThreadTime timestamp={timestamp}/>;
 }
 
-function DraftOption({row,current,disabled,open}:{row:DraftRow;current:boolean;disabled:boolean;open:(thread:string)=>void}) {
+export function DraftOption({row,current,disabled,open}:{row:DraftRow;current:boolean;disabled:boolean;open:(thread:string)=>void}) {
   const title=row.preview || (row.temporary ? translate("一時保存の下書き") : row.attached ? translate("添付した資料") : translate("新しい会話"));
   return <div className="thread-option" data-current={current}>
     <button className="quiet row" data-choice data-draft aria-current={current} aria-description={title} disabled={disabled} onClick={()=>open(row.thread)}>
@@ -39,19 +39,19 @@ function DraftOption({row,current,disabled,open}:{row:DraftRow;current:boolean;d
   </div>;
 }
 
-export function ThreadSection({agentThread,group,rows,selected,marked,disabled,hits,sidebar,supplemental,drafts,clear,openDraft,choose,move,menu,branch}:Props) {
+export function ThreadSection({group,rows,selected,marked,disabled,hits,sidebar,drafts,clear,openDraft,choose,move,menu,branch}:Props) {
   const {button,expanded,toggle,onKeyDown}=useThreadDisclosure(group,sidebar,!!hits,clear);
   const [limit,more]=useState(pageSize);
   const start=useNewDraft(openDraft);
   const settled=group==="settled";
-  const heading=supplemental ? translate("Bot の{0}",translate(headings[group])) : translate(headings[group]);
+  const heading=translate(headings[group]);
   const action=settled ? translate("チャットに戻す") : translate("対応済みにする");
   const unsent=drafts?.items ?? [];
   const showCount=!sidebar || group!=="chat" || !expanded;
   const visible=hits ? rows : rows.slice(0,Math.max(0,limit-unsent.length));
   const remaining=rows.length-visible.length+Math.max(0,unsent.length-limit);
   const hiddenUnread=rows.some((row,index)=>(!expanded || index>=visible.length) && hasUnread(row));
-  if (!rows.length && !unsent.length && (supplemental || !sidebar || group==="archived")) return null;
+  if (!rows.length && !unsent.length && (!sidebar || group==="archived")) return null;
   return <section className="thread-section" data-group={group} onKeyDown={onKeyDown}>
     <h3><button ref={button} className="quiet" aria-expanded={expanded} onClick={toggle}>
       {sidebar && heading}<ChevronRight aria-hidden/>{!sidebar && heading}{hiddenUnread && <i className="reply-dot" role="img" aria-label={translate("未読")}/>}
@@ -63,7 +63,7 @@ export function ThreadSection({agentThread,group,rows,selected,marked,disabled,h
     {expanded && unsent.slice(0,limit).map(row=><DraftOption key={row.thread} row={row} current={row.thread===drafts?.current}
       disabled={disabled} open={openDraft}/>)}
     {expanded && visible.map(row=>{
-      const movable=!row.archived && row.id!==agentThread;
+      const movable=!row.archived;
       const active=marked?.has(row.id) ?? false;
       const Icon=active ? CircleCheck : row.activity ? activityIcons[row.activity] : icons[group];
       const name=active && marked && marked.size>1 ? translate("{0} 件を{1}",marked.size,action) : action;

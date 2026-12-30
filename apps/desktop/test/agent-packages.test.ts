@@ -79,7 +79,7 @@ test("review pins bytes, scopes skills and schedules, and rejects reused or mism
   await expect(api.importAgentPackage(input)).rejects.toThrow();
   const {assistant, tasks} = fixture.reopen();
   const agent = assistant.agent(id);
-  expect(agent).toMatchObject({avatar:"mascot:M1",color:"#b8d9e8",language:"auto"});
+  expect(agent).toMatchObject({avatar:"mascot:M1",color:"#b8d9e8"});
   expect(agent).toMatchObject({name:"議事録", paused:true, dreaming:false, skills:[], soul:"会議を記録", bundle:{tools:policy, skills:["agenda"]}});
   expect(assistant.skills.list()).toEqual([]);
   expect(tasks.inbox(id).schedules).toMatchObject(review.schedules);
@@ -88,6 +88,7 @@ test("review pins bytes, scopes skills and schedules, and rejects reused or mism
   expect(existsSync(join(assistant.home(id).path, "work/summary.md"))).toBe(false);
   assistant.saveAgent({...agent, bundle:undefined, name:"Updated"});
   expect(assistant.agent(id).bundle?.tools).toEqual(policy);
+  assistant.saveModels(id,{unattended:{expected:null,choice:{provider:"fixture",model:"mock"}}});
   const chat = assistantRequests(fixture.store, async ({system, tools}) => {
     expect(system).toContain("Check due dates.");
     expect(tools?.definitions.map(item => item.name)).toEqual(["query_meetings"]);

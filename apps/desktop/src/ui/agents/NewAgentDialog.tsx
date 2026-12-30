@@ -3,16 +3,16 @@ import { BookOpen, Clock, LayoutGrid, MessageCircle } from "lucide-react";
 import type { Client } from "../../contract/api";
 import { skills } from "../../contract/agents";
 import type { ChatDestination } from "../../contract/assistant";
-import type { ModelOption } from "../../contract/model-visibility";
+import { useChatCatalog } from "../chat/ChatModel";
 import type { ModelChoice } from "../../contract/provider";
 import type { ScheduleDraft } from "../../contract/tasks";
 import { EditorDialog } from "../EditorDialog";
 import { translate } from "../language";
-import { ModelField } from "../ModelField";
 import { destinationLabel, resolveDestination } from "../reasoning";
 import type { AgentDraft } from "./agent-draft";
 import { useAgentModels } from "./automation-model";
 import { AvatarPicker } from "./AvatarPicker";
+import { BotModel } from "./BotModel";
 import { TemplateSchedules } from "./TemplateSchedules";
 import "./new-agent.css";
 
@@ -22,17 +22,13 @@ export function NewAgentDialog({api,changes,draft,browse,close,saved}:Props) {
   const [agent,update]=useState(draft.agent);
   const [initialSchedules,select]=useState<ScheduleDraft[]>([]);
   const [greeting,requestGreeting]=useState<ChatDestination>();
-  const [catalog,receive]=useState<ModelOption[]>();
+  const models=useChatCatalog(api,changes);
+  const {catalog}=models;
   const [unattended,chooseAutomatic]=useState<ModelChoice>();
   const model=useAgentModels(api,changes);
-  const destination=model.failed ? null : model.current?.defaultModel;
+  const destination=model.current && !model.failed ? unattended : undefined;
   const accountRevision=model.current?.accountRevision;
-  useEffect(()=>requestGreeting(undefined),[destination?.provider,destination?.model,accountRevision]);
-  useEffect(()=>{
-    let cancelled=false;
-    void api.models({}).catch(()=>[]).then(models=>{if (!cancelled) receive(models);});
-    return ()=>{cancelled=true;};
-  },[api,accountRevision]);
+  useEffect(()=>requestGreeting(undefined),[destination?.provider,destination?.model,destination?.thinking,accountRevision]);
   async function save() {
     try { saved(await api.saveAgent({...agent,initialSchedules,greeting,...(unattended && {unattended:{expected:null,choice:unattended}})})); }
     catch (reason) {
@@ -54,15 +50,15 @@ export function NewAgentDialog({api,changes,draft,browse,close,saved}:Props) {
           value={agent.soul} onChange={event=>update({...agent,soul:event.target.value})}/>
       </div>
       {catalog && <div data-setting="agent.unattendedModel">
-        <ModelField label={translate("自動実行のモデル")} choices={catalog} value={unattended} empty={translate("未選択")}
-          onChange={item=>chooseAutomatic(item ? {provider:item.provider,model:item.model} : undefined)}/>
-        <small>{translate("予定・録音イベント・リマインダーで使います。あとから Bot の設定で変更できます。")}</small>
+        <BotModel label={translate("モデル")} models={models} value={unattended} empty={translate("未選択")}
+          reset={translate("未選択に戻す")} choose={chooseAutomatic}
+          help={translate("チャットと自動実行で使います。Bot の設定とチャットのどちらからでも変更できます。")}/>
       </div>}
       <div className="new-agent-options">
         {!!agent.skills.length && <details><summary><BookOpen/>{translate("スキル")} · {agent.skills.length}</summary>
           <ul>{agent.skills.map(skill=><li key={skill}>{translate(skills[skill].name)}</li>)}</ul>
         </details>}
-        {!!draft.schedules.length && <details><summary><Clock/>{translate("一緒に追加する予定")} · {initialSchedules.length}/{draft.schedules.length}</summary>
+        {!!draft.schedules.length && <details><summary><Clock/>{translate("一緒に追加するオートメーション")} · {initialSchedules.length}/{draft.schedules.length}</summary>
           <TemplateSchedules options={draft.schedules} selected={initialSchedules} change={select}/>
         </details>}
         {destination && <details><summary><MessageCircle/>{translate("最初のメッセージ")}</summary>

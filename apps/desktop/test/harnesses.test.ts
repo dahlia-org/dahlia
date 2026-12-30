@@ -132,7 +132,7 @@ for await(const line of console) {
     let dispatches=0;
     const onDispatch=()=>{dispatches++;};
     const unused=async()=>{throw Error("Unexpected Pi access");};
-    const provider=new ManagedPi(process.execPath,dir,dir,new GenerationSlots(),{registry:()=>"",environment:unused},
+    const provider=new ManagedPi(process.execPath,dir,dir,new GenerationSlots(),{environment:unused},
       {accounts:unused,get:unused,set:unused,remove:unused});
     await expect(provider.complete({...input,background:true,thinking:"low",onDispatch},AbortSignal.timeout(3000))).rejects.toThrow("Pi");
     expect(dispatches).toBe(0);
@@ -204,9 +204,9 @@ test("discovery failure never sends the primary input to a fallback",async()=>{
 test("old Codex and Claude routes cannot dispatch or silently switch to a Pi subscription",async()=>{
   const unused=async()=>{throw Error("Unexpected Pi access");};
   const model={id:`unity-${crypto.randomUUID()}`,host:"models.cloud.databricks.com",service:"system.ai.gpt-test",harness:"Codex" as const};
-  const runtime=new ManagedPi(process.execPath,"","",new GenerationSlots(),{registry:()=>"",environment:unused},
+  const runtime=new ManagedPi(process.execPath,"","",new GenerationSlots(),{environment:unused},
     {accounts:unused,get:unused,set:unused,remove:unused},undefined,undefined,
-    {auth:{token:unused},models:()=>[model]});
+    {accounts:()=>[model.host],auth:{token:unused,login:unused},models:()=>[model]});
   const choice={provider:"Codex",model:model.id};
   await expect(chatModel(runtime,choice)).rejects.toThrow("Pi");
   await expect(runtime.complete({...input,provider:"Claude"},AbortSignal.timeout(1000))).rejects.toThrow("Pi");

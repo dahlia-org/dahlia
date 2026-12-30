@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, type KeyboardEvent, type ToggleEvent } from "react";
 
-const controls = "button:enabled,select:enabled,input[type=checkbox]:enabled";
+const controls = "button:enabled,select:enabled,input[type=checkbox]:enabled,input[type=range]:enabled";
 
-export function useComposerPopover(initial=controls,align:"start"|"end"="start") {
+export function useComposerPopover(initial=controls,align:"start"|"end"="start",side:"above"|"auto"="above") {
   const id=useId();
   const trigger=useRef<HTMLButtonElement>(null);
   const panel=useRef<HTMLDivElement>(null);
@@ -21,8 +21,10 @@ export function useComposerPopover(initial=controls,align:"start"|"end"="start")
       const rect=button.getBoundingClientRect();
       const left=align==="end" ? rect.right-popup.offsetWidth : rect.left;
       popup.style.left=`${Math.max(12,Math.min(left,innerWidth-popup.offsetWidth-12))}px`;
-      popup.style.setProperty("--space-above",`${Math.max(0,rect.top-19)}px`);
-      popup.style.top=`${Math.max(12,rect.top-popup.offsetHeight-7)}px`;
+      const below=side==="auto" && innerHeight-rect.bottom>rect.top;
+      const space=below ? innerHeight-rect.bottom : rect.top;
+      popup.style.setProperty("--popover-space",`${Math.max(0,space-19)}px`);
+      popup.style.top=`${below ? rect.bottom+7 : Math.max(12,rect.top-popup.offsetHeight-7)}px`;
     };
     const observer=new ResizeObserver(position);
     observer.observe(popup);

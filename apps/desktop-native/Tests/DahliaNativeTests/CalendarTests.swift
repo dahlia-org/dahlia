@@ -8,6 +8,8 @@ import Testing
     let guest = try #require(CalendarInvitee(url: url, name: "Alex", type: .person, isSelf: false))
     #expect(guest.email == "alex+guest@example.org")
     #expect(guest.displayName == "Alex")
+    #expect(CalendarInvitee.filterValues(url: url, name: "開発、営業", type: .person) == ["開発、営業", "alex+guest@example.org"])
+    #expect(CalendarInvitee.filterValues(url: url, name: "Meeting", type: .room).isEmpty)
     #expect(CalendarInvitee(url: url, name: nil, type: .person, isSelf: true) == nil)
     for kind in [EKParticipantType.room, .resource, .group, .unknown] {
         #expect(CalendarInvitee(url: url, name: nil, type: kind, isSelf: false) == nil)

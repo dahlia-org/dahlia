@@ -2,7 +2,7 @@ import type { Completion } from "../../src/contract/provider";
 import { Assistant } from "../../src/main/assistant";
 import { MeetingErrors } from "../../src/main/meeting-errors";
 import type { Store } from "../../src/storage/store";
-import { configureModel } from "./assistant";
+import { configureModel, automaticModel } from "./assistant";
 
 export const choice={provider:"test",model:"special"};
 
@@ -13,7 +13,7 @@ export function pendingTurn(store:Store,connectionId:string|null="test-connectio
   const queue=new Set<string>();
   let available=true;
   let notifications=0;
-  const provider={accountRevision:1,connectionId:connectionId ?? undefined,models:async()=>[choice],complete:async (request:Completion,signal:AbortSignal)=>{
+  const provider={accountRevision:1,connectionId:connectionId ?? undefined,models:async()=>[choice,automaticModel.unattended.choice],complete:async (request:Completion,signal:AbortSignal)=>{
     request.beforeSend?.();
     requests.push(request);
     signal.addEventListener("abort",()=>reply.reject(new Error("Aborted")),{once:true});

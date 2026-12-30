@@ -1,6 +1,6 @@
 import { rename, unlink } from "node:fs/promises";
 import { join } from "node:path";
-import { intakeKind, isGateway, offersTriage, serviceAliases, serviceName } from "./gateway.ts";
+import { gatewayFile, intakeKind, isGateway, offersTriage, serviceAliases, serviceName } from "../src/contract/gateway.ts";
 import { listMCPServices, provider, registerDatabricksConnectionLoginCommand, registerDatabricksModelServicesCommand } from "./databricks-provider.ts";
 import catalog from "./databricks-models.json";
 import { signOutVolume, volumeOperation } from "./volume.mjs";
@@ -65,20 +65,48 @@ export function registerGatewayModels(runtime,id,services,managed) {
 }
 
 export async function gateways(runtime, dir, accounts, request, interaction) {
-  const connected = accounts.filter(isGateway);
+  const legacy = new Set(accounts.filter(isGateway));
+  const connected = new Set([...legacy,...(request.unityAccounts ?? []).filter(isGateway)]);
   const { host, gateway, service } = request;
-  if (gateway==="login" && request.adding && connected.includes(host)) throw new Error("登録済みです。接続を更新するには再ログインしてください。");
-  if (gateway && (!isGateway(host) || (!connected.includes(host) && (gateway !== "login" || service)))) throw new Error("Unknown workspace");
+  if (gateway && (!isGateway(host) || (!connected.has(host) && (gateway !== "login" || service)))) throw new Error("Unknown workspace");
+  if (gateway==="login" && !service && connected.has(host) && !legacy.has(host)) throw new Error("Use AI accounts to sign in");
+  if (gateway==="logout") {
+    if (request.managed && legacy.has(host)) {
+      // A hidden Unity registration must not resurface when the legacy account signs out.
+      await unlink(join(dir,gatewayFile(host,true))).catch(error=>{ if (error.code !== "ENOENT") throw error; });
+      return false;
+    }
+    if (!request.managed && !legacy.has(host)) throw new Error("Use AI accounts to sign out");
+    await signOutVolume(runtime,host);
+    if (!request.managed) {
+      registerGatewayModels(runtime,host,[],false);
+      await runtime.logout(host);
+      await runtime.settleCredentialWrites();
+    }
+    await unlink(join(dir,gatewayFile(host,request.managed))).catch(error=>{ if (error.code !== "ENOENT") throw error; });
+    return "ok";
+  }
+  if (gateway==="login" && !service) {legacy.add(host);connected.add(host);}
   const configs = new Map();
-  const path = id => join(dir, `gateway-${id}.json`);
-  for (const id of new Set([...connected, ...(gateway === "login" ? [host] : [])])) {
+  const path = id => join(dir,gatewayFile(id,!legacy.has(id)));
+  for (const id of connected) {
     const file = Bun.file(path(id));
     const data = await file.exists() ? await file.json() : { services:[], models:[] };
     const services=data.services.map(serviceName);
     const registrations=Object.fromEntries(services.map(name=>[name,data.registrations?.[name] ?? data.revision]));
+    // Only decorate the runtime view. On-disk registrations belong to this gateway.
+    if (!gateway && request.serviceRevisions) for (const name of services) {
+      const revision=request.serviceRevisions[id+"/"+name.toLowerCase()];
+      if (revision && registrations[name]) registrations[name]+=":"+revision;
+    }
     const aliases=serviceAliases(services,data.aliases);
-    configs.set(id, { services, models:data.models, revision:data.revision, registrations, aliases, volume:data.volume });
-    registerGatewayModels(runtime,id,data.models,false);
+    const managed=!legacy.has(id);
+    configs.set(id, { managed, services, models:data.models, revision:data.revision, registrations, aliases, volume:data.volume });
+    if (!managed) registerGatewayModels(runtime,id,data.models,false);
+    else if (request.gatewayKey?.host===id) {
+      registerGatewayModels(runtime,id,[],true);
+      await runtime.setRuntimeApiKey(id,request.gatewayKey.token);
+    }
   }
   if (!gateway) return configs;
   const origin = `https://${host}`;
@@ -92,30 +120,26 @@ export async function gateways(runtime, dir, accounts, request, interaction) {
   if (gateway === "login" && config.services.length) {
     if (service && !config.services.includes(serviceName(service))) throw new Error("Service not enabled");
     for (const name of service ? [service] : config.services) config.registrations[name]=crypto.randomUUID();
-    config.revision=crypto.randomUUID();
+    if (!service) config.revision=crypto.randomUUID();
     await save();
   }
   if (gateway === "login" && !service) {
     await runtime.login(host,"oauth",interaction);
   } else if (gateway === "login") {
     if (!config.services.includes(serviceName(service))) throw new Error("Service not enabled");
+    if (config.managed) return "authorizeService";
     let success = false;
     await command(registerDatabricksConnectionLoginCommand,`${origin} ${service}`,host,null,message=>{
       if (message.startsWith("databricks:connection_auth_url ")) interaction.notify({type:"auth_url",url:message.split(" ")[1]});
       if (message === "databricks:connection_login_succeeded") success = true;
     });
     if (!success) throw new Error("Service sign-in failed");
-  } else if (gateway === "logout") {
-    await signOutVolume(runtime,host);
-    await runtime.logout(host);
-    await runtime.settleCredentialWrites();
-    await unlink(path(host)).catch(error=>{ if (error.code !== "ENOENT") throw error; });
   } else {
     let result = "ok";
     if (gateway === "refresh" || gateway === "triage") {
       const token = (await runtime.getAuth(host))?.auth.apiKey;
       if (!token) throw new Error("Sign-in required");
-      const listing=await modelServices(origin,host,token);
+      const listing=gateway==="triage" || !config.managed ? await modelServices(origin,host,token) : undefined;
       if (gateway==="triage") return offersTriage(listing);
       if (listing) config.models = listing.filter(item=>typeof item.name === "string");
       result = await listMCPServices(origin,token,interaction.signal,config.services);
@@ -124,7 +148,7 @@ export async function gateways(runtime, dir, accounts, request, interaction) {
       const reserved=[...configs.values()].filter(other=>other!==config).flatMap(other=>Object.values(other.aliases));
       config.aliases=serviceAliases(config.services,config.aliases,reserved);
       config.registrations=Object.fromEntries(config.services.map(name=>[name,config.registrations[name] ?? crypto.randomUUID()]));
-      config.revision = crypto.randomUUID();
+      config.revision ??= crypto.randomUUID();
     }
     else throw new Error("Unknown gateway operation");
     await save();

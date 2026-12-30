@@ -1,3 +1,4 @@
+import type { HistoryMessage } from "./chat-history";
 import type { Harness } from "./pi-launch";
 import type { IntakeConnection, ServiceSelection } from "./gateway";
 
@@ -51,12 +52,14 @@ export interface GenerationScheduler {
   run<Result>(signal:AbortSignal, scheduling:GenerationScheduling, start:()=>Promise<Result>):Promise<Result>;
 }
 export type Completion = ModelChoice & GenerationScheduling & {
+  piSession?:{id:string;history:HistoryMessage[]};
   system:string; prompt:string; cwd?:string; image?:string; images?:string[];
   tools?:ToolAccess; external?:ExternalAccess; beforeSend?:()=>void; onDispatch?:()=>void; registerReviewer?:RegisterReviewer;
 };
 
 export interface AssistantProvider {
   readonly accountRevision?: number;
+  serviceSignal?(host:string,service:string):AbortSignal|undefined;
   readonly harnessRevisions?: Readonly<Record<Harness,number>>;
   readonly connectionId?: string;
   complete(input: Completion, signal: AbortSignal, delta?: Delta, register?: RegisterSteering): Promise<string>;
@@ -64,11 +67,6 @@ export interface AssistantProvider {
 
 export interface ProviderRuntime {
   readonly version: string;
-  installed(): Promise<boolean>;
-  readonly managed:boolean;
-  activeVersion():Promise<string>;
-  managedInstalled():Promise<boolean>;
-  uninstall(revision:string):Promise<void>;
   models(refresh?:boolean,requiredProvider?:string,piOnly?:boolean,requiredModel?:string): Promise<Model[]>;
   credential(provider: string, key: string|null): Promise<void>;
 }

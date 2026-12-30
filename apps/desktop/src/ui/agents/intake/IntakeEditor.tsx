@@ -1,72 +1,109 @@
-import { useState } from "react";
-import { ShieldCheck } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Plug } from "lucide-react";
 import type { Client } from "../../../contract/api";
 import type { ModelChoice } from "../../../contract/provider";
-import { canResume, initialRule, intakeRequest, normalizeRule, sameRegistration, unavailableSource, type IntakeRule, type IntakeSource } from "../../../contract/intake";
+import { canResume, initialRule, intakeRequest, normalizeRule, unavailableSource, type IntakeRule, type IntakeSource } from "../../../contract/intake";
 import { requestError, translate } from "../../language";
 import { EditorDialog } from "../../EditorDialog";
-import { destinationLabel, resolveDestination } from "../../reasoning";
-import { RuleFields } from "./RuleFields";
-import { availableDestination, IntakeModel, IntakeSetup, useIntakeCatalog } from "./IntakeCatalog";
-import { bindingReason } from "./labels";
+import { availableDestination, destinationLabel, resolveDestination } from "../../reasoning";
+import { intakeKind } from "../../../contract/gateway";
+import { AutomationTrigger, type TriggerKind } from "../AutomationPicker";
+import { RuleFields, RuleOptions, type RuleDraft } from "./RuleFields";
+import { intakeSelection, intakeTrigger, IntakeSetup, useIntakeCatalog } from "./IntakeCatalog";
+import { bindingReason, connectionLabel, frequency } from "./labels";
 
-type Props={api:Client; changes:EventTarget; agent:string; initial?:IntakeSource; defaultModel?:ModelChoice|null; restricted:boolean; close:()=>void};
+export type TriggerDraft={agent:string;connection?:IntakeSource["connection"];rules:Partial<Record<NonNullable<ReturnType<typeof intakeKind>>,RuleDraft>>};
+type Create={draft?:TriggerDraft;change:(draft:TriggerDraft)=>void;dirty:boolean;kind:Exclude<TriggerKind,"schedule"|"calendar">;heading:ReactNode;source:ReactNode;botPicker:ReactNode;name:string;saved:()=>void};
+type Props={create?:Create;resume?:boolean;api:Client; changes:EventTarget; agent:string; initial?:IntakeSource; model?:ModelChoice|null; restricted:boolean; close:()=>void};
 
 function preview(service:string,rule:IntakeRule) {
   try { return {prompt:intakeRequest(service,normalizeRule(service,rule))}; }
   catch (reason) { return {error:requestError(reason)}; }
 }
 
-export function IntakeEditor({api,changes,agent,initial,defaultModel,restricted,close}:Props) {
-  const offline=restricted || initial && !canResume(initial);
+export function IntakeEditor({api,changes,agent,create,initial,resume,model:destination,restricted,close}:Props) {
+  const offline=!agent || restricted || initial && !canResume(initial);
   const {catalog,failure,retry}=useIntakeCatalog(api,agent,offline ? "offline" : "all");
-  const [selected,select]=useState(initial?.connection);
-  const [draft,edit]=useState(initial?.rule);
-  const connection=selected ?? catalog?.connections[0];
-  const rule=draft ?? (connection && initialRule(connection.service));
-  const [destination,choose]=useState(initial ? initial.destination : defaultModel ?? undefined);
+  const [draft,edit]=useState<RuleDraft|undefined>(initial?.rule);
+  const savedConnection=initial?.connection ?? (create?.draft?.agent===agent ? create.draft.connection : undefined);
+  const kind=create?.kind ?? (savedConnection && intakeTrigger(savedConnection.service));
+  const {choices,connection,selected:connected,picker,unverified}=intakeSelection(catalog?.connections ?? [],kind,savedConnection,catalog?.partial);
+  const service=connection?.service ?? create?.kind ?? "other";
+  // Other MCP can switch between mail filters and a free-text connector.
+  const fields=intakeKind(service) ?? "other";
+  const defaults=initialRule(service);
+  const rule:RuleDraft|undefined=create ? {...(create.draft?.rules[fields] ?? defaults),name:create.name.trim() || defaults.name} : draft;
   const [dirty,mark]=useState(false);
-  const [enabled,confirm]=useState(false);
   const [keepToolDetails,keep]=useState(initial?.keepToolDetails ?? false);
-  function changed() { mark(true); confirm(false); }
-  const title=translate(initial ? "取り込み元を編集" : "取り込み元を追加");
-  const missing=catalog && (!catalog.connections.length || !catalog.models.length);
-  const connected=connection && catalog?.connections.find(item=>sameRegistration(item,connection));
+  const title=translate(initial ? "オートメーションを編集" : "オートメーションを作成");
+  const missing=catalog && !choices.length;
   const available=connected && destination && resolveDestination(destination,catalog?.models) && availableDestination(catalog?.models,destination);
   const {prompt,error}=connection && rule ? preview(connection.service,rule) : {};
-  async function save() {
-    if (!connection || !rule || !destination || restricted && (enabled || !initial)) return;
+  const enabled=!!available && !offline && (!initial || initial.enabled || !!resume);
+  const disabled=!agent || !prompt || (!initial && !connected) || (!!initial && !dirty && !resume) ||
+    (!!resume && !enabled) || (!!initial?.enabled && !offline && !catalog && !failure);
+  async function save(active=enabled) {
+    if (!connection || !rule || disabled) return;
     const previous=initial && {id:initial.id,revision:initial.revision};
-    await api.saveIntake({agent,connection,rule,destination,previous,enabled,keepToolDetails:enabled && keepToolDetails});
-    close();
+    const {previous:_previous,restore:_restore,...savedRule}=rule;
+    await api.saveIntake({agent,connection,rule:savedRule,previous,enabled:active,keepToolDetails:active && keepToolDetails});
+    if (create) create.saved(); else close();
   }
-  return <EditorDialog title={title} close={close} save={save} dirty={dirty} submit={translate(enabled ? "保存して有効にする" : "停止中で保存")}
-    disabled={!prompt || !destination || ((!available || restricted) && (!initial || enabled)) || !!initial && !dirty}>
-    {restricted ? <small role="status">{translate("取り込みが禁止されています。条件だけを編集できます。")}</small> : initial && !canResume(initial) ? <small role="status">{bindingReason(initial)}</small> : failure || missing && !initial ?
-      <IntakeSetup retry={retry} changes={changes} close={dirty ? undefined : close}
-        message={failure || translate(!catalog?.connections.length ? "まずメールや Slack などのサービスを接続してください。" : "「AI アカウント」で接続先を設定してください。")}/>
-      : !catalog && <small role="status">{translate("読み込み中…")}</small>}
-    {connection && rule && (initial || !missing) && <>
-      {initial ? <bdi className="intake-address">{connection.service} · {connection.host}</bdi> :
-        <label>{translate("読み取るサービス")}<select value={catalog?.connections.findIndex(item=>sameRegistration(item,connection))} onChange={event=>{
-          const next=catalog!.connections[Number(event.target.value)]!;
-          select(next); edit(initialRule(next.service)); keep(false); changed();
-        }}>{catalog?.connections.map((item,index)=><option value={index} key={index}>{item.service} · {item.host}</option>)}</select></label>}
-      <RuleFields service={connection.service} rule={rule} edit={patch=>{edit({...rule,...patch});changed();}}/>
-      {error ? <small role="alert">{error}</small> : <details className="intake-preview"><summary>{translate("モデルへの依頼を確認")}</summary><p lang="en">{prompt}</p></details>}
-      {!offline && <IntakeModel models={catalog?.models ?? []} value={destination} choose={item=>{choose(item);changed();}}/>}
-      {!offline && (catalog && !connected ? <small role="alert">{translate(unavailableSource)}</small> : <div className="intake-sharing">
-        <strong><ShieldCheck aria-hidden="true"/>{translate("自動取り込みの範囲")}</strong>
-        <p>{translate("この Bot に許可された読み取り専用ツールを使います。絞り込みはモデルへの指示で、読み取った結果は選んだモデルに渡ります。")}</p>
-        {connected && <small>{translate("Bot のツール名：{0}",`mcp__${connected.server}__*`)}</small>}
-        <p>{translate("初回は過去24時間が対象です。依頼・応答とツール名・成否は履歴に、対応が必要な項目は受信箱に保存します。")}</p>
-        <label className="intake-retention"><input type="checkbox" checked={keepToolDetails} onChange={event=>{keep(event.target.checked);changed();}}/>
-          <span>{translate("ツールの引数と結果もこの Mac に保存する")}<small>{translate("受信箱に追加しなかったメールや投稿の本文も含まれます。取り込み元を停止するとオフになり、保存済みの詳細は履歴から削除できます。")}</small></span>
-        </label>
-        <label className="intake-consent"><input type="checkbox" checked={enabled} disabled={!available || !prompt} onChange={event=>{confirm(event.target.checked);mark(true);}}/>
-          <span>{destination ? translate("{0} への共有を許可して有効にする",destinationLabel(destination,catalog?.models)) : translate("モデルを選ぶと有効にできます")}</span></label>
-        {initial?.enabled && !enabled && <small>{translate("チェックを外して保存すると、現在の取り込みは停止します。")}</small>}
-      </div>)}
-    </>}
+  function update(patch:Partial<RuleDraft>) {
+    if (!rule) return;
+    const next={...rule,...patch};
+    if (create) create.change({agent,connection,rules:{...create.draft?.rules,[fields]:next}}); else edit(next);
+    mark(true);
+  }
+  const heading=create?.heading ?? (rule && <input className="automation-name" aria-label={translate("取り込み元の名前")}
+    required maxLength={512} value={rule.name} onChange={event=>update({name:event.target.value})}/>);
+  const submit=resume ? "再開" : !enabled ? "停止中で保存" : initial ? "保存" : "保存して有効にする";
+  return <EditorDialog title={title} heading={heading} close={close} save={save} dirty={dirty || !!create?.dirty}
+    alternative={create && enabled ? {label:translate("停止中で保存"),save:()=>save(false)} : undefined}
+    submit={translate(submit)} disabled={disabled}>
+    <div className="external-automation">
+      {create?.source ?? <AutomationTrigger kind={kind ?? "other"}/>}
+      {rule && <RuleFields key={fields} service={service} rule={rule} edit={update}/>}
+      {error && <small role="alert">{error}</small>}
+      {create ? <div className="trigger-target">
+        {create.botPicker}
+        {picker && <label className="automation-bot"><Plug aria-hidden/><select required aria-label={translate("読み取るサービス")}
+          value={connected ? choices.indexOf(connected) : ""} onChange={event=>{
+            create.change({agent,connection:choices[Number(event.target.value)],rules:create.draft?.rules ?? {}});
+            keep(false); mark(true);
+          }}>
+          <option disabled value="">{translate("登録済みの接続を選択")}</option>
+          {choices.map((item,index)=><option value={index} key={index}>{connectionLabel(item)}</option>)}
+        </select></label>}
+      </div> : connection && (picker || !connected) && <bdi className="intake-address">{connectionLabel(connected ?? connection)}</bdi>}
+      {!agent ? <small role="status">{translate("外部トリガーには、イベントを受け取る Bot が必要です。")}</small> : restricted ? <small role="status">{translate("取り込みが禁止されています。条件だけを編集できます。")}</small> : initial && !canResume(initial) ? <small role="status">{bindingReason(initial)}</small> : failure || unverified || missing && !initial ?
+        <IntakeSetup retry={retry} changes={changes}
+          message={failure || (unverified ? translate("接続を確認できません。") : translate("「設定」→「コネクタ」で {0} の接続を追加してください。",defaults.name))}/>
+        : !catalog && <small role="status">{translate("読み込み中…")}</small>}
+      {rule && <>
+        <details className="automation-more intake-filters">
+          <summary>{translate("詳細設定")} · {frequency(rule.minutes)}
+            {rule.prompt===undefined && (rule.senders.length || rule.domains.length || rule.exclude.length || (fields!=="other" && rule.instructions)) ? " · "+translate("絞り込みあり") : ""}
+            {keepToolDetails && " · "+translate("ツールの引数と結果もこの Mac に保存する")}
+          </summary>
+          <RuleOptions key={fields} service={service} rule={rule} edit={update}/>
+          {connection && <details className="intake-preview"><summary>{translate("モデルへの依頼を確認")}</summary>
+            {prompt ? <p lang="en">{prompt}</p> : <small>{error}</small>}
+          </details>}
+          {enabled && connected && <>
+            <small>{translate("Bot のツール名：{0}",`mcp__${connected.server}__*`)}</small>
+            <p>{translate("初回は過去24時間が対象です。依頼・応答とツール名・成否は履歴に保存します。選んだ項目はタスクの履歴にも残ります。")}</p>
+            <label className="intake-retention"><input type="checkbox" checked={keepToolDetails} onChange={event=>{keep(event.target.checked);mark(true);}}/>
+              <span>{translate("ツールの引数と結果もこの Mac に保存する")}<small>{translate("受信箱に追加しなかったメールや投稿の本文も含まれます。取り込み元を停止するとオフになり、保存済みの詳細は履歴から削除できます。")}</small></span>
+            </label>
+          </>}
+        </details>
+        {!offline && connection && (catalog && !connected ? !unverified && <small role="alert">{translate(unavailableSource)}</small> : <div className="intake-sharing">
+          <p>{translate("選んだコネクタの読み取り専用ツールを使います。取り込みモデルには Bot のソウル、メモリーの先頭200行と、絞り込み前の読み取り結果が渡ります。チャット履歴は渡しません。")}</p>
+          <span>{destination ? translate("取り込みモデル：{0}",destinationLabel(destination,catalog?.models)) : translate("「設定」→「チャット」で取り込みのモデルを選択してください。")}</span>
+          {destination && catalog && !available && <small>{translate("取り込みのモデルを確認してください。")}</small>}
+        </div>)}
+      </>}
+    </div>
   </EditorDialog>;
 }

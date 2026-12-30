@@ -173,7 +173,7 @@ function LibraryBrowser({api, changes, state, tab, switchTab, workspaceButtons, 
         open={hit => select(hit.id, "images", undefined, hit.shot)}/>}
       {meetings && libraryResults}
       {!searching && state && tab === "projects" && <ProjectSidebar api={api} projects={state.projects} selected={selectedProject} open={openProject}/>}
-      {!searching && state && tab === "chat" && <ChatSidebar api={api} changes={changes} workspace={state.workspace}
+      {!searching && state && tab === "chat" && <ChatSidebar calendarEnabled={state.calendarEnabled} api={api} changes={changes} workspace={state.workspace}
         place={agentPlace} visit={visitAgent} shelf={shelf}/>}
     </nav>
     {meetings && selection && <SelectionBar page={page} ids={ids} trash={!!filter.trash} select={setSelection} review={setReview}/>}

@@ -2,11 +2,12 @@ import { expect, test } from "bun:test";
 import type { Completion, Delta } from "../src/contract/provider";
 import { ChatOutboxes } from "../src/main/chat-outboxes";
 import { initial } from "./fixtures/agent-conversation";
-import { assistantService } from "./fixtures/assistant";
+import { assistantService, automaticModel } from "./fixtures/assistant";
 import { LibraryFixture } from "./fixtures/library";
 import { choice, pendingTurn } from "./fixtures/agent-turns";
 
-const greeting={provider:"fixture",model:"mock",accountRevision:1};
+const greeting={...automaticModel.unattended.choice,accountRevision:1};
+const bot={...initial,...automaticModel};
 
 test.each(["answered","failed","cancelled","changed","restart"] as const)("greeting thinking survives %s without inventing user messages",async outcome=>{
   using fixture=new LibraryFixture();
@@ -19,7 +20,7 @@ test.each(["answered","failed","cancelled","changed","restart"] as const)("greet
     return reply.promise;
   });
   const api=service.requests(()=>{});
-  const id=await api.saveAgent({...initial,greeting:{provider:"fixture",model:"mock"}});
+  const id=await api.saveAgent({...bot,greeting:{provider:"fixture",model:"mock"}});
   const target={id,scope:"agent"} as const;
   const state=await api.conversations(target);
   const address={...target,thread:state.activeThread!};
@@ -58,7 +59,7 @@ test.each(["answered","failed","cancelled","changed","restart"] as const)("greet
 async function reserve(fixture:LibraryFixture) {
   const turn=pendingTurn(fixture.store);
   turn.available(false);
-  const id=await turn.api.saveAgent({...initial,greeting});
+  const id=await turn.api.saveAgent({...bot,greeting});
   const thread=fixture.store.assistant.turns.currentThread(id);
   const address={id,scope:"agent",thread} as const;
   expect(thread).not.toBe("");
@@ -115,12 +116,13 @@ test.each(["current","new"])("asking first in the %s conversation cancels only a
   expect(fixture.reopen().assistant.conversations(address,thread).messages).toMatchObject([{role:"user",body:"Plan"}]);
 });
 
-test.each(["connection","model","agent","thread"])("a %s change cancels the pending greeting without silently changing its destination",async change=>{
+test.each(["connection","model","effort","agent","thread"])("changing %s cancels the pending greeting without silently changing its destination",async change=>{
   using fixture=new LibraryFixture();
   const {address,provider,api,available,service,requests,reply}=await reserve(fixture);
-  const {assistant,preferences}=fixture.store;
+  const {assistant}=fixture.store;
   if (change==="connection") provider.connectionId="other";
-  if (change==="model") preferences.save({...preferences.read(),...choice});
+  if (change==="model") assistant.saveModels(address.id,{unattended:{expected:greeting,choice}});
+  if (change==="effort") assistant.saveModels(address.id,{unattended:{expected:greeting,choice:{...greeting,thinking:"high"}}});
   if (change==="agent") {
     await api.saveAgent({...assistant.agent(address.id),name:"Changed"});
     expect(assistant.thread(address,address.thread)?.title).toBe("Changed");
@@ -138,7 +140,7 @@ test("a session-only connection cannot inherit a pending greeting on restart",as
   using fixture=new LibraryFixture();
   const first=pendingTurn(fixture.store,null);
   first.available(false);
-  const id=await first.api.saveAgent({...initial,greeting});
+  const id=await first.api.saveAgent({...bot,greeting});
   const second=pendingTurn(fixture.reopen(),null);
   second.reply.resolve("Unexpected");
   await second.service.agentTurns.tick();
@@ -149,8 +151,8 @@ test("a session-only connection cannot inherit a pending greeting on restart",as
 test("another reply delays the next introduction; a new recording blocks the final send check",async()=>{
   using fixture=new LibraryFixture();
   const {api,service,available,requests,reply}=pendingTurn(fixture.store);
-  await api.saveAgent({...initial,greeting});
-  const id=await api.saveAgent({...initial,name:"Second",greeting});
+  await api.saveAgent({...bot,greeting});
+  const id=await api.saveAgent({...bot,name:"Second",greeting});
   expect(requests).toHaveLength(1);
   expect(fixture.store.assistant.turns.greeting()?.agent).toBe(id);
   available(false);
@@ -169,12 +171,12 @@ test("a new paused agent can introduce itself once without tools, memory, task s
   using fixture=new LibraryFixture();
   const {store}=fixture;
   const {service,api,requests,reply}=pendingTurn(store);
-  expect(await api.agentModels({})).toMatchObject({accountRevision:1,defaultModel:{provider:"fixture",model:"mock"}});
-  const id=await api.saveAgent({...initial,greeting,language:"auto",memory:initial.memory+"\nPrivate fact",unattended:{expected:null,choice}});
+  expect(await api.agentModels({})).toMatchObject({accountRevision:1,unattended:null});
+  const id=await api.saveAgent({...initial,greeting:{...choice,accountRevision:1},memory:initial.memory+"\nPrivate fact",unattended:{expected:null,choice}});
   const target={id,scope:"agent"} as const;
   const state=await api.conversations(target);
   const thread=state.activeThread!;
-  expect(state).toMatchObject({running:true,agentTurn:"greeting",agentTurnModel:{provider:"fixture",model:"mock"}});
+  expect(state).toMatchObject({running:true,agentTurn:"greeting",agentTurnModel:choice});
   expect(state.steerAttempt).toBeUndefined();
   expect(requests).toHaveLength(1);
   const request=requests[0]!;
@@ -199,9 +201,9 @@ test("the greeting is opt-in and a stale destination or invalid creation cannot 
   const {api,requests,provider}=pendingTurn(store);
   const id=await api.saveAgent(initial);
   expect(()=>api.saveAgent({...store.assistant.agent(id),greeting})).toThrow("送信先");
-  expect(()=>api.saveAgent({...initial,greeting:{...greeting,model:"other"}})).toThrow("送信先");
-  expect(()=>api.saveAgent({...initial,greeting,name:""})).toThrow("名前");
-  const saving=api.saveAgent({...initial,greeting,unattended:{expected:null,choice}});
+  expect(()=>api.saveAgent({...bot,greeting:{...greeting,model:"other"}})).toThrow("送信先");
+  await expect(api.saveAgent({...bot,greeting,name:""})).rejects.toThrow("名前");
+  const saving=api.saveAgent({...bot,greeting});
   provider.accountRevision++;
   await expect(saving).rejects.toThrow("接続");
   expect(store.assistant.agents()).toHaveLength(1);
@@ -213,10 +215,10 @@ test.each(["failure","stop","change"])("greeting %s leaves the chat available an
   using fixture=new LibraryFixture();
   const {store}=fixture;
   const {service,api,requests,reply,provider}=pendingTurn(store);
-  const id=await api.saveAgent({...initial,greeting,soul:"",language:"日本語"});
+  const id=await api.saveAgent({...bot,greeting,soul:""});
   const target={id,scope:"agent"} as const;
   const {activeThread:thread,runId}=await api.conversations(target);
-  expect(requests[0]!.system).toContain("Write in 日本語");
+  expect(requests[0]!.system).toContain("Start this conversation in English");
   expect(JSON.parse(requests[0]!.prompt).role).toBe("");
   if (reason==="failure") reply.reject(new Error("Offline"));
   if (reason==="stop") await api.interrupt({...target,thread:thread!,runId:runId!});
@@ -247,7 +249,7 @@ test("typing during the introduction queues a separate user turn after the agent
   const api=service.requests(()=>{});
   const outbox=new ChatOutboxes(api,address=>service.outboxState(address),()=>{});
   const model={provider:"fixture",model:"mock"};
-  const id=await api.saveAgent({...initial,greeting:model});
+  const id=await api.saveAgent({...bot,greeting:model});
   const target={id,scope:"agent"} as const;
   const state=await api.conversations(target);
   const address={...target,thread:state.activeThread!};

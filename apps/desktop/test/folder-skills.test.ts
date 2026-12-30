@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { linkSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { initial } from "./fixtures/agent-conversation";
-import { assistantRequests } from "./fixtures/assistant";
+import { assistantRequests, automaticModel } from "./fixtures/assistant";
 import { LibraryFixture } from "./fixtures/library";
 
 const skill=(name:string,body:string)=>`---\nname: ${name}\ndescription: "週次の確認"\n---\n${body}`;
@@ -10,8 +10,8 @@ const skill=(name:string,body:string)=>`---\nname: ${name}\ndescription: "週次
 test("folder skills use the original Agent folder, refresh per turn and only expose metadata to the panel",async()=>{
   using fixture=new LibraryFixture();
   const {assistant}=fixture.store;
-  const id=assistant.saveAgent({...initial,name:"会議 Prep",skills:["meeting-search"]});
-  const other=assistant.saveAgent(initial);
+  const id=assistant.saveAgent({...initial,...automaticModel,name:"会議 Prep",skills:["meeting-search"]});
+  const other=assistant.saveAgent({...initial,...automaticModel});
   expect(assistant.agentSkills(id).items).toEqual([]);
   const path=assistant.skillFolder(id);
   expect(path).toBe(join(fixture.root,"Dahlia","agents","会議 Prep","skills"));

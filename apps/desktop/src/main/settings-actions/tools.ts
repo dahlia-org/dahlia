@@ -1,4 +1,3 @@
-import { agentModelKind } from "../../contract/agent-model";
 import { chatToolPolicy, allowsAgentTool } from "../../contract/agent-tools";
 import type { DisplayLanguage } from "../../contract/appearance";
 import type { Agent } from "../../contract/assistant";
@@ -99,8 +98,7 @@ export function settingsTools({store,runtime,agent,thread,signal,reviews,service
     const links = entries.length>0 && entries.every(item=>item.page==="meetingLinks");
     if (links || entries.some(needsModelOptions)) {
       if (!links) {
-        const piOnly=entries.filter(needsModelOptions).every(item=>agentModelKind(item.id)==="intake");
-        available = await runtime.models(false,undefined,piOnly).catch(()=>[]);
+        available = await runtime.models(false).catch(()=>[]);
       }
       const applications = links ? await services.meetingApplications().catch(()=>[]) : [];
       ensureActive();
@@ -120,8 +118,7 @@ export function settingsTools({store,runtime,agent,thread,signal,reviews,service
   async function edit({changes,reason}:Args) {
     if (declined || !Array.isArray(changes) || changes.length>32 || reason!==undefined && typeof reason!=="string") throw new Error("Invalid request");
     const modelEdits = changes.filter(item=>modelGroup(item?.id));
-    const piOnly=modelEdits.every(item=>agentModelKind(item.id)==="intake");
-    const catalog=()=>runtime.models(false,undefined,piOnly).catch(()=>[]);
+    const catalog=()=>runtime.models(false).catch(()=>[]);
     const needsApps = changes.some(item=>typeof item?.id==="string" && item.id.startsWith("meetingLinks.") &&
       typeof item.value==="string" && item.value.startsWith("application:"));
     const available = modelEdits.length ? await catalog() : [];

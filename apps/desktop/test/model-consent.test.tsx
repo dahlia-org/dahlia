@@ -31,3 +31,19 @@ test("a proposed Unity task cannot be accepted until its workspace is shown",()=
     expect(markup.match(/<button[^>]*class="primary"[^>]*>/)![0].includes("disabled")).toBe(!catalog?.length);
   }
 });
+
+test("schedule approval names the conversation and resolves the Bot model",()=>{
+  const choice={provider:"Pi",model:"unity-test"};
+  const model={...choice,workspace:"team.cloud.databricks.com",service:"system.ai.model"};
+  for (const catalog of [[],[model]]) {
+    const markup=renderToStaticMarkup(<ModelCatalog.Provider value={{catalog,error:"",retry:()=>{}}}>
+      <ToolConfirmation request={{kind:"schedule",action:"create",agent:"Agent",id:"review",paused:false,
+        automatic:choice,draft:{trigger:"daily",minutes:540,prompt:"Check"}}}
+        decide={async()=>true}/>
+    </ModelCatalog.Provider>);
+    expect(markup).toContain("ホームチャット");
+    expect(markup).not.toContain(choice.model);
+    expect(markup.includes(model.workspace)).toBe(!!catalog.length);
+    expect(markup.match(/<button[^>]*class="primary"[^>]*>/)![0].includes("disabled")).toBe(!catalog.length);
+  }
+});

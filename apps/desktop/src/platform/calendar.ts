@@ -1,5 +1,5 @@
 import type { CalendarEntry, CalendarRange } from "../contract/calendar";
-import { calendarAttendees } from "../contract/calendar-attendees";
+import { calendarAttendees, eventAttendees, participantFields } from "../contract/calendar-attendees";
 import type { CalendarChoice } from "../contract/calendar-selection";
 import { conferenceIn, conferenceURL } from "./conference";
 import type { GoogleClient } from "./google";
@@ -25,13 +25,14 @@ export function macCalendars(helper:string,signal?:AbortSignal) {
 export async function readEvents(helper:string,ids:string[]|null,range?:CalendarRange,signal?:AbortSignal) {
   const args=[ids===null ? "calendar" : "calendar-selected"];
   if (range) args.push(String(range.from),String(range.to));
-  type NativeEntry=CalendarEntry & {eventIdentifier?:string};
+  type NativeEntry=CalendarEntry & {eventIdentifier?:string;filterParticipants?:string[]};
   const page=await calendarCommand<{entries:NativeEntry[];incomplete:boolean;calendars:CalendarChoice[]}>(helper,args,signal,ids ?? undefined);
   const selected=ids && new Set(ids);
   if (selected && (page.entries.some(item=>!item.calendarID || !selected.has(item.calendarID)) || page.calendars.some(item=>!selected.has(item.id)))) {
     throw new Error("表示するカレンダーを選び直してください。");
   }
-  return {...page,entries:page.entries.map(({eventIdentifier,attendees,...item})=>({...item,attendees:calendarAttendees(attendees ?? []),calendarPage:appleCalendarPage(eventIdentifier),
+  return {...page,entries:page.entries.map(({eventIdentifier,filterParticipants,attendees,...item})=>({...item,
+    attendees:calendarAttendees(attendees ?? []),[participantFields]:filterParticipants,calendarPage:appleCalendarPage(eventIdentifier),
     url:conferenceIn(item.url,item.description,item.location)}))};
 }
 
@@ -102,11 +103,12 @@ export async function googleEvents(client:GoogleClient,calendar:string,now=Date.
     const participantNames=attendees.flatMap(person=>person.resource ? [] : person.displayName || person.email || []);
     const participants=participantNames.join(", ");
     const rooms=attendees.flatMap(person=>person.resource && person.displayName ? [person.displayName] : []);
-    const invited = calendarAttendees([...(item.organizer ? [item.organizer] : []),...item.attendees ?? []]);
-    events.push({start,end,participants,participantNames,rooms,attendees:invited,event:key(item.id),series:item.recurringEventId?key(item.recurringEventId):"",
+    const invited = eventAttendees([...(item.organizer ? [item.organizer] : []),...item.attendees ?? []]);
+    events.push({start,end,participants,participantNames,rooms,...invited,event:key(item.id),series:item.recurringEventId?key(item.recurringEventId):"",
       allDay:!!item.start?.date, away:item.eventType === "outOfOffice", hasGuests:!!item.attendees?.some(person => !person.self && !person.resource),
       participation:!item.attendees?.length ? "personal" : item.organizer?.self ? "organizer" : self ? "invitee" : "unknown",
-      response:response === "declined" ? "declined" : confirmed ? "accepted" : response === "tentative" ? "tentative" : "unconfirmed",
+      response:response === "declined" ? "declined" : confirmed ? "accepted" : response === "tentative" ? "tentative" :
+        self && response !== "needsAction" ? "unknown" : "unconfirmed",
       free:item.transparency==="transparent",calendarID:key(""),
       shortened:(item.location?.length ?? 0)>1024 || (item.description?.length ?? 0)>8192 || undefined,
       location:item.location?.slice(0, 1024) ?? "", description:previewText(item.description),

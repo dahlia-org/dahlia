@@ -26,7 +26,7 @@ export type RecordingSignal = {
 export type InboxSignal = RecordingSignal | {id:string; at:number; note:string} & (
   | {kind:"reminder"}
   | {kind:"reply"; item:string; itemKind:"question"|"suggestion"; task:string|null; thread:string|null; answer:string|null}
-  | {kind:"incoming"; task:string; thread:string; topic:string|null; reference:string|null}
+  | {kind:"incoming"; task:string; thread:string; topic:string|null; reference:string|null; service?:string; key?:string}
 );
 export type TaskSignal = Exclude<InboxSignal,{kind:"reminder"}>;
 export function recordingData(event:RecordingSignal) {
