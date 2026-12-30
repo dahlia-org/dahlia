@@ -102,7 +102,9 @@ export async function exerciseAgents(
   await find('.template-schedules label', '録音の開始・停止時刻');
   await find('.template-schedules input:not(:checked)');
   await type(`${dialog} input[aria-label="Bot 名"]`, '記録係');
-  await type(`${dialog} [data-setting="agent.soul"] textarea`, '## 確認事項\n\n- 宿題を整理');
+  const purpose = `${dialog} textarea[aria-label="Bot の目的"]`;
+  if (!(await find(purpose) as HTMLTextAreaElement).value.includes('参加者向けのフォローアップ文案')) throw new Error('Missing template instructions');
+  await type(purpose, '会議の宿題を整理');
   const automaticField = `${dialog} [data-setting="agent.unattendedModel"]`;
   await find(`${automaticField} .chat-model`, '未選択');
   if (withModel) {
@@ -145,6 +147,9 @@ export async function exerciseAgents(
   await waitFor(()=>!document.querySelector('.avatar-options') && document.activeElement?.matches('.avatar-trigger')===true);
   if (document.querySelectorAll('.agent-skill-list input:checked').length !== 2) throw new Error('Missing skills');
   await click('.agent-instructions button', '編集');
+  const soul = (await find('.agent-instructions textarea') as HTMLTextAreaElement).value;
+  if (!soul.startsWith('# 記録係\n\n会議の宿題を整理\n\n') || !soul.includes('Meeting Follow-up') ||
+      !soul.includes('## 禁止事項') || soul.includes('参加者向けのフォローアップ文案')) throw new Error('Unexpected initial SOUL.md');
   await type('.agent-instructions textarea', '## 確認事項\n\n- 宿題を整理');
   await click('.agent-instructions button', 'プレビュー');
   await find('.agent-instructions h2', '確認事項');

@@ -42,7 +42,7 @@ test("learning proposes a skill without granting tools or saving until confirmed
   await expect(api.generate(invoke)).rejects.toThrow();
   const original=await api.skillVersion({name:draft.name,revision:1});
   await api.saveSkill({...original,revision:2});
-  await api.saveAgent({id:"",...templates[0]!,skills:["user:agenda"],memory:emptyMemory,dreaming:false,paused:true,revision:0});
+  await api.saveAgent({id:"",...templates[0],soul:templates[0].instructions,skills:["user:agenda"],memory:emptyMemory,dreaming:false,paused:true,revision:0});
   expect(()=>api.saveSkill({...draft,revision:3,archived:true})).toThrow("Bot");
   expect((await api.mySkills({}))[0]!.revision).toBe(3);
 });
@@ -52,7 +52,7 @@ test("only the selected Agent chat receives its latest memory and skills", async
   const {store} = fixture;
   const contexts:string[] = [];
   const api = assistantRequests(store, async input=>{contexts.push(input.system+input.prompt); return "回答";});
-  const draft = {id:"",...templates[0]!,memory:emptyMemory+"特記事項",dreaming:false,paused:true,revision:0};
+  const draft = {id:"",...templates[0],soul:templates[0].instructions,memory:emptyMemory+"特記事項",dreaming:false,paused:true,revision:0};
   expect(()=>api.saveAgent({...draft,skills:["constructor" as never]})).toThrow();
   const agentId = await api.saveAgent({...draft,...automaticModel});
   const request = {id:agentId,scope:"agent",operation:"chat",prompt:"質問"} as const;
