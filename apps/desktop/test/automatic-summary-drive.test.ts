@@ -145,15 +145,36 @@ test("Drive sign-in passes the selected OAuth client to gcloud only after confir
   const child=Bun.spawn([process.execPath,"-e",`
     import {loginSummaryDrive} from "./src/platform/summary-drive";
     const controller=new AbortController();
-    await loginSummaryDrive(controller.signal,async()=>undefined).catch(()=>{});
-    await loginSummaryDrive(controller.signal,async()=>process.env.CLIENT);
-    await loginSummaryDrive(controller.signal,async()=>{controller.abort();return process.env.CLIENT;}).catch(()=>{});
+    await loginSummaryDrive(controller.signal,Date.now()+60_000,async()=>undefined).catch(()=>{});
+    await loginSummaryDrive(controller.signal,Date.now()+10,async()=>{Bun.sleepSync(20);return process.env.CLIENT;}).catch(()=>{});
+    await loginSummaryDrive(controller.signal,Date.now()+60_000,async()=>process.env.CLIENT);
+    await loginSummaryDrive(controller.signal,Date.now()+60_000,async()=>{controller.abort();return process.env.CLIENT;}).catch(()=>{});
   `],{cwd:join(import.meta.dir,".."),env:{PATH:fixture.root,LOG:log,CLIENT:client},stderr:"pipe"});
   expect(await child.exited,await new Response(child.stderr).text()).toBe(0);
   const args=(await Bun.file(log).text()).trim().split("\n");
   expect(args.slice(0,5)).toEqual(["auth","application-default","login","--quiet","--client-id-file="+client]);
   expect(args).toHaveLength(6);
   expect(args[5]!.slice("--scopes=".length).split(",")).toContain("https://www.googleapis.com/auth/drive.file");
+});
+
+test("the Settings deadline aborts a pending picker before late selection can start gcloud",async()=>{
+  using fixture=new LibraryFixture();
+  let started=false,verified=false;
+  const api=summaryExportRequests({store:fixture.store,png:async data=>data,
+    chooseDirectory:async()=>[],showItemInFolder:()=>{},openInObsidian:async()=>false,
+    driveAccount:async()=>{verified=true;return email;},
+    loginDrive:async signal=>{
+      started=true;
+      await new Promise<void>(resolve=>signal.addEventListener("abort",()=>resolve(),{once:true}));
+      signal.throwIfAborted();
+    },
+  });
+  await expect(Promise.resolve(api.summaryDriveAccount({loginUntil:Date.now()-1}))).rejects.toThrow("時間切れ");
+  expect(started).toBeFalse();
+  await expect(Promise.resolve(api.summaryDriveAccount({loginUntil:Date.now()+50}))).rejects.toThrow("時間切れ");
+  expect(started).toBeTrue();
+  expect(verified).toBeFalse();
+  expect(await api.summaryDriveAccount({})).toBe(email);
 });
 
 test("checking ADC never signs in implicitly and an interactive sign-in can be cancelled",async()=>{
@@ -168,8 +189,8 @@ test("checking ADC never signs in implicitly and an interactive sign-in can be c
   });
   expect(await api.summaryDriveAccount({})).toBe(email);
   expect(logins).toBe(0);
-  const login=api.summaryDriveAccount({login:true});
-  await expect(Promise.resolve(api.summaryDriveAccount({login:true}))).rejects.toThrow("認証中");
+  const login=api.summaryDriveAccount({loginUntil:Date.now()+60_000});
+  await expect(Promise.resolve(api.summaryDriveAccount({loginUntil:Date.now()+60_000}))).rejects.toThrow("認証中");
   await api.cancelSummaryDriveLogin({});
   await expect(Promise.resolve(login)).rejects.toThrow("cancelled");
   expect(logins).toBe(1);
@@ -405,7 +426,7 @@ test.each(["account","login","preview"])("shutdown during %s blocks subsequent A
     loginDrive:async signal=>{expect(signal.aborted).toBeFalse();await gate.promise;},
     driveAccount:signal=>summaryDriveAccount(access,send,signal),
     drive:signal=>summaryDrive(access,send,signal)});
-  const request=step==="preview" ? api.previewSummaryDrive({id,current}) : api.summaryDriveAccount({login:step==="login"});
+  const request=step==="preview" ? api.previewSummaryDrive({id,current}) : api.summaryDriveAccount(step==="login" ? {loginUntil:Date.now()+60_000} : {});
   controller.abort();
   gate.resolve();
   await expect(Promise.resolve(request)).rejects.toThrow();

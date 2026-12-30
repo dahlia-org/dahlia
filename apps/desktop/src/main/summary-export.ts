@@ -1,6 +1,6 @@
 import { basename } from "node:path";
 import type { SummaryDriveState, SummaryExportRequests, SummaryTarget } from "../contract/library";
-import type { Handlers } from "../contract/request";
+import { viewRequestTimeoutMs, type Handlers } from "../contract/request";
 import { imageFormat, screenshotFormats } from "../contract/screenshot-format";
 import { driveHtml, summaryMedia, summaryDrive, summaryDriveAccount } from "../platform/summary-drive";
 import { imagePath, serveSummaryImages } from "../platform/summary-server";
@@ -21,7 +21,7 @@ export type SummaryFileServices = {
   driveSignal?:AbortSignal;
   manualDrive?:ReturnType<typeof summaryDriveJobs>["manual"];
   driveAccount?:(signal?:AbortSignal)=>Promise<string>;
-  loginDrive?:(signal:AbortSignal)=>Promise<void>;
+  loginDrive?:(signal:AbortSignal,loginUntil:number)=>Promise<void>;
   chooseDirectory: () => Promise<string[]>;
   showItemInFolder: (path:string) => void;
   openInObsidian: (path:string) => Promise<boolean>;
@@ -290,20 +290,28 @@ export function summaryExportRequests(services:SummaryFileServices,saves=localFi
   }
 
   return {
-    summaryDriveAccount:async({login:authenticate})=>{
+    summaryDriveAccount:async({loginUntil})=>{
       const shutdown=services.driveSignal;
       shutdown?.throwIfAborted();
-      if (authenticate===true) {
+      if (loginUntil!==undefined) {
         if (login) throw new Error("gcloud で認証中です。");
+        const remaining=loginUntil-Date.now();
+        const timeout="gcloud の認証が時間切れになりました。もう一度認証してください。";
+        if (!Number.isSafeInteger(loginUntil) || remaining<=0 || remaining>viewRequestTimeoutMs) throw new Error(timeout);
+        const deadline=AbortSignal.timeout(remaining);
         login=new AbortController();
-        const signal=shutdown ? AbortSignal.any([login.signal,shutdown]) : login.signal;
+        const signal=AbortSignal.any([login.signal,deadline,...(shutdown ? [shutdown] : [])]);
         try {
           if (!services.loginDrive) throw new Error("gcloud の認証をキャンセルしました。");
-          await services.loginDrive(signal);
+          await services.loginDrive(signal,loginUntil);
           signal.throwIfAborted();
-          return await (services.driveAccount?.(signal) ?? summaryDriveAccount(undefined,undefined,signal));
-        }
-        finally { login=undefined; }
+          const email=await (services.driveAccount?.(signal) ?? summaryDriveAccount(undefined,undefined,signal));
+          signal.throwIfAborted();
+          return email;
+        } catch (error) {
+          if (deadline.aborted || Date.now()>=loginUntil) throw new Error(timeout);
+          throw error;
+        } finally { login=undefined; }
       }
       return services.driveAccount?.(shutdown) ?? summaryDriveAccount(undefined,undefined,shutdown);
     },

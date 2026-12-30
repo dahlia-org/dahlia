@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { SummaryExportRequests } from "../../contract/library";
-import type { RequestClient } from "../../contract/request";
+import { viewRequestTimeoutMs, type RequestClient } from "../../contract/request";
 import { requestError, translate } from "../language";
 import { modelDisplayName } from "../model-name";
 import { BotModel } from "../agents/BotModel";
@@ -113,7 +113,8 @@ function SummaryDriveSettings({api,email,save}:{api:DriveClient;email:string;sav
     setError("");
     setAccount("");
     try {
-      const address=await api.summaryDriveAccount({login});
+      // Leave time for the host to cancel the picker or gcloud and return the error.
+      const address=await api.summaryDriveAccount(login ? {loginUntil:Date.now()+viewRequestTimeoutMs-1_000} : {});
       if (id===request.current) setAccount(address);
     } catch (reason) {
       if (id===request.current) setError(requestError(reason));

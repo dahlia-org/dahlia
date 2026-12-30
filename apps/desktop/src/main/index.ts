@@ -441,7 +441,7 @@ const fileRequests = exportRequests({
   ...driveFiles, saves:fileSaves, manualDrive:driveJobs.manual, references, snapshotCanvas, openInObsidian,
   copySummary: data => copySummary(nativeHelper, data),
   chooseDirectory: () => shutdown || driveActivity.confirming ? Promise.resolve([]) : mainControls.choosePath("directory"),
-  loginDrive:signal=>loginSummaryDrive(signal,async()=>{
+  loginDrive:(signal,loginUntil)=>loginSummaryDrive(signal,loginUntil,async()=>{
     if (shutdown || driveActivity.confirming) return;
     return (await mainControls.choosePath("oauth",signal))[0];
   }),

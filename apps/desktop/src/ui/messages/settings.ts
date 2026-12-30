@@ -5,6 +5,7 @@ export const settings = {
   "保存先は {0} のマイドライブです。":"Save to My Drive for {0}.",
   "現在の認証先は {0} です。自動保存を停止しています。保存先を変えるには一度オフにしてからオンにしてください。":"Signed in as {0}. Automatic saving is paused. To switch destinations, turn the setting off and back on.",
   "Google Cloud で Drive API と Docs API を有効にし、デスクトップ アプリ用の OAuth クライアントを作成してください。「gcloud で認証」でダウンロードした JSON を選ぶと、ブラウザでの認証後にこの Mac の共通の ADC が更新され、ほかのツールにも影響します。":"Enable the Drive and Docs APIs in Google Cloud and create a Desktop app OAuth client. Click Sign in with gcloud and select the downloaded JSON file. Browser authorization updates shared ADC on this Mac and affects other tools.",
+  "gcloud の認証が時間切れになりました。もう一度認証してください。":"Sign-in with gcloud timed out. Please sign in again.",
   "gcloud の認証をキャンセルしました。":"Sign-in with gcloud was cancelled.",
   "gcloud で認証":"Sign in with gcloud",
   "gcloud で認証中です。":"Signing in with gcloud…",

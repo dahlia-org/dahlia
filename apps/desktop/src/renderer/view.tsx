@@ -1,6 +1,7 @@
 import { translate } from "../ui/language";
 import { Electroview } from "electrobun/view";
 import { createRoot } from "react-dom/client";
+import { viewRequestTimeoutMs } from "../contract/request";
 import type { API, Client } from "../contract/api";
 import { App } from "../ui/App";
 import { requestSetting } from "../ui/setting-route";
@@ -18,7 +19,7 @@ const root = createRoot(document.getElementById("root")!);
 const changes = new EventTarget();
 const files=fileOperations(request=>rpc.request.startFileOperation(request));
 const rpc = Electroview.defineRPC<API>({
-  maxRequestTime: 300_000,
+  maxRequestTime: viewRequestTimeoutMs,
   handlers: { requests:{renderCanvas, renderMermaid:({source})=>renderMermaid(source), revealSetting:destination=>requestSetting(changes,destination), canReload: ({lock}) => {
     if (!document.querySelector('.shell') || !changes.dispatchEvent(new Event("canReload", {cancelable:true}))) return false;
     if (lock) document.body.inert = true;

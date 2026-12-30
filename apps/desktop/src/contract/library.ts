@@ -109,7 +109,7 @@ export type SummaryDriveResult = {href:string;verified:boolean;transcriptVerifie
 type DriveAttempt = {runId:string;result?:SummaryDriveResult;error?:string};
 export type SummaryDriveState = DriveAttempt & {pending:boolean;href?:string;earlierIssues:DriveAttempt[]};
 export type SummaryExportRequests = {
-  summaryDriveAccount: Request<{login?:boolean},string>;
+  summaryDriveAccount: Request<{loginUntil?:number},string>;
   cancelSummaryDriveLogin: Request<{}>;
   previewSummaryDrive: Request<SummaryTarget, DrivePreview>;
   uploadSummaryDrive: Request<SummaryTarget & Pick<DrivePreview,"email"|"digest"|"transcriptDigest"|"runId">>;
