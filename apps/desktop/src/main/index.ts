@@ -26,6 +26,7 @@ import { libraryRequests } from "./library";
 import { rankingRequests } from "./search-benchmark";
 import { dictionaryRequests } from "./search-dictionaries";
 import { SearchDictionaries } from "../platform/search-dictionaries";
+import { loginSummaryDrive } from "../platform/summary-drive";
 import { localFileSaves, summaryDriveJobs, driveShutdown, summaryReferences } from "./summary-export";
 import { exportRequests, fileTransport } from "./export-requests";
 import { Assistant } from "./assistant";
@@ -439,7 +440,11 @@ const measureStorage = storageUsage(()=>storageBytes(root,databaseName));
 const fileRequests = exportRequests({
   ...driveFiles, saves:fileSaves, manualDrive:driveJobs.manual, references, snapshotCanvas, openInObsidian,
   copySummary: data => copySummary(nativeHelper, data),
-  chooseDirectory: () => shutdown || driveActivity.confirming ? Promise.resolve([]) : mainControls.chooseDirectory(),
+  chooseDirectory: () => shutdown || driveActivity.confirming ? Promise.resolve([]) : mainControls.choosePath("directory"),
+  loginDrive:signal=>loginSummaryDrive(signal,async()=>{
+    if (shutdown || driveActivity.confirming) return;
+    return (await mainControls.choosePath("oauth",signal))[0];
+  }),
   showItemInFolder: Utils.showItemInFolder,
   clipboardWriteText: Utils.clipboardWriteText,
   clipboardWriteImage: Utils.clipboardWriteImage,

@@ -37,13 +37,16 @@ function gcloudBinary() {
 
 const driveScope="https://www.googleapis.com/auth/drive";
 
-export async function loginSummaryDrive(signal:AbortSignal) {
+export async function loginSummaryDrive(signal:AbortSignal,chooseClient:()=>Promise<string|undefined>) {
   const binary=gcloudBinary();
   if (process.env.GOOGLE_APPLICATION_CREDENTIALS) throw new Error("GOOGLE_APPLICATION_CREDENTIALS が指定されています。指定先の認証情報を確認してください。");
+  const client=await chooseClient();
+  signal.throwIfAborted();
+  if (!client) throw new Error("gcloud の認証をキャンセルしました。");
   const scopes=["openid","https://www.googleapis.com/auth/userinfo.email","https://www.googleapis.com/auth/cloud-platform",
     "https://www.googleapis.com/auth/sqlservice.login",driveScope+".file"];
   try {
-    const child=Bun.spawn([binary,"auth","application-default","login","--quiet","--scopes="+scopes.join(",")],{
+    const child=Bun.spawn([binary,"auth","application-default","login","--quiet","--client-id-file="+client,"--scopes="+scopes.join(",")],{
       stdin:"ignore",stdout:"ignore",stderr:"ignore",signal:AbortSignal.any([signal,AbortSignal.timeout(180_000)]),
     });
     if (await child.exited===0 && !signal.aborted) return;

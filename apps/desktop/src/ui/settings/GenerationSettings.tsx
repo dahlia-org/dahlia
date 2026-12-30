@@ -149,7 +149,7 @@ function SummaryDriveSettings({api,email,save}:{api:DriveClient;email:string;sav
       {pending ? <div className="actions">{translate(pending==="login" ? "gcloud で認証中です。" : "確認中…")}
         {pending==="login" && <button type="button" onClick={cancel}>{translate("キャンセル")}</button>}
       </div> : <>
-        {(!account || mismatch) && <small>{translate("ブラウザで認証すると、この Mac の gcloud ADC が更新され、ほかのツールの認証にも影響することがあります。")}</small>}
+        {(!account || mismatch) && <small>{translate("Google Cloud で Drive API と Docs API を有効にし、デスクトップ アプリ用の OAuth クライアントを作成してください。「gcloud で認証」でダウンロードした JSON を選ぶと、ブラウザでの認証後にこの Mac の共通の ADC が更新され、ほかのツールにも影響します。")}</small>}
         <div className="actions">
           {(!account || mismatch) && <button type="button" onClick={()=>check(true)}>{translate("gcloud で認証")}</button>}
           <button type="button" onClick={()=>check()}>{translate("再確認")}</button>

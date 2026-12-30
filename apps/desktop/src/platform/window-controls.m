@@ -1,4 +1,5 @@
 #import <AppKit/AppKit.h>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 // Electrobun destroys the WebView before it asks whether quitting is allowed.
 // Route user closes of the main window through the same path as Cmd+Q.
@@ -77,14 +78,15 @@ void confirmWindowQuit(NSWindow *window, const char *title, const char *message,
 // Access the panel only on the AppKit thread. Bun receives the result on its own thread.
 static NSOpenPanel *exportPanel;
 
-void chooseExportDirectory(NSWindow *window, void (*answer)(char *)) {
+void chooseExportPath(NSWindow *window, int clientFile, void (*answer)(char *)) {
     dispatch_async(dispatch_get_main_queue(), ^{
         NSOpenPanel *panel = [NSOpenPanel openPanel];
         exportPanel = panel;
-        panel.canChooseFiles = NO;
-        panel.canChooseDirectories = YES;
+        panel.canChooseFiles = clientFile;
+        panel.canChooseDirectories = !clientFile;
+        if (clientFile) panel.allowedContentTypes = @[UTTypeJSON];
         panel.allowsMultipleSelection = NO;
-        panel.canCreateDirectories = YES;
+        panel.canCreateDirectories = !clientFile;
         [panel beginSheetModalForWindow:window completionHandler:^(NSModalResponse response) {
             exportPanel = nil;
             NSString *path = response == NSModalResponseOK ? panel.URL.path : nil;
@@ -93,10 +95,10 @@ void chooseExportDirectory(NSWindow *window, void (*answer)(char *)) {
     });
 }
 
-void freeExportDirectory(char *path) {
+void freeExportPath(char *path) {
     free(path);
 }
 
-void cancelExportDirectory(void) {
+void cancelExportPath(void) {
     dispatch_async(dispatch_get_main_queue(), ^{ [exportPanel cancel:nil]; });
 }

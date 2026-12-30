@@ -548,6 +548,7 @@ export async function exerciseSettings(
   const drive=(await find(`${page} label`,"要約の生成後に Google Drive に自動保存")).querySelector("input")!;
   await find(`${page} [data-setting="summary.autoDrive"] small`,"一括生成の開始前にオン");
   await find(`${page} [data-setting="summary.autoDrive"] small`,"オンに戻しても開始済みの処理には適用されません");
+  await find(`${page} small`,"デスクトップ アプリ用の OAuth クライアント");
   const login=await find(`${page} button`,"gcloud で認証");
   if (!drive.disabled || drive.checked) throw new Error("Drive should require sign-in and opt-in");
   login.click();

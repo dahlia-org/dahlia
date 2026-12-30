@@ -137,6 +137,25 @@ test("ADC check requires Drive creation scope, checks identity and makes no writ
   }
 });
 
+test("Drive sign-in passes the selected OAuth client to gcloud only after confirmation",async()=>{
+  using fixture=new LibraryFixture();
+  const client=join(fixture.root,"OAuth, デスクトップ.json");
+  const log=join(fixture.root,"args");
+  writeFileSync(join(fixture.root,"gcloud"),'#!/bin/sh\nprintf "%s\\n" "$@" >> "$LOG"\n',{mode:0o700});
+  const child=Bun.spawn([process.execPath,"-e",`
+    import {loginSummaryDrive} from "./src/platform/summary-drive";
+    const controller=new AbortController();
+    await loginSummaryDrive(controller.signal,async()=>undefined).catch(()=>{});
+    await loginSummaryDrive(controller.signal,async()=>process.env.CLIENT);
+    await loginSummaryDrive(controller.signal,async()=>{controller.abort();return process.env.CLIENT;}).catch(()=>{});
+  `],{cwd:join(import.meta.dir,".."),env:{PATH:fixture.root,LOG:log,CLIENT:client},stderr:"pipe"});
+  expect(await child.exited,await new Response(child.stderr).text()).toBe(0);
+  const args=(await Bun.file(log).text()).trim().split("\n");
+  expect(args.slice(0,5)).toEqual(["auth","application-default","login","--quiet","--client-id-file="+client]);
+  expect(args).toHaveLength(6);
+  expect(args[5]!.slice("--scopes=".length).split(",")).toContain("https://www.googleapis.com/auth/drive.file");
+});
+
 test("checking ADC never signs in implicitly and an interactive sign-in can be cancelled",async()=>{
   using fixture=new LibraryFixture();
   let logins=0;

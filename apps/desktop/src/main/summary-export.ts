@@ -2,7 +2,7 @@ import { basename } from "node:path";
 import type { SummaryDriveState, SummaryExportRequests, SummaryTarget } from "../contract/library";
 import type { Handlers } from "../contract/request";
 import { imageFormat, screenshotFormats } from "../contract/screenshot-format";
-import { driveHtml, loginSummaryDrive, summaryMedia, summaryDrive, summaryDriveAccount } from "../platform/summary-drive";
+import { driveHtml, summaryMedia, summaryDrive, summaryDriveAccount } from "../platform/summary-drive";
 import { imagePath, serveSummaryImages } from "../platform/summary-server";
 import { exportDirectory } from "../platform/export";
 import { rewriteSummaryLinks } from "../storage/summary-links";
@@ -298,7 +298,8 @@ export function summaryExportRequests(services:SummaryFileServices,saves=localFi
         login=new AbortController();
         const signal=shutdown ? AbortSignal.any([login.signal,shutdown]) : login.signal;
         try {
-          await (services.loginDrive ?? loginSummaryDrive)(signal);
+          if (!services.loginDrive) throw new Error("gcloud の認証をキャンセルしました。");
+          await services.loginDrive(signal);
           signal.throwIfAborted();
           return await (services.driveAccount?.(signal) ?? summaryDriveAccount(undefined,undefined,signal));
         }
