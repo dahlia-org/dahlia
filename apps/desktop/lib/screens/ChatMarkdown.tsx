@@ -6,13 +6,14 @@ const plugins = [remarkGfm];
 
 type Props = {
   content: string;
+  localImage?: (url:string, alt:string) => ReactNode;
   localLink?: (href: string) => (() => void) | undefined;
   renderCodeBlock?: (block: { code: string; language?: string; children: ReactNode }) => ReactNode;
 };
 
-export const ChatMarkdown = memo(function ChatMarkdown({ content, localLink, renderCodeBlock }: Props) {
+export const ChatMarkdown = memo(function ChatMarkdown({ content, localLink, localImage, renderCodeBlock }: Props) {
   return <div className="chat-markdown"><Markdown remarkPlugins={plugins} skipHtml
-    urlTransform={(url, key) => key === "href" && localLink?.(url) ? url : defaultUrlTransform(url)} components={{
+    urlTransform={(url, key) => (key === "href" && localLink?.(url)) || (key === "src" && localImage) ? url : defaultUrlTransform(url)} components={{
     a: ({ href, title, children }) => {
       const open = href && localLink?.(href);
       return <a href={href} title={title} onClick={open ? event => { event.preventDefault(); open(); } : undefined}>{children}</a>;
@@ -29,7 +30,11 @@ export const ChatMarkdown = memo(function ChatMarkdown({ content, localLink, ren
     },
     table: ({ children }) => <div className="chat-markdown-table"><table>{children}</table></div>,
     // Display image references without automatically fetching model-supplied URLs.
-    img: ({ src, alt }) => <a href={src}>{alt || src}</a>,
+    img: ({ src, alt }) => {
+      const url=String(src ?? "");
+      const href=defaultUrlTransform(url);
+      return localImage?.(url,alt ?? "") ?? <a href={href}>{alt || href}</a>;
+    },
     input: ({ checked }) => <input data-slot="markdown-checkbox" type="checkbox" checked={checked} disabled />,
   }}>{content}</Markdown></div>;
 });

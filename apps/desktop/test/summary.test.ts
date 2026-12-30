@@ -44,7 +44,7 @@ test("chat cannot clear a failed automatic summary; a saved summary clears only 
     if (offline) throw new Error("offline");
     return "成功";
   });
-  service.afterTranscript(id, store.preferences.read());
+  service.afterTranscript(id, store.preferences.recording());
   await Bun.sleep(0);
   const failure = errors.get(id, "summary")!;
   expect(failure.message).toContain("offline");
@@ -240,7 +240,7 @@ test("talk and timeline summaries preserve evidence, overrides and the style of 
   const api = service.requests(key => store.requireMeeting(key));
   const settings = {...store.preferences.read(), detail:"eventSummary" as const};
   store.preferences.save(settings);
-  service.afterTranscript(id, settings);
+  service.afterTranscript(id, store.preferences.recording());
   await Bun.sleep(0);
   const key = {id, kind:"summary"} as const;
   const talk = store.documents.read(key);

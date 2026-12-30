@@ -23,6 +23,10 @@ export type AgentPreference = AgentModelFields & AgentIdentity & {
 type PreferenceEdit<Result> = {next:Preferences; agents:AgentPreference[]; result:Result};
 
 export class PreferenceStore {
+  // Only live recording, generation and upload jobs can hold a previous consent.
+  private driveRevision=0;
+  get summaryDriveRevision() { return this.driveRevision; }
+
   constructor(private db: Database, private workspace: string) {}
 
   read(): Preferences {
@@ -123,11 +127,11 @@ export class PreferenceStore {
 
   recording(): RecordingPreferences & TranscriptionPreferences & SummaryAutomation & {analyzeCaptures:boolean} {
     const settings = this.read();
-    const {autoSummary, summaryImages, imageProvider, imageModel, imageFallbackProvider, imageFallbackModel} = settings;
+    const {autoSummary, summaryDriveEmail, summaryImages, imageProvider, imageModel, imageFallbackProvider, imageFallbackModel} = settings;
     const keys = Object.keys(defaultRecording) as (keyof RecordingPreferences)[];
     const recording = Object.fromEntries(keys.map(key => [key, settings[key]])) as RecordingPreferences;
     const languageDetection = recording.recognition.automatic ? detectionCandidates(recording.recognition) : "off";
-    return {...recording, languageDetection, autoSummary, summaryImages, imageProvider, imageModel, imageFallbackProvider, imageFallbackModel,
+    return {...recording, languageDetection, autoSummary, summaryDriveEmail, driveRevision:this.driveRevision, summaryImages, imageProvider, imageModel, imageFallbackProvider, imageFallbackModel,
       analyzeCaptures:settings.analyzeCaptures};
   }
 
@@ -150,6 +154,7 @@ export class PreferenceStore {
       const next=validatePreferences(input);
       updateImageConsent(this.db,this.workspace,previous,next,connection);
       this.db.run<[string,string]>("INSERT OR REPLACE INTO preferences VALUES (?,?)",[this.workspace,JSON.stringify(next)]);
+      if (previous.summaryDriveEmail!==next.summaryDriveEmail) this.driveRevision++;
       if (!sameCalendarScope(previous,next)) {
         this.db.run("DELETE FROM auto_record");
         revokeCalendarAccess(this.db,this.workspace,previous,next);

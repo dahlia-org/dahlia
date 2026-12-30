@@ -585,6 +585,18 @@ export async function exerciseSettings(
   delivery.value="steer";
   delivery.dispatchEvent(new Event("change",{bubbles:true}));
   await category("要約");
+  const drive=(await find(`${page} label`,"要約の生成後に Google Drive に自動保存")).querySelector("input")!;
+  await find(`${page} [data-setting="summary.autoDrive"] small`,"一括生成の開始前にオン");
+  await find(`${page} [data-setting="summary.autoDrive"] small`,"オンに戻しても開始済みの処理には適用されません");
+  const login=await find(`${page} button`,"gcloud で認証");
+  if (!drive.disabled || drive.checked) throw new Error("Drive should require sign-in and opt-in");
+  login.click();
+  await find(`${page} strong`,"fixture@example.invalid");
+  await waitFor(()=>!drive.disabled);
+  drive.click();
+  await waitFor(()=>drive.checked && !drive.matches(":disabled"));
+  drive.click();
+  await waitFor(()=>!drive.checked);
   const style = await find(`${page} select[aria-label="要約スタイル"]`) as HTMLSelectElement;
   if (style.value !== "standard" || style.options.length !== 5) throw new Error("Invalid default summary style");
   style.value = "eventTimeline";

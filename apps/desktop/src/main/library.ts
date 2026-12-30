@@ -3,6 +3,7 @@ import type { WorkspaceChange } from "../contract/workspace";
 import type { LibraryRequests } from "../contract/library";
 import type { Store } from "../storage/store";
 import type { Meetings } from "./meetings";
+import { summaryImageLink } from "../contract/summary-image-link";
 import { requireCanvas, saveCanvas } from "./canvas-board";
 
 function timestamp(ms: number) {
@@ -10,7 +11,7 @@ function timestamp(ms: number) {
   return `${pad(ms/3600000)}:${pad(ms/60000%60)}:${pad(ms/1000%60)},${pad(ms%1000,3)}`;
 }
 
-export function exportText(store: Pick<Store,"details"|"documents">, {id,format}: LibraryRequests["exportText"]["params"], purpose: "export" | "context" | "summary" = "export") {
+export function exportText(store: Pick<Store,"details"|"documents">, {id,format}: LibraryRequests["exportText"]["params"], purpose: "export" | "context" | "summary" = "export", exportedSummary?:string) {
   const {meeting,metadata,shots} = store.details(id);
   if (!meeting) throw new Error("会議が見つかりません。");
   const lines = store.documents.transcript(id);
@@ -26,10 +27,11 @@ export function exportText(store: Pick<Store,"details"|"documents">, {id,format}
   }).join("\n");
   if (format !== "markdown") return text;
   const sections = ["# "+meeting.title, new Date(meeting.created).toISOString(), metadata?.participants];
-  const captions = shots.filter(shot => !shot.hidden && shot.caption).reverse().map(shot=>shot.caption).join("\n");
+  const captions = shots.filter(shot => !shot.hidden && shot.caption).reverse()
+    .map(shot=>purpose==="summary" ? `${summaryImageLink(shot.id)} · ${shot.caption}` : shot.caption).join("\n");
   const labels = purpose === "export" ? metadata?.labels : undefined;
   for (const [label,body] of [["説明",labels?.description],["タグ",labels?.tags.join("、")],
-    ["要約",purpose !== "summary" && store.documents.read({id,kind:"summary"}).body],["メモ",meeting.note],
+    ["要約",exportedSummary ?? (purpose !== "summary" && store.documents.read({id,kind:"summary"}).body)],["メモ",meeting.note],
     ["スクリーンショット",captions],["文字起こし",text]]) if (body) sections.push(`## ${label}\n\n${body}`);
   return sections.filter(Boolean).join("\n\n");
 }

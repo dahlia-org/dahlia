@@ -7,6 +7,7 @@ import {storageLocations} from "../src/main/storage-locations";
 import {Database} from "bun:sqlite";
 import {appearanceOf, defaultAppearance} from "../src/contract/appearance";
 import {databaseName, Store} from "../src/storage/store";
+import {autosave} from "../src/ui/settings/autosave";
 import {mergePreferences,resolvePreferences,updateDraft} from "../src/ui/settings/preference-draft";
 
 let root: string, store: Store;
@@ -382,4 +383,23 @@ test("recording settings are isolated from unrelated preferences and later chang
   expect(snapshot).not.toHaveProperty("googleCalendar");
   expect(snapshot).not.toHaveProperty("calendarSelection");
   expect(snapshot).not.toHaveProperty("searchWeights");
+});
+
+test("Drive consent changes independently of invalid settings and stale drafts cannot reinstate it",async()=>{
+  const {api}=fixture();
+  const email="demo@example.invalid";
+  await api.setSummaryDrive({previous:"",email});
+  const enabled=store.preferences.read();
+  const revision=store.preferences.summaryDriveRevision;
+  const initial=autosave({status:{kind:"idle"}},{type:"received",preferences:enabled});
+  const draft=autosave(initial,{type:"edit",change:value=>({...value,summaryPrompt:""})});
+  expect(autosave(draft,{type:"send"}).status.kind).toBe("pending");
+  const saved=await api.setSummaryDrive({previous:email,email:""});
+  const applied=autosave(draft,{type:"applied",change:value=>({...value,summaryDriveEmail:saved})});
+  expect(applied.draft!.value).toMatchObject({summaryDriveEmail:"",summaryPrompt:""});
+  expect(store.preferences.read()).toMatchObject({summaryDriveEmail:"",summaryPrompt:enabled.summaryPrompt});
+  expect(store.preferences.summaryDriveRevision).toBeGreaterThan(revision);
+  await expect(api.configure({preferences:enabled})).rejects.toThrow("設定が変更");
+  await expect(api.setSummaryDrive({email,previous:email})).rejects.toThrow("設定が変更");
+  expect(store.preferences.read().summaryDriveEmail).toBe("");
 });

@@ -8,7 +8,7 @@ import { backupGeneration as generation, backupProjectConflict, type BackupConte
 import { readAttendees } from "../contract/calendar-attendees";
 import { checkedAppearance } from "../contract/project-appearance";
 import { backupDigest, copySnapshot } from "./backup-copy";
-import { restoreLabels, restoreStructure } from "./summary-backup";
+import { restoreLabels, restoreStructure, restoreSummaryLinks } from "./summary-backup";
 
 export const previousCalendar = "meeting,event,series,start,end,url,title,participants";
 export const tables = [
@@ -207,6 +207,8 @@ export class LocalBackups {
       if (projectConflict) throw new Error(backupProjectConflict);
       return this.db.transaction(()=>{
         this.db.exec("PRAGMA defer_foreign_keys=ON");
+        const structured=included.some(([name])=>name==="summary_documents")
+          ? source.query<{document:string},[string]>("SELECT document FROM summary_documents WHERE document=?") : undefined;
         let restored = 0;
         for (const [table,columns] of included) {
           if (table==="meeting_projects") {
@@ -238,6 +240,9 @@ export class LocalBackups {
             if (table==="document_versions" && row.kind==="canvas") {
               if (typeof row.body!=="string") throw invalid();
               canvasData(row.body);
+            }
+            if (table==="document_versions" && row.kind==="summary" && typeof row.body==="string" && typeof row.id==="string" && !structured?.get(row.id)) {
+              row.body=restoreSummaryLinks(row.body,remap);
             }
             if (table==="meeting_labels") restoreLabels(row);
             if (table==="summary_documents") restoreStructure(this.db,row,remap);

@@ -178,6 +178,7 @@ export const recording = {
   "切り抜く": "Crop",
   "文字を再認識": "Recognize text again",
   "コピーしました": "Copied",
+  "要約用の Markdown をコピー": "Copy Markdown for summary",
   "画像をコピー": "Copy image",
   "画像を保存": "Save image",
   "画像情報": "Image information",

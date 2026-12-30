@@ -21,7 +21,7 @@ const keywords = {
   meetingLinks: "カレンダー 通話リンク 開く アプリ ブラウザ 参加 既定 Google Meet Zoom Microsoft Teams Slack macOS default browser app join conference",
   permissions: "Mac の音声 権限 許可 マイク 画面収録 撮影 カレンダー システム設定 システムオーディオ privacy permissions system audio microphone screen recording",
   providers: "モデルの表示設定 候補 非表示 モデルの API キー model visibility hidden models model API keys AI と接続 AI connections プロバイダーアカウントを追加 再ログイン Pi SDK 内蔵 Bun 管理版 インストール アンインストール uninstall パス 実行ファイル 環境変数 binary path environment variables provider accounts add ログイン サブスクリプション ChatGPT Subscription OpenAI Anthropic Claude Databricks Unity Gateway ワークスペース URL 詳細設定 Advanced Settings workspace",
-  generation: "生成と要約 AI 代替モデル フォールバック 推論強度 要約生成 自動要約 要約スタイル 詳細度 簡潔 標準 講演 セッション イベント時系列 指示 summary fallback model reasoning effort",
+  generation: "生成と要約 AI 代替モデル フォールバック 推論強度 要約生成 自動要約 自動保存 Google Drive gcloud ADC 要約スタイル 詳細度 簡潔 標準 講演 セッション イベント時系列 指示 summary fallback model reasoning effort",
   profile: "AI チャット 自己紹介 外部テキストファイル 要約 profile",
   skills: "マイスキル 組み込み 作成 保存 履歴 復元 固定 ロック 保管 skills learn",
   plugins: "Pi npm Git チャット スキル プロンプト パッケージ インストール 追加 削除 実行環境 Web アクセス Web 検索 出典 API キー Node.js pi-web-access skills prompts packages install plugins chat web search API keys",

@@ -142,6 +142,14 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
     return modelRequest.cancel;
   },[api,installed,!!draft]);
 
+  function saveSummaryDrive(email:string) {
+    if (!draft || busy) return;
+    void perform(translate("保存中…"),async()=>{
+      const saved=await api.setSummaryDrive({email,previous:draft.base.summaryDriveEmail});
+      autosave.applied(current=>({...current,summaryDriveEmail:saved}));
+    });
+  }
+
   function saveVisibility(value:ModelVisibility) {
     if (!draft || busy || connecting) return;
     void perform(translate("保存中…"),async()=>{
@@ -224,7 +232,7 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
       <ChatSettings {...edit} catalog={catalog} openReview={openReview}/>
       <ChatFileSettings api={api} disabled={!!busy}/>
     </>,
-    generation: <SummarySettings {...edit} catalog={catalog}/>,
+    generation: <SummarySettings api={api} saveDrive={saveSummaryDrive} {...edit} catalog={catalog}/>,
     vision: <VisionSettings {...edit} catalog={catalog}/>,
     profile: <ProfileSettings {...edit} switchProfile={autosave.status.kind==="saving" || draft?.conflicts.includes("profile") ? undefined : switchProfile}/>,
     skills: <Skills api={api}/>,

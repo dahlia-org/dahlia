@@ -122,7 +122,7 @@ export async function exerciseSummaryImages(
   await selectVersion(2,"選択を確認");
   (await find(".summary-output > button:enabled","書き出し")).click();
   const exports=await find(".summary-menu:popover-open","Markdown で保存");
-  if (exports.innerText.includes("Google") || document.querySelector(".summary-file")) throw new Error("Wrong export scope for a historical summary");
+  if (!exports.innerText.includes("Google Drive に保存") || exports.innerText.includes("Google ドキュメントに書き出す") || document.querySelector(".summary-file")) throw new Error("Wrong export scope for a historical summary");
   exports.hidePopover();
   const heading=await find(".summary h1");
   const top=heading.getBoundingClientRect().top;

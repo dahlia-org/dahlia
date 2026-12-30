@@ -76,6 +76,8 @@ export type DocumentPage = {
   current: string | null; currentVersion?:string; body: string; history: {id: string; created: number; origin: string}[];
   source?: SummarySource;
   summaryImageIds?: string[];
+  imageMarkdown?: string;
+  summaryOnlyImages?: string[];
 };
 export type DocumentEdit = DocumentKey & { base: string | null; body: string; restoreFrom?:string };
 export type LibraryRequests = MeetingSelectionRequests & {
@@ -101,10 +103,18 @@ export type LibraryRequests = MeetingSelectionRequests & {
 };
 
 export type SummaryTarget = {id:string; current:string; revision?:string};
-export type SummaryFile = {name:string; token:string};
+export type SummaryFile = {name:string; token:string; referenceImages?:boolean};
+export type DrivePreview = {runId:string; title:string; email:string; images:number; mermaidBlocks:number; digest:string; transcriptDigest?:string};
+export type SummaryDriveResult = {href:string;verified:boolean;transcriptVerified?:boolean};
+type DriveAttempt = {runId:string;result?:SummaryDriveResult;error?:string};
+export type SummaryDriveState = DriveAttempt & {pending:boolean;href?:string;earlierIssues:DriveAttempt[]};
 export type SummaryExportRequests = {
+  summaryDriveAccount: Request<{login?:boolean},string>;
+  cancelSummaryDriveLogin: Request<{}>;
+  previewSummaryDrive: Request<SummaryTarget, DrivePreview>;
+  uploadSummaryDrive: Request<SummaryTarget & Pick<DrivePreview,"email"|"digest"|"transcriptDigest"|"runId">>;
   summaryFile: Request<SummaryTarget, SummaryFile | null>;
-  saveSummaryFile: Request<SummaryTarget, SummaryFile | null>;
+  saveSummaryFile: Request<SummaryTarget & {referenceImages?:boolean}, SummaryFile | null>;
   openSummaryFile: Request<SummaryTarget & {token:string; app:"finder" | "obsidian"}>;
   forgetSummaryFile: Request<SummaryTarget & {token:string}>;
 };
@@ -116,3 +126,8 @@ export type ExportRequests = SummaryExportRequests & {
   exportCanvas: Request<{id: string; revision: string; copy: boolean}, boolean>;
   exportImage: Request<ShotRevision & {copy:boolean}, boolean>;
 };
+
+// Folder selection can outlive the renderer RPC timeout.
+export type FileOperations=Pick<ExportRequests,"saveSummaryFile"|"saveExport"|"exportImage"|"exportCanvas">;
+export type FileOperation={ [K in keyof FileOperations]:{method:K;input:FileOperations[K]["params"]} }[keyof FileOperations];
+export type FileResult={requestId:string} & ({value:FileOperations[keyof FileOperations]["response"]}|{error:string});

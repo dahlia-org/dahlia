@@ -1,5 +1,6 @@
 export function richText(preview:HTMLElement, slack:boolean) {
   const content=preview.cloneNode(true) as HTMLElement;
+  for (const image of content.querySelectorAll(".summary-image")) image.replaceWith(image.getAttribute("aria-label") ?? "");
   for (const box of content.querySelectorAll("input")) box.replaceWith(box.checked ? "☑ " : "☐ ");
   for (const link of content.querySelectorAll("a")) {
     if (!/^https?:\/\//i.test(link.getAttribute("href") ?? "")) link.replaceWith(...link.childNodes);

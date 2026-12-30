@@ -1,4 +1,7 @@
-import { translate } from "../language";
+import { useEffect, useRef, useState } from "react";
+import type { SummaryExportRequests } from "../../contract/library";
+import type { RequestClient } from "../../contract/request";
+import { requestError, translate } from "../language";
 import { modelDisplayName } from "../model-name";
 import type { Model } from "../../contract/provider";
 import { imagePlan, sameModel, summaryPlan, type GenerationKind } from "../../contract/generation-models";
@@ -83,7 +86,68 @@ export function ChatSettings(props: ModelProps & {openReview:()=>void}) {
   </fieldset>;
 }
 
-export function SummarySettings(props:ModelProps) {
+type DriveClient=RequestClient<Pick<SummaryExportRequests,"summaryDriveAccount"|"cancelSummaryDriveLogin">>;
+
+function SummaryDriveSettings({api,email,save}:{api:DriveClient;email:string;save:(account:string)=>void}) {
+  const [account,setAccount]=useState("");
+  const [error,setError]=useState("");
+  const [pending,setPending]=useState<"check"|"login"|null>("check");
+  const signingIn=useRef(false);
+  const request=useRef(0);
+  async function check(login=false) {
+    const id=++request.current;
+    signingIn.current=login;
+    setPending(login ? "login" : "check");
+    setError("");
+    setAccount("");
+    try {
+      const address=await api.summaryDriveAccount({login});
+      if (id===request.current) setAccount(address);
+    } catch (reason) {
+      if (id===request.current) setError(requestError(reason));
+    } finally {
+      if (id===request.current) {signingIn.current=false;setPending(null);}
+    }
+  }
+  useEffect(()=>{
+    void check();
+    return ()=>{
+      request.current++;
+      if (signingIn.current) void api.cancelSummaryDriveLogin({}).catch(()=>{});
+    };
+  },[api]);
+  async function cancel() {
+    request.current++;
+    signingIn.current=false;
+    try { await api.cancelSummaryDriveLogin({}); }
+    catch (reason) { setError(requestError(reason)); }
+    setPending(null);
+  }
+  const mismatch=!!email && !!account && account!==email;
+  return <SettingsSection title="Google Drive">
+    <SettingRow setting="summary.autoDrive" title={translate("要約の生成後に Google Drive に自動保存")}
+      description={<>{translate("要約を生成するたびに、本文と埋め込み画像、確定した文字起こし全文を新しい Google ドキュメントに保存します。メモは含みません。")}<br/>{translate("録音・文字起こし・手動生成（再生成を含む）・一括生成の開始前にオンにしてください。オフにすると送信待ちの処理は取り消され、オンに戻しても開始済みの処理には適用されません。")}</>}>
+      <input type="checkbox" role="switch" checked={!!email} disabled={!email && !account}
+        onChange={event=>save(event.target.checked ? account : "")}/>
+    </SettingRow>
+    <div className="setting-row" aria-live="polite">
+      {(email || account) && <strong>{translate("保存先は {0} のマイドライブです。",email || account)}</strong>}
+      {mismatch && <small>{translate("現在の認証先は {0} です。自動保存を停止しています。保存先を変えるには一度オフにしてからオンにしてください。",account)}</small>}
+      {error && <small>{error}</small>}
+      {pending ? <div className="actions">{translate(pending==="login" ? "gcloud で認証中です。" : "確認中…")}
+        {pending==="login" && <button type="button" onClick={cancel}>{translate("キャンセル")}</button>}
+      </div> : <>
+        {(!account || mismatch) && <small>{translate("ブラウザで認証すると、この Mac の gcloud ADC が更新され、ほかのツールの認証にも影響することがあります。")}</small>}
+        <div className="actions">
+          {(!account || mismatch) && <button type="button" onClick={()=>check(true)}>{translate("gcloud で認証")}</button>}
+          <button type="button" onClick={()=>check()}>{translate("再確認")}</button>
+        </div>
+      </>}
+    </div>
+  </SettingsSection>;
+}
+
+export function SummarySettings(props:ModelProps & {api:DriveClient;saveDrive:(email:string)=>void}) {
   const {settings,update,disabled}=props;
   return <fieldset disabled={disabled} className="details">
     <legend>{translate("要約")}</legend>
@@ -102,6 +166,7 @@ export function SummarySettings(props:ModelProps) {
         <input type="checkbox" role="switch" disabled={!settings.summaryModel} checked={settings.autoSummary} onChange={event => update({autoSummary: event.target.checked})}/>
       </SettingRow>
     </SettingsSection>
+    <SummaryDriveSettings api={props.api} email={settings.summaryDriveEmail} save={props.saveDrive}/>
   </fieldset>;
 }
 

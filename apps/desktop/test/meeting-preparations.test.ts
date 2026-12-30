@@ -58,7 +58,7 @@ test("meeting preparation filters occurrences, deduplicates across restarts and 
   for (let index = 1; index <= 7; index++) {
     const item = occurrence(now - index * 2 * hour);
     const id = store.library.link({...item, series:index === 1 ? "other" : "weekly"});
-    store.documents.save({id,kind:"summary",base:null,body:`Summary ${index}`});
+    store.documents.save({id,kind:"summary",base:null,body:index===3 ? "[a]: <>" : `Summary ${index}`});
     if (index === 2) store.library.organize({id,trashed:true});
   }
   await runner.discoverPreparations();
@@ -71,7 +71,7 @@ test("meeting preparation filters occurrences, deduplicates across restarts and 
   expect(reopened.tasks.inbox(agent).tasks).toHaveLength(1);
   expect(fresh.prompts).toHaveLength(1);
   expect(JSON.parse(fresh.prompts[0]!)).toEqual({request:prep.prompt,upcoming:{title:"Updated",start:next.start,end:next.end,
-    summaries:[3,4,5].map(index => ({start:now - index * 2 * hour,summary:`Summary ${index}`}))}});
+    summaries:[4,5,6].map(index => ({start:now - index * 2 * hour,summary:`Summary ${index}`}))}});
   const task = reopened.tasks.inbox(agent).tasks[0]!;
   reopened.tasks.reply({id:task.id,agent,revision:task.revision,action:"followUp",prompt:"More"});
   await fresh.runner.tick();
@@ -222,14 +222,14 @@ test("weekly reviews are limited to the last seven days and exclude notes, trash
     const id = crypto.randomUUID();
     store.materialize({id, title:`Meeting ${index}`, created:now - (index === 1 ? 192 : index) * hour, note:"Private note"});
     const base = store.documents.save({id,kind:"summary",base:null,body:"Prior"}).current;
-    store.documents.save({id,kind:"summary",base,body:`Summary ${index}`});
+    store.documents.save({id,kind:"summary",base,body:index===3 ? "[a]: <>" : `Summary ${index}`});
     if (index === 2) store.library.organize({id,trashed:true});
   }
   store.tasks.changeSchedule({agent, id:schedule.id, action:"run"});
   await runner.tick();
   const report = JSON.parse(prompts[0]!).weeklyReview;
-  expect(report.meetings).toEqual(Array.from({length:20}, (_, position) => ({title:`Meeting ${position+3}`,
-    created:now - (position+3)*hour,summary:`Summary ${position+3}`})));
+  expect(report.meetings).toEqual(Array.from({length:20}, (_, position) => ({title:`Meeting ${position+4}`,
+    created:now - (position+4)*hour,summary:`Summary ${position+4}`})));
   store.tasks.changeSchedule({agent, id:schedule.id, action:"run"});
   store.tasks.changeSchedule({agent, id:schedule.id, action:"pause"});
   await runner.tick();

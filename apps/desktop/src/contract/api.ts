@@ -1,5 +1,5 @@
 import type { CalendarDirectoryRequests, CalendarRequests } from "./calendar";
-import type { ExportRequests, GoogleRequests, LibraryRequests, MeetingEdit, MeetingErrorRequests, PendingMeetingEdit } from "./library";
+import type { FileOperation, FileOperations, FileResult, ExportRequests, GoogleRequests, LibraryRequests, MeetingEdit, MeetingErrorRequests, PendingMeetingEdit } from "./library";
 import type { Crop, DeviceRequests, ImageJobAction, RecordingRequests, RecordingSetupRequests, ShotRevision } from "./media";
 import type { RecordingStart } from "./recording-preferences";
 import type { RequestClient } from "./request";
@@ -44,7 +44,9 @@ export type StorageBytes = {recordings:number; database:number; backups:number; 
 
 export type API = {
   bun: {
-    requests: RecordingSetupRequests & PluginChatRequests & PluginSettingsRequests & WebRequests & PiLaunchRequests & ChatFileRequests & DiagnosticRequests & MicrophoneTestRequests & ShowCanvasRequest & ChatWindowRequests & ChatDraftRequests & OutboxRequests & UpdateRequests & AppearanceRequests & LibraryRequests & MeetingErrorRequests & ExportRequests & PreferenceRequests & McpConfigRequest & AssistantRequests & SubscriptionRequests & GatewayRequests &
+    requests: RecordingSetupRequests & PluginChatRequests & PluginSettingsRequests & WebRequests & PiLaunchRequests & ChatFileRequests & DiagnosticRequests & MicrophoneTestRequests & ShowCanvasRequest & ChatWindowRequests & ChatDraftRequests & OutboxRequests & UpdateRequests & AppearanceRequests & LibraryRequests & MeetingErrorRequests & Omit<ExportRequests,keyof FileOperations> & {
+      startFileOperation:{params:FileOperation & {requestId:string}; response:void};
+    } & PreferenceRequests & McpConfigRequest & AssistantRequests & SubscriptionRequests & GatewayRequests &
       RankingRequests & DictionaryRequests & CalendarDirectoryRequests & CalendarRequests & GoogleRequests & StorageRequests & BackupRequests & TaskRequests & ItemRequests & AgentEventRequests & IntakeRequests & ViewRequests & AgentPackageRequests & DeviceRequests & RecordingRequests & WorkspaceRequests & OpenAgentLink & CopyAgentLink & {
       storageBytes: {params:{}; response:StorageBytes|null};
       takeAgentChat: {params:{}; response:string|null};
@@ -62,10 +64,11 @@ export type API = {
     messages: {};
   };
   webview: { requests: {
+    renderMermaid: {params: {source:string}; response:string|null};
     renderCanvas: {params: CanvasRender; response: CanvasImage};
     revealSetting: {params: SettingsDestination; response: boolean};
     canReload: {params: {lock?: boolean}; response: boolean};
-  }; messages: AppearanceMessages & ChatMessages & { updateChanged: {status:UpdateStatus}; openMeeting: {id?:string;start:RecordingStart}; showMain:MainDestination; agentChatPending:{} } };
+  }; messages: AppearanceMessages & ChatMessages & { fileResult:FileResult; updateChanged: {status:UpdateStatus}; openMeeting: {id?:string;start:RecordingStart}; showMain:MainDestination; agentChatPending:{} } };
 };
 
 type ChatMessages={changed:WorkspaceChange;newChat:{}};
@@ -84,4 +87,4 @@ export type CanvasAPI = {
   }; messages:{}};
   webview: {requests:{}; messages:AppearanceMessages & {refresh:{}}};
 };
-export type Client = RequestClient<API["bun"]["requests"]>;
+export type Client = RequestClient<Omit<API["bun"]["requests"],"startFileOperation"> & FileOperations>;

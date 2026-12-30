@@ -1,3 +1,4 @@
+import { notifyObserver } from "./notify-observer";
 import type { WorkspaceChange } from "../contract/workspace";
 import type { AssistantRequests, Generation } from "../contract/assistant";
 import type { AIPreferences } from "../contract/ai-preferences";
@@ -40,6 +41,7 @@ export type GenerationStore = MeetingSearchStore & Pick<Store,
   "assistant"|"preferences"|"tasks"|"threadRuns"|"delegations"|"details"|"requireMeeting"|"imageBytes"|"shots">;
 
 export type GenerationServices = {
+  summarySaved?:(id:string,current:string,email:string,runId:string,driveRevision:number)=>void;
   connections?:ReturnType<typeof connections> & {environment:()=>Promise<Record<string,string>>};
   openMcpPage?:(url:string)=>boolean;
   web?:WebSessionFactory;
@@ -55,6 +57,7 @@ export type GenerationServices = {
 
 type GenerationOptions = Partial<DeliveryOptions> & {
   batchSignal?: AbortSignal;
+  driveRevision?:number;
   settings?: AIPreferences;
 };
 
@@ -98,6 +101,7 @@ export function assistantGeneration(dependencies:Context) {
 
   async function generate(input: Generation, options: GenerationOptions = {}) {
     const {id, scope, operation, base, references, searchMeetings, external} = input;
+    const driveRevision=options.driveRevision ?? store.preferences.summaryDriveRevision;
     const {batchSignal, settings:saved = store.preferences.chatSettings(), accepted, share} = options;
     const {assistant,documents,library} = store;
     const target = {id,scope};
@@ -174,6 +178,7 @@ export function assistantGeneration(dependencies:Context) {
           const saved = await summarize(profile);
           savedDocument = true;
           services.errors.clear(id, "summary");
+          notifyObserver("Summary export",()=>services.summarySaved?.(id,saved,settings.summaryDriveEmail,run.runId,driveRevision));
           return saved;
         }
         if (operation==="canvas" && base) await validateBoard(documents.read({id,kind:"canvas"}));

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, Copy, FileText, MessageSquare, Sparkles, Text } from "lucide-react";
 import { ChatMarkdown } from "../../../lib/screens/ChatMarkdown";
 import type { Client, State } from "../../contract/api";
@@ -7,6 +7,7 @@ import type { DocumentPage } from "../../contract/library";
 import type { SummaryImageReview } from "../../contract/summary-images";
 import { SummaryStyleSelect } from "../GenerationOptions";
 import { requestError, translate } from "../language";
+import { SummaryDiagram } from "./SummaryDiagram";
 import { richText } from "./rich-text";
 import { ShareSummary } from "./ShareSummary";
 import { SummaryExport } from "./SummaryExport";
@@ -15,16 +16,36 @@ import { SummaryHistory } from "./SummaryHistory";
 import { SummaryImagePicker } from "./SummaryImagePicker";
 import { SummaryMenu, type SummaryAction } from "./SummaryMenu";
 import { SummaryOrigin } from "./SummaryOrigin";
-import { SummaryReferences } from "./SummaryReferences";
+import { summaryImageId } from "../../contract/summary-image-link";
+import { Reference, SummaryReferences } from "./SummaryReferences";
 import { SummaryRegenerate, type SummaryDraft } from "./SummaryRegenerate";
 import "./output.css";
 
-type Props = Pick<State,"generating" | "recordings" | "generation" | "shots"> & {
+type Props = Pick<State,"summaryDrives" | "generating" | "recordings" | "generation" | "shots"> & {
   api:Client; changes:EventTarget; id:string; current?:string | null; draft:boolean; trashed?:boolean;
-  openChat:(thread:string)=>void; visitShot:(shot:string)=>void; openSummarySettings:()=>void; openAISettings:()=>void;
+  reportSummarySave:(version:string,message:string)=>void;
+  openChat:(thread:string)=>void; visitShot:(shot:string)=>void; openSummarySettings:(focus?:string)=>void; openAISettings:()=>void;
 };
 
-export function Summary({api,changes,id,current,draft,trashed,generating,recordings,shots,generation,openChat,visitShot,openSummarySettings,openAISettings}:Props) {
+const ImageContext=createContext<Pick<Props,"api"|"id"|"visitShot"> & {visible:Map<string,Props["shots"][number]>;disabled:boolean} | null>(null);
+
+function EmbeddedShot({shotId,alt}:{shotId:string;alt:string}) {
+  const {visible,api,id,visitShot,disabled}=useContext(ImageContext)!;
+  const shot=visible.get(shotId);
+  return shot ? <Reference key={`${shot.id}:${shot.version}`} api={api} id={id} shot={shot} alt={alt} visit={visitShot} disabled={disabled}/>
+    : alt || translate("画像を表示できません。");
+}
+
+function localImage(url:string,alt:string) {
+  const shotId=summaryImageId(url);
+  if (shotId) return <EmbeddedShot shotId={shotId} alt={alt}/>;
+}
+
+function renderCodeBlock({code,language,children}:{code:string;language?:string;children:ReactNode}) {
+  return language?.toLowerCase()==="mermaid" ? <SummaryDiagram key={code} source={code}>{children}</SummaryDiagram> : children;
+}
+
+export function Summary({reportSummarySave,summaryDrives,api,changes,id,current,draft,trashed,generating,recordings,shots,generation,openChat,visitShot,openSummarySettings,openAISettings}:Props) {
   const content=useRef<HTMLDivElement>(null);
   const [page,setPage]=useState<DocumentPage>();
   const [revision,setRevision]=useState("");
@@ -86,12 +107,17 @@ export function Summary({api,changes,id,current,draft,trashed,generating,recordi
     } catch (reason) { setError(requestError(reason)); }
     finally { setBusy(false); }
   }
+  const version=revision || page?.currentVersion || "";
+  const drive=summaryDrives?.[version];
+  const markdown=page?.imageMarkdown ?? page?.body ?? "";
+  const visible=useMemo(()=>new Map(shots.filter(shot=>!shot.hidden && !trashed).map(shot=>[shot.id,shot])),[shots,trashed]);
+  const hasContent=!!page?.current && (page.summaryOnlyImages?.some(id=>visible.has(id)) ?? true);
   async function copy(format:"markdown"|"docs"|"slack") {
     if (!page || format!=="markdown" && !content.current) return;
     setError(""); notify(""); setExporting(true);
     try {
       const html=format==="markdown" ? undefined : richText(content.current!,format==="slack");
-      await api.copySummary({html,markdown:page.body});
+      await api.copySummary({html,markdown});
       notify(translate("コピーしました"));
     } catch (reason) { setError(requestError(reason)); }
     finally { setExporting(false); }
@@ -116,7 +142,7 @@ export function Summary({api,changes,id,current,draft,trashed,generating,recordi
     <SummaryStyleSelect value={style} change={style=>setInputs({...inputs,style})} defaultStyle={generation.summaryStyle}/>
     {generation.summaryConfigured ? <button onClick={()=>generate(request)}>
       <Sparkles/>{generating==="summary" ? translate("生成中…") : translate("AI で生成")}</button>
-      : <button onClick={openSummarySettings}><Sparkles/>{translate("AI を設定")}</button>}
+      : <button onClick={()=>openSummarySettings()}><Sparkles/>{translate("AI を設定")}</button>}
   </fieldset>;
   const alert=error && <p role="alert">{error}</p>;
   return <section className="editor" data-kind="summary" aria-busy={busy} data-unsaved={busy || !!error || !!prompt || undefined}>
@@ -133,9 +159,14 @@ export function Summary({api,changes,id,current,draft,trashed,generating,recordi
         <SummaryHistory page={page} revision={revision} choose={select} disabled={busy}/>
         <SummaryOrigin key={revision || page.current} source={page.source} recordings={recordings}/>
         <div className="summary-output" aria-busy={exporting}>
-          <SummaryMenu label={translate("コピー")} icon={Copy} actions={copies} disabled={exporting || !page.body.trim()}/>
-          <SummaryExport key={`${id}:${page.current}:${revision}`} api={api} target={{id,current:page.current,revision:revision || undefined}} disabled={busy || !!generating || exporting || !!original}
-            notify={notify} report={setError} share={revision ? undefined : share}/>
+          <SummaryMenu label={translate("コピー")} icon={Copy} actions={copies} disabled={exporting || !hasContent}/>
+          <SummaryExport key={`${id}:${page.current}:${revision}`} api={api} changes={changes} version={version} target={{id,current:page.current,revision:revision || undefined}} disabled={busy || !!generating || exporting || !!original}
+            saveFailed={reason=>{
+              const number=page.history.length-page.history.findIndex(item=>item.id===version);
+              reportSummarySave(version,translate("第{0}版の要約を Markdown に保存できませんでした。{1}",number,requestError(reason)));
+            }}
+            drive={drive} openSettings={()=>openSummarySettings("summary.autoDrive")}
+            canSave={hasContent && !trashed} hasImages={markdown.includes("![")} share={revision ? undefined : share}/>
           {message && <span role="status"><Check aria-hidden/>{message}</span>}
           {revision ? <>
             <button disabled={busy} onClick={()=>select("")}>{translate("現在の版に戻る")}</button>
@@ -154,7 +185,9 @@ export function Summary({api,changes,id,current,draft,trashed,generating,recordi
         openChat={openChat} configureChat={generation.chatConfigured ? undefined : openAISettings} cancel={()=>setOriginal(undefined)}/>}
       {!!page.summaryImageIds?.length && <SummaryReferences api={api} id={id} shots={shots}
         references={page.summaryImageIds} visit={visitShot} disabled={busy || !!trashed}/>}
-      <div className="summary" ref={content}><ChatMarkdown content={page.body}/></div>
+      <ImageContext.Provider value={{api,id,visitShot,visible,disabled:busy}}>
+        <div className="summary" ref={content}><ChatMarkdown content={markdown} renderCodeBlock={renderCodeBlock} localImage={localImage}/></div>
+      </ImageContext.Provider>
     </>}
   </section>;
 }

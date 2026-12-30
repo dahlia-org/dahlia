@@ -46,7 +46,7 @@ test("review is local and bounds previews and generation to the same chronologic
   await generate(revision,[shots.at(-1)!,shots[0]!]);
   expect(calls.map(call=>call.images)).toEqual([["Kg==","EA=="],undefined]);
   expect(calls[1]?.prompt).toContain("保存した説明");
-  expect(JSON.parse(calls[1]!.prompt).context.screenshotDescriptions).toEqual(["1970-01-01T00:00:16.000Z · 資料"]);
+  expect(JSON.parse(calls[1]!.prompt).context.screenshotDescriptions).toEqual([`1970-01-01T00:00:16.000Z · dahlia://images/${shots.at(-1)} · 資料`]);
   expect(store.shots(id).filter(shot=>shot.hidden).map(shot=>shot.id)).toEqual([hidden]);
 });
 
@@ -138,11 +138,11 @@ test.each(["timeout","cancel","invalid","failure","nothing"])("second image grou
     if (mode==="failure") throw new ModelFailure("incomplete");
     return mode==="invalid" ? "refused" : '{"indices":[],"descriptions":[]}';
   });
-  for (let index=1;index<=6;index++) add(index);
+  const shots=Array.from({length:6},(_,index)=>add(index+1));
   const images=summaryImages(store,id,store.preferences.read(),user.signal);
   const result=images.describe(generationModels(provider,user.signal,images.validate),{preview:async jpeg=>Buffer.from(jpeg).toString("base64")},deadline.signal);
   if (mode==="cancel") await expect(result).rejects.toThrow();
-  else expect(await result).toEqual({descriptions:["1970-01-01T00:00:02.000Z · 資料"],coverage:{total:6,described:1,
+  else expect(await result).toEqual({descriptions:[`1970-01-01T00:00:02.000Z · dahlia://images/${shots[1]} · 資料`],coverage:{total:6,described:1,
     failed:mode==="failure" || mode==="invalid" ? 2 : 0,timedOut:mode==="timeout" ? 2 : 0}});
   expect(calls).toHaveLength(2);
   expect(store.shots(id)).toHaveLength(6);

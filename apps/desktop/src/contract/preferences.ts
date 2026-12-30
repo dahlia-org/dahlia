@@ -20,6 +20,7 @@ export type McpConfigRequest = {
 export type ProviderPreference = "modelVisibility";
 
 export type PreferenceRequests = {
+  setSummaryDrive: Request<{email:string;previous:string},string>;
   setProviderPreference: Request<{key:ProviderPreference; value:ModelVisibility; previous:ModelVisibility},ModelVisibility>;
   speechCatalog: Request<{}, SpeechCatalog & {verified:boolean; choices:string[]}>;
   meetingApplications: Request<{}, MeetingApplication[]>;

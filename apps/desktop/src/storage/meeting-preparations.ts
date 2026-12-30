@@ -3,6 +3,7 @@ import type { PreparationEvent, PreparationSlot } from "../contract/calendar";
 import { calendarRule, type PendingOccurrence } from "../contract/calendar-signals";
 import type { CalendarProvider } from "../contract/calendar-selection";
 import type { Schedule, Task } from "../contract/tasks";
+import { recentSummaries } from "./review-meetings";
 import { enqueueScheduledTask } from "./schedules";
 import type { TaskModels } from "./task-models";
 
@@ -60,14 +61,15 @@ export class MeetingPreparations {
       .get(this.workspace, task.agent, task.id, item.event, item.start, item.series)) {
       throw new Error("会議前の予定が変更されたため、送信しませんでした。");
     }
-    const summaries = !item.series ? [] : this.db.query<{start:number; summary:string}, [string,string,number]>(`
-      SELECT link.start,version.body AS summary FROM calendar_links link
+    const rows = !item.series ? [] : this.db.query<{id:string; start:number; version:string; summary:string}, [string,string,number]>(`
+      SELECT meeting.id,link.start,version.id AS version,version.body AS summary FROM calendar_links link
       JOIN meetings meeting ON meeting.id=link.meeting LEFT JOIN meeting_info info ON info.meeting=meeting.id
       JOIN documents doc ON doc.meeting=meeting.id AND doc.kind='summary'
       JOIN document_versions version ON version.id=doc.current
       WHERE meeting.workspace=? AND coalesce(info.trashed,0)=0 AND link.series<>'' AND link.series=?
-        AND link.end<=? AND trim(version.body)<>'' ORDER BY link.start DESC LIMIT 3`)
-      .all(this.workspace, item.series, Date.now());
+        AND link.end<=? AND trim(version.body)<>'' ORDER BY link.start DESC`)
+      .iterate(this.workspace, item.series, Date.now());
+    const summaries = recentSummaries(this.db,rows,3);
     return {title: item.title, start: item.start, end: item.end, summaries};
   }
 }

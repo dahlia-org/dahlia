@@ -42,7 +42,7 @@ export async function exerciseImageEditor(
   photo.dispatchEvent(new MouseEvent("contextmenu",{clientX:innerWidth-2,clientY:innerHeight-2,bubbles:true,cancelable:true}));
   const menu=await find(`${tile} .shot-menu:popover-open`);
   const bounds=menu.getBoundingClientRect();
-  if (bounds.right>innerWidth || bounds.bottom>innerHeight || menu.querySelectorAll("button").length!==4) throw new Error("Offscreen image menu");
+  if (bounds.right>innerWidth || bounds.bottom>innerHeight || !menu.innerText.includes("要約用の Markdown をコピー")) throw new Error("Offscreen image menu");
   (await find(`${tile} .shot-menu button`,"切り抜く")).click();
   await size("1600 × 800 px");
   const dialog=await find(stage);

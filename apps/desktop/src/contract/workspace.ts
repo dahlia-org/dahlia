@@ -2,7 +2,7 @@ import type { Occurrence } from "./calendar";
 import type { ChatDestination, ChatTarget, Generation, SummaryBatch, SummaryTask } from "./assistant";
 import type { SummaryStyle } from "./ai-preferences";
 import type { CalendarSource } from "./calendar-selection";
-import type { MeetingDetail, Project, RecordingActivity } from "./library";
+import type { SummaryDriveState, MeetingDetail, Project, RecordingActivity } from "./library";
 import type { Request } from "./request";
 import type { JoinPlan } from "./recording-preferences";
 import type { ModelChoice } from "./provider";
@@ -16,6 +16,7 @@ export type WorkspaceOverview = {
 };
 
 export type MeetingSnapshot = MeetingDetail & {
+  summaryDrives?:Record<string,SummaryDriveState>;
   generating?: Generation["operation"];
   generationRunId?: string;
   creatingCanvasThread?: string;

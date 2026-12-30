@@ -1,15 +1,16 @@
 import {useRef,type MouseEvent,type ReactNode} from "react";
-import {Copy,Crop,Download,Ellipsis,ScanText} from "lucide-react";
+import {Copy,Crop,Download,Link2,Ellipsis,ScanText} from "lucide-react";
 import {translate} from "../language";
 
-type Props={children:ReactNode; disabled:boolean; crop:()=>void; recognize:()=>void; exportImage:(copy:boolean)=>void};
+type Props={children:ReactNode; disabled:boolean; crop:()=>void; recognize:()=>void; copyLink?:()=>void; exportImage:(copy:boolean)=>void};
 
-export function ImageActions({children,disabled,crop,recognize,exportImage}:Props) {
+export function ImageActions({children,disabled,crop,recognize,copyLink,exportImage}:Props) {
   const popup=useRef<HTMLDivElement>(null);
   const trigger=useRef<HTMLButtonElement>(null);
   const actions=[
     {name:translate("切り抜く"),icon:Crop,run:crop},
     {name:translate("画像をコピー"),icon:Copy,run:()=>exportImage(true)},
+    ...copyLink ? [{name:translate("要約用の Markdown をコピー"),icon:Link2,run:copyLink}] : [],
     {name:translate("画像を保存"),icon:Download,run:()=>exportImage(false)},
     {name:translate("文字を再認識"),icon:ScanText,run:recognize},
   ];

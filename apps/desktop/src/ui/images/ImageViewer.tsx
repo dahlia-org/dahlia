@@ -1,5 +1,5 @@
 import {useLayoutEffect,useRef,useState,type ReactNode} from "react";
-import {Copy,Crop,Download,Info,Minus,Plus,X} from "lucide-react";
+import {Copy,Crop,Download,Link2,Info,Minus,Plus,X} from "lucide-react";
 import type {Shot} from "../../contract/media";
 import {translate} from "../language";
 import {date} from "../time";
@@ -8,7 +8,7 @@ import "./viewer.css";
 type Props={
   src?:string; shot:Shot; busy:boolean; error:string; status:string; children:ReactNode;
   info:boolean; toggleInfo:()=>void; move:(direction:"previous"|"next")=>void;
-  crop:()=>void; exportImage:(copy:boolean)=>void; close:()=>void;
+  crop:()=>void; copyLink?:()=>void; exportImage:(copy:boolean)=>void; close:()=>void;
 };
 
 function imageBytes(src:string) {
@@ -16,7 +16,7 @@ function imageBytes(src:string) {
   return length*3/4-(src.endsWith("==") ? 2 : src.endsWith("=") ? 1 : 0);
 }
 
-export function ImageViewer({src,shot,busy,error,status,children,crop,exportImage,close,info,toggleInfo,move}:Props) {
+export function ImageViewer({src,shot,busy,error,status,children,crop,copyLink,exportImage,close,info,toggleInfo,move}:Props) {
   const dialog=useRef<HTMLDialogElement>(null);
   const stage=useRef<HTMLDivElement>(null);
   const [zoom,setZoom]=useState(100);
@@ -34,6 +34,7 @@ export function ImageViewer({src,shot,busy,error,status,children,crop,exportImag
     {label:translate("切り抜く"),icon:Crop,run:crop,disabled:busy || !src},
     {label:translate("画像情報"),icon:Info,run:toggleInfo,pressed:info},
     {label:translate("画像をコピー"),icon:Copy,run:()=>exportImage(true),disabled:busy || !src},
+    ...copyLink ? [{label:translate("要約用の Markdown をコピー"),icon:Link2,run:copyLink,disabled:busy || !src}] : [],
     {label:translate("画像を保存"),icon:Download,run:()=>exportImage(false),disabled:busy || !src},
     {label:translate("閉じる"),icon:X,run:close},
   ];

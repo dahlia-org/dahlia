@@ -13,6 +13,7 @@ const timing = {
   now:"保存後すぐに反映", generation:"次の生成から", agent:"Bot の次の応答から", recording:"次の録音から", chat:"次の回答から",
   automation:"次に追加・再試行する自動タスクから",
   intake:"新しい取り込み元の初期値。既存の送信先は変わりません",
+  "next-recording-transcription-generation-or-batch":"録音・文字起こし・手動生成（再生成を含む）・一括生成の開始前にオンにしてください。オフにすると送信待ちの処理は取り消され、オンに戻しても開始済みの処理には適用されません。",
   "manual-now-automatic-next-recording":"手動撮影と切り抜きにはすぐ、自動撮影には次の録音から",
 } as const satisfies Record<SettingTiming,Message>;
 

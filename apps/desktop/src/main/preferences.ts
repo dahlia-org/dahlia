@@ -84,6 +84,15 @@ export function preferenceRequests({
       preferences.save({...current, ...selected});
       return selected;
     },
+    setSummaryDrive: async ({email,previous})=>{
+      if (typeof email!=="string") throw new Error("Google アカウントを確認してください。");
+      const change=preferences.edit(current=>{
+        if (current.summaryDriveEmail!==previous) throw new Error("設定が変更されました。設定を開き直してください。");
+        return {next:validatePreferences({...current,summaryDriveEmail:email}),agents:[],result:undefined};
+      });
+      providerChanged(change.previous,change.next);
+      return change.next.summaryDriveEmail;
+    },
     setProviderPreference: async ({key,value,previous}) => {
       if (key!=="modelVisibility") throw new Error("設定値を確認してください。");
       const {previous:before,next} = preferences.edit(current=>{
@@ -97,6 +106,7 @@ export function preferenceRequests({
       if (input.baseline) requireUnchanged(validatePreferences(input.baseline));
       const settings = validatePreferences(input.preferences);
       const previous = preferences.read();
+      if (settings.summaryDriveEmail!==previous.summaryDriveEmail) throw new Error("設定が変更されました。設定を開き直してください。");
       const connection=runtime.connectionId;
       if (settings.analyzeCaptures || settings.summaryImages) throw new Error("画像解析は Mac 上の文字認識のみ利用できます。");
       requireLanguageChanges(previous,settings,speech);

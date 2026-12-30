@@ -1,27 +1,22 @@
-import { lstat, open, realpath } from "node:fs/promises";
+import { lstat, realpath } from "node:fs/promises";
 import { dirname, isAbsolute, join } from "node:path";
-import { exportName } from "./export";
+import { exportName, writeExclusive, type MarkdownProducer } from "./export";
+import { fileIdentity } from "./summary-attachments";
 
-function fileIdentity(stat:{dev:bigint; ino:bigint; birthtimeNs:bigint}) {
-  return `${stat.dev}:${stat.ino}:${stat.birthtimeNs}`;
-}
-
-export async function writeSummaryFile(directory:string, title:string, body:string) {
+export async function writeSummaryFile<T>(directory:string, title:string, body:string|MarkdownProducer,
+  register:(file:{path:string;identity:string})=>T) {
   const name=`Summary-${exportName(title)}`;
   try {
     const folder=await realpath(directory);
     for (let number=1; number<=100; number++) {
       const path=join(folder,`${name}${number===1 ? "" : ` ${number}`}.md`);
-      const file=await open(path,"wx",0o600).catch(error=>{
-        if (error.code!=="EEXIST") throw error;
-      });
-      if (!file) continue;
-      try {
-        await file.writeFile(body);
-        return {path,identity:fileIdentity(await file.stat({bigint:true}))};
-      } finally { await file.close(); }
+      const saved=await writeExclusive(path,body,register);
+      if (saved) return saved.result;
     }
-  } catch { throw new Error("要約を保存できません。保存先のアクセス権と空き容量を確認してください。"); }
+  } catch (error) {
+    if (error instanceof Error && !("code" in error)) throw error;
+    throw new Error("要約を保存できません。保存先のアクセス権と空き容量を確認してください。");
+  }
   throw new Error("同名のファイルがあります。別のフォルダを選択してください。");
 }
 
