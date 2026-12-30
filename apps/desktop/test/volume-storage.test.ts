@@ -104,7 +104,7 @@ test("initial send rechecks a creation race, never overwrites, and downloads onl
 
 test("the Pi bridge discards stale results, honors cancellation, and checks stored account bindings",async()=>{
   const pending=Promise.withResolvers<unknown>();
-  const bridge=new PiVolumes(()=>pending.promise,()=>()=>{},async()=>true);
+  const bridge=new PiVolumes(()=>pending.promise,()=>()=>{});
   const result=bridge.backups(location.key,new AbortController().signal).list();
   bridge.invalidate();
   pending.resolve([]);
@@ -114,6 +114,6 @@ test("the Pi bridge discards stale results, honors cancellation, and checks stor
   interrupted.controller.abort();
   await expect(listing).rejects.toThrow();
   expect(interrupted.calls).toEqual([`GET ${identity}`]);
-  const invalid=new PiVolumes(async()=>[{host:"different.cloud.databricks.com",volume:location}],()=>()=>{},async()=>true);
+  const invalid=new PiVolumes(async()=>[{host:"different.cloud.databricks.com",volume:location}],()=>()=>{});
   await expect(invalid.accounts()).rejects.toThrow("変更");
 });

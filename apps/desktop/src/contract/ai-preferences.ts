@@ -1,5 +1,6 @@
 import { validateGenerationModels, type ChatDefaults, type ImageModels, type SummaryModels } from "./generation-models";
-import { thinkingLevels } from "./provider";
+import { normalizeDestination } from "./intake";
+import { harnessName, thinkingLevels, type Thinking, type ModelChoice } from "./provider";
 import { isGateway } from "./gateway";
 
 export const summaryStyles = {
@@ -14,6 +15,7 @@ export type AIPreferences = SummarySettings & SummaryModels & ChatDefaults & {
   analyzeCaptures: boolean;
   instructions: string; summaryPrompt: string; language: string;
   profile: string; profilePath: string; applyToSummary: boolean; detail: SummaryStyle;
+  intakeProvider:string; intakeModel:string; intakeThinking:Thinking|"";
   taskProvider: string; taskModel: string;
   reviewProvider: string; reviewModel: string; triageHost: string;
   followUp: FollowUpMode; continueAfterRestart:boolean;
@@ -21,6 +23,7 @@ export type AIPreferences = SummarySettings & SummaryModels & ChatDefaults & {
 
 export const defaultAI: AIPreferences = {
   provider: "", model: "", chatThinking: "", instructions: "", language: "日本語", autoSummary: false, summaryDriveEmail:"",
+  intakeProvider:"", intakeModel:"", intakeThinking:"",
   taskProvider:"", taskModel:"", reviewProvider:"", reviewModel:"", triageHost:"", followUp: "queue", continueAfterRestart:true,
   profile: "", profilePath: "", applyToSummary: false, detail: "standard",
   summaryProvider: "", summaryModel: "", imageProvider: "", imageModel: "", summaryImages: false, analyzeCaptures: false,
@@ -32,7 +35,15 @@ export function validateSummaryStyle(style: SummaryStyle) {
   if (typeof style !== "string" || !Object.hasOwn(summaryStyles, style)) throw new Error("要約スタイルを選択してください。");
 }
 
+export function intakeChoice({intakeProvider:provider,intakeModel:model,intakeThinking:thinking}:Pick<AIPreferences,"intakeProvider"|"intakeModel"|"intakeThinking">):ModelChoice|null {
+  if (provider==="" && model==="" && thinking==="") return null;
+  const choice=normalizeDestination({provider,model,thinking:thinking==="" ? undefined : thinking});
+  if (harnessName(choice)!=="Pi") throw new Error("取り込みには Pi を選択してください。");
+  return choice;
+}
+
 export function validateAI(input: AIPreferences) {
+  intakeChoice(input);
   validateSummaryStyle(input.detail);
   if (input.summaryDriveEmail && !/^[^\s@]+@[^\s@]+$/.test(input.summaryDriveEmail)) throw new Error("Google アカウントを確認してください。");
   if (input.chatThinking!=="" && (!input.model || !thinkingLevels.includes(input.chatThinking))) throw new Error("このモデルの推論強度を選び直してください。");

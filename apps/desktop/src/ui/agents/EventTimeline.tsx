@@ -1,5 +1,7 @@
 import { useCallback, useState } from "react";
-import { Bell, CalendarClock, CalendarDays, ChevronDown, History, Inbox, ListChecks, Mail, MessagesSquare, Mic, Play, Square } from "lucide-react";
+import { Bell, CalendarClock, CalendarDays, CalendarPlus, ChevronDown, History, Inbox, ListChecks, Mail, MessagesSquare, Mic, Play, Square } from "lucide-react";
+import { isGmail } from "../../contract/gateway";
+import { GmailLogo, SlackLogo } from "./intake/IntakeIcon";
 import type { Client } from "../../contract/api";
 import type { Agent } from "../../contract/assistant";
 import type { AgentEvent, AgentEventKind } from "../../contract/agent-events";
@@ -15,13 +17,14 @@ import { TaskRow } from "./TaskRow";
 import "./event-timeline.css";
 
 const sources={
-  mail:[Mail,"メール"],slack:[MessagesSquare,"Slack"],external:[Inbox,"取り込み"],
+  mail:[Mail,"メール"],slack:[SlackLogo,"Slack"],external:[Inbox,"取り込み"],
   reply:[MessagesSquare,"受信箱への回答"],
   started:[Mic,"録音開始時"],finished:[Square,"録音終了時"],preparation:[CalendarDays,"会議の24時間前"],
   dailyAgenda:[CalendarDays,"今日の残りの予定"],weeklyAgenda:[CalendarDays,"今後7日間の予定"],beforeMeeting:[CalendarClock,"会議の前"],
+  calendarStart:[CalendarClock,"予定の開始時"],calendarEnd:[CalendarClock,"予定の終了時"],calendarInvitation:[CalendarPlus,"未回答の招待"],
   timer:[CalendarClock,"定期実行"],run:[Play,"今すぐ実行"],weeklyReview:[CalendarDays,"週次の振り返り"],
-  rollingReview:[ListChecks,"継続リストを更新"],reminder:[Bell,"リマインダー"],
-} as const satisfies Record<AgentEventKind,readonly [typeof Bell,Message]>;
+  rollingReview:[ListChecks,"継続リストを更新"],reminder:[Bell,"一度だけ"],
+} as const satisfies Record<AgentEventKind,readonly [typeof Bell | typeof SlackLogo,Message]>;
 
 type Props={
   api:Client; changes:EventTarget; agent:Agent;
@@ -59,7 +62,8 @@ function PendingSignal({api,agent,changes,id,visit}:Props & {id:string}) {
 }
 
 function EventRow({event,expanded,toggle,...props}:Props & {event:AgentEvent;expanded:boolean;toggle:()=>void}) {
-  const [Icon,label]=sources[event.kind];
+  const [DefaultIcon,label]=sources[event.kind];
+  const Icon=event.mailService && isGmail(event.mailService) ? GmailLogo : DefaultIcon;
   const status=event.handled!=null ? translate("対応済み") : event.transcriptDeadline ? translate("文字起こし待ち") : event.pendingSignal ? translate("確認待ち")
     : event.status && event.notice ? taskLabel({...event,status:event.status,notice:event.notice}) : translate("報告なし");
   const content=<>
@@ -91,7 +95,7 @@ function days(events:AgentEvent[]) {
   return [...groups];
 }
 
-export function EventTimeline(props:Props) {
+export function EventTimeline(props:Props & {settings:()=>void}) {
   const {api,changes,agent,place,visit}=props;
   const {before}=place;
   const [expanded,setExpanded]=useState<string>();
@@ -103,8 +107,8 @@ export function EventTimeline(props:Props) {
     {error ? <p role="alert">{error}<button onClick={retry}>{translate("再試行")}</button></p>
       : !page ? <p role="status">{translate("読み込み中…")}</p>
       : !page.events.length ? <div className="empty"><History/><b>{translate("イベントはありません")}</b>
-          {!before && <><p>{translate("予定や録音、リマインダーから受け付けたタスクがここに並びます。")}</p>
-            <button onClick={()=>visit({page:"ai",agent:agent.id,section:"schedules"})}>{translate("自動実行を設定")}</button></>}
+          {!before && <><p>{translate("オートメーションで受け付けたイベントがここに並びます。")}</p>
+            <button onClick={props.settings}>{translate("自動実行を設定")}</button></>}
         </div>
       : days(page.events).map(([day,events])=><section className="event-day" key={day}>
           <h3>{day}</h3><ol>{events.map(event=><EventRow key={event.id} {...props} event={event} expanded={event.id===expanded}

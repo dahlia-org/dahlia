@@ -92,7 +92,6 @@ import { modelKeys, piSecrets } from "../platform/pi-secrets";
 import { piLaunchStore } from "../storage/pi-launch";
 import { piLaunch } from "./pi-launch";
 import { changesModelCredential, connections } from "./connections";
-import { accountSetup } from "./account-setup";
 import { pluginDownloader } from "../platform/plugin-download";
 import { chatPlugins } from "./chat-plugins";
 import { webAccess } from "./web-access";
@@ -207,8 +206,9 @@ const speech = new SpeechDirectory(()=>media.speechLocales());
 void speech.load();
 const microphoneControls = microphoneRequests(media, Utils.openExternal);
 const meetingErrors = new MeetingErrors(id => changed({kind:"status", id}), source => localLog.record(`issue:${source}`));
+const connectors={...registry,environment:launch.environment};
 const assistant: Assistant = new Assistant(store, provider, changed, {
-  connections:{...registry,environment:launch.environment},
+  connections:connectors,
   openMcpPage:Utils.openExternal,
   web:web.session,
   files: chatFiles.session,
@@ -217,7 +217,7 @@ const assistant: Assistant = new Assistant(store, provider, changed, {
     changed({kind:"calendar"});
     void tray.updateAgenda(store.preferences.read(),true);
   }),
-  settings:{runtime:{get managedPi(){return provider.managed;},pluginCount:()=>store.plugins.count(),fileAccess:chatFiles.summary,launch:launch.summary},language:shell.language,refresh:refreshPreferences,meetingApplications:meetingApps.list,open:destination=>{
+  settings:{runtime:{pluginCount:()=>store.plugins.count(),fileAccess:chatFiles.summary,launch:launch.summary},language:shell.language,refresh:refreshPreferences,meetingApplications:meetingApps.list,open:destination=>{
     revealWindow(window);
     return rpc.request.revealSetting(destination);
   }},
@@ -283,9 +283,9 @@ const calendar = new Calendar(store,calendarReader(nativeHelper,()=>store.prefer
     Utils.showNotification({title:"Dahlia Bun",body:text("予定の自動録音を見送りました。会議の状態を確認してください。")});
   });
 const calendarRequests = calendar.requests(id=>meetings.materializeMeeting(id),meetingChanged,conferenceRecorder,calendarWriter);
-const automation = new Automation(store,provider,requested=>taskAvailability(meetings.active?.phase,!requested && assistant.busy || updates.status === "restarting"),id => changed({kind:"agents", id}),
+const automation = new Automation(store,provider,requested=>taskAvailability(meetings.active?.phase,provider.changingCredential || !requested && assistant.busy || updates.status === "restarting"),id => changed({kind:"agents", id}),
   (body=text("Bot の受信箱に更新があります。"))=>Utils.showNotification({title:"Dahlia Bun",body}),
-  (agent, result) => changed({kind:"tasks", agent, result}), calendar,shell.language);
+  (agent, result) => changed({kind:"tasks", agent, result}), calendar,shell.language,{connectors,approvals:assistant.approvals,personal:prompt=>assistant.runPersonalSchedule(prompt)});
 const intake=new IntakeCoordinator(store,provider,{
   language:shell.language,
   available:()=>!meetings.active && !assistant.busy && !automation.processing && updates.status!=="restarting",
@@ -294,7 +294,8 @@ const intake=new IntakeCoordinator(store,provider,{
     if (result) Utils.showNotification({title:"Dahlia Bun",body:text("Bot の受信箱に更新があります。")});
   },
   open:Utils.openExternal,
-});
+},connectors);
+const serviceChanged=(host:string,name:string)=>intake.serviceChanged(host,name);
 const scheduler = setInterval(()=>{
   assistant.recovery.refresh();
   assistant.delegations.refresh();
@@ -403,7 +404,7 @@ const drawingCanvas=(id:string)=>{
   return !!(canvasRecording || canvasRunning || creatingCanvasThread || generating==="canvas");
 };
 const drafts=new ChatDrafts(chatRequests.prepareChatImage,changed,store.assistant);
-const outboxes=new ChatOutboxes(chatRequests,address=>assistant.outboxState(address),changed);
+const outboxes=new ChatOutboxes(chatRequests,address=>assistant.outboxState(address),changed,(host,name)=>provider.serviceSignal(host,name));
 const reviewRequests=reviewTriageRequests(store.preferences,{
   models:(...args)=>provider.models(...args),supportsTriage:host=>provider.supportsTriage(host),gatewayLogout:locations.signOut,
 },refreshPreferences);
@@ -435,7 +436,6 @@ const recordingSetupControls = recordingSetupRequests(meetings,store.preferences
   changed({kind:"preferences"});
 },speech);
 const measureStorage = storageUsage(()=>storageBytes(root,databaseName));
-const accountRequests=accountSetup({launch,pi:provider,changed:()=>provider.launchChanged()});
 const fileRequests = exportRequests({
   ...driveFiles, saves:fileSaves, manualDrive:driveJobs.manual, references, snapshotCanvas, openInObsidian,
   copySummary: data => copySummary(nativeHelper, data),
@@ -461,20 +461,25 @@ const rpc = BrowserView.defineRPC<API>({
       ...rankingRequests(store.searchBenchmark),
       ...dictionaries.handlers,
       ...chatFiles.handlers,
-      ...accountRequests,
       ...registry.handlers,
       connections:async input=>{
         const models=registry.models();
-        const apply=async()=>registry.handlers.connections(input);
-        const result=changesModelCredential(input) ? await provider.changeCredential(apply) : await apply();
-        if ((input.action==="logout" && !input.tools) || input.action==="removeModel") {
-          const remaining=new Set(result.models.map(row=>row.id));
-          const removed=models.filter(row=>!remaining.has(row.id));
-          const {previous,next}=store.preferences.disconnectUnity(removed);
-          refreshPreferences(previous,next);
-          changed({kind:"agents"});
-        } else if (input.action==="syncModels" || input.action==="model" || input.action==="rename") changed({kind:"preferences"});
-        return result;
+        let disconnected:string|undefined;
+        const apply=()=>registry.handlers.connections(input,async host=>{
+          if (await provider.resetUnityGateway(host)) disconnected=host;
+        },serviceChanged);
+        try {
+          return await (changesModelCredential(input) ? provider.changeCredential(apply) : apply());
+        } finally {
+          if (input.action==="remove" || input.action==="logout" || input.action==="login") intake.recheck();
+          if (disconnected || (input.action==="logout" && !input.tools) || input.action==="removeModel") {
+            const remaining=new Set(registry.models().map(row=>row.id));
+            const removed=models.filter(row=>!remaining.has(row.id));
+            const {previous,next}=store.preferences.disconnectUnity(removed,disconnected);
+            refreshPreferences(previous,next);
+            changed({kind:"agents"});
+          } else if (input.action==="syncModels" || input.action==="model" || input.action==="rename") changed({kind:"preferences"});
+        }
       },
       piLaunchSettings:({harness="Pi"})=>{
         if (harness!=="Pi") throw new Error("実行設定を読み込めませんでした。");
@@ -483,10 +488,6 @@ const rpc = BrowserView.defineRPC<API>({
       changePiLaunch:async request=>{
         const {harness="Pi"}=request;
         if (harness!=="Pi") throw new Error("実行設定を読み込めませんでした。");
-        if (request.change?.action==="managed" && request.change.managed===true && !await provider.managedInstalled()) {
-          if (request.revision!==launch.read().revision) throw new Error("実行設定が変更されました。開き直して再試行してください。");
-          await provider.install();
-        }
         const result=await launch.handlers.changePiLaunch(request);
         if (request.change.action!=="registry") provider.launchChanged();
         return result;
@@ -507,7 +508,7 @@ const rpc = BrowserView.defineRPC<API>({
       takeAgentChat:links.takeAgentChat,
       ...packages.requests,
       ...intake.requests(),
-      signedIn:async()=>await provider.installed() ? provider.signedIn() : [],
+      signedIn:()=>provider.signedIn(),
       signIn:async({provider:name})=>{
         await provider.signIn(name,Utils.openExternal);
         if (!(await provider.models(true,name)).some(item=>item.provider===name))
@@ -518,10 +519,17 @@ const rpc = BrowserView.defineRPC<API>({
       cancelSignIn:()=>provider.cancelSignIn(),
       signOut:({provider:name})=>provider.signOut(name),
       gateways:()=>provider.gateways(),
-      gatewayLogin:({host,service,adding})=>provider.gatewayLogin(host,service,Utils.openExternal,adding),
+      gatewayLogin:({host,service})=>{
+        const authorize=()=>provider.gatewayLogin(host,service,Utils.openExternal);
+        return service ? registry.serviceLogin(host,service,authorize,serviceChanged) : authorize();
+      },
       ...reviewRequests,
       gatewayRefresh:({host})=>provider.gatewayRefresh(host),
-      gatewayServices:input=>provider.gatewayServices(input),
+      gatewayServices:async input=>{
+        await provider.gatewayServices(input);
+        registry.servicesSaved(input.host,input.services);
+        intake.servicesSaved(input);
+      },
       mcpConfig: async ({client,write,copy})=>{
         await mcpReady;
         if (!mcpClients.includes(client) || typeof write!=="boolean") throw new Error("登録先を選択してください。");

@@ -5,7 +5,7 @@ import { emptyMemory } from "../src/contract/assistant";
 import { reviseMemory } from "../src/main/memory";
 import { templates, skills } from "../src/contract/agents";
 import { LibraryFixture } from "./fixtures/library";
-import { assistantRequests } from "./fixtures/assistant";
+import { assistantRequests, assistantService, automaticModel } from "./fixtures/assistant";
 
 test("learning proposes a skill without granting tools or saving until confirmed",async()=>{
   using fixture = new LibraryFixture();
@@ -42,7 +42,7 @@ test("learning proposes a skill without granting tools or saving until confirmed
   await expect(api.generate(invoke)).rejects.toThrow();
   const original=await api.skillVersion({name:draft.name,revision:1});
   await api.saveSkill({...original,revision:2});
-  await api.saveAgent({id:"",...templates[0]!,skills:["user:agenda"],memory:emptyMemory,dreaming:false,paused:true,revision:0,language:"日本語"});
+  await api.saveAgent({id:"",...templates[0]!,skills:["user:agenda"],memory:emptyMemory,dreaming:false,paused:true,revision:0});
   expect(()=>api.saveSkill({...draft,revision:3,archived:true})).toThrow("Bot");
   expect((await api.mySkills({}))[0]!.revision).toBe(3);
 });
@@ -52,9 +52,9 @@ test("only the selected Agent chat receives its latest memory and skills", async
   const {store} = fixture;
   const contexts:string[] = [];
   const api = assistantRequests(store, async input=>{contexts.push(input.system+input.prompt); return "回答";});
-  const draft = {id:"",...templates[0]!,memory:emptyMemory+"特記事項",dreaming:false,paused:true,revision:0,language:"日本語"};
+  const draft = {id:"",...templates[0]!,memory:emptyMemory+"特記事項",dreaming:false,paused:true,revision:0};
   expect(()=>api.saveAgent({...draft,skills:["constructor" as never]})).toThrow();
-  const agentId = await api.saveAgent(draft);
+  const agentId = await api.saveAgent({...draft,...automaticModel});
   const request = {id:agentId,scope:"agent",operation:"chat",prompt:"質問"} as const;
   const personal = {...request,id:"",scope:"personal"} as const;
   const thread = await api.generate(request);
@@ -85,18 +85,24 @@ test("memory changes target exact bullets and fail together on ambiguous referen
   expect(()=>reviseMemory(memory,JSON.stringify([{...change,after:"hello\n## Facts"}]))).toThrow();
 });
 
+function memoryChat(store:LibraryFixture["store"],complete:AssistantProvider["complete"]) {
+  const {service,provider}=assistantService(store,complete);
+  provider.models=async()=>["memory-model","memory","early","late"].map(model=>({provider:"provider",model,levels:["low","medium"]}));
+  return service.requests(()=>{});
+}
+
 test("Dreaming uses only completed private turns before 04:00 and protects later edits",async()=>{
   using fixture = new LibraryFixture();
   const {store} = fixture;
   const cutoff=new Date(2026,11,20,4).getTime();
   const tomorrow=new Date(2026,11,21,4).getTime();
-  const api=assistantRequests(store, async input=>{
+  const api=memoryChat(store, async input=>{
     if (input.prompt.includes("boundary")) setSystemTime(cutoff+1);
     return "answer";
   });
   const {assistant:chat}=store;
   store.preferences.save({...store.preferences.read(),profile:"sensitive"});
-  const agent=chat.saveAgent({id:"",name:"係",soul:"private",skills:[],memory:emptyMemory,dreaming:true,paused:false,revision:0,language:"日本語",
+  const agent=chat.saveAgent({id:"",name:"係",soul:"private",skills:[],memory:emptyMemory,dreaming:true,paused:false,revision:0,
     unattended:{expected:null,choice:{provider:"provider",model:"memory-model",thinking:"medium"}}});
   const request={id:agent,scope:"agent",operation:"chat",prompt:"initial"} as const;
   let busy=true;
@@ -155,9 +161,9 @@ test("Dreaming uses only completed private turns before 04:00 and protects later
 test("each Agent runs at its own local minute, at most once a day, with its automation model",async()=>{
   using fixture=new LibraryFixture();
   const {store}=fixture;
-  const api=assistantRequests(store,async()=>"reply");
+  const api=memoryChat(store,async()=>"reply");
   const create=(name:string,dreamTime:string)=>store.assistant.saveAgent({
-    id:"",name,dreamTime,soul:"",skills:[],memory:emptyMemory,dreaming:true,paused:false,revision:0,language:"日本語",
+    id:"",name,dreamTime,soul:"",skills:[],memory:emptyMemory,dreaming:true,paused:false,revision:0,
     unattended:{expected:null,choice:{provider:"provider",model:name,thinking:"low"}},
   });
   const late=create("late","19:15"),early=create("early","07:42");
@@ -192,9 +198,9 @@ test("each Agent runs at its own local minute, at most once a day, with its auto
 test("moving the first memory review later retains yesterday's pending turns",async()=>{
   using fixture=new LibraryFixture();
   const {store}=fixture;
-  const api=assistantRequests(store,async()=>"answer");
+  const api=memoryChat(store,async()=>"answer");
   const id=store.assistant.saveAgent({id:"",name:"係",soul:"",skills:[],memory:emptyMemory,dreaming:true,dreamTime:"04:00",
-    paused:false,revision:0,language:"日本語",unattended:{expected:null,choice:{provider:"provider",model:"memory"}}});
+    paused:false,revision:0,unattended:{expected:null,choice:{provider:"provider",model:"memory"}}});
   try {
     setSystemTime(new Date(2026,11,19,6));
     await api.generate({id,scope:"agent",operation:"chat",prompt:"yesterday"});
@@ -212,12 +218,13 @@ test("Dreaming waits for the Agent automation model instead of using the chat de
   const {store} = fixture;
   const cutoff=new Date(2026,11,20,4).getTime();
   const api=assistantRequests(store, async()=>"answer");
-  const agent=store.assistant.saveAgent({id:"",name:"係",soul:"",skills:[],memory:emptyMemory,dreaming:true,paused:false,revision:0,language:"日本語"});
+  const agent=store.assistant.saveAgent({...automaticModel,id:"",name:"係",soul:"",skills:[],memory:emptyMemory,dreaming:true,paused:false,revision:0});
   const sent:Parameters<AssistantProvider["complete"]>[0][]=[];
   const runner=new Automation(store,{complete:async input=>{sent.push(input);return "[]";}},()=>"idle",()=>{},()=>{});
   try {
     setSystemTime(cutoff-10);
     await api.generate({id:agent,scope:"agent",operation:"chat",prompt:"remember this"});
+    store.assistant.saveModels(agent,{unattended:{expected:automaticModel.unattended.choice,choice:null}});
     await runner.tick(cutoff+10);
     expect(store.preferences.read()).toMatchObject({provider:"fixture",model:"mock"});
     expect(sent).toBeEmpty();

@@ -33,12 +33,13 @@ export async function mcpPath(home=homedir()) {
   return paths.filter(Boolean).join(":");
 }
 
-export function importedTransport(config:Imported,variables:Record<string,string>={},path=process.env.PATH ?? "") {
+export function importedTransport(config:Imported,variables:Record<string,string>={},path=process.env.PATH ?? "",inputs?:string[]) {
   function environment(name:string,fallback?:string) {
     const value=Object.hasOwn(variables,name) ? variables[name] : process.env[name];
-    if (value) return value;
-    if (fallback!==undefined) return fallback;
-    throw new Error(`Missing MCP environment variable: ${name}`);
+    const resolved=value || fallback;
+    if (resolved===undefined) throw new Error(`Missing MCP environment variable: ${name}`);
+    inputs?.push(name,resolved);
+    return resolved;
   }
   const expand=(text:string)=>config.expand ? text.replace(/\$\{([A-Za-z_]\w*)(?::-([^}]*))?\}/g,
     (_,name,fallback)=>environment(name,fallback)) : text;

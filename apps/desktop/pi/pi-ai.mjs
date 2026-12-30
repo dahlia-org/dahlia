@@ -1,7 +1,7 @@
 import { anthropicMessagesApi as anthropic } from "@earendil-works/pi-ai/api/anthropic-messages.lazy";
 import { googleGenerativeAIApi as google } from "@earendil-works/pi-ai/api/google-generative-ai.lazy";
 import { openAIResponsesApi as responses } from "@earendil-works/pi-ai/api/openai-responses.lazy";
-import { isGateway } from "./gateway.ts";
+import { isGateway } from "../src/contract/gateway.ts";
 
 export { createProvider } from "@earendil-works/pi-ai";
 

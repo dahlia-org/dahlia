@@ -6,7 +6,7 @@ import { chatMcp } from "../src/main/chat-mcp";
 import { MeetingReadBudget } from "../src/main/meeting-tools";
 import { operationOutcome } from "../src/main/operation-summary";
 import { LibraryFixture } from "./fixtures/library";
-import { assistantRequests, assistantService } from "./fixtures/assistant";
+import { assistantRequests, assistantService, automaticModel } from "./fixtures/assistant";
 import { Assistant } from "../src/main/assistant";
 import { connections } from "../src/main/connections";
 import { initial } from "./fixtures/agent-conversation";
@@ -176,7 +176,7 @@ test("meeting queries and event reads share one budget, returning the last safe 
 
 test("agent restrictions apply to direct chat tools and transcript subscriptions",async()=>{
   using fixture=new LibraryFixture();
-  const id=fixture.store.assistant.saveAgent({...initial,workerDenied:["get_meeting_transcript","schedule"]});
+  const id=fixture.store.assistant.saveAgent({...initial,...automaticModel,workerDenied:["get_meeting_transcript","schedule"]});
   const chat=await openChat(fixture,{id,scope:"agent",searchMeetings:true,prompt:"Search"});
   try {
     expect(chat.names).toContain("query_meetings");
@@ -194,7 +194,7 @@ test("only direct Agents with meeting search and the complete read policy may fo
     expect(chatMcp({...access,policy:{denied:[tool],workers:{denied:[]}}})).toBeUndefined();
   }
   expect(chatMcp({...access,search:false})).toBeUndefined();
-  const agent=store.assistant.saveAgent(initial);
+  const agent=store.assistant.saveAgent({...initial,...automaticModel});
   const chat=await openChat(fixture,{id:agent,scope:"agent",searchMeetings:true,prompt:"Follow"});
   try {
     expect(chat.names).not.toContain("list_mcp_resources");

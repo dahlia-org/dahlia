@@ -8,9 +8,9 @@ import { assistantRequests } from "./fixtures/assistant";
 import { LibraryFixture } from "./fixtures/library";
 
 const memory=emptyMemory+"- only for this Agent";
-const active={...initial,memory,paused:false};
 const cutoff=new Date(2026,11,20,4).getTime();
 const unattended={expected:null,choice:{provider:"fixture",model:"mock"}};
+const active={...initial,memory,paused:false,unattended};
 afterEach(()=>setSystemTime());
 
 test("each Agent sends its own current memory even when paused or Dreaming is off",async()=>{
@@ -24,7 +24,7 @@ test("each Agent sends its own current memory even when paused or Dreaming is of
     return "reply";
   });
   const id=await api.saveAgent(active);
-  const other=await api.saveAgent({...initial,name:"Other",dreaming:false});
+  const other=await api.saveAgent({...initial,name:"Other",dreaming:false,unattended});
   const target={id,scope:"agent",operation:"chat",prompt:"hello"} as const;
   expect(api).not.toHaveProperty("memoryStatus");
   const thread=await api.generate(target);

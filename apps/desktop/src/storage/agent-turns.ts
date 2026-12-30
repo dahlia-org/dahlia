@@ -5,7 +5,7 @@ import type { ModelChoice } from "../contract/provider";
 import { endNotice, finishWork, startWork } from "./chat-work";
 
 type CurrentThread={thread:string;last:number|null;blocked:number};
-type Destination={agent:string;thread:string;last:number|null};
+export type Destination={agent:string;thread:string;last:number|null};
 export type GreetingDestination=Pick<ModelChoice,"provider"|"model"> & {connection:string};
 export type PendingGreeting=GreetingDestination & {agent:string;thread:string;revision:number};
 const currentDialogue=`SELECT chat.id thread FROM threads chat
@@ -18,6 +18,16 @@ export class AgentTurnStore {
 
   currentThread(agent:string) {
     return this.db.query<{thread:InputId<"thread">}, [string,string]>(currentDialogue).get(this.workspace,agent)?.thread ?? "";
+  }
+
+  requireEmptyHome(agent:string) {
+    if (this.currentThread(agent)) throw new Error("会話の状態が変わりました。選択し直してください。");
+  }
+
+  sessionId(thread:string) {
+    const reset=this.db.query<{position:number}, [InputId<"thread">]>(
+      "SELECT rowid AS position FROM messages WHERE thread=? AND fresh_session=1 ORDER BY rowid DESC LIMIT 1").get(thread);
+    return reset ? `${thread}-${reset.position}` : thread;
   }
 
   renameCurrent(agent:string,name:string) {
@@ -63,6 +73,16 @@ export class AgentTurnStore {
     if (revision!==undefined && !this.db.query<{"1":number}, [string,string,number]>("SELECT 1 FROM agents WHERE workspace=? AND id=? AND revision=?").get(this.workspace,agent,revision)) return false;
     const current=this.current(agent);
     return current?.thread===thread && current.last===last && !current.blocked;
+  }
+
+  appendAutomation(home:Destination,task:string,prompt:string,body:string) {
+    if (!this.matches(home)) throw new Error("会話が変わりました。再試行してください。");
+    const {thread}=home;
+    const now=Date.now();
+    this.db.run<[number,string]>("UPDATE threads SET updated=?,restored=0 WHERE id=?",[now,thread]);
+    this.db.run<[InputId<"thread">]>("UPDATE messages SET unread_reply=NULL WHERE thread=? AND unread_reply IS NOT NULL",[thread]);
+    this.db.run<[string,string,number,string,string]>(`INSERT INTO messages(thread,role,body,created,task,unread_reply)
+      VALUES (?1,'user',?2,?3,?4,NULL),(?1,'assistant',?5,?3,?4,?4)`,[thread,prompt,now,task,body]);
   }
 
   beginWork({thread}:Destination,attempt:string,started:number) {

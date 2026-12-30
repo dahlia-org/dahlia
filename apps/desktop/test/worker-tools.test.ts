@@ -12,7 +12,7 @@ import { automaticModel, configureModel } from "./fixtures/assistant";
 import { LibraryFixture } from "./fixtures/library";
 
 const initial = {id:"", name:"Worker", soul:"", skills:[], memory:emptyMemory, dreaming:false,
-  paused:false, revision:0, language:"English"};
+  paused:false, revision:0};
 
 test("agent toggles only change exact denials, never inherited, wildcard or suspended access",()=>{
   const policy = {allowed:["query_*","get_meetings"],denied:["*projects"],workers:{denied:["get_meetings"]}};
@@ -111,7 +111,8 @@ test("revocation before launch fails closed, retries and scheduled tasks cannot 
   tasks.changeSchedule({agent, id:schedule, action:"run"});
   await service.tick();
   expect(inputs).toHaveLength(2);
-  expect(inputs.every(input => !input.tools)).toBe(true);
+  expect(inputs[0]?.tools).toBeUndefined();
+  expect(inputs[1]?.tools?.definitions.map(tool=>tool.name)).toEqual(["dahlia_guide"]);
 });
 
 test("a corrupt local policy cannot launch work or prevent repairing the agent", async () => {

@@ -71,7 +71,7 @@ export function AutoReviewDialog({api,close,saved}:Props) {
               {accounts.map(({host})=><option key={host} value={host}>{host}</option>)}
             </select>
           </label>
-          <small id="triage-scope">{translate(!draft.triageHost && !accounts.length ? "「AI アカウント」の詳細設定で Pi に Databricks を接続すると選択できます。" :
+          <small id="triage-scope">{translate(!draft.triageHost && !accounts.length ? "「AI アカウント」で Databricks に接続すると選択できます。" :
             "AI 審査モデルの選択が必要です。メッセージと予定操作を選んだ接続先に送り、日常的な操作では通常の審査を省略します。")}</small>
           <details><summary><Info size={14} aria-hidden/>{translate("送信内容と判定方法")}</summary>
             <small>{translate("OpenJev に送るのは、入力したメッセージ、作業フォルダの場所、予定操作です。確信度 0.85 未満や判定失敗時は通常の AI 審査に戻ります。操作を拒否した後は、その実行が終わるまで事前審査を使いません。")}</small>

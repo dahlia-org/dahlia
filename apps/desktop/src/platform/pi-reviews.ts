@@ -18,17 +18,19 @@ export class PiReviews {
   private sequence=0;
   private ended=false;
 
-  constructor(register:RegisterReviewer,send:(message:object)=>void,key:(provider:string,model:string)=>Promise<ReviewAuth>,validate:()=>void) {
+  constructor(register:RegisterReviewer,send:(message:object)=>void,key:(provider:string,model:string)=>Promise<ReviewAuth>,validate:()=>void,
+    triage?:(host:string)=>Promise<string|undefined>) {
     register(async action=>{
       if (this.ended) return unavailable;
       validate();
       const auth=await key(action.model.provider,action.model.model);
+      const triageKey=action.triageHost ? await triage?.(action.triageHost).catch(()=>undefined) : undefined;
       if (this.ended) return unavailable;
       validate();
       return new Promise<ReviewVerdict>(resolve=>{
         const reviewRequest=++this.sequence;
         this.pending.set(reviewRequest,resolve);
-        try { send({reviewRequest,action,...(auth && typeof auth==="object" ? {unity:auth} : {apiKey:auth})}); }
+        try { send({reviewRequest,action,triageKey,...(auth && typeof auth==="object" ? {unity:auth} : {apiKey:auth})}); }
         catch { this.pending.delete(reviewRequest); resolve(unavailable); }
       });
     });

@@ -1,12 +1,15 @@
 import type { Database } from "bun:sqlite";
 import type { HelperSummary } from "../contract/delegations";
 import type { Task, WorkerPlacement, WorkerSummary } from "../contract/tasks";
+import { resultThread } from "./task-replies";
 import { searchWorkers } from "./worker-search";
 import { workerRunId as runId } from "./worker-deliveries";
 
 const summary = `t.id,${runId} AS runId,t.created,t.status,t.notice,t.resolution,t.thread,substr(coalesce(c.title,t.prompt),1,140) AS title`;
 const visible = `FROM tasks t JOIN agents a ON a.id=t.agent LEFT JOIN threads c ON c.id=t.thread
-  WHERE a.workspace=?1 AND t.agent=?2 AND (t.thread IS NULL OR (c.agent=t.agent AND c.archived=0 AND c.workspace=a.workspace))`;
+  WHERE a.workspace=?1 AND t.agent=?2 AND (
+    (t.thread IS NULL AND (NOT EXISTS(SELECT 1 FROM messages WHERE task=t.id AND role='assistant') OR ${resultThread} IS NOT NULL))
+    OR (c.agent=t.agent AND c.archived=0 AND c.workspace=a.workspace))`;
 const helpers=`FROM delegated_tasks d JOIN threads c ON d.parent=c.id AND d.agent=c.agent
   WHERE c.workspace=?1 AND d.agent=?2 AND d.parent=?3 AND c.archived=0`;
 type Boundary={created:number;ordinal:number};
@@ -98,7 +101,7 @@ export class Supervision {
   snapshot(agent:string, id:string, offset=0) {
     const row = this.db.query<Snapshot, [string,string,string,number]>(`SELECT ${summary},t.revision,t.placement,t.prompt,
       CASE WHEN t.status='completed' THEN (SELECT substr(body,?4+1,${resultSize+1}) FROM messages
-        WHERE thread=t.thread AND task=t.id AND role='assistant' ORDER BY rowid DESC LIMIT 1) END AS result
+        WHERE thread=${resultThread} AND task=t.id AND role='assistant' ORDER BY rowid DESC LIMIT 1) END AS result
       ${visible} AND t.id=?3`).get(this.workspace,agent,id,offset);
     if (!row) throw new Error("Task unavailable");
     const {revision,placement,prompt,result,...item} = row;

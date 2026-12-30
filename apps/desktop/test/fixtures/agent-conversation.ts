@@ -2,14 +2,15 @@ import { emptyMemory } from "../../src/contract/assistant";
 import type { ModelChoice, ProviderRuntime, ToolAccess } from "../../src/contract/provider";
 import type { Store } from "../../src/storage/store";
 import type { WorkerChannel } from "../../src/main/worker-steering";
-import { assistantService } from "./assistant";
+import { assistantService, automaticModel } from "./assistant";
 
 export const initial = {id:"",name:"Tracker",soul:"Track actions",skills:[],memory:emptyMemory,dreaming:true,
-  paused:true,revision:0,language:"English"};
+  paused:true,revision:0};
 
 type Options = {choice?:ModelChoice; models?:ProviderRuntime["models"];workerChannel?:WorkerChannel};
 
 export async function conversation(store:Store, id = store.assistant.saveAgent(initial), options:Options={}) {
+  if (!store.assistant.botModel(id)) store.assistant.saveModels(id,{unattended:{expected:null,choice:options.choice ?? automaticModel.unattended.choice}});
   const grant = Promise.withResolvers<{tools:ToolAccess; system:string}>();
   const reply = Promise.withResolvers<string>();
   const {service,provider} = assistantService(store,async input=>{

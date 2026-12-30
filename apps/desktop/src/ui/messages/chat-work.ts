@@ -60,7 +60,7 @@ export const chatWork={
   "カレンダーの予定を変更":"Update calendar event",
   "カレンダーの予定を削除":"Delete calendar event",
   "出欠を回答":"Respond to invitation",
-  "自動実行の予定を管理":"Manage schedules",
+  "オートメーションを管理":"Manage automations",
   "リマインダーを管理":"Manage reminders",
   "継続リストを確認・編集":"Review or edit checklist",
   "役割を更新":"Update role",

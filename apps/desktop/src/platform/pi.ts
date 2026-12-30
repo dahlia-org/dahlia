@@ -1,10 +1,9 @@
-import { managedPiVersion, type Harness } from "../contract/pi-launch";
-import { externalPi } from "./external-pi";
-import { copyFile, mkdir, rename, realpath, rm, symlink } from "node:fs/promises";
+import type { Harness } from "../contract/pi-launch";
+import { mkdir } from "node:fs/promises";
+import { piSdkVersion } from "./pi-resources";
 import { join } from "node:path";
 import { subscriptions, type Subscription } from "../contract/assistant";
 import { gatewayHost, isGateway, serviceName, type Gateway, type GatewayService, type IntakeConnection } from "../contract/gateway";
-import { workerFiles } from "./pi-resources";
 import { isModelFailure, modelError } from "./pi-failures";
 import { connectedCatalog, type PiCatalog } from "./pi-models";
 import type { ModelKeys } from "./pi-secrets";
@@ -19,7 +18,7 @@ function usesKeychain(provider:string) {
 }
 
 type Invocation = Pick<Completion,"tools"|"external"|"beforeSend"|"onDispatch"|"registerReviewer"> & {delta?:Delta;register?:RegisterSteering};
-type Launch = {read?():{binary?:string;resolvedBinary?:string;managed?:boolean;revision?:string}; registry(): string; environment(): Promise<Record<string, string>>};
+type Launch = {environment(): Promise<Record<string, string>>};
 
 export function browserLogin(provider:string, address:string) {
   const url = new URL(address);
@@ -113,147 +112,58 @@ export function toolBridge(tools:ToolAccess|undefined, signal:AbortSignal, exter
 }
 
 export class ManagedPi implements IntakeProvider, ProviderRuntime {
-  readonly volumes=new PiVolumes((input,signal,options)=>this.invoke(input,signal,options),()=>this.accountGuard(),()=>this.installed());
-  readonly version = managedPiVersion;
+  readonly volumes=new PiVolumes((input,signal,options)=>this.invoke(input,signal,options),()=>this.accountGuard(),()=>!!this.login);
+  readonly version = piSdkVersion;
   private revision = 0;
   private revisions={Pi:0,Codex:0,Claude:0};
   get harnessRevisions() { return this.revisions; }
   private bump(harness:Harness="Pi") {
     this.revisions={...this.revisions,[harness]:++this.revision};
   }
-  get connectionId() { return this.login || this.savingCredential ? undefined : this.connection?.id; }
+  get changingCredential() { return this.login?.account===true || this.savingCredential; }
+  get connectionId() { return this.changingCredential ? undefined : this.connection?.id; }
+  serviceSignal(host:string,service:string) { return this.unity?.serviceSignal?.(gatewayHost(host),service); }
   get accountRevision() { return this.revision; }
-  private runtime: string;
-  private activeManaged=0;
-  private removing=false;
   private profile: string;
-  private installation?: Promise<void>;
   private catalog?: Promise<PiCatalog>;
   private catalogRoutes?: UnityModel[];
-  private login?: AbortController;
+  private login?:{controller:AbortController;account:boolean};
   private savingCredential=false;
 
-  constructor(private bun:string, private resources:string, private root:string, private slots:GenerationScheduler, private launch:Launch, private keys:ModelKeys,
+  constructor(private bun:string, private resources:string, root:string, private slots:GenerationScheduler, private launch:Launch, private keys:ModelKeys,
     private accountChanged:()=>void=()=>{},private connection?:{readonly id:string|undefined;rotate():void},
-    private unity?:{models():UnityModel[];auth:{token(host:string):Promise<string>}}) {
-    this.runtime = join(root,"runtime","pi",this.version);
+    private unity?:{serviceSignal?(host:string,service:string):AbortSignal;serviceRevisions?():Record<string,string>|undefined;accounts():readonly string[];models():UnityModel[];auth:{
+      token(host:string):Promise<string>;
+      login(host:string,open:(address:string)=>boolean,signal:AbortSignal,service:string):Promise<void>;
+    }}) {
     this.profile = join(root,"providers","pi");
   }
 
-  async managedInstalled() {
-    try {
-      const manifest=await Bun.file(join(this.runtime,"node_modules/@earendil-works/pi-coding-agent/package.json")).json();
-      return manifest.version===this.version && await Bun.file(join(this.runtime,"worker.mjs")).exists();
-    } catch { return false; }
-  }
+  async webClient() { return join(this.resources,"web-client.js"); }
 
-  get managed() {
-    try { return this.launch.read?.().managed ?? false; }
-    catch { return true; }
-  }
-
-  private external() {
-    const settings=this.launch.read?.();
-    const cached=settings?.resolvedBinary;
-    return externalPi(cached && Bun.which(cached) ? cached : settings?.binary);
-  }
-
-  async activeVersion() {
-    try { return this.managed ? this.version : (await this.external()).version; }
-    catch { return ""; }
-  }
-
-  async installed() {
-    return this.managed ? this.managedInstalled() : !!(await this.activeVersion());
-  }
-
-  async uninstall(revision:string) {
-    const current=this.launch.read?.();
-    if (current?.revision!==revision || current?.managed!==false || this.activeManaged || this.installation || this.removing)
-      throw new Error("管理版の Pi をオフにし、実行中の処理が終わってから再試行してください。");
-    const expected=join(await realpath(this.root),"runtime","pi",this.version);
-    if (!await this.managedInstalled() || await realpath(this.runtime)!==expected ||
-        (await Bun.file(join(this.runtime,"package.json")).json()).name!=="dahlia-managed-pi")
-      throw new Error("管理版の Pi を確認できません。");
-    if (this.removing || this.installation || this.activeManaged || this.launch.read?.().revision!==revision) throw new Error("実行設定が変更されました。");
-    const retired=this.runtime+"-remove-"+crypto.randomUUID();
-    this.removing=true;
-    try {
-      await rename(this.runtime,retired);
-      await rm(retired,{recursive:true});
-    } finally { this.removing=false; }
-  }
-
-  private async workerDirectory() {
-    if (this.managed) {
-      if (!await this.managedInstalled()) throw new RuntimeUnavailable("設定で Pi をインストールしてください。");
-      await this.syncWorker(this.runtime);
-      return this.runtime;
-    }
-    const {packages}=await this.external();
-    // Keep Dahlia's worker separate from both the user's package and the removable managed install.
-    const directory=join(this.root,"runtime","pi-external",Bun.hash(JSON.stringify(packages)).toString(16));
-    const scope=join(directory,"node_modules/@earendil-works");
-    await mkdir(scope,{recursive:true,mode:0o700});
-    for (const [name,target] of Object.entries(packages)) {
-      const link=join(scope,name);
-      try { await symlink(target,link); }
-      catch (error) {
-        if ((error as NodeJS.ErrnoException).code!=="EEXIST" || await realpath(link)!==target) throw error;
-      }
-    }
-    await this.syncWorker(directory);
-    return directory;
-  }
-
-  async webClient() { return join(await this.workerDirectory(),"web-client.mjs"); }
-
-  install(signal?:AbortSignal) {
-    if (this.removing) throw new Error("アンインストール中…");
-    return this.installation ??= this.prepare(signal).finally(() => { this.installation = undefined; });
-  }
-
-  private async prepare(cancel?:AbortSignal) {
-    const timeout=AbortSignal.timeout(180_000);
-    const signal=cancel ? AbortSignal.any([cancel,timeout]) : timeout;
-    signal.throwIfAborted();
-    await mkdir(this.runtime,{recursive:true,mode:0o700});
-    for (const name of ["package.json","bun.lock"]) await copyFile(join(this.resources,name),join(this.runtime,name));
-    const registry = this.launch.registry();
-    signal.throwIfAborted();
-    const child = Bun.spawn([this.bun,"install","--ignore-scripts","--frozen-lockfile",...(registry ? [`--registry=${registry}`] : [])],{
-      cwd:this.runtime, stdin:"ignore", stdout:"ignore", stderr:"ignore", signal,
-      env:{HOME:registry ? this.runtime : process.env.HOME,PATH:"/usr/bin:/bin"},
-    });
-    const code=await child.exited;
-    signal.throwIfAborted();
-    if (code!==0) throw new Error("Pi のインストールに失敗しました。ネットワークを確認して再試行してください。");
-    await this.syncWorker(this.runtime);
-    this.catalog = undefined;
-  }
-
-  private async syncWorker(directory:string) {
-    for (const name of workerFiles) {
-      const path = join(directory,name), source=join(this.resources,name);
-      if (await Bun.file(path).exists() && await Bun.file(path).text() === await Bun.file(source).text()) continue;
-      const temporary=`${path}.${crypto.randomUUID()}`;
-      await copyFile(source,temporary);
-      await rename(temporary,path);
+  private async gatewayKey(host?:string) {
+    if (!host || !this.unity?.accounts().includes(host)) return;
+    try { return {host,token:await this.unity.auth.token(host)}; }
+    catch (error) {
+      if ((await this.gateways()).some(item=>item.host===host && !item.managed)) return;
+      throw error;
     }
   }
 
   private async invoke(input:object, signal:AbortSignal, {delta,tools,external,register,beforeSend,onDispatch,registerReviewer}:Invocation={}): Promise<unknown> {
     const revision=this.revisions.Pi;
-    let environment,directory;
+    let environment;
     try {
       await mkdir(this.profile,{recursive:true,mode:0o700});
-      directory=await this.workerDirectory();
       environment=await this.launch.environment();
     } catch (error) {
       signal.throwIfAborted();
       if (error instanceof RuntimeUnavailable) throw error;
       throw new RuntimeUnavailable("Pi の実行設定を確認してください。");
     }
+    const {gateway,host,operation}=input as {gateway?:string;host?:string;operation?:{namespace?:string|null}};
+    const needsToken=gateway==="refresh" || gateway==="triage" || gateway==="volume" && operation?.namespace!==null;
+    const gatewayKey=await this.gatewayKey(needsToken ? host : external?.host);
     signal.throwIfAborted();
     if (revision!==this.revisions.Pi) throw new RuntimeUnavailable("実行設定が変更されました。");
     beforeSend?.();
@@ -266,14 +176,15 @@ export class ManagedPi implements IntakeProvider, ProviderRuntime {
         const apiKey=await this.unity.auth.token(host);
         if (!this.unity.models().includes(route)) throw new ModelUnavailable("審査モデルを確認してください。");
         return {host,service:serviceName(route.service),apiKey};
-      },()=>{ signal.throwIfAborted(); beforeSend?.(); });
+      },()=>{ signal.throwIfAborted(); beforeSend?.(); },async host=>(await this.gatewayKey(host))?.token);
     let child:Bun.Subprocess<Blob,"pipe","ignore">;
     try {
-      child = Bun.spawn([this.bun,"--no-install",join(directory,"worker.mjs")],{
+      child = Bun.spawn([this.bun,"--no-install",join(this.resources,"worker.js")],{
         cwd:this.profile, env:{...environment,HOME:this.profile,PI_CODING_AGENT_DIR:this.profile,PATH:"/usr/bin:/bin",
           PI_OFFLINE:"1",PI_SKIP_VERSION_CHECK:"1",PI_TELEMETRY:"0",
           DAHLIA_PI_AUTO_REVIEW:reviews && join(this.resources,"pi-auto-review","index.ts")},
-        stdin:new Blob([JSON.stringify({...input,stream:!!delta || !!register,steering:!!register,tools:tools?.definitions,
+        stdin:new Blob([JSON.stringify({...input,unityAccounts:this.unity?.accounts(),
+          serviceRevisions:(external?.intake || "listIntakeConnections" in input) ? this.unity?.serviceRevisions?.() : undefined,gatewayKey,stream:!!delta || !!register,steering:!!register,tools:tools?.definitions,
           thinkingLimit:delta?.thinking && thinkingPreviewLimit+1,
           external:external && {host:external.host,service:external.service,registration:external.intake?.registration,server:external.intake?.server,
             interactiveMcp:!external.intake && external.interactiveMcp===true, pages:!!external.page && !external.intake}})]), stdout:"pipe", stderr:"ignore", signal,
@@ -283,10 +194,6 @@ export class ManagedPi implements IntakeProvider, ProviderRuntime {
       reviews?.end();
       signal.throwIfAborted();
       throw new RuntimeUnavailable("実行ファイルを確認してください。");
-    }
-    if (directory===this.runtime) {
-      this.activeManaged++;
-      void child.exited.then(()=>{this.activeManaged--;});
     }
     const steering=register && new PiSteering(register,message=>child.send(message));
     let completed=false;
@@ -324,10 +231,6 @@ export class ManagedPi implements IntakeProvider, ProviderRuntime {
 
   async models(refresh=false,requiredProvider?:string,_piOnly=false,_requiredModel?:string) {
     if (requiredProvider && harnessName({provider:requiredProvider})!=="Pi") throw new RuntimeUnavailable("Pi のモデルを選び直してください。");
-    if (!await this.installed()) {
-      if (!requiredProvider) return [];
-      throw new RuntimeUnavailable(this.managed ? "設定で Pi をインストールしてください。" : "Pi の実行ファイルが見つかりません。");
-    }
     const catalog=await this.listModels(refresh);
     if (requiredProvider && requiredProvider!=="Pi" && !catalog.keyProviders && usesKeychain(requiredProvider)) throw new RuntimeUnavailable("キーチェーンを確認できません。");
     return catalog.models;
@@ -345,15 +248,23 @@ export class ManagedPi implements IntakeProvider, ProviderRuntime {
     return accounts.filter((id):id is Subscription=>typeof id==="string" && Object.hasOwn(subscriptions,id));
   }
 
-  private async accountOperation(request:object,delta?:Delta) {
+  private async accountOperation(request:object,delta?:Delta,authorizeService?:(signal:AbortSignal)=>Promise<void>) {
     if (this.login || this.savingCredential) throw new Error("別の接続操作が進行中です。");
-    this.volumes.invalidate();
-    this.connection?.rotate();
-    this.bump();
-    const controller=this.login=new AbortController();
+    // MCP service changes and catalog reads share the login lock but do not replace the model account.
+    const account=!("gateway" in request && (request.gateway==="refresh" || request.gateway==="services" || request.gateway==="login" && "service" in request && request.service));
+    if (account) {
+      this.volumes.invalidate();
+      this.connection?.rotate();
+      this.bump();
+    } else this.volumes.requireIdle();
+    const controller=new AbortController();
+    this.login={controller,account};
     try {
-      return await this.invoke(request,AbortSignal.any([controller.signal,AbortSignal.timeout(190_000)]),{delta});
-    } finally { this.login=undefined; this.catalog=undefined; this.bump(); this.accountChanged(); }
+      const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(190_000)]);
+      const result=await this.invoke(request,signal,{delta});
+      if (result==="authorizeService" && authorizeService) await authorizeService(signal);
+      return result;
+    } finally { this.login=undefined; this.catalog=undefined; if (account) this.bump(); this.accountChanged(); }
   }
 
   async signIn(provider:Subscription,open:(url:string)=>boolean) {
@@ -366,7 +277,7 @@ export class ManagedPi implements IntakeProvider, ProviderRuntime {
     });
   }
 
-  cancelSignIn() { this.login?.abort(); }
+  cancelSignIn() { this.login?.controller.abort(); }
 
   async signOut(provider:Subscription) {
     if (!Object.hasOwn(subscriptions,provider)) throw new Error("接続を確認してください。");
@@ -374,22 +285,31 @@ export class ManagedPi implements IntakeProvider, ProviderRuntime {
   }
 
   async gateways() {
-    if (!await this.installed()) return [];
     return await this.invoke({listGateways:true},AbortSignal.timeout(30_000)) as Gateway[];
   }
 
   async intakeConnections() {
-    if (!await this.installed()) return [];
-    return await this.invoke({listIntakeConnections:true},AbortSignal.timeout(30_000)) as IntakeConnection[];
+    const check=this.accountGuard();
+    const sources=await this.invoke({listIntakeConnections:true},AbortSignal.timeout(30_000)) as IntakeConnection[];
+    check();
+    return sources;
   }
 
-  async gatewayLogin(address:string,service:string|undefined,open:Delta,adding=false) {
+  async gatewayLogin(address:string,service:string|undefined,open:(url:string)=>boolean) {
     const host=gatewayHost(address);
-    await this.accountOperation({gateway:"login",host,adding,service:service===undefined ? undefined : serviceName(service)},url=>open(browserLogin(host,url)));
+    const login=(url:string)=>open(browserLogin(host,url));
+    await this.accountOperation({gateway:"login",host,service:service===undefined ? undefined : serviceName(service)},login,
+      service && this.unity ? signal=>this.unity!.auth.login(host,login,signal,service) : undefined);
   }
 
   async gatewayLogout(address:string) {
     await this.accountOperation({gateway:"logout",host:gatewayHost(address)});
+  }
+
+  async resetUnityGateway(address:string) {
+    const host=gatewayHost(address);
+    if (!this.unity?.accounts().includes(host)) return false;
+    return await this.invoke({gateway:"logout",host,managed:true},AbortSignal.timeout(30_000))==="ok";
   }
 
   async supportsTriage(address:string) {
@@ -423,7 +343,7 @@ export class ManagedPi implements IntakeProvider, ProviderRuntime {
   }
 
   async changeCredential<T>(operation:()=>Promise<T>) {
-    this.accountGuard();
+    if (this.login || this.savingCredential) throw new Error("別の接続操作が進行中です。");
     this.volumes.invalidate();
     this.connection?.rotate();
     this.savingCredential=true;
@@ -442,7 +362,7 @@ export class ManagedPi implements IntakeProvider, ProviderRuntime {
   private accountGuard(harness:Harness="Pi") {
     const revision=this.revisions[harness];
     const checkAccount=()=>{
-      if (harness==="Pi" && (this.login || this.savingCredential) || revision!==this.revisions[harness]) throw new Error("接続が変更されました。もう一度実行してください。");
+      if (harness==="Pi" && this.changingCredential || revision!==this.revisions[harness]) throw new Error("接続が変更されました。もう一度実行してください。");
     };
     checkAccount();
     return checkAccount;
@@ -460,7 +380,8 @@ export class ManagedPi implements IntakeProvider, ProviderRuntime {
       guard();
     };
     checkAccount();
-    const active=AbortSignal.any([signal,AbortSignal.timeout(240_000)]);
+    const service=external && this.serviceSignal(external.host,external.service);
+    const active=AbortSignal.any([signal,AbortSignal.timeout(240_000),...(service ? [service] : [])]);
     const result=await this.slots.run(active,{background,onWaiting},async()=>{
       checkAccount();
       const validate=()=>{ checkAccount(); beforeSend?.(); };

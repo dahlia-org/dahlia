@@ -1,6 +1,6 @@
-import { eventTools, resourceTools, validateMcpCall } from "./mcp-chat.ts";
-import { createEvents } from "./mcp-events.ts";
-import { withElicitation } from "./mcp-elicitation.ts";
+import { eventTools, resourceTools, validateMcpCall } from "../src/contract/mcp-chat.ts";
+import { createEvents } from "./pi-mcp-events/events.ts";
+import { withElicitation } from "./pi-mcp-elicitation/elicitation.ts";
 
 export function pageTransport(transport,server,page,checkService) {
   const grants=new WeakMap();

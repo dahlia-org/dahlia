@@ -3,6 +3,7 @@ import type { Args } from "../tool-input";
 
 export class NoticeAccess {
   private seen=new Set<string>();
+  private incoming=false;
   constructor(readonly dueBy:number) {}
 
   allows(name:string) {
@@ -16,7 +17,14 @@ export class NoticeAccess {
         ids.some(id=>typeof id!=="string" || !this.seen.has(id))) throw new Error("Read the pending events first");
   }
 
+  requireIncoming() {
+    if (!this.incoming) throw new Error("Read the pending incoming events first");
+  }
+
   approved(events:InboxSignal[]) {
-    for (const event of events) this.seen.add(event.id);
+    for (const event of events) {
+      this.seen.add(event.id);
+      if (event.kind==="incoming") this.incoming=true;
+    }
   }
 }

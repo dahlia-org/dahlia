@@ -8,6 +8,7 @@ const groups:Key[][] = [
   ["meetingDetection","notifyCall","reminders","notificationPresentation"],
   ["customRanking","searchWeights"],
   ["translateCaptions","translateTo"],
+  ["intakeProvider","intakeModel","intakeThinking"],
   ["taskProvider","taskModel"],["reviewProvider","reviewModel"],
   ["provider","model","chatThinking"],["summaryProvider","summaryModel","summaryThinking","summaryFallbackProvider","summaryFallbackModel","autoSummary"],
   ["imageProvider","imageModel","imageFallbackProvider","imageFallbackModel","summaryImages","liveCanvas","analyzeCaptures"],

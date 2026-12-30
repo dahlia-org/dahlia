@@ -51,7 +51,7 @@ export function Inbox({api, changes, agents, current, place, settings, visit}: P
       {before && <button onClick={() => visit({...place, before: undefined})}>{translate("最新のタスク")}</button>}
       {page?.next && <button onClick={() => visit({...place, before: page.next})}>{translate("以前のタスク")}</button>}
     </div>}
-    {assigning && current && <TaskEditor api={api} agent={current} initial="once" close={() => setAssigning(false)} saved={() => {
+    {assigning && current && <TaskEditor api={api} agent={current} close={() => setAssigning(false)} saved={() => {
       setAssigning(false);
       visit({page: "ai", agent, section: "inbox"});
     }}/>}

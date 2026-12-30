@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { ChatTarget } from "../src/contract/assistant";
 import { initial } from "./fixtures/agent-conversation";
-import { assistantService } from "./fixtures/assistant";
+import { assistantService, automaticModel } from "./fixtures/assistant";
 import { LibraryFixture } from "./fixtures/library";
 import { AssistantRuns } from "../src/main/assistant-runs";
 
@@ -30,7 +30,7 @@ for (const scope of [undefined,"personal","agent"] as const) {
   test(`sibling ${scope ?? "meeting"} conversations stream, cancel and retry independently`,async()=>{
     using fixture=new LibraryFixture();
     const {replies,api,service}=setup(fixture);
-    const id=scope==="agent" ? fixture.store.assistant.saveAgent(initial) : scope==="personal" ? "" : fixture.id;
+    const id=scope==="agent" ? fixture.store.assistant.saveAgent({...initial,...automaticModel}) : scope==="personal" ? "" : fixture.id;
     const target:ChatTarget={id,scope};
     const first={...target,thread:await api.sendChat({...target,prompt:"first"})};
     const second={...target,thread:await api.sendChat({...target,prompt:"second"})};

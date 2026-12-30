@@ -6,12 +6,22 @@ struct CalendarInvitee: Encodable, Equatable {
     let displayName: String?
 
     init?(url: URL, name: String?, type: EKParticipantType, isSelf: Bool) {
-        guard type == .person, !isSelf, url.scheme?.lowercased() == "mailto",
+        guard type == .person, !isSelf, let address = Self.address(url) else { return nil }
+        email = address
+        displayName = name
+    }
+
+    private static func address(_ url: URL) -> String? {
+        guard url.scheme?.lowercased() == "mailto",
               let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
               components.host == nil, !components.path.isEmpty
         else { return nil }
-        email = components.path
-        displayName = name
+        return components.path
+    }
+
+    static func filterValues(url: URL, name: String?, type: EKParticipantType) -> [String] {
+        guard type != .room, type != .resource else { return [] }
+        return [name, address(url)].compactMap { $0 }
     }
 }
 
@@ -42,6 +52,7 @@ struct CalendarEntry: Encodable {
     let title: String
     let participants: String
     let attendees: [CalendarInvitee]
+    let filterParticipants: [String]?
     let rooms: [String]
     let location: String
     let description: String
@@ -56,10 +67,10 @@ struct CalendarEntry: Encodable {
     let shortened: Bool
 
     init(_ item: EKEvent) {
-        self.init(item, attendees: item.attendees ?? [])
+        self.init(item, attendees: item.attendees ?? [], includeFilters: true)
     }
 
-    init(_ item: EKEvent, attendees: [EKParticipant]) {
+    init(_ item: EKEvent, attendees: [EKParticipant], includeFilters: Bool = false) {
         let status = attendees.first(where: \.isCurrentUser)?.participantStatus
         let organizer = item.organizer?.isCurrentUser == true
         let confirmed = attendees.isEmpty || organizer || status == .accepted
@@ -84,7 +95,11 @@ struct CalendarEntry: Encodable {
             guests.add(name: person.name, type: person.participantType, status: person.participantStatus, isSelf: person.isCurrentUser)
         }
         participants = guests.names.joined(separator: "、")
-        self.attendees = ([item.organizer].compactMap { $0 } + attendees).compactMap { person in
+        let people = [item.organizer].compactMap { $0 } + attendees
+        filterParticipants = includeFilters ? people.flatMap { person in
+            CalendarInvitee.filterValues(url: person.url, name: person.name, type: person.participantType)
+        } : nil
+        self.attendees = people.compactMap { person in
             CalendarInvitee(url: person.url, name: person.name, type: person.participantType, isSelf: person.isCurrentUser)
         }
         rooms = guests.rooms

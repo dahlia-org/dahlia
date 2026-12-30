@@ -9,34 +9,34 @@ import { latestRequest, observeWorkspace } from "../workspace-changes";
 export function automationLabel(state:AgentModelState,kind:AgentModelKind,catalog:Model[]|undefined) {
   const choice=state[kind];
   if (choice) return destinationLabel(choice,catalog);
-  return kind==="intake" ? translate("取り込み元ごとに選択") : translate("未選択");
+  return translate("未選択");
 }
 
 export function savedModelState(current:AgentModelState,edits:AgentModelEdits):AgentModelState {
   return {...current,
-    unattended:edits.unattended ? edits.unattended.choice : current.unattended,
-    intake:edits.intake ? edits.intake.choice : current.intake};
+    unattended:edits.unattended ? edits.unattended.choice : current.unattended};
 }
 
 export function useAgentModels(api:Client,changes:EventTarget,id?:string) {
-  const [current,receive] = useState<AgentModelState>();
+  const [loaded,receive] = useState<{id?:string;state:AgentModelState}>();
+  const current=loaded?.id===id ? loaded?.state : undefined;
   const [failed,setFailed] = useState(false);
   const [version,refresh] = useState(0);
   const [request]=useState(latestRequest);
   useEffect(()=>{
     const load = ()=>request.run(()=>api.agentModels({id}),state=>{
-      receive(state);
+      receive({id,state});
       setFailed(false);
     },()=>setFailed(true));
     void load();
     const stop = observeWorkspace(changes,change=>{
-      if (change.kind==="preferences" || change.kind==="recentChatModel" || change.kind==="agents" && (!change.id || change.id===id)) void load();
+      if (change.kind==="preferences" || change.kind==="agents" && (!change.id || change.id===id)) void load();
     });
     return ()=>{request.cancel();stop();};
   },[api,changes,id,version]);
   function saved(edits:AgentModelEdits) {
     request.cancel();
-    receive(previous=>previous && savedModelState(previous,edits));
+    receive(previous=>previous && {...previous,state:savedModelState(previous.state,edits)});
     refresh(previous=>previous+1);
   }
   return {current,failed,saved,reload:()=>refresh(previous=>previous+1)};
@@ -55,15 +55,13 @@ function useModelDraft(current:AgentModelState | undefined,kind:AgentModelKind) 
 export function useAutomationDraft(api:Client,changes:EventTarget,id?:string) {
   const state=useAgentModels(api,changes,id);
   const unattended=useModelDraft(state.current,"unattended");
-  const intake=useModelDraft(state.current,"intake");
-  const edits={unattended:unattended.edit,intake:intake.edit};
-  const dirty=!!unattended.edit || !!intake.edit;
-  const blocked=unattended.conflict || intake.conflict || dirty && state.failed;
+  const edits={unattended:unattended.edit};
+  const dirty=!!unattended.edit;
+  const blocked=unattended.conflict || dirty && state.failed;
   function acceptSaved() {
     if (!dirty) return;
     state.saved(edits);
     unattended.reset();
-    intake.reset();
   }
-  return {...state,unattended,intake,edits,dirty,blocked,acceptSaved};
+  return {...state,unattended,edits,dirty,blocked,acceptSaved};
 }

@@ -86,7 +86,7 @@ export class ChatRecovery {
       const settings=this.store.preferences.read();
       const selected=assistant.threadModel(target,thread);
       const current:ModelChoice=selected ?? defaultChatModel(settings);
-      if (!settings.continueAfterRestart || !connection || this.provider.connectionId!==connection || settings.profilePath ||
+      if (target.scope==="agent" && !selected || !settings.continueAfterRestart || !connection || this.provider.connectionId!==connection || settings.profilePath ||
           model.provider!==current.provider || model.model!==current.model || model.thinking!==current.thinking ||
           assistant.chatPosition(target,thread)!==through || assistant.thread(target,thread)?.settled ||
           target.scope==="agent" && (!assistant.directConversation(target.id,thread) || assistant.agent(target.id).revision!==source.agentRevision)) {
@@ -96,7 +96,7 @@ export class ChatRecovery {
         {...settings,provider:model.provider,model:model.model},{retry:position,display:this.hooks.language?.()});
       const request=context.completion(settings.profile);
       if (context.memoryRevision!==source.memoryRevision || fingerprint(request)!==source.fingerprint) throw new Error("Chat context changed");
-      return request;
+      return target.scope==="agent" ? {...context.completion(settings.profile,undefined,thread),cwd:assistant.home(target.id).path} : request;
     };
     const request=rebuild();
     return {...request,thinking:model.thinking,images,background:true,beforeSend:()=>{ rebuild(); },

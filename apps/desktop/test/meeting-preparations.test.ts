@@ -10,7 +10,7 @@ import { automaticModel, configureModel } from "./fixtures/assistant";
 import { LibraryFixture } from "./fixtures/library";
 
 const blank = {id:"", name:"Prep", soul:"", skills:[], memory:emptyMemory, dreaming:false,
-  paused:false, revision:0, language:"日本語", ...automaticModel};
+  paused:false, revision:0, ...automaticModel};
 const prep = templates[0].schedules[0];
 const weekly = templates[3].schedules[0];
 const hour = 3600000;

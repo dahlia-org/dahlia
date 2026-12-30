@@ -33,7 +33,7 @@ test("a reminder keeps its original time and title across replies, independently
   store.tasks.finish(task,{body:"When?",kind:"question"});
   store.tasks.assign({agent,prompt:"Manual"});
   const api = new Automation(store,{complete:async()=>""},()=>"idle",()=>{},()=>{}).requests();
-  const page = await api.agentEvents({agent,filter:"reminders"});
+  const page = await api.agentEvents({agent,filter:"schedules"});
   expect(page.events).toMatchObject([{id:task.id,kind:"reminder",received:at,status:"completed",notice:"question",title:"Original"}]);
   const detail = await api.inbox({agent,task:task.id});
   expect(detail.tasks).toMatchObject([{preview:"When?",seen:false}]);
@@ -131,6 +131,23 @@ test("quiet rolling reviews keep only the event, not a task or unread notificati
   expect(tasks.events({agent}).events).toMatchObject([{id:task.id,kind:"rollingReview",title:null,status:null}]);
   expect(tasks.inbox(agent).tasks).toEqual([]);
   expect(tasks.counts().total).toBe(0);
+});
+
+test("a pending automation survives event expiry without appearing as a signal to close",()=>{
+  using fixture=new LibraryFixture();
+  const agent=fixture.store.assistant.saveAgent(active);
+  const at=Date.now()-32*day;
+  fixture.store.tasks.reminders.save({agent,at,note:"Still needed"},at-1);
+  expect(fixture.store.tasks.dispatch(at)).toBe(1);
+  const {tasks}=fixture.reopen();
+  expect(tasks.dispatch(Date.now())).toBe(0);
+  const [event]=tasks.events({agent,filter:"schedules"}).events;
+  expect(event).toMatchObject({status:"pending",kind:"reminder",pendingSignal:false});
+  const task=tasks.claim()!;
+  expect(task.id).toBe(event!.id);
+  expect(tasks.events({agent}).events).toMatchObject([{status:"running",pendingSignal:false}]);
+  tasks.finish(task,{body:"Done"});
+  expect(tasks.claim()).toBeNull();
 });
 
 test("event insertion rolls back dispatch and expiry never discards the task or its conversation",()=>{

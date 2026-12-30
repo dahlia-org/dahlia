@@ -18,7 +18,7 @@ function answer(store:Store,agent:string,now=Date.now()) {
   store.tasks.items.decide({agent,id,revision:1,action:"answer",answer:"Private answer"},now);
 }
 
-test("a notification sends only the due count and requires manual review even in a full-access chat",async()=>{
+test("a notification sends the due count with the Bot's soul and session and requires manual review even in a full-access chat",async()=>{
   using fixture=new LibraryFixture();
   const {store}=fixture;
   const id=store.assistant.saveAgent({...active,unattended:{expected:null,choice:{provider:"auto",model:"notify",thinking:"low"}}});
@@ -40,8 +40,10 @@ test("a notification sends only the due count and requires manual review even in
   expect(requests).toHaveLength(1);
   const request=requests[0]!;
   expect(request).toMatchObject({provider:"auto",model:"notify",thinking:"low",background:true,prompt:'{"pending":2}'});
-  expect(request.system).toContain("Write in English");
-  expect(request.system+request.prompt).not.toMatch(/Private|Upcoming|朝会|Track actions/);
+  expect(request.system).toContain("Track actions");
+  expect(request.system).toContain("Match the language of the current conversation");
+  expect(request.system+request.prompt).not.toMatch(/Private|Upcoming|朝会/);
+  expect(request.piSession).toMatchObject({id:thread,history:[{role:"user",body:"Private dialogue"},{role:"assistant",body:"Private response"}]});
   expect(request.registerReviewer).toBeUndefined();
   const tools=request.tools!;
   expect(tools.definitions.map(item=>item.name).sort()).toEqual(["event_close","inbox_read","item_create","thread_launch","thread_send"]);
@@ -51,7 +53,7 @@ test("a notification sends only the due count and requires manual review even in
   expect(await api.pendingChatReviews({})).toBeEmpty();
   const read=tools.execute("inbox_read",{});
   const state=await api.conversations(address);
-  expect(state).toMatchObject({running:true,agentTurn:"notice",review:{kind:"inbox",action:"read"},choice,approval:"fullAccess"});
+  expect(state).toMatchObject({running:true,agentTurn:"notice",review:{kind:"inbox",action:"read"},choice:{provider:"auto",model:"notify",thinking:"low"},approval:"fullAccess"});
   expect(notifications()).toBe(1);
   const links=await api.pendingChatReviews({});
   expect(links).toMatchObject([{thread,target}]);
@@ -72,7 +74,7 @@ test("a notification sends only the due count and requires manual review even in
   expect((await api.conversations(address)).approval).toBe("fullAccess");
   const reopened=fixture.reopen();
   const detail=reopened.assistant.conversations(target,thread);
-  expect(detail.choice).toEqual(choice);
+  expect(detail.choice).toEqual(state.choice);
   expect(detail.messages).toMatchObject([{role:"user"},{role:"assistant"},{role:"assistant",agentTurn:"notice",body:"Handled"}]);
   expect(detail.noticeWork).toBeUndefined();
   expect(detail.messages.at(-1)?.work).toMatchObject([{attempt:state.runId,status:"answered"}]);
@@ -202,8 +204,12 @@ test("repeated notices preserve dialogue for sending, learning and compaction wi
   answer(store,id,now);
   let count=0;
   const prompts:Completion[]=[];
+  const notices:Completion[]=[];
   const {service}=assistantService(store,async request=>{
-    if (request.background) return `Pending ${++count}`;
+    if (request.background) {
+      notices.push(request);
+      return `Pending ${++count}`;
+    }
     prompts.push(request);
     return "Reply";
   });
@@ -222,10 +228,12 @@ test("repeated notices preserve dialogue for sending, learning and compaction wi
   expect(context.history.at(-1)?.agentTurn).toBe("notice");
   expect(assistant.threadReference(thread).body).toContain("Agent notification: Pending 39");
   await api.generate({...address,prompt:"Continue"});
-  expect(JSON.parse(prompts[1]!.prompt).context.history).toEqual(context.history);
+  expect(prompts[1]!.piSession!.history).toEqual(context.history);
   assistant.prepareCompaction(target,thread)!.finish({summary:"Recap",before:50,after:10});
   expect(assistant.chatContext(target,thread)).toEqual({history:[],recap:"Recap"});
+  notices.length=0;
   await service.agentTurns.tick(now+40*601_000);
+  expect(JSON.parse(notices[0]!.prompt)).toEqual({pending:1,recap:"Recap"});
   await api.generate({...address,prompt:"Reset",freshSession:true});
   expect(assistant.chatContext(target,thread).history.map(item=>item.body)).toEqual(["Reset","Reply"]);
   expect(assistant.modelHistory(target,thread).map(item=>item.body)).toEqual(["Reset","Reply"]);

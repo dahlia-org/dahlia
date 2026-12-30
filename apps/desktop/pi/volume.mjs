@@ -1,5 +1,5 @@
 import { provider } from "./databricks-provider.ts";
-import { checkedVolumeChange, volumeHost, VolumeBackups, VolumeError, volumeOwner } from "./volume-storage.js";
+import { checkedVolumeChange, volumeHost, VolumeBackups, VolumeError, volumeOwner } from "../src/platform/volume-storage.ts";
 
 const storageId = host=>`dahlia-volume:${host}`;
 

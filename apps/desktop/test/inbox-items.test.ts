@@ -152,7 +152,8 @@ test("incoming events expose just the selected note; mixed closing is atomic and
   const agent=assistant.saveAgent(active);
   const now=Date.now();
   const connection={host:"fixture.cloud.databricks.com",service:"system.ai.gmail",registration:"first"};
-  tasks.intake.save({agent,connection,destination:{provider:"fixture",model:"model"},enabled:true,rule:initialRule(connection.service)},now);
+  fixture.store.preferences.save({...fixture.store.preferences.read(),intakeProvider:"fixture",intakeModel:"model"});
+  tasks.intake.save({agent,connection,enabled:true,rule:initialRule(connection.service)},now);
   const attempt=tasks.intake.begin(now)!;
   tasks.intake.finish(attempt,{status:"success",observed:2,items:[{key:"1",note:"Check date",topic:"Trip",occurred:now-10}],response:"Private raw content"},now);
   const reminder=tasks.reminders.save({agent,note:"Later",at:now+50000},now);

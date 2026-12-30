@@ -1,6 +1,6 @@
 export type InvitationResponse = "accepted" | "declined" | "tentative";
 import type { Request } from "./request";
-import type { CalendarAttendee } from "./calendar-attendees";
+import type { CalendarAttendee, participantFields } from "./calendar-attendees";
 import type { JoinPlan } from "./recording-preferences";
 import { defaultSelection, type CalendarChoice, type CalendarProvider, type CalendarScope } from "./calendar-selection";
 
@@ -28,6 +28,7 @@ export type EventPreview = {participants: string; location: string; description:
 export type CalendarEntry = EventInfo & Partial<EventPreview> & {
   participantNames?:string[];
   attendees?:CalendarAttendee[];
+  [participantFields]?:string[];
   provider?: CalendarProvider;
   calendarPage?: string;
   shortened?: boolean;

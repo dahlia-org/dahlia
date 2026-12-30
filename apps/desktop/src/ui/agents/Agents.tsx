@@ -1,6 +1,7 @@
-import { useEffect, type RefObject } from "react";
+import { useEffect, useState, type RefObject } from "react";
 import type { Client } from "../../contract/api";
 import type { AgentDestination } from "../../contract/setting-navigation";
+import { ApprovalPanel, type ApprovalControls } from "../chat/ApprovalPicker";
 import { Chat } from "../Chat";
 import { useChatCatalog } from "../chat/ChatModel";
 import { ModelCatalog } from "../model-catalog";
@@ -22,6 +23,7 @@ type Props = {
 };
 
 export function Agents({settings,api, changes, workspace, configureChat, place, visit, resolveThread,editAgent,handled,dock}: Props) {
+  const approvalPanel=useState<ApprovalControls>();
   const models=useChatCatalog(api,changes);
   const {agents, error, retry, edit:setEditor} = useAgentDirectory();
   const current = agents?.find(agent => agent.id === place.agent);
@@ -39,7 +41,7 @@ export function Agents({settings,api, changes, workspace, configureChat, place, 
   const missing = place.agent && !current;
   const overlay=agentOverlay(dock,!!current);
   const obscured=!!overlay;
-  return <ModelCatalog.Provider value={models}><div className="panel agents" inert={obscured}>
+  return <ApprovalPanel.Provider value={approvalPanel}><ModelCatalog.Provider value={models}><div className="panel agents" inert={obscured}>
     {error && <div className="actions" role="alert">{error}<button onClick={retry}>{translate("再試行")}</button></div>}
     {views.failure && <div className="actions" role="alert">{views.failure}<button onClick={views.dismiss}>{translate("閉じる")}</button></div>}
     {views.editing && <AgentViewEditor initial={views.editing.initial} save={views.save} close={views.close}/>}
@@ -57,5 +59,5 @@ export function Agents({settings,api, changes, workspace, configureChat, place, 
     aria-label={translate("Bot パネルを閉じる")}/>}
   {current && dock?.kind==="agent" && <AgentDock settings={settings} key={current.id} dock={dock} api={api} changes={changes} agent={current}
     visit={visit}/>}
-  </ModelCatalog.Provider>;
+  </ModelCatalog.Provider></ApprovalPanel.Provider>;
 }

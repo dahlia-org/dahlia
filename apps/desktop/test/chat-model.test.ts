@@ -156,7 +156,7 @@ test("an explicit chat destination works without setting a default model",async(
   await Bun.sleep(0);
   expect(attempts).toEqual([custom,custom]);
   expect(preferences.read().model).toBe("");
-  expect(preferences.agentModels().defaultModel).toEqual({provider:custom.provider,model:custom.model});
+  expect(preferences.agentModels().unattended).toBeNull();
   expect(preferences.chatSettings()).toMatchObject({provider:custom.provider,model:custom.model,chatThinking:"high"});
   await api.createCanvas({id:fixture.id,prompt:"diagram"});
   await Bun.sleep(0);
@@ -230,7 +230,7 @@ test("the default effort follows the chat, not an explicit automatic selection o
   preferences.save(settings);
   await api.generate({id:fixture.id,operation:"summary",prompt:"",base:null});
   expect(attempts).toEqual([custom,automatic,automatic,{...automatic,thinking:"low"},{...automatic,thinking:"low"}]);
-  expect(preferences.agentModels().defaultModel).toEqual(automatic);
+  expect(preferences.agentModels().unattended).toBeNull();
   expect(fixture.store.tasks.models.manual()).not.toHaveProperty("thinking");
 });
 

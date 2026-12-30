@@ -10,7 +10,7 @@ import { piSecrets } from "../platform/pi-secrets";
 import { supportsPiModel } from "../platform/pi-resources";
 import { importable, type Imported } from "../platform/mcp-import";
 
-export function changesModelCredential(input:ConnectionAction) {
+export function changesModelCredential(input:ConnectionAction):input is Extract<ConnectionAction,{action:"login"|"logout"}> & {tools?:false;service?:undefined} {
   return input.action==="login" ? !input.tools && !input.service : input.action==="logout" && !input.tools;
 }
 
@@ -33,19 +33,27 @@ export function connections(root:string,cli:string,open:(url:string)=>boolean,ho
         saved.servers.some(row=>!Array.isArray(row.enabled) || (row.source==="Unity" && !saved.toolAccounts.includes(row.host)))) {
       throw new Error("Invalid connections");
     }
+    if (saved.serviceRevisions!==undefined && (!saved.serviceRevisions || typeof saved.serviceRevisions!=="object" ||
+        Array.isArray(saved.serviceRevisions) || Object.values(saved.serviceRevisions).some(value=>typeof value!=="string" || !value))) {
+      throw new Error("Invalid service registrations");
+    }
     if (saved.workspaceNames!==undefined) {
       if (!saved.workspaceNames || typeof saved.workspaceNames!=="object" || Array.isArray(saved.workspaceNames)) throw new Error("Invalid workspace names");
       for (const [host,name] of Object.entries(saved.workspaceNames))
         if (!saved.accounts.includes(host) || !name || checkedWorkspaceName(name)!==name) throw new Error("Invalid workspace name");
     }
+    // The legacy Pi switch covered manual chat only.
+    if (saved.automationScope!==true) for (const row of saved.servers) row.enabled=row.enabled.filter(name=>name!=="Pi");
     state=saved;
   } catch { unreadable=true; }
   let busy=false,login:AbortController|undefined;
   const suspended=new Set<Connection>();
+  let pendingService:string|undefined;
+  const activeServices=new Map<string,AbortController>();
   function suspendTools(host:string,service?:string) {
     // Replacing the registration invalidates pending approvals even after cancellation.
     state={...state,servers:state.servers.map(row=>{
-      if (row.source!=="Unity" || row.host!==host || service && row.name!==service) return row;
+      if (row.source!=="Unity" || row.host!==host || service && row.name.toLowerCase()!==service.toLowerCase()) return row;
       const next={...row};
       const failed=failures.get(row);
       if (failed) failures.set(next,new Set(failed));
@@ -54,8 +62,40 @@ export function connections(root:string,cli:string,open:(url:string)=>boolean,ho
     })};
   }
   function save(next:Connections) {
+    next.automationScope=true;
     store.save(next);
     state=next;
+  }
+  // Both login surfaces can change the same per-user service consent.
+  function revokeTools(host:string,service:string|undefined,serviceChanged?: (host:string,name:string)=>void) {
+    const serviceRevisions=service ? {...state.serviceRevisions,[host+"/"+service.toLowerCase()]:crypto.randomUUID()} : state.serviceRevisions;
+    save({...state,serviceRevisions,servers:state.servers.map(row=>row.source==="Unity" && row.host===host &&
+      (!service || row.name.toLowerCase()===service.toLowerCase()) ? {...row,id:crypto.randomUUID(),enabled:[]} : row)});
+    suspendTools(host,service);
+    if (service) {
+      const key=host+"/"+service.toLowerCase();
+      pendingService=key;
+      for (const [registration,controller] of activeServices) {
+        if (registration.toLowerCase()!==key) continue;
+        activeServices.delete(registration);
+        controller.abort();
+      }
+      serviceChanged?.(host,service);
+    }
+  }
+  let signingKey:Promise<string>|undefined;
+  async function loadKey() {
+    const name="intake-environment-key";
+    const current=await keys.get(name);
+    if (current) return current;
+    const key=crypto.randomUUID()+crypto.randomUUID();
+    await keys.set(name,key);
+    return key;
+  }
+  async function intakeRegistration(id:string,values:string[]) {
+    if (!values.length) return id;
+    signingKey??=loadKey().catch(error=>{ signingKey=undefined; throw error; });
+    return id+":"+new Bun.CryptoHasher("sha256",await signingKey).update(JSON.stringify([id,...values])).digest("hex");
   }
   function account(address:string,accounts=state.accounts) {
     const host=gatewayHost(address);
@@ -68,7 +108,7 @@ export function connections(root:string,cli:string,open:(url:string)=>boolean,ho
     else delete workspaceNames[host];
     return {...state,workspaceNames};
   }
-  async function change(input:ConnectionAction) {
+  async function change(input:ConnectionAction,resetGateway?:(host:string)=>Promise<void>,serviceChanged?:(host:string,name:string)=>void) {
     const {accounts,toolAccounts,servers,models}=state;
     const id=crypto.randomUUID();
     switch (input.action) {
@@ -84,15 +124,20 @@ export function connections(root:string,cli:string,open:(url:string)=>boolean,ho
         const host=input.service ? account(input.host,toolAccounts) : gatewayHost(input.host);
         if (tools) suspendTools(host,input.service);
         login=new AbortController();
-        await (tools ? toolAuth : auth).login(host,open,AbortSignal.any([login.signal,AbortSignal.timeout(240000)]),input.service);
-        if (tools && !input.service) save({...state,toolAccounts:[...new Set([...toolAccounts,host])],
-          servers:servers.map(row=>row.source==="Unity" && row.host===host ? {...row,enabled:[]} : row)});
+        await (tools ? toolAuth : auth).login(host,open,AbortSignal.any([login.signal,AbortSignal.timeout(240000)]),input.service,
+          async ()=>{
+            if (!tools) return resetGateway?.(host);
+            if (!toolAccounts.includes(host)) return;
+            revokeTools(host,input.service,serviceChanged);
+          });
+        if (tools && !input.service && !toolAccounts.includes(host)) save({...state,toolAccounts:[...toolAccounts,host]});
         else if (!tools && !accounts.includes(host)) save({...named(host,name),accounts:[...accounts,host]});
         return;
       }
       case "logout": {
         const host=account(input.host,input.tools ? toolAccounts : accounts);
         if (input.tools) suspendTools(host);
+        else await resetGateway?.(host);
         await (input.tools ? toolAuth : auth).logout(host);
         if (input.tools) save({...state,toolAccounts:toolAccounts.filter(item=>item!==host),
           servers:servers.filter(row=>row.source!=="Unity" || row.host!==host)});
@@ -165,23 +210,61 @@ export function connections(root:string,cli:string,open:(url:string)=>boolean,ho
       default: throw new Error("Invalid connection operation");
     }
   }
-  const handlers:Handlers<ConnectionRequests>={
+  const handlers={
     discoverMcp:async({host})=>[...(await toolAuth.services(account(host,state.toolAccounts))).keys()].sort(),
     importCandidates:async({source})=>(await importable(source,home)).map(item=>item.candidate),
-    async connections(input) {
+    async connections(input,resetGateway?:(host:string)=>Promise<void>,serviceChanged?:(host:string,name:string)=>void) {
       if (unreadable) throw new Error("Cannot read connections.json. Existing settings were preserved.");
       if (input.action==="cancel") login?.abort();
       else if (input.action!=="read") {
         if (busy) throw new Error("Connection settings are busy.");
         busy=true;
-        try { await change(input); }
-        finally { suspended.clear(); busy=false; login=undefined; }
+        try { await change(input,resetGateway,serviceChanged); }
+        finally { suspended.clear(); pendingService=undefined; busy=false; login=undefined; }
       }
       const unavailable=Object.fromEntries(state.servers.map(row=>[row.id,[...failures.get(row) ?? []]]));
       return {...state,linked:store.linked(),link:store.link,unavailable};
     },
-  };
-  return {handlers,auth,toolAuth,workspaceNames:()=>state.workspaceNames,models:()=>state.models,servers:()=>suspended.size ? state.servers.filter(row=>!suspended.has(row)) : state.servers,
+  } satisfies Handlers<ConnectionRequests>;
+  return {handlers,auth,toolAuth,accounts:()=>state.accounts,workspaceNames:()=>state.workspaceNames,models:()=>state.models,
+    suspending:()=>suspended.size>0,
+    servicesSaved(address:string,services:string[]) {
+      const prefix=gatewayHost(address)+"/";
+      const enabled=new Set(services.map(name=>prefix+serviceName(name)));
+      for (const [key,controller] of activeServices) {
+        if (!key.startsWith(prefix) || enabled.has(key)) continue;
+        activeServices.delete(key);
+        controller.abort();
+      }
+    },
+    serviceSignal(host:string,service:string) {
+      // Gateway registrations are case-sensitive, service consent is shared across spellings.
+      const key=host+"/"+service;
+      if (pendingService===key.toLowerCase()) return AbortSignal.abort();
+      let controller=activeServices.get(key);
+      if (!controller) activeServices.set(key,controller=new AbortController());
+      return controller.signal;
+    },
+    servers(selected?:string) {
+      if (selected && unreadable) throw new Error("Cannot verify MCP registrations");
+      if (!suspended.size) return state.servers;
+      // A poll during login must retry, not permanently disable the source.
+      if (selected && state.servers.some(row=>row.id===selected && suspended.has(row))) throw new Error("Connection settings unavailable");
+      return state.servers.filter(row=>!suspended.has(row));
+    },
+    intakeRegistration,
+    serviceRevisions:()=>{
+      if (unreadable) throw new Error("Cannot verify MCP registrations");
+      return state.serviceRevisions;
+    },
+    async serviceLogin(address:string,name:string,authorize:()=>Promise<void>,serviceChanged:(host:string,name:string)=>void) {
+      if (busy || unreadable) throw new Error("Connection settings unavailable");
+      busy=true;
+      try {
+        revokeTools(gatewayHost(address),serviceName(name),serviceChanged);
+        await authorize();
+      } finally { suspended.clear(); pendingService=undefined; busy=false; }
+    },
     report(row:Connection,harness:Harness,success:boolean) {
       const failed=failures.get(row) ?? new Set<Harness>();
       if (success) failed.delete(harness);

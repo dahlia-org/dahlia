@@ -2,7 +2,7 @@ import { $ } from "bun";
 import { join } from "node:path";
 import { nativeHelper, searchHelper } from "./native";
 import { bundleUpdates } from "./bundle-updates";
-import { gatewayFiles, managedFiles } from "./src/platform/pi-resources";
+import { bundlePi } from "./bundle-pi";
 import { bundleCli } from "./bundle-cli";
 
 const dir = process.env.ELECTROBUN_BUILD_DIR!;
@@ -22,14 +22,7 @@ for (const name of ["ABSEIL-LICENSE", "AUTHORS", "LICENSE", "PATENTS"]) {
 for (const name of ["LICENSE", "THIRD-PARTY-NOTICES"]) {
   await $`cp ${`Vendor/DahliaLindera-${name}.txt`} ${contents}/Resources/`;
 }
-await $`mkdir -p ${contents}/Resources/pi`;
-const storage=await Bun.build({entrypoints:["src/platform/volume-storage.ts"],target:"bun",outdir:join(contents,"Resources/pi")});
-if (!storage.success) throw new AggregateError(storage.logs,"Cannot build the storage adapter");
-await $`cp -R pi/pi-auto-review ${contents}/Resources/pi/`;
-const extensions = [...gatewayFiles, ...managedFiles].map(name => join("pi", name));
-await $`cp pi/package.json pi/bun.lock pi/web-access.sb src/contract/gateway.ts src/contract/mcp-chat.ts ${extensions} ${contents}/Resources/pi/`;
-await $`cp pi/pi-mcp-events/events.ts ${contents}/Resources/pi/mcp-events.ts`;
-await $`cp pi/pi-mcp-elicitation/elicitation.ts ${contents}/Resources/pi/mcp-elicitation.ts`;
+await bundlePi(join(contents,"Resources/pi"));
 const definitions = "pi/pi-hermes-skills/hermes";
 const hermes = join(contents, "Resources/app/bun/hermes");
 await $`mkdir -p ${hermes}`;

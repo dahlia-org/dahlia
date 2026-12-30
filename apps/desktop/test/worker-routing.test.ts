@@ -99,8 +99,8 @@ for (const scenario of ["disabled","offline","empty"]) {
     using fixture = new LibraryFixture();
     const {store} = fixture;
     const agent = store.assistant.saveAgent({...active,smartRouting:scenario!=="disabled"});
-    const catalog = async()=>{if (scenario==="offline") throw new Error("Offline");return [choice];};
-    const {system,tools,review,approve,finish} = await conversation(store,agent,{models:catalog});
+    const catalog = async(_refresh?:boolean,_provider?:string,_pi?:boolean,requested?:string)=>{if (!requested && scenario==="offline") throw new Error("Offline");return requested ? [choice] : [];};
+    const {system,tools,review,approve,finish} = await conversation(store,agent,{choice,models:catalog});
     expect(system).not.toContain("Smart routing");
     await expect(Promise.resolve(tools.execute("thread_launch",routed))).rejects.toThrow();
     expect(await review()).toBeUndefined();

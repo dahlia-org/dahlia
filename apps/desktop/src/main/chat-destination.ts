@@ -1,3 +1,4 @@
+import { sameChoice, unattendedModelMissing } from "../contract/agent-model";
 import type { Preferences } from "../contract/preferences";
 import type { ChatDestination, ChatTarget } from "../contract/assistant";
 import { defaultChatModel } from "../contract/generation-models";
@@ -5,7 +6,7 @@ import { chatModel } from "./chat-model";
 import type { AssistantProvider, ModelChoice, ProviderRuntime } from "../contract/provider";
 import type { Store } from "../storage/store";
 
-export type ChatConnection = Pick<AssistantProvider,"accountRevision">;
+export type ChatConnection = Pick<AssistantProvider,"accountRevision"|"serviceSignal">;
 
 export function canvasModel(store:Pick<Store,"preferences">,settings=store.preferences.read()) {
   const choice=store.preferences.recentChatModel() ?? defaultChatModel(settings);
@@ -23,6 +24,11 @@ export async function prepareCanvas(store:Pick<Store,"assistant"|"preferences"|"
 export function pinChatDestination(store: Pick<Store,"assistant"|"preferences"|"library">, runtime:ChatConnection, target:ChatTarget,
   choice?:ModelChoice|null, expected?:ChatDestination, defaults:(settings:Preferences)=>ModelChoice=defaultChatModel) {
   function current():ChatDestination {
+    if (target.scope==="agent") {
+      const selected=store.assistant.botModel(target.id);
+      if (!selected) throw new Error(unattendedModelMissing);
+      if (!sameChoice(selected,choice ?? null)) throw new Error("送信先が変わりました。モデルと会話を確認してください。");
+    }
     const {provider,model,thinking}=choice ?? defaults(store.preferences.chatSettings());
     const agent=target.scope==="agent" ? store.assistant.agent(target.id) : undefined;
     return {provider,model,thinking,accountRevision:runtime.accountRevision,

@@ -2,6 +2,9 @@ import {afterEach, beforeEach, expect, test} from "bun:test";
 import {mkdtempSync, rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
+import {initial} from "./fixtures/agent-conversation";
+import {initialRule} from "../src/contract/intake";
+import {disconnectModels} from "../src/contract/model-preferences";
 import {preferenceRequests} from "../src/main/preferences";
 import {storageLocations} from "../src/main/storage-locations";
 import {Database} from "bun:sqlite";
@@ -94,7 +97,7 @@ function fixture(checkVolume?:ReturnType<typeof storageLocations>["check"]) {
     googleStatus: async () => { calls.push("google"); return access; },
     runtime: {
       get connectionId() {return access.connection;},
-      version: "fixture", installed: async () => true, managed:true, activeVersion:async()=>"", managedInstalled:async()=>true, uninstall:async()=>{},
+      version: "fixture",
       models: async (refresh,_,piOnly) => {
         calls.push(piOnly ? "pi" : refresh ? "refresh" : "models");
         return [{provider:"fixture", model:"text",levels:["low","high"]}, {provider:"fixture", model:"image", vision:true}];
@@ -402,4 +405,47 @@ test("Drive consent changes independently of invalid settings and stale drafts c
   await expect(api.configure({preferences:enabled})).rejects.toThrow("設定が変更");
   await expect(api.setSummaryDrive({email,previous:email})).rejects.toThrow("設定が変更");
   expect(store.preferences.read().summaryDriveEmail).toBe("");
+});
+
+test("shared intake validates Pi and effort together, independently of chat, and clears on disconnect",async()=>{
+  const {api,calls}=fixture();
+  const before=store.preferences.read();
+  const preferences=updateDraft(before,{intakeProvider:"fixture",intakeModel:"text",intakeThinking:"low"});
+  await api.configure({preferences});
+  expect(calls).toContain("pi");
+  expect(store.preferences.agentModels().intake).toEqual({provider:"fixture",model:"text",thinking:"low"});
+  await expect(api.configure({preferences:{...preferences,intakeThinking:"max"}})).rejects.toThrow("推論強度");
+  await expect(api.configure({preferences:{...preferences,intakeProvider:"Claude"}})).rejects.toThrow("Pi");
+  expect(store.preferences.read()).toEqual(preferences);
+  const clear=disconnectModels(preferences,"fixture","text");
+  expect(clear).toEqual(before);
+  await api.configure({preferences:clear});
+  expect(store.preferences.agentModels().intake).toBeNull();
+});
+
+test.each([true,false])("legacy intake choices migrate only once and only when unanimous (same=%s)",same=>{
+  const agent=store.assistant.saveAgent({...initial,paused:false});
+  const connection={host:"fixture.cloud.databricks.com",service:"system.ai.gmail",registration:"first"};
+  const id=store.tasks.intake.save({agent,connection,rule:initialRule(connection.service),enabled:false},0);
+  const choice={provider:"fixture",model:"text",thinking:"low"} as const;
+  store.preferences.save({...store.preferences.read(),profile:"kept"});
+  store.close();
+  const db=new Database(join(root,databaseName));
+  db.run("UPDATE preferences SET value=json_remove(value,'$.intakeProvider','$.intakeModel','$.intakeThinking')");
+  db.run("UPDATE intake_sources SET destination=?,enabled=1 WHERE id=?",[JSON.stringify(choice),id]);
+  db.run("INSERT INTO agent_models VALUES (?,'intake','fixture','text',?)",[agent,same ? "low" : "high"]);
+  db.run("UPDATE agents SET language='English' WHERE id=?",[agent]);
+  db.close();
+  store=new Store(root);
+  expect(store.assistant.agent(agent)).not.toHaveProperty("language");
+  expect(store.assistant.agent(agent).memory).toBe(initial.memory);
+  expect(store.preferences.read().profile).toBe("kept");
+  expect(store.preferences.agentModels(agent).intake).toEqual(same ? choice : null);
+  expect(store.tasks.intake.get(agent,id)).not.toHaveProperty("destination");
+  if (same) store.preferences.save({...store.preferences.read(),intakeProvider:"",intakeModel:"",intakeThinking:""});
+  expect(store.tasks.intake.begin(1000)).toBeUndefined();
+  store.tasks.intake.change({agent,id,revision:1,action:"delete"},1001);
+  store.close();
+  store=new Store(root);
+  expect(store.preferences.agentModels(agent).intake).toBeNull();
 });

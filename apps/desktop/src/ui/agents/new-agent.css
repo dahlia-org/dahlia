@@ -4,7 +4,6 @@
 .editor-dialog:has(.new-agent) .editor-dialog-title h2 { font-size:1rem; font-weight:600 }
 .editor-fields:has(.new-agent) { padding:6px 20px 4px; grid-template-columns:minmax(0,1fr) }
 .new-agent { display:grid; gap:14px; grid-template-columns:minmax(0,1fr) }
-.new-agent .agent-identity { grid-template-columns:auto minmax(0,1fr) }
 .new-agent .avatar-trigger .agent-avatar { --avatar-size:62px; outline:2px solid var(--surface) }
 .new-agent .avatar-choices { grid-template-columns:repeat(5,minmax(0,1fr)); max-width:270px }
 .new-agent .agent-identity > input { font-size:1.32rem; font-weight:600; border:none; padding:6px 2px; background:transparent; width:100%; min-width:0; box-shadow:none }

@@ -92,6 +92,16 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
     element.dispatchEvent(new Event("input",{bubbles:true}));
     await wait(200);
   }
+  async function slide(index:number,label:string) {
+    const slider='.chat-model-popup:popover-open .chat-reasoning input[type=range]';
+    const input=await find(slider) as HTMLInputElement;
+    input.focus();
+    await type(slider,String(index));
+    if (input.ariaValueText!==label) throw Error("Unexpected effort preview: "+input.ariaValueText);
+    input.dispatchEvent(new Event("change",{bubbles:true}));
+    input.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true}));
+    await waitFor(()=>!document.querySelector(slider));
+  }
   async function tab(name:string) {
     const trigger = await find('.tabs [role="tab"]',name);
     trigger.dispatchEvent(new MouseEvent("mousedown",{bubbles:true}));
@@ -185,7 +195,7 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
   }
   if (location.pathname==="/chat.html") {
     const question='.composer textarea[aria-label="質問"]:enabled';
-    await checkWindow(await find('.thread-bar .history-trigger'));
+    await checkWindow(await find('.thread-bar :is(.history-trigger,.thread-title)'));
     if (localStorage.getItem('smoke-related-window')==='open') {
       const route=await find('.thread-review-route','発表の準備');
       await find('.thread-review','整理の練習 26');
@@ -202,7 +212,7 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
     }
     const helperSource=localStorage.getItem('smoke-helper-history');
     if (helperSource) {
-      await actions.exerciseHelperHistory(find,type,waitFor,helperSource);
+      await actions.exerciseHelperHistory(find,waitFor,helperSource);
       localStorage.removeItem('smoke-helper-history');
       (await find('.move-chat[aria-label="メインに戻す"]:enabled')).click();
       return;
@@ -210,10 +220,8 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
     if (localStorage.getItem('smoke-agent-window')==='open') {
       try {
         await find('.chat article','まずは宿題を整理しましょう');
-        (await find('.thread-bar .history-trigger:enabled','記録係')).click();
-        await find('.thread-picker[open] input[type=search]');
-        await find('.thread-picker [data-current=true]','記録係');
-        (await find('.thread-picker button[aria-label="閉じる"]')).click();
+        await find('.thread-bar .thread-title','記録係');
+        if (document.querySelector('.thread-bar :is(.history-trigger,[aria-label="新しい会話"]),.thread-picker')) throw new Error('Unexpected Bot chat history');
         localStorage.setItem('smoke-agent-window','ready');
         await find('.tool-review .review-notice','test / test');
         await waitFor(()=>localStorage.getItem('smoke-review-open')==='yes',20_000);
@@ -292,7 +300,7 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
     await savedAppearance();
     return;
   }
-  localStorage.removeItem("smoke-window-error");
+  for (const key of ["smoke-window-error","smoke-helper-history","smoke-agent-window","smoke-related-window"]) localStorage.removeItem(key);
   const windows = ['agent', 'canvas'].map(name => `smoke-appearance:/${name}.html`);
   for (const key of windows) localStorage.removeItem(key);
   await recovery(find,waitFor,"startup");
@@ -447,7 +455,8 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
     const list=await find(`${popup} .chat-model-list`);
     const effort=await find(`${popup} .chat-reasoning`);
     if (tabs.innerText.includes("すべて") || tabs.getBoundingClientRect().right>list.getBoundingClientRect().left+1 ||
-        list.getBoundingClientRect().right>effort.getBoundingClientRect().left+1) throw new Error("Expected account, model and effort columns");
+        list.getBoundingClientRect().bottom>effort.getBoundingClientRect().top+1 ||
+        tabs.getBoundingClientRect().bottom>effort.getBoundingClientRect().top+1) throw new Error("Expected effort slider below accounts and models");
     await find(`${popup} .favorite-filter[aria-pressed=true]`);
     await find(`${popup} .model-option[aria-pressed=true]`,"GPT 6 Luna");
     await find(`${popup} .model-star[aria-pressed=false]`);
@@ -456,7 +465,7 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
     const subtitle=await find(`${popup} .model-identity small bdi`,"fixture");
     if (subtitle.textContent!=="fixture") throw Error("Expected short workspace name, got "+subtitle.textContent);
     await find(`${popup} .chat-model-list .chat-model-heading`,"お気に入り");
-    await find(`${popup} .chat-reasoning .chat-model-heading`,"推論強度");
+    await find(`${popup} .chat-reasoning input[aria-label="推論強度"][max="4"]`);
     const accountTab=await find(`${popup} .account-option[aria-label="Databricks · fixture.cloud.databricks.com"]`);
     accountTab.focus();
     accountTab.dispatchEvent(new MouseEvent("mouseover",{bubbles:true}));
@@ -468,17 +477,21 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
     await find(`${popup} .model-source`,"fixture");
     await find(`${popup} .model-option`,"GPT 6 Luna");
     if (list.querySelector(".model-option .ai-logo,.model-identity small")) throw new Error("Account tab repeated its origin");
-    (await find(`${popup} .chat-reasoning button[data-max=true]`,"最大")).click();
+    await slide(4,"最大");
     await waitFor(()=>modelButton.dataset.max==="true" && !document.querySelector(popup));
     modelButton.click();
     await find(`${popup} .favorite-filter[aria-pressed=true]`);
-    await find(`${popup} .chat-reasoning button[aria-pressed=true]`,"最大");
+    await find(`${popup} .chat-reasoning[data-max=true] input[aria-valuetext="最大"]`);
+    const maxLabel=await find(`${popup} .chat-reasoning > span`,"最大");
+    const maxBadge=await find(".composer .chat-model[data-max=true] span","最大");
+    const accent=getComputedStyle(document.documentElement).accentColor;
+    if ([maxLabel,maxBadge].some(item=>getComputedStyle(item).color!==accent)) throw Error("Max labels lost theme accent");
     if (matchMedia("(prefers-reduced-motion:no-preference)").matches) {
       const streaks=document.querySelectorAll(`${popup} .reasoning-streaks b`);
       if (new Set(Array.from(streaks,item=>getComputedStyle(item).animationDuration)).size<3) throw new Error("Missing varied Max animation");
     }
     if (document.querySelector(`${popup} .model-default,${popup} .chat-default-action`)) throw new Error("Unexpected chat defaults");
-    (await find(`${popup} .chat-reasoning button`,"中")).click();
+    await slide(2,"中");
     await waitFor(()=>modelButton.dataset.max==="false" && !document.querySelector(popup));
     const trigger='.approval-trigger[data-approval="autoReview"]:enabled';
     const modal='dialog[open][aria-label="AI 審査の設定"]';
@@ -507,15 +520,15 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
   (await find(".reference-chips summary","動作確認")).click();
   await find(".chat pre.reference-preview","# 要約");
   (await find('.reference-chips button[aria-description="参照を外す"]')).click();
-  await chat(find,type,waitFor,audio,readReply,()=>actions.checkGatewaySettings(find,waitFor,audio));
+  await chat(find,type,waitFor,audio,readReply,()=>actions.checkGatewaySettings(find,waitFor,audio),slide);
   await actions.exercisePlugins(find,type,waitFor,"remove");
   if (audio) {
     await calendarChat(find,waitFor);
     await actions.newChat(find,type,waitFor);
     await actions.exerciseChatFiles(find,type,waitFor);
   }
-  await agents(find,type,waitFor,audio,packageIntake,actions.memory,actions.exerciseAgentDock,actions.exerciseAgentSidebar);
-  await intake(find,type,waitFor,audio);
+  await agents(find,type,waitFor,audio,packageIntake,actions.memory,actions.exerciseAgentDock,actions.exerciseAgentSidebar,slide);
+  await intake(find,type,waitFor,audio,slide);
   await actions.exerciseAgentViews(find,type,waitFor,agentPage);
   (await find('#sidebar-meetings')).click();
   await find('#sidebar-meetings[aria-selected=true]');
@@ -630,9 +643,9 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
     (await find(pending+' button','再試行')).click();
     await waitFor(()=>!document.querySelector(pending));
     (await find('.library button.row','動作確認')).click();
-    await find('.line p','こんにちは');
     await find('select[aria-label="文字起こしの版"] option','ライブ初版');
     await find('.session button:enabled','再文字起こし');
+    await find('.line p','こんにちは');
     if (document.querySelector('.line > button')) throw new Error('Transcript timestamps must not play audio');
     const retryAction=await find('.transcript-actions button','再文字起こし');
     actions.checkTranscriptReading(retryAction.closest<HTMLElement>('[role=tabpanel]')!);
@@ -881,12 +894,6 @@ media.watch = async (_settings,target,signal) => {
 };
 const saveSmokeEdit = store.edit.bind(store);
 let smokeSaveFailure = 0;
-// Keep the smoke workspace independent of any external Pi on the developer's PATH.
-let smokeManaged=false;
-smokeProvider.managedInstalled=async()=>smokeManaged;
-smokeProvider.installed=async()=>smokeManaged && smokeProvider.managed;
-smokeProvider.install=async()=>{smokeManaged=true;};
-smokeProvider.uninstall=async()=>{smokeManaged=false;};
 let summaryMeeting;
 const summaryGates={writing:Promise.withResolvers()};
 let restoreBatchFixture;
@@ -1003,24 +1010,17 @@ if (${audio}) {
   Object.assign(smokeProvider.volumes,(${storageFixture.toString()})(fixtureHost,smokeWrite));
   const offered=['system.ai.google_calendar','system.ai.google_drive'];
   let enabledServices=[...offered];
-  const secondHost='second.cloud.databricks.com';
-  let secondConnected=false;
-  smokeProvider.gateways=async()=>[{host:fixtureHost,services:enabledServices},...(secondConnected?[{host:secondHost,services:[]}]:[])];
-  smokeProvider.gatewayLogin=async(host,service,open,adding)=>{
-    if (host!==secondHost || service || !adding || secondConnected) throw new Error('Unexpected account addition');
-    secondConnected=true;
+  smokeProvider.gateways=async()=>[{host:fixtureHost,services:enabledServices},...smokeProvider.unity.accounts().map(host=>({host,managed:true,services:[]}))];
+  smokeProvider.gatewayLogin=async(host,service)=>{
+    if (host!==fixtureHost || service) throw new Error('Unexpected gateway sign-in');
   };
-  smokeProvider.gatewayLogout=async host=>{
-    if (host!==secondHost || !secondConnected) throw new Error('Unexpected account removal');
-    secondConnected=false;
-  };
+  smokeProvider.gatewayLogout=async()=>{ throw new Error('Unexpected gateway removal'); };
   smokeProvider.gatewayServices=async({host,services})=>{
     if (host!==fixtureHost || services.some(name=>!offered.includes(name))) throw new Error('Unexpected service change');
     enabledServices=[...services];
     smokeProvider.accountChanged();
   };
   smokeProvider.gatewayRefresh=async host=>{
-    if (host===secondHost && secondConnected) return [];
     if (host!==fixtureHost) throw new Error('Unexpected service refresh');
     smokeProvider.accountChanged();
     return offered.map(name=>({name,signInState:'signedIn'}));
@@ -1029,7 +1029,6 @@ if (${audio}) {
   smokeProvider.supportsTriage=async host=>host==='fixture.cloud.databricks.com' && ++triageChecks===2;
   smokeProvider.intakeConnections=async()=>['slack','gmail'].map(service=>({host:'fixture.cloud.databricks.com',service:'system.ai.'+service,registration:'fixture-'+service,server:service}));
   let chatAttempts=0;
-  smokeProvider.installed=async()=>true;
   smokeProvider.signedIn=async()=>[];
   let keySaved=false;
   smokeProvider.modelKeyProviders=async()=>[{provider:'key-fixture',saved:keySaved}];
@@ -1394,7 +1393,7 @@ await Bun.write(startup, (await startup.text()).replace("<head>", `<head><script
   if (${audio} && localStorage.getItem(personalSelection)===null) localStorage.setItem(personalSelection,'');
   localStorage.setItem(document.documentElement.dataset.smokeJournal,JSON.stringify(${JSON.stringify(interruptedEdit)}));
 </script>`));
-initial.preferences.save({...initial.preferences.read(),appLanguage:"ja",live:true,subtitleSegments:1});
+initial.preferences.save({...initial.preferences.read(),appLanguage:"ja",live:true});
 const history = initial.assistant.append(personal,undefined,"user","Ｄａｈｌｉａ 検索用の会話");
 for (let index=1;index<83;index++) initial.assistant.append(personal,history,"assistant",`履歴の発言 #${index}。`);
 initial.assistant.update({...personal,thread:history,archived:true});
@@ -1517,7 +1516,7 @@ if (audio) {
   if (reply?.requests?.length!==2 || history.at(-1)?.notice?.finished!==jobs[0].finished) throw new Error('Missing request anchor or finish time');
   console.log('PASS: new chat request → wait → follow-up → shared review in two windows → approve in parent → reply-linked group → timed notice → collapse and reopen → persisted origins');
 }
-console.log('PASS: manage services from composer and detached chat → ' + (audio ? 'disable Drive → block submission → restore without reselecting → clear → Docs preview retained' : 'Pi installation focused') + ' → draft retained');
+console.log('PASS: manage services from composer and detached chat → ' + (audio ? 'disable Drive → block submission → restore without reselecting → clear → Docs preview retained' : 'AI accounts link available') + ' → draft retained');
 console.log('PASS: personal chat panel → width and reset → shortcut → independent navigation → expand → back → meeting chat → restored draft');
 console.log('PASS: independent drafts → temporary text and image vs saved text and reference → excluded from search → switch in detached chat → clear independently' + (audio ? ' → only submitted draft transfers approval and model' : ''));
 console.log('PASS: File → New Chat from Home → modal guard → Shift-Command-N in main and detached chat → draft retained → blank composer refocused');
@@ -1582,7 +1581,6 @@ console.log('PASS: Japanese and English search scopes → project highlight → 
 const [meeting] = store.library.search({query:"確認完了"}).items;
 const agent = store.assistant.agents()[0];
 if (agent?.avatar!=='mascot:K2' || agent.color!=='#b5e3d8') throw new Error('Lost Agent appearance');
-if (agent.language!=='auto') throw new Error('Lost Agent language');
 const expectedLinks=['views/index.html','views/next.md',undefined].map(path=>agentLink({id:agent.id,path}));
 if (await Bun.file(join(home,'agent-links')).text()!==JSON.stringify(expectedLinks)) throw new Error('Unexpected Agent link contents');
 console.log('PASS: Agent views → register → keyboard and click → reuse detached window → copy linked document → return to current chat');
@@ -1594,14 +1592,14 @@ console.log('PASS: Agent panel → unread task and event → inline settings and
 console.log('PASS: Agent sidebar → gallery → blank and template drafts → cancel and restore → settings without navigation → all inbox → back and forward → read counts');
 console.log('PASS: Agent profile → panel discard → cancel deletion → keyboard and context menus → rename and change mascot twice without leaving Home');
 console.log('PASS: worker result → continue in chat → Agent row opens direct dialogue → back restores the worker → settle');
-console.log('PASS: compact Agent creation → Command-Enter → settings → automatic language → custom draft → cancel edit → reopen');
+console.log('PASS: compact Agent creation → Command-Enter → settings → cancel edit → reopen');
 console.log('PASS: bundled mascots → selection → cancel edit → switcher and inbox → package round trip → reopen');
 const destinations = agent && store.preferences.agentModels(agent.id);
 const automatic = destinations?.unattended;
 if (audio ? automatic?.provider!=="fixture" || automatic.model!=="reasoning" || automatic.thinking!=="high" : automatic!==null) {
   throw new Error("Unexpected automation model after reopening");
 }
-if (audio ? destinations?.intake?.provider!=="test" || destinations.intake.model!=="test" || destinations.intake.thinking : destinations?.intake!==null) {
+if (audio ? destinations?.intake?.provider!=="fixture" || destinations.intake.model!=="reasoning" || destinations.intake.thinking!=="high" : destinations?.intake!==null) {
   throw new Error("Unexpected intake default after reopening");
 }
 const inbox = agent && store.tasks.inbox(agent.id);
@@ -1625,7 +1623,7 @@ if (audio) {
   const suggestion=inbox.tasks.find(item=>item.preview==='日程案への返信が必要です');
   if (!suggestion?.seen || suggestion.notice!=='dismissed' || suggestion.hasIntakeLink || store.tasks.intake.list(agent.id).length ||
     await Bun.file(join(home,'intake-opened')).text()!=='https://mail.google.com/mail/u/0/#all/abc123') throw new Error('Unexpected persisted intake state');
-  console.log('PASS: independent intake default → paused save → change default → original destination and consent → reopen');
+  console.log('PASS: shared intake model → natural language and filters → paused save → change effort → resume → reopen');
   console.log('PASS: intake scope → check → history → deduplication → original link → dismissal → delete → reopen');
   console.log('PASS: packaged intake → redacted archive → explicit assignment → unlink → paused replacement → previous sources');
   const worker = inbox.tasks.find(item=>item.prompt==='持ち物を整理');

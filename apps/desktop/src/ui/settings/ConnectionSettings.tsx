@@ -7,7 +7,7 @@ import { SettingsSection } from "./SettingRow";
 import { DisconnectDialog } from "./AIAccounts";
 import "./connections.css";
 
-export function ConnectionSettings({api,reload}:{api:RequestClient<ConnectionRequests>;reload:()=>void}) {
+export function ConnectionSettings({api,reload,disabled,lock}:{disabled:boolean;lock:(active:boolean)=>void;api:RequestClient<ConnectionRequests>;reload:()=>void}) {
   const [state,setState]=useState<ConnectionRequests["connections"]["response"]>();
   const [address,setAddress]=useState("");
   const [workspace,setWorkspace]=useState("");
@@ -36,17 +36,26 @@ export function ConnectionSettings({api,reload}:{api:RequestClient<ConnectionReq
     finally { login.current=false;setBusy(""); }
   }
   function change(input:ConnectionAction) {
+    const accounts=input.action==="model" || input.action==="removeModel" || input.action==="logout" || input.action==="login";
+    if (accounts) lock(true);
     void run(input.action,async()=>{
       if (input.action==="login") input={...input,host:workspaceAddressHost(input.host)};
       login.current=input.action==="login";
-      const result=await api.connections(input);
-      setState(result);
+      try { setState(await api.connections(input)); }
+      catch (reason) {
+        // Service consent can invalidate registrations before the browser returns.
+        if (login.current) {
+          setState(await api.connections({action:"read"}));
+          reload();
+        }
+        throw reason;
+      }
       if (input.action==="logout") select("");
       if (input.action==="login" && !input.service) { select(input.host);setAddress(""); }
-      if (input.action==="model" || input.action==="removeModel" || input.action==="logout" || input.action==="login") reload();
+      if (accounts) reload();
       if (input.action==="add") setService("");
       if (input.action==="model") setModel("");
-    });
+    }).finally(()=>{if (accounts) lock(false);});
   }
   useEffect(()=>{
     change({action:"read"});
@@ -60,9 +69,10 @@ export function ConnectionSettings({api,reload}:{api:RequestClient<ConnectionReq
     {busy && <div role="status">{t("接続を処理中…")}
       {busy==="login" && <button type="button" onClick={()=>void api.connections({action:"cancel"}).catch(e=>setError(requestError(e)))}>{t("キャンセル")}</button>}
     </div>}
-    <fieldset disabled={!!busy}>
+    <fieldset disabled={disabled || !!busy}>
       <SettingsSection title="Databricks" description={t("MCP 用にログインします。同じワークスペースでも AI アカウントとは別の認証情報を使います。")}>
-        <div><input aria-label={t("ワークスペース URL")} placeholder="https://…cloud.databricks.com" value={address} onChange={e=>setAddress(e.target.value)}/>
+        <div><input aria-label={t("ワークスペース URL")} list="ai-workspaces" placeholder="https://…cloud.databricks.com" value={address} onChange={e=>setAddress(e.target.value)}/>
+          <datalist id="ai-workspaces">{state?.accounts.filter(item=>!state.toolAccounts.includes(item)).map(item=><option key={item} value={`https://${item}`}/>)}</datalist>
           <button type="button" disabled={!address.trim()} onClick={()=>change({action:"login",tools:true,host:address})}>{t("ログイン")}</button></div>
         {host && <>
           <div><select aria-label={t("対象ワークスペース")} value={host} onChange={e=>select(e.target.value)}>
@@ -98,14 +108,14 @@ export function ConnectionSettings({api,reload}:{api:RequestClient<ConnectionReq
           <button type="button" disabled={state?.servers.some(item=>item.source===source && item.name===name)}
             onClick={()=>change({action:"import",source,digest})}>{t("コピー")}</button></div>)}
       </SettingsSection>
-      <SettingsSection title={t("MCP サーバー")} description={t("手動チャットで接続します。stdio は接続時にコマンドを実行します。信頼できる設定だけを有効にしてください。")}>
+      <SettingsSection title={t("MCP サーバー")} description={t("チャットと Bot のオートメーションで接続します。自動実行では読み取り専用のツールを使います。stdio は接続時にコマンドを実行するため、信頼できる設定だけを有効にしてください。")}>
         {!state?.servers.length && <small>{t("MCP サーバーは未登録です。")}</small>}
         {state?.servers.map(row=><div key={row.id}>
           <span>{row.name}<small>{row.source} · {row.source==="Unity" ? row.host : row.endpoint}</small>
             {!!state.unavailable[row.id]?.length && <small role="status">{t("前回の接続に失敗しました。次のチャットで再試行します。対象：{0}",state.unavailable[row.id].join(", "))}</small>}
           </span>
           <label><input type="checkbox" checked={row.enabled.includes("Pi")}
-            onChange={e=>change({action:"enable",id:row.id,harness:"Pi",enabled:e.target.checked})}/>{t("チャットで使用")}</label>
+            onChange={e=>change({action:"enable",id:row.id,harness:"Pi",enabled:e.target.checked})}/>{t("チャットとオートメーションで使用")}</label>
           {row.source==="Unity" && <button type="button" onClick={()=>change({action:"login",tools:true,host:row.host,service:row.name})}>{t("サービスにログイン")}</button>}
           <button type="button" onClick={()=>change({action:"remove",id:row.id})}>{t("削除")}</button>
         </div>)}

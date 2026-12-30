@@ -17,7 +17,7 @@ export async function exerciseAgentSidebar(
     const list=await find('.agent-templates');
     if (list.querySelectorAll('input').length!==5 || list.scrollWidth>list.clientWidth+1) throw new Error('Invalid template list');
     await click('.agent-templates label','Supervisor');
-    await find('.template-preview','予定はありません');
+    await find('.template-preview','オートメーションはありません');
     await click('.gallery-heading button','空の Bot');
     const blank=await focused(`${editor} ${name}`) as HTMLInputElement;
     if (blank.value || document.querySelector('.browse-templates')) throw new Error('Expected empty non-recursive editor');
@@ -36,7 +36,7 @@ export async function exerciseAgentSidebar(
     await type('[data-setting="agent.soul"] textarea','入力途中の役割');
     await click('.browse-templates');
     await click('.agent-templates label','Meeting Follow-up');
-    const preview=await find('.template-preview','確定した文字起こし');
+    const preview=await find('.template-preview','必要なときだけ');
     if (preview.scrollWidth>preview.clientWidth+1 || preview.querySelectorAll('.template-access li').length!==4) {
       throw new Error('Clipped or incomplete template preview');
     }

@@ -1,9 +1,11 @@
+import { nextCron } from "../schedule-clock";
 import { isMeetingSignal, validateScheduleName, weekdays, type ScheduleDraft } from "../../contract/tasks";
 import type { DisplayLanguage } from "../../contract/appearance";
-import { calendarRule } from "../../contract/calendar-signals";
+import { calendarRule, type CalendarRule } from "../../contract/calendar-signals";
 import type { Definition, Source, Timer } from "./definition";
 
 function parseTimer(expression: string): Omit<ScheduleDraft,"prompt"> | undefined {
+  if (nextCron(expression)!==null) return {trigger:"cron",minutes:0,cron:expression};
   const text = expression.trim().toLowerCase().replace(/^every hour$/, "1h");
   const interval = /^(?:every\s+)?(\d+(?:\.\d+)?)\s*(m|h|d|minutes?|hours?|days?)$/.exec(text);
   if (interval) {
@@ -33,7 +35,7 @@ export function packageSchedules(definition: Definition, language: DisplayLangua
       schedules.push({...name,trigger:"preparation", minutes:0, prompt});
     } else if (source.kind === "calendar") {
       const calendar=calendarRule({leadHours:source.leadHours,dailyAt:source.dailyAt,weeklyAt:options.weeklyAt as string|undefined,
-        weekday:options.weekday as number|undefined,acceptedOnly:options.acceptedOnly===true});
+        conditions:options.conditions as CalendarRule["conditions"],weekday:options.weekday as number|undefined,eventAt:options.eventAt as CalendarRule["eventAt"],acceptedOnly:options.acceptedOnly===true});
       const instruction=source.instructions.trim() || (language === "ja" ? "役割に沿ってカレンダーの予定を確認してください。" : "Review the calendar in light of your role.");
       schedules.push({...name,trigger:"calendar",minutes:0,calendar,prompt:instruction});
     } else if (source.kind === "meeting") {
@@ -64,12 +66,12 @@ export function portableSchedules(items: ScheduleDraft[], retained: Source[]) {
   const sources = retained.slice();
   const schedules: Timer[] = [];
   let nextSource = 0;
-  for (const {name, trigger, minutes, prompt,calendar} of items) {
+  for (const {name, trigger, minutes, prompt,calendar,cron} of items) {
     if (isMeetingSignal(trigger) || trigger === "started" || trigger === "finished" || trigger === "preparation" || trigger === "calendar") {
       const rule=trigger === "calendar" ? calendarRule(calendar) : undefined;
       const isCalendar = trigger === "preparation" || !!rule;
       while (sources.some(source => source.id === `source-${nextSource}`)) nextSource++;
-      const options = rule ? {weeklyAt:rule.weeklyAt,weekday:rule.weekday,acceptedOnly:rule.acceptedOnly}
+      const options = rule ? {eventAt:rule.eventAt,conditions:rule.conditions,weeklyAt:rule.weeklyAt,weekday:rule.weekday,acceptedOnly:rule.acceptedOnly}
         : isCalendar ? {includeSeriesSummaries:true}
         : {meetingStarted:trigger === "started" || trigger === "meetingStarted",
           meetingEnded:trigger === "finished" || trigger === "meetingEnded" || trigger === "meetingAfterTranscript",
@@ -81,7 +83,7 @@ export function portableSchedules(items: ScheduleDraft[], retained: Source[]) {
     if (Array.from(prompt).length > 500) throw new Error("書き出す予定の指示は500文字以内にしてください。");
     const time = [Math.floor(minutes/60),minutes%60].map(value => String(value).padStart(2,"0")).join(":");
     const day = trigger === "weekday" || trigger === "rollingReview" ? "weekdays" : trigger === "weeklyReview" ? "monday" : trigger;
-    const schedule = trigger === "interval" ? `every ${minutes}m` : `${day} at ${time}`;
+    const schedule = trigger==="cron" ? cron! : trigger === "interval" ? `every ${minutes}m` : `${day} at ${time}`;
     const prefix = trigger === "weeklyReview" ? "weekly-review" : trigger === "rollingReview" ? "rolling-review" : "schedule";
     const id = `${prefix}-${schedules.length}`;
     schedules.push({id, name:{en:name || schedule}, schedule, prompt:{en:prompt}});

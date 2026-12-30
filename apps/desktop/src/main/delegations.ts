@@ -116,6 +116,7 @@ export class Delegations {
         if (agent.paused || agent.workerDenied===null || agent.revision!==job.agentRevision || !assistant.directConversation(job.agent,job.parent)) return false;
       }
       const choice=assistant.threadModel(target,job.parent);
+      if (job.agent && !choice) return false;
       const selected=choice ?? defaultChatModel(this.store.preferences.chatSettings());
       return selected.provider===job.recipientProvider && selected.model===job.recipientModel && (selected.thinking ?? null)===job.recipientThinking;
     } catch { return false; }

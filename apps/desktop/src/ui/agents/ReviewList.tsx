@@ -73,7 +73,7 @@ export function ReviewList({api,changes,id,name,scheduled}:Props) {
         placeholder={translate("- [ ] 次のアクション · 担当 · 期限 · 会議名")} onChange={event=>setDraft({...draft,body:event.target.value})}/>
         : <Checklist body={draft.body} edit={body=>setDraft({...draft,body})}/>}
       {draft.version !== source.version && <p role="alert">{translate("別の変更があります。編集内容をコピーしてから開き直してください。")}</p>}
-      <small>{translate("保存した変更は次のリスト更新から使われます。予定を削除してもファイルは残ります。")}</small>
+      <small>{translate("保存した変更は次のリスト更新から使われます。オートメーションを削除してもファイルは残ります。")}</small>
     </EditorDialog>}
   </>;
 }

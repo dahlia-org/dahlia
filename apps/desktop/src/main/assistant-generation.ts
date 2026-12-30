@@ -132,7 +132,7 @@ export function assistantGeneration(dependencies:Context) {
     if (fromDraft) approvals.checkDraft(target,options.initialApproval,options.draft);
     const prepared=harnessName(selected)==="Pi" && operation==="chat" && manual && !settings.profilePath && settings.continueAfterRestart && provider.connectionId
       ? completion(settings.profile) : undefined;
-    const recentChanged=manual && choice && !sameChoice(choice,store.preferences.recentChatModel() ?? null);
+    const recentChanged=scope!=="agent" && manual && choice && !sameChoice(choice,store.preferences.recentChatModel() ?? null);
     const run=runs.begin(input,{controller,createCanvas:options.createCanvas,accept:operation==="chat" ? ()=>assistant.acceptQuestion(input,{
       revision,choice,retry:options.retry,images:options.images,manual,draft:options.draft,
       restart:prepared && recoveryBinding(input,provider.connectionId,{...prepared,thinking:selected.thinking},{agentRevision:agent?.revision,memoryRevision}),
@@ -145,8 +145,12 @@ export function assistantGeneration(dependencies:Context) {
       let mcp:Awaited<ReturnType<typeof connectedTools>>|undefined;
       let usedMcp=false;
       try {
+        if (question && thread) {
+          const transferred=fromDraft && approvals.acceptDraft(target,thread,options.draft);
+          approvals.homeOpened(assistant,target,!input.thread && !fromDraft ? thread : undefined);
+          if (transferred) changed({kind:"conversation",target,thread:options.draft ?? ""});
+        }
         if (thread && question && accepted && !share && options.beforeSend) {
-          if (fromDraft && approvals.acceptDraft(target,thread,options.draft)) changed({kind:"conversation",target,thread:options.draft ?? ""});
           reviews.policy=approvals.policy(store,target,thread,options.beforeSend);
         }
         run.reviews=reviews;
@@ -183,7 +187,7 @@ export function assistantGeneration(dependencies:Context) {
         }
         if (operation==="canvas" && base) await validateBoard(documents.read({id,kind:"canvas"}));
         signal.throwIfAborted();
-        const request = prepared ?? completion(profile);
+        const request = agent && !worker ? completion(profile,undefined,thread) : prepared ?? completion(profile);
         const registry=services.connections;
         const route=selected.provider==="Pi" && registry?.models().find(row=>row.id===selected.model && row.harness==="Pi");
         actions = manualChat && thread && question ? await chatTools({
@@ -203,7 +207,7 @@ export function assistantGeneration(dependencies:Context) {
         };
         checkDestination();
         if (options.createCanvas) requireCanvas(store,id,null);
-        if (manual && operation==="chat" && thread && !agent && !organizing && !input.followTranscript && registry && allowsUnboundServices(policy)) {
+        if (manual && operation==="chat" && thread && (!agent || assistant.directConversation(agent.id,thread)) && !organizing && !input.followTranscript && registry && allowsUnboundServices(policy)) {
           mcp=await connectedTools(registry,"Pi",tools,reviews,signal,checkDestination,registry.environment,{
             beforeReview:()=>{if (question) assistant.restarts.disarm(question);},
             beforeCall:()=>{

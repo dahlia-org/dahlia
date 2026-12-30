@@ -21,7 +21,7 @@ export class Databricks {
     return id;
   }
 
-  private async exchange(host:string,client_id:string,fields:Record<string,string>,signal:AbortSignal) {
+  private async exchange(host:string,client_id:string,fields:Record<string,string>,signal:AbortSignal,beforeIdentityChange?:()=>void|Promise<void>) {
     const response=await this.request(`https://${host}/oidc/v1/token`,{
       method:"POST",body:new URLSearchParams({client_id,...fields}),redirect:"error",signal,
     });
@@ -34,6 +34,8 @@ export class Databricks {
     if (typeof data.access_token!=="string" || !data.access_token || typeof refresh!=="string" || !refresh ||
       typeof data.expires_in!=="number" || !(data.expires_in>0)) throw new Error("Invalid Databricks token response");
     signal.throwIfAborted();
+    // Once the old gateway is reset, finish committing the replacement even if the browser is cancelled.
+    await beforeIdentityChange?.();
     await this.keys.set(host,JSON.stringify({access:data.access_token,refresh,expires:Date.now()+data.expires_in*1000,clientId:client_id}));
     return data.access_token;
   }
@@ -56,7 +58,7 @@ export class Databricks {
     return this.lock(this.root,host,()=>this.keys.remove(host));
   }
 
-  async login(address:string,open:(url:string)=>boolean,signal:AbortSignal,service?:string) {
+  async login(address:string,open:(url:string)=>boolean,signal:AbortSignal,service?:string,beforeIdentityChange?:()=>void|Promise<void>) {
     const host=gatewayHost(address),origin=`https://${host}`;
     const client_id=await this.clientId();
     const resource=service ? `${origin}/ai-gateway/mcp-services/${serviceName(service)}` : undefined;
@@ -86,9 +88,11 @@ export class Databricks {
         const params=new URLSearchParams({client_id,redirect_uri,state,response_type:"code",
           scope:"ai-gateway unity-catalog offline_access",code_challenge_method:"S256",
           code_challenge:Bun.CryptoHasher.hash("sha256",verifier).toString("base64url"),...(resource && {resource})});
+        // Service consent happens in the browser and can succeed even if the callback is lost.
+        if (resource) await beforeIdentityChange?.();
         if (!open(`${origin}/oidc/v1/authorize?${params}`)) throw new Error("Cannot open browser.");
         const code=await callback.promise;
-        if (!resource) await this.lock(this.root,host,()=>this.exchange(host,client_id,{grant_type:"authorization_code",code,redirect_uri,code_verifier:verifier},signal));
+        if (!resource) await this.lock(this.root,host,()=>this.exchange(host,client_id,{grant_type:"authorization_code",code,redirect_uri,code_verifier:verifier},signal,beforeIdentityChange));
         return;
       } finally {
         signal.removeEventListener("abort",abort);

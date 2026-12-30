@@ -1,6 +1,7 @@
 import { readCanvasTool, writeCanvasTool } from "./canvas-tools";
 import type { Store } from "../storage/store";
 import type { ToolAccess } from "../contract/provider";
+import type { Task } from "../contract/tasks";
 import { allowsMeetingTool, type AgentToolPolicy } from "../contract/agent-tools";
 import { chatMeetings, mcpMeetingReadTool, meetingReadTool } from "./meeting-read";
 import { summaryWriteTool } from "./mcp-summary";
@@ -85,6 +86,34 @@ export class MeetingReadBudget {
 }
 
 type SearchAccess = {policy?:AgentToolPolicy; worker?:boolean; current?:()=>boolean; budget?:MeetingReadBudget};
+
+const recordingReads = [
+  tool("get_meetings","Read the saved summary for the meeting in this recording event only.",
+    {meeting_ids:{type:"array",items:text,minItems:1,maxItems:1}}),
+  tool("get_meeting_transcript","Read this recording's finalized transcript. Omit revision on the first call. Continue with revision, next.ordinal and next.offset.",
+    {meeting_id:text,revision:text,ordinal:index,offset:index},["meeting_id"]),
+];
+
+export function recordingTools(store:Pick<Store,"tasks"|"documents"|"lines">,task:Task,policy?:AgentToolPolicy):ToolAccess|undefined {
+  const id=task.meeting;
+  if (!id || task.thread || task.runMode!=="automatic") return;
+  const definitions=recordingReads.filter(item=>allowsMeetingTool(policy,item.name,true));
+  if (!definitions.length) return;
+  const budget=new MeetingReadBudget();
+  return {definitions,execute(name,args) {
+    budget.begin();
+    if (!validCall(definitions,name,args)) throw new Error("Invalid tool or arguments");
+    const {recording,revision}=store.tasks.event(task);
+    if (name==="get_meetings") {
+      if (!Array.isArray(args.meeting_ids) || args.meeting_ids.length!==1 || args.meeting_ids[0]!==id) throw new Error("Unavailable meeting");
+      const summary=store.documents.read({id,kind:"summary"}).body;
+      return budget.accept(JSON.stringify([{id,summary,recordings:[{id:recording,revision}]}]));
+    }
+    if (args.meeting_id!==id || !revision || (args.revision!==undefined && args.revision!==revision)) throw new Error("Unavailable transcript");
+    const page=store.lines(id,revision,{ordinal:position(args.ordinal),offset:position(args.offset)});
+    return budget.accept(JSON.stringify({revision,...page}));
+  }};
+}
 
 export function meetingSearch(store:MeetingSearchStore,signal:AbortSignal,{policy,worker,current,budget=new MeetingReadBudget()}:SearchAccess={}):ToolAccess {
   const definitions = searchTools.filter(tool => allowsMeetingTool(policy, tool.name, worker));

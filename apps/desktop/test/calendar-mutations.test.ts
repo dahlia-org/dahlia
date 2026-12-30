@@ -3,7 +3,7 @@ import type { CalendarEntry } from "../src/contract/calendar";
 import { calendarPreview, calendarQuery, macCalendarID } from "../src/main/calendar-actions/query";
 import { CalendarChangedError, type AppleCalendarWriter, type AppleMutation } from "../src/platform/calendar-writer";
 import { initial } from "./fixtures/agent-conversation";
-import { calendarChat, entry } from "./fixtures/calendar-chat";
+import { calendarChat, entry, model } from "./fixtures/calendar-chat";
 import { LibraryFixture } from "./fixtures/library";
 
 const calendar={id:entry.calendarID!,title:"Work",account:"Fixture",primary:true,writable:true};
@@ -111,13 +111,13 @@ for (const change of ["deny","abort","selection","model","connection","agent","r
   test(`calendar writes stop on ${change} even after a valid preview`,async()=>{
     using fixture=new LibraryFixture();
     const {preferences,assistant}=fixture.store;
-    const agent=assistant.saveAgent(initial);
+    const agent=assistant.saveAgent({...initial,unattended:{expected:null,choice:model}});
     const session=setup(fixture);
     const {tools,review,decide,interrupt,finish}=await session.begin({id:agent,scope:"agent"});
     const result=Promise.resolve(tools.execute(remove,occurrence)).catch(()=>"aborted");
     const {id}=await review();
     if (change==="selection") preferences.save({...preferences.read(),calendarSelection:{mac:[other.id],google:["primary"]}});
-    if (change==="model") preferences.save({...preferences.read(),model:"changed"});
+    if (change==="model") assistant.saveModels(agent,{unattended:{expected:model,choice:null}});
     if (change==="connection") Object.defineProperty(session.provider,"accountRevision",{value:2});
     if (change==="agent") assistant.saveAgent({...assistant.agent(agent),soul:"New role"});
     if (change==="revision") session.state.revision="changed";

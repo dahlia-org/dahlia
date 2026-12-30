@@ -1,12 +1,17 @@
-import { createAgentSession, DefaultResourceLoader, ModelRuntime, SessionManager, SettingsManager } from "@earendil-works/pi-coding-agent";
+import { createAgentSession, DefaultResourceLoader, ModelRuntime, SettingsManager } from "@earendil-works/pi-coding-agent";
 import { gatewayModelDefault, gateways, intakeConnections, models as gatewayModels, registerGatewayModels } from "./gateway.mjs";
-import { isGateway } from "./gateway.ts";
+import { isGateway } from "../src/contract/gateway.ts";
 import { getSupportedThinkingLevels } from "@earendil-works/pi-ai";
 import { externalTools } from "./external-tools.mjs";
 import { enableSteering } from "./steering.mjs";
 import { enableReviews } from "./auto-review.mjs";
 import { completePrompt, modelFailure } from "./completion.mjs";
+import { restoreSession } from "./session.mjs";
+import { registerBunOAuthFlows } from "@earendil-works/pi-ai/bun-oauth";
+import { registerLazyBedrockProvider } from "@earendil-works/pi-ai/lazy-bedrock-provider";
 
+registerBunOAuthFlows();
+registerLazyBedrockProvider();
 const request = await Bun.stdin.json();
 function writeResult(result) {
   return Bun.write(Bun.stdout,request.stream ? JSON.stringify({result})+"\n" : JSON.stringify(result));
@@ -56,7 +61,7 @@ if (request.listIntakeConnections) {
   process.exit(0);
 }
 if (request.gateway || request.listGateways) {
-  const result = request.listGateways ? [...workspaces].map(([host,config])=>({host,services:config.services})) : workspaces;
+  const result = request.listGateways ? [...workspaces].map(([host,{services,managed}])=>({host,services,managed})) : workspaces;
   await modelRuntime.settleCredentialWrites();
   await writeResult(result);
   process.exit(0);
@@ -142,12 +147,13 @@ const external = request.external && await externalTools(request.external,worksp
 let session, stopSteering, stopReviews;
 try {
   if (external) customTools.push(...external.tools);
+  const {sessionManager,restored} = restoreSession(request.piSession,cwd,model);
   ({session} = await createAgentSession({
     agentDir, cwd, modelRuntime:inference, model, settingsManager, resourceLoader, thinkingLevel: request.thinking,
-    customTools, tools: customTools.map(tool=>tool.name), sessionManager: SessionManager.inMemory(cwd),
+    customTools, tools: customTools.map(tool=>tool.name), sessionManager,
   }));
   if (request.stream && request.steering) stopSteering = enableSteering(session,model);
-  if (process.env.DAHLIA_PI_AUTO_REVIEW) stopReviews = enableReviews({session,modelRuntime,catalog,cwd,workspaces});
+  if (process.env.DAHLIA_PI_AUTO_REVIEW) stopReviews = enableReviews({session,modelRuntime,catalog,cwd,workspaces,restored});
   if (request.stream) session.subscribe(event => {
     if (event.type !== "message_update") return;
     const update = event.assistantMessageEvent;

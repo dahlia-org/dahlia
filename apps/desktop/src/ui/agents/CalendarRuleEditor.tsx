@@ -27,12 +27,8 @@ export function useCalendarRule(rule?:CalendarRule) {
   return {timing,value,changed,selected,valid,invalidLead,update};
 }
 
-export function CalendarRuleEditor({editor,resetConsent}:{editor:ReturnType<typeof useCalendarRule>;resetConsent:()=>void}) {
-  const {timing,valid,selected}=editor;
-  function update(edit:Partial<typeof timing>) {
-    resetConsent();
-    editor.update(edit);
-  }
+export function CalendarRuleEditor({editor}:{editor:ReturnType<typeof useCalendarRule>}) {
+  const {timing,valid,selected,update}=editor;
   return <section className="calendar-rule" aria-label={translate("カレンダーの通知")}>
     <div>
       <label><input type="checkbox" checked={timing.daily} onChange={event=>update({daily:event.target.checked})}/>{translate("今日の残りの予定")}</label>

@@ -12,7 +12,8 @@ import type { AgentToolPolicy } from "./agent-tools";
 import type { ServiceSelection } from "./gateway";
 import type { ApprovalChange, ApprovalMode, ToolReview } from "./tool-review";
 import type { Delegation, DelegationCard, DelegationPage } from "./delegations";
-import type { ThreadOrigin, ThreadRun, ThreadRunPage } from "./thread-runs";
+import type { AgentTurn, HistoryMessage } from "./chat-history";
+import type { ThreadRun, ThreadRunPage } from "./thread-runs";
 import type { SummaryImageReview, SummaryImageSelection } from "./summary-images";
 import type { Skill, SkillDraft, SkillEntry, SkillPolicy, SkillVersion } from "./agents";
 
@@ -44,10 +45,9 @@ export type StoredImages = {group:string; count:number};
 export type ChatRetry = {position:number; attempt:string};
 export type ChatFailure = {attempt:string; status:"interrupted"|"cancelled"|"failed"; detail?:string; retry?:ChatRetry};
 export type ChatCompaction = {summary:string; before:number; after:number};
-export type AgentTurn = "notice" | "greeting";
+export type { AgentTurn } from "./chat-history";
 export type GreetingStatus = "pending" | "changed" | "failed";
-export type Message = {
-  role:"user"|"assistant"; body:string; created:number; agentTurn?:AgentTurn; threadOrigin?:ThreadOrigin;
+export type Message = HistoryMessage & {
   freshSession?:true; steer?:true; images?:StoredImages; compaction?:ChatCompaction; restarted?:number;
 };
 export type DisplayMessage=Message & {
@@ -105,7 +105,7 @@ export const emptyMemory = "# MEMORY.md\n\n## Facts\n\n## Preferences\n\n## Comm
 export const defaultDreamTime="04:00";
 export type Agent = Partial<AgentAvatar> & {
   id:string; name:string; soul:string; skills:Skill[]; memory:string; dreaming:boolean; dreamTime?:string;
-  paused:boolean; language:string; revision:number; bundle?:{skills:string[]; tools:AgentToolPolicy}; workerDenied?:string[] | null;
+  paused:boolean; revision:number; bundle?:{skills:string[]; tools:AgentToolPolicy}; workerDenied?:string[] | null;
   smartRouting?:boolean;
 };
 export type AgentRemoval = {id: string; revision: number; trashHome: boolean};

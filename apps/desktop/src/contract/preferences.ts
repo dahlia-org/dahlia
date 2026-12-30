@@ -24,10 +24,9 @@ export type PreferenceRequests = {
   setProviderPreference: Request<{key:ProviderPreference; value:ModelVisibility; previous:ModelVisibility},ModelVisibility>;
   speechCatalog: Request<{}, SpeechCatalog & {verified:boolean; choices:string[]}>;
   meetingApplications: Request<{}, MeetingApplication[]>;
-  settings: Request<{}, {preferences: Preferences; installed: boolean; managedInstalled:boolean; managed:boolean; version: string}>;
+  settings: Request<{}, {preferences: Preferences; version: string}>;
   switchProfile: Request<{source:"file"|"managed"; draft:string},Pick<Preferences,"profile"|"profilePath">|null>;
   configure: Request<{preferences: Preferences; baseline?:Preferences; key?: string}>;
-  uninstallPi: Request<{revision:string}>;
   models: Request<{refresh?:boolean;piOnly?:boolean}, ModelOption[]>;
 };
 
