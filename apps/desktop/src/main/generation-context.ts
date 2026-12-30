@@ -91,7 +91,7 @@ export function generationContext(store: Pick<Store,"assistant"|"preferences"|"l
     agent?.soul,
     ...(agent && !worker ? memoryInstructions(agent) : []),
     assistant.skillInstructions(agent), assistant.skills.instructions(skills), project?.instructions, task,
-    agent ? agentLanguageRule(agent.language,display,!!session?.history.length || !!session?.recap) : "",
+    agent ? agentLanguageRule(display,!!session?.history.length || !!session?.recap) : "",
   ];
   const source = operation === "summary" ? {
     provider, model, detail: detail ?? settings.detail, language: settings.language, revisions: documents.summaryRevisions(id),
@@ -114,11 +114,15 @@ export function generationContext(store: Pick<Store,"assistant"|"preferences"|"l
     }
   }
 
-  function completion(profile: string, screenshotDescriptions?: string[]) {
+  function completion(profile: string, screenshotDescriptions?: string[], acceptedThread?:string) {
+    // Recovery fingerprints include history. Move it into Pi only after the question has been accepted.
+    const piSession=agent && !worker && !share && acceptedThread
+      ? {id:assistant.turns.sessionId(acceptedThread),history:session?.history ?? []} : undefined;
     return {
       provider, model,
       system: share ? docsInstruction : [profile, ...instructions].join("\n"),
-      prompt: JSON.stringify({context: {...context, screenshotDescriptions}, request: prompt}),
+      piSession,
+      prompt: JSON.stringify({context: {...context, ...piSession && {history:undefined}, screenshotDescriptions}, request: prompt}),
     };
   }
 

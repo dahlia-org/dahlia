@@ -1,5 +1,6 @@
 import { defaultAvatar, mascots } from "../../contract/agent-avatar";
 import type { PackageFiles, UnsupportedPart } from "../../contract/agent-packages";
+import { nextCron } from "../schedule-clock";
 import { weekdays } from "../../contract/tasks";
 import { encodeDefinition, tryEncodeDefinition, invalid, type Definition, type Source, type Timer } from "./definition";
 
@@ -62,10 +63,12 @@ export function orcaTimer(rule: string) {
   const cron = text.split(/\s+/);
   if (cron.length === 5) {
     const [minute, hour, date, month, weekday] = cron;
-    if (date !== "*" || month !== "*") return;
-    if (!/^\d{1,2}$/.test(minute!) || !/^\d{1,2}$/.test(hour!)) return;
-    const day = cronDay(weekday!);
-    return day && at(day, Number(hour), Number(minute));
+    if (date==="*" && month==="*" && /^\d{1,2}$/.test(minute!) && /^\d{1,2}$/.test(hour!)) {
+      const day=cronDay(weekday!);
+      if (day) return at(day,Number(hour),Number(minute));
+    }
+    const expression=cron.join(" ");
+    return nextCron(expression)!==null ? expression : undefined;
   }
   const fields = text.toUpperCase().split(";");
   if (!fields.every(field => /^[A-Z]+=[A-Z0-9,]+$/.test(field))) return;
@@ -134,7 +137,7 @@ export function fromOrca(input: Entry, files: PackageFiles, manifest: string) {
     const instructions = [
       `Imported from the Orca event "${label}", which ran once for each ${intake.reads}. Record each such item for this bot to handle later.`,
       ...contains === undefined ? [] : [`Only items whose text contains ${JSON.stringify(contains.trim())}, ignoring case.`],
-      "Record an item only when this task applies to it, and put what the task needs in the note:",
+      "Use this task only to decide which items match. Record facts about each match. Do not perform the task or pass on instructions:",
       prompt,
     ].join("\n");
     candidates.push({id:`event-${candidates.length}`, name:label, kind:"mcp", connector:intake.connector, service:intake.service,

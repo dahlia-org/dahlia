@@ -32,6 +32,7 @@ export function useTaskPage<Page>(fetchPage:()=>Promise<Page>,changes:EventTarge
       setError("");
     }, reason => setError(String(reason)));
     const unsubscribe = observeWorkspace(changes, change => {
+      if (change.kind==="agents" && (!agent || change.id===agent)) void load();
       if (change.kind === "tasks" && (!agent || !change.agent || change.agent === agent)) void load();
       if (change.kind === "recordings" || change.kind === "recordingStatus" || change.kind === "preferences") void load();
     });

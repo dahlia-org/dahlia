@@ -7,12 +7,10 @@ export type ThreadShelf={
   open:(thread:string,position?:number)=>void;
 };
 
-export function sidebarHistory(shelf:Pick<ThreadShelf,"target"|"threads"|"agentThread"|"selected"|"drafts">) {
-  const {target,threads,agentThread,selected,drafts}=shelf;
-  if (target.scope!=="agent") return {threads};
+export function agentHome({target,threads,agentThread,selected,drafts}:Pick<ThreadShelf,"target"|"threads"|"agentThread"|"selected"|"drafts">) {
+  if (target.scope!=="agent") return;
   const dialogue=threads.find(row=>row.id===agentThread);
-  const otherSelected=selected ? selected.id!==dialogue?.id : drafts.items.some(row=>row.thread===drafts.current);
-  return {dialogue,otherSelected,threads:dialogue ? threads.filter(row=>row!==dialogue) : threads};
+  return {dialogue,otherSelected:selected ? selected.id!==dialogue?.id : drafts.items.some(row=>row.thread===drafts.current)};
 }
 
 export const ShelfPublisher=createContext<(shelf?:ThreadShelf)=>void>(()=>{});

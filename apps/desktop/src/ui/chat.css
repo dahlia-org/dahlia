@@ -1,9 +1,10 @@
 .chat .thread-bar { display:flex; flex-direction:row; align-items:center; gap:3px; padding:0; min-width:0 }
 .chat .thread-bar input { min-width:0; flex:1 }
-.chat .history-trigger { min-width:0; margin-right:auto; font-weight:550 }
+.chat :is(.history-trigger,.thread-title) { min-width:0; margin-right:auto; font-weight:550 }
+.chat .thread-title { display:flex; padding-inline:6px }
 .chat .history-trigger:disabled { opacity:1; color:var(--sub) }
 .chat .history-trigger svg,.thread-results svg { color:var(--sub); width:15px; height:15px }
-.history-trigger bdi,.thread-results bdi { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.chat :is(.history-trigger,.thread-title) bdi,.thread-results bdi { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .thread-picker { margin:auto; width:min(480px,90vw); border:1px solid var(--line); border-radius:18px; background:var(--surface); color:inherit; box-shadow:0 18px 64px #14132933 }
 .thread-search { display:flex; align-items:center; gap:10px; padding:10px 12px 10px 18px; border-bottom:1px solid var(--line); color:var(--sub) }
 .thread-picker .thread-search input[type=search] { border:none; outline:none; padding:6px 0; font-size:1rem; color:var(--color-foreground) }

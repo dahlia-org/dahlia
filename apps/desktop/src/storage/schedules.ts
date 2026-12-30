@@ -1,4 +1,4 @@
-import { automation, missingRecipient, readAutomation } from "./schedule-row";
+import { automation } from "./schedule-row";
 import type { Database } from "bun:sqlite";
 import type { TaskModels } from "./task-models";
 import type { ModelChoice } from "../contract/provider";
@@ -7,7 +7,7 @@ import { nextRun, resetClock } from "./schedule-clock";
 import { validatePrompt } from "./task-replies";
 import { scheduledEvent, type AgentEventKind } from "../contract/agent-events";
 import { calendarRule } from "../contract/calendar-signals";
-import { recordAgentEvent } from "./agent-events";
+import { enqueueAutomation } from "./inbox-signals";
 
 export { nextRun };
 
@@ -21,12 +21,17 @@ export function validateSchedule(input: ScheduleInput, now: number) {
   return nextRun(input, now);
 }
 
+export function insertTemplateSchedule(db:Database,input:ScheduleInput,now:number) {
+  if ("modelOverride" in input || "route" in input) throw new Error("新規 Bot の予定を確認してください。");
+  return insertSchedule(db,input,now);
+}
+
 export function insertSchedule(db: Database, input: ScheduleInput, now: number) {
   const due = validateSchedule(input, now);
   const id = crypto.randomUUID();
   db.transaction(()=>{
     db.run<[string,string,string,number,string,number|null,string,string|null,string|null,number]>("INSERT INTO schedules(id,agent,trigger,minutes,prompt,due,name,calendarRule,automation,enabled) VALUES (?,?,?,?,?,?,?,?,?,?)",
-      [id, input.agent, input.trigger, due === null ? 0 : input.minutes, input.prompt, due, input.name?.trim() ?? "",timing(input),automation(input),Number(!missingRecipient(input))]);
+      [id, input.agent, input.trigger, due === null ? 0 : input.minutes, input.prompt, due, input.name?.trim() ?? "",timing(input),automation(input),Number(!input.needsModel)]);
     resetClock(db,id,input.trigger,due,now);
   })();
   return id;
@@ -34,15 +39,9 @@ export function insertSchedule(db: Database, input: ScheduleInput, now: number) 
 
 export function enqueueScheduledTask(db: Database, models:TaskModels, schedule: Schedule, now: number,
   {meeting,runNow,destination,kind}:{meeting?:string;runNow?:boolean;destination?:ModelChoice;kind?:AgentEventKind}={}) {
-  const id = crypto.randomUUID();
-  db.run<[string,string,string,string|null,number]>("INSERT INTO tasks(id,agent,prompt,meeting,created) VALUES (?,?,?,?,?)",[id,schedule.agent,schedule.prompt,meeting ?? null,now]);
-  const saved=db.query<{automation:string|null}, [string,string]>("SELECT automation FROM schedules WHERE id=? AND agent=?").get(schedule.id,schedule.agent);
-  if (!saved) throw new Error("スケジュールが見つかりません。");
-  db.run<[string,string,string|null]>("INSERT INTO task_schedules(task,schedule,automation) VALUES (?,?,?)",[id,schedule.id,saved.automation]);
-  const settings=readAutomation(saved.automation);
-  if (settings.route && !settings.destination) throw new Error("このモデルは利用できません。別のモデルを選択してください。");
-  models.pin(id,schedule.agent,settings.destination ?? destination);
-  recordAgentEvent(db,id,schedule.agent,runNow ? "run" : kind ?? scheduledEvent(schedule.trigger),now);
+  const id=enqueueAutomation(db,runNow ? "run" : kind ?? scheduledEvent(schedule.trigger),schedule,now,meeting);
+  db.run<[string,string]>("INSERT INTO task_schedules(task,schedule) VALUES (?,?)",[id,schedule.id]);
+  models.pin(id,schedule.agent,destination);
   return id;
 }
 
@@ -56,13 +55,17 @@ export function replaceSchedule(db: Database, previous: Schedule, input?: Schedu
       }
       const minutes = due === null ? 0 : input.minutes;
       const rule = timing(input);
-      const retimed = input.trigger !== previous.trigger || minutes !== previous.minutes || rule !== timing(previous);
+      const retimed = input.cron!==previous.cron || input.trigger !== previous.trigger || minutes !== previous.minutes || rule !== timing(previous);
       if (retimed) resetClock(db,id,input.trigger,due,now);
       const settings=automation(input);
-      if (!previous.needsModel && !retimed && input.prompt === previous.prompt && settings===automation(previous)) return;
+      if (!retimed && input.prompt === previous.prompt) {
+        if (settings!==automation(previous)) db.run<[string|null,number,string]>(
+          "UPDATE schedules SET automation=?,enabled=? WHERE id=?",[settings,Number(previous.enabled && !input.needsModel),id]);
+        return;
+      }
       db.run<[string]>("DELETE FROM recording_deliveries WHERE schedule=?",[id]);
       db.run<[string,number,string,number|null,string|null,string|null,number,string,string]>("UPDATE schedules SET trigger=?,minutes=?,prompt=?,due=?,calendarRule=?,automation=?,enabled=? WHERE id=? AND agent=?",
-        [input.trigger, minutes, input.prompt, retimed ? due : previous.due, rule, settings, Number(previous.enabled && !missingRecipient(input)), id, agent]);
+        [input.trigger, minutes, input.prompt, retimed ? due : previous.due, rule, settings, Number(previous.enabled && !input.needsModel), id, agent]);
     }
     db.run<[string]>(`UPDATE tasks SET status='cancelled',error='' WHERE status='pending' AND thread IS NULL
       AND id IN (SELECT task FROM task_schedules WHERE schedule=?)`, [id]);

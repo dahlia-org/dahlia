@@ -1,5 +1,5 @@
 import { colorThemes, readingWidths } from "../../contract/appearance";
-import { agentLanguages, outputLanguages } from "../../contract/agent-language";
+import { outputLanguages } from "../../contract/agent-language";
 import { defaultPreferences, type Preferences } from "../../contract/preferences";
 import { meetingLinkFields, meetingLinkOptions, type MeetingApplication } from "../../contract/meeting-links";
 import type { Model } from "../../contract/provider";
@@ -20,15 +20,14 @@ function codeFor(names:Record<string,string>, value:string) {
   return Object.keys(names).find(code=>names[code]===value) ?? "custom";
 }
 
-function languageSetting(agent:AgentPreference | undefined, language:string):Setting {
-  const options:Record<string,string> = agent ? agentLanguages : outputLanguages;
+function languageSetting(language:string):Setting {
+  const options:Record<string,string> = outputLanguages;
   const value = codeFor(options, language);
   return {
-    id:agent ? "agent.language" : "workspace.outputLanguage", page:agent ? "agent" : "workspace", agent,
-    label:agent ? {ja:"応答言語",en:"Bot response language"} : {ja:"回答言語",en:"Response and summary language"},
-    scope:agent ? undefined : "workspace", applies:agent ? "agent" : "generation",
-    value, defaultValue:agent ? "" : codeFor(outputLanguages,defaultPreferences.language), options:Object.keys(options),
-    terms:Object.values(options).join(" ") + (agent ? " 自動 言語" : " 要約 言語"),
+    id:"workspace.outputLanguage", page:"workspace", scope:"workspace", applies:"generation",
+    label:{ja:"回答言語",en:"Response and summary language"},
+    value, defaultValue:codeFor(outputLanguages,defaultPreferences.language), options:Object.keys(options),
+    terms:Object.values(options).join(" ") + " 要約 言語",
     reason:value==="custom" ? "Edit this custom language in the app to preserve its original text." : undefined,
     patch:next=>({language:options[String(next)]!}),
   };
@@ -78,8 +77,8 @@ export function settingsCatalog(settings:Preferences, catalog:Model[], agent?:Ag
       value:codeFor(styles,settings.detail),defaultValue:codeFor(styles,defaultPreferences.detail),options:Object.keys(styles),
       terms:"簡潔 詳細 講演 イベント時系列",patch:value=>({detail:styles[value as keyof typeof styles]})},
     ...modelSettings(settings,models),
-    languageSetting(undefined,settings.language),
-    ...agent ? [languageSetting(agent,agent.language),...agentModelSettings(agent,models),...agentPermissions(agent)] : [],
+    languageSetting(settings.language),
+    ...agent ? [...agentModelSettings(agent,models),...agentPermissions(agent)] : [],
     ...protectedSettings(settings),
   ];
 }

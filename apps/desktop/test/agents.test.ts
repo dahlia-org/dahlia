@@ -15,7 +15,7 @@ import { automaticModel, configureModel } from "./fixtures/assistant";
 test("view discovery does not prepare a home, synchronize instructions or require valid registration to read a file",()=>{
   using fixture=new LibraryFixture();
   const {assistant}=fixture.store;
-  const id=assistant.saveAgent({id:"",name:"係",soul:"方針",skills:[],memory:emptyMemory,dreaming:false,paused:false,revision:0,language:"日本語"});
+  const id=assistant.saveAgent({id:"",name:"係",soul:"方針",skills:[],memory:emptyMemory,dreaming:false,paused:false,revision:0});
   const home=assistant.home(id);
   const file=(name:string)=>join(home.path,name);
   const expected=home.catalog();
@@ -34,7 +34,7 @@ test("view discovery does not prepare a home, synchronize instructions or requir
 test("Agent homes preserve edited instructions, version view changes and restrict reads to plain documents",()=>{
   using fixture = new LibraryFixture();
   const {store} = fixture;
-  const agent=store.assistant.saveAgent({id:"",name:"係",soul:"方針",skills:[],memory:emptyMemory,dreaming:false,paused:false,revision:0,language:"日本語"});
+  const agent=store.assistant.saveAgent({id:"",name:"係",soul:"方針",skills:[],memory:emptyMemory,dreaming:false,paused:false,revision:0});
   const home=store.assistant.home(agent);
   const file=(name:string)=>join(home.path,name);
   const view={name:{ja:"一覧",en:"List"},path:"views/index.html"};
@@ -69,7 +69,7 @@ test("Agent homes preserve edited instructions, version view changes and restric
 test("app views require a local project and re-check the confirmed definition before launching",async()=>{
   using fixture = new LibraryFixture();
   const {store} = fixture;
-  const id=store.assistant.saveAgent({id:"",name:"係",soul:"方針",skills:[],memory:emptyMemory,dreaming:false,paused:false,revision:0,language:"日本語"});
+  const id=store.assistant.saveAgent({id:"",name:"係",soul:"方針",skills:[],memory:emptyMemory,dreaming:false,paused:false,revision:0});
   const home=store.assistant.home(id);
   const view={name:{ja:"一覧",en:"List"},path:"views/report",command:"npm run dev",preview:"/report"};
   const input={id,revision:home.inspect().revision};
@@ -96,7 +96,7 @@ test("app views require a local project and re-check the confirmed definition be
 test("automation coalesces overdue runs, waits for recording, and keeps reports out of other chats",async()=>{
   using fixture = new LibraryFixture();
   const {store, id, other, root} = fixture;
-  const agent = store.assistant.saveAgent({id:"",name:"係",soul:"簡潔に",skills:["action-items"],memory:emptyMemory+"非公開",dreaming:false,paused:false,revision:0,language:"日本語",...automaticModel});
+  const agent = store.assistant.saveAgent({id:"",name:"係",soul:"簡潔に",skills:["action-items"],memory:emptyMemory+"非公開",dreaming:false,paused:false,revision:0,...automaticModel});
   const folder=join(store.assistant.skillFolder(agent),"prepare");
   mkdirSync(folder);
   writeFileSync(join(folder,"SKILL.md"),"---\nname: prepare\ndescription: Agenda\n---\nInclude the agenda.");
@@ -120,7 +120,7 @@ test("automation coalesces overdue runs, waits for recording, and keeps reports 
   expect(inputs).toHaveLength(0);
   busy=false;
   await runner.tick(friday);
-  expect(inputs[0]).not.toContain("非公開");
+  expect(inputs[0]).toContain("非公開");
   expect(inputs[0]).toContain("タスク用の自己紹介");
   expect(inputs[0]).toContain("Include the agenda.");
   expect(inputs[0]).toContain(skills["action-items"].instructions);
@@ -136,7 +136,8 @@ test("automation coalesces overdue runs, waits for recording, and keeps reports 
   store.recordings.finish(recording,"finished");
   runner.dispatchRecordings();
   await runner.tick(friday);
-  expect(inputs[1]).toContain("決定事項");
+  expect(inputs[1]).not.toContain("決定事項");
+  expect(inputs[1]).toContain("<trigger>finished</trigger>");
   expect(inputs[1]).not.toContain("予算");
   expect(inputs[1]).not.toContain("夕会");
   store.assistant.saveAgent({...store.assistant.agent(agent),paused:true});
@@ -150,7 +151,7 @@ test("automation coalesces overdue runs, waits for recording, and keeps reports 
 test("recording events wait once per recording without sharing prior meetings, notes or drafts",async()=>{
   using fixture = new LibraryFixture();
   let {store, id} = fixture;
-  const agent = store.assistant.saveAgent({id:"",name:"係",soul:"確認",skills:[],memory:emptyMemory,dreaming:false,paused:false,revision:0,language:"日本語",...automaticModel});
+  const agent = store.assistant.saveAgent({id:"",name:"係",soul:"確認",skills:[],memory:emptyMemory,dreaming:false,paused:false,revision:0,...automaticModel});
   const prompts:string[]=[];
   let notifications=0;
   const complete:AssistantProvider["complete"]=async input=>{prompts.push(input.prompt);return "完了";};
@@ -173,7 +174,7 @@ test("recording events wait once per recording without sharing prior meetings, n
   store = fixture.reopen();
   const runner=run();
   await runner.tick();
-  expect(JSON.parse(prompts[0]!).meeting).toEqual({title:"朝会",trigger:"started",started:123});
+  expect(JSON.parse(prompts[0]!).meeting).toBe(`<meeting><meeting_id>${id}</meeting_id><recording_id>${recording}</recording_id><title>朝会</title><trigger>started</trigger><started_at>1970-01-01T00:00:00.123Z</started_at></meeting>`);
   expect(store.tasks.inbox(agent).tasks[0]?.waiting).toBe(true);
   await runner.tick();
   expect(prompts).toHaveLength(1);
@@ -184,7 +185,8 @@ test("recording events wait once per recording without sharing prior meetings, n
   expect(prompts).toHaveLength(1);
   store.recordings.saveTranscript(recording,[{source:"mic",startMs:0,endMs:10,text:"新しい内容"}]);
   await runner.tick();
-  expect(prompts[1]).toContain("新しい内容");
+  expect(prompts[1]).toContain("<ended_at>1970-01-01T00:00:00.234Z</ended_at>");
+  expect(prompts[1]).not.toContain("新しい内容");
   expect(prompts[1]).not.toContain("ライブ初版");
   expect(prompts[1]).not.toContain("古い内容");
   expect(prompts[1]).not.toContain("予算");
@@ -207,7 +209,7 @@ test("recording events wait once per recording without sharing prior meetings, n
 test("interrupted Agent tasks require explicit retry, pending work survives restart",()=>{
   using fixture = new LibraryFixture();
   let {store} = fixture;
-  const agent = store.assistant.saveAgent({id:"",name:"係",soul:"役割",skills:[],memory:emptyMemory,dreaming:false,paused:false,revision:0,language:"日本語"});
+  const agent = store.assistant.saveAgent({id:"",name:"係",soul:"役割",skills:[],memory:emptyMemory,dreaming:false,paused:false,revision:0});
   const schedule = store.tasks.schedule({agent,trigger:"daily",minutes:600,prompt:"確認"});
   for (let count=0;count<2;count++) store.tasks.changeSchedule({agent,id:schedule,action:"run"});
   const task = store.tasks.claim()!;

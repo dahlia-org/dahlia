@@ -129,3 +129,14 @@ test("only eight prompts can wait, interruption dismisses every pending decision
   expect(()=>reviews.decide(first.id,true)).toThrow();
   expect(await access.review("late",{})).toBe(false);
 });
+
+test("schedule review keeps calendar filters local without changing the edit snapshot",()=>{
+  const draft={trigger:"calendar" as const,minutes:0,prompt:"Prepare",calendar:{eventAt:"start" as const,acceptedOnly:false,
+    conditions:[{field:"participant" as const,operator:"contains" as const,value:"private@example.org"}]}};
+  const previous={...structuredClone(draft),id:"a",agent:"bot",due:null,enabled:true};
+  const review=reviewAction({kind:"schedule",action:"pause",agent:"bot",paused:false,draft,previous});
+  expect(review?.input).toMatchObject({draft:{calendar:{eventAt:"start"}},previous:{id:"a"}});
+  expect(JSON.stringify(review)).not.toContain("private@example.org");
+  expect(previous.calendar.conditions).toHaveLength(1);
+  expect(draft.calendar.conditions).toHaveLength(1);
+});

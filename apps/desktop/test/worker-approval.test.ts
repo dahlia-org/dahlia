@@ -4,18 +4,40 @@ import { limitedApproval, type ApprovalMode } from "../src/contract/tool-review"
 import { Automation } from "../src/main/automation";
 import type { Store } from "../src/storage/store";
 import { initial } from "./fixtures/agent-conversation";
-import { assistantRequests } from "./fixtures/assistant";
+import { assistantRequests, automaticModel } from "./fixtures/assistant";
 import { LibraryFixture } from "./fixtures/library";
 
 const external={host:"fixture.cloud.databricks.com",service:"system.ai.google_drive"};
 
 function taskChat(store:Store,workerDenied:string[]=[]) {
-  const id=store.assistant.saveAgent({...initial,paused:false,workerDenied});
+  const id=store.assistant.saveAgent({...initial,...automaticModel,paused:false,workerDenied});
   const target={scope:"agent",id} as const;
   store.tasks.assign({agent:id,prompt:"Prepare"});
   store.tasks.finish(store.tasks.claim()!,{body:"Ready"});
   return {...target,thread:store.assistant.threads(target)[0]!.id};
 }
+
+test("creating a Home outside the blank composer consumes its worker permission",async()=>{
+  for (const named of [true,false]) {
+    using fixture=new LibraryFixture();
+    const {store}=fixture;
+    const api=assistantRequests(store,async()=>"Done");
+    const address=taskChat(store);
+    const {id,scope}=address;
+    await api.setChatApproval({id,scope,thread:"",previous:"autoReview",mode:"fullAccess"});
+    if (named) await api.sendChat({id,scope,draft:"draft:"+crypto.randomUUID(),prompt:"Direct"});
+    else await api.generate({id,scope,operation:"chat",prompt:"Direct"});
+    await Bun.sleep(0);
+    const thread=store.assistant.turns.currentThread(id);
+    await api.setChatApproval({id,scope,thread,previous:"autoReview",mode:"ask"});
+    await api.updateThread({id,scope,thread,archived:true});
+    expect((await api.conversations(address)).workerLimit).toBe("autoReview");
+    await api.setChatApproval({id,scope,thread:"",previous:"autoReview",mode:"fullAccess"});
+    await api.updateThread({id,scope,thread,archived:false});
+    await api.updateThread({id,scope,thread,archived:true});
+    expect((await api.conversations(address)).workerLimit).toBe("autoReview");
+  }
+});
 
 test("workers follow their Agent's current chat and reject independent choices",async()=>{
   using fixture=new LibraryFixture();

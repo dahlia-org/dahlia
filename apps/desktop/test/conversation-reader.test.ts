@@ -3,12 +3,35 @@ import { newDraftAddress } from "../src/contract/chat-draft";
 import { chatUpdateLimit, preferredThread, type ChatTarget, type ChatUpdate } from "../src/contract/assistant";
 import type { ChatClient } from "../src/contract/chat-window";
 import { ConversationReader } from "../src/ui/chat/conversation-reader";
-import { sidebarHistory } from "../src/ui/chat/thread-shelf";
+import { agentHome } from "../src/ui/chat/thread-shelf";
 import { initial } from "./fixtures/agent-conversation";
 import { assistantService } from "./fixtures/assistant";
 import { LibraryFixture } from "./fixtures/library";
 
 const personal:ChatTarget={id:"",scope:"personal"};
+
+test("a Bot editor opened before Home can reload the first automatic result without forking",async()=>{
+  using fixture=new LibraryFixture();
+  const {assistant}=fixture.store;
+  const {service,client}=setup(fixture);
+  const id=assistant.saveAgent({...initial,paused:false,unattended:{expected:null,choice:{provider:"fixture",model:"mock"}}});
+  const target={scope:"agent",id} as const;
+  const api=service.requests(()=>{});
+  const reader=new ConversationReader(client,target);
+  expect((await reader.read(""))!.agentThread).toBe("");
+  const home=assistant.turns.open(id).thread;
+  assistant.append(target,home,"assistant","Automatic result");
+  reader.invalidate({kind:"conversation",target,thread:home});
+  const opened=(await reader.read(""))!.agentThread!;
+  expect(opened).toBe(home);
+  expect(()=>api.setChatApproval({...target,thread:"",previous:"autoReview",mode:"ask"})).toThrow("会話の状態");
+  await api.setChatApproval({...target,thread:home,previous:"autoReview",mode:"ask"});
+  expect((await api.conversations({...target,thread:home})).approval).toBe("ask");
+  expect((await reader.read(opened))!.messages[0]?.body).toBe("Automatic result");
+  await expect(api.sendChat({...target,draft:"",prompt:"stale"})).rejects.toThrow("会話の状態");
+  expect(await api.sendChat({...target,thread:opened,prompt:"continue"})).toBe(home);
+  expect(assistant.threads(target)).toHaveLength(1);
+});
 
 test("Agent navigation opens the notification dialogue, never the latest worker, draft or settled conversation",async()=>{
   using fixture=new LibraryFixture();
@@ -33,14 +56,14 @@ test("Agent navigation opens the notification dialogue, never the latest worker,
   expect(preferredThread({...page,activeThread:worker.id})).toBe(direct);
   const drafts={items:[],canCreate:true};
   const shelf={...page,target,drafts};
-  const history=sidebarHistory({...shelf,selected:worker});
-  expect(history.otherSelected).toBe(true);
-  expect(history.threads.map(row=>row.id).sort()).toEqual([old,worker.id].sort());
-  expect(sidebarHistory({...shelf,selected:history.dialogue}).otherSelected).toBe(false);
-  expect(sidebarHistory({...shelf,target:personal}).threads).toBe(page.threads);
-  expect(sidebarHistory({...shelf,target:{id:fixture.id}}).threads).toBe(page.threads);
+  const home=agentHome({...shelf,selected:worker})!;
+  expect(home.otherSelected).toBe(true);
+  expect(home.dialogue?.id).toBe(direct);
+  expect(agentHome({...shelf,selected:home.dialogue})!.otherSelected).toBe(false);
+  expect(agentHome({...shelf,target:personal})).toBeUndefined();
+  expect(agentHome({...shelf,target:{id:fixture.id}})).toBeUndefined();
   const draft={thread:newDraftAddress(),preview:"pending",temporary:false,attached:false};
-  expect(sidebarHistory({...shelf,drafts:{...drafts,current:draft.thread,items:[draft]}}).otherSelected).toBe(true);
+  expect(agentHome({...shelf,drafts:{...drafts,current:draft.thread,items:[draft]}})!.otherSelected).toBe(true);
   for (const [id,next] of [[direct,old],[old,""]] as const) {
     assistant.placeThreads({...target,threads:[assistant.thread(target,id)!],settled:true});
     reader.invalidate({kind:"conversation",target,thread:id});

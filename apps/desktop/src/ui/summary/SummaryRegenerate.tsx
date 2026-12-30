@@ -19,7 +19,7 @@ export function SummaryRegenerate({api,changes,generation,draft,change,close,sub
   return <EditorDialog title={translate("要約を再生成")} focus="summary.prompt" dirty={false} commandEnter close={close} save={submit} disabled={disabled}
     submit={generation.summaryConfigured || draft.model ? translate("AI で生成") : translate("AI を設定")}
     actions={<>
-      <ChatModel models={models} allowReset label={translate("要約モデル")} current={generation.summaryModel} custom={draft.model} disabled={disabled} align="start"
+      <ChatModel models={models} resetLabel={translate("デフォルト")} label={translate("要約モデル")} current={generation.summaryModel} custom={draft.model} disabled={disabled} align="start"
         change={async model=>{ change({...draft,model:model ?? undefined}); return true; }}/>
       <button type="button" onClick={close}>{translate("キャンセル")}</button>
     </>}>

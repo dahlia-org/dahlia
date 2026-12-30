@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { Databricks } from "../src/platform/databricks";
 import { ModelUnavailable } from "../src/contract/provider";
 import { operationOutcome } from "../src/main/operation-summary";
-import { reviewAction } from "../src/main/chat-approval";
+import { Automation } from "../src/main/automation";
+import { ChatApprovals, reviewAction } from "../src/main/chat-approval";
 import { withTokenLock } from "../src/storage/connections";
 import { changesModelCredential, connections } from "../src/main/connections";
 import { connectedTools } from "../src/main/connected-tools";
@@ -36,6 +37,16 @@ test("bundled dahlia works through a symlink without a system Bun",async()=>{
     const child=Bun.spawn([link,"--help"],{env:{PATH:"/usr/bin:/bin"},stdout:"pipe",stderr:"inherit"});
     expect(await child.exited).toBe(0);
     expect(await new Response(child.stdout).text()).toContain("dahlia mcp proxy");
+  } finally { rmSync(dir,{recursive:true,force:true}); }
+});
+
+test("an unreadable registry cannot confirm removal of a saved intake connector",async()=>{
+  const dir=mkdtempSync(join(tmpdir(),"dahlia-registry-"));
+  try {
+    await Bun.write(join(dir,"connections.json"),"{");
+    const app=connections(dir,"",()=>false,dir,new Databricks(dir,withTokenLock,vault()),vault());
+    expect(app.servers()).toEqual([]);
+    expect(()=>app.servers("saved")).toThrow("Cannot verify MCP registrations");
   } finally { rmSync(dir,{recursive:true,force:true}); }
 });
 
@@ -125,10 +136,16 @@ test("dahlia mcp proxy relays tool lists and calls from stdio to the selected Un
 test("copied HTTP settings resolve only named variables at connection time",async()=>{
   const root=mkdtempSync(join(tmpdir(),"dahlia-http-import-"));
   const requests:string[]=[];
+  const received=Promise.withResolvers<void>(),release=Promise.withResolvers<void>();
   const server=Bun.serve({hostname:"127.0.0.1",port:0,async fetch(req){
     if (req.method!=="POST") return new Response(null,{status:405});
     const {method,id,params}=await req.json();
     if (id===undefined) return new Response(null,{status:202});
+    if (method==="tools/call") {
+      received.resolve();
+      await release.promise;
+      return Response.json({jsonrpc:"2.0",id,result:{content:[{type:"text",text:"old response"}]}});
+    }
     requests.push([new URL(req.url).pathname,req.headers.get("authorization"),req.headers.get("x-client")].join(" "));
     const result=method==="initialize" ? {protocolVersion:params.protocolVersion,capabilities:{tools:{}},serverInfo:{name:"test",version:"1"}} :
       {tools:[{name:"echo",inputSchema:{type:"object"}}]};
@@ -148,12 +165,17 @@ env_http_headers={x-client="TEST_CLIENT"}`);
       const result=await change({action:"import",source,digest:candidate.digest});
       await change({action:"enable",id:result.servers.at(-1)!.id,harness:"Pi",enabled:true});
     }
-    const {tools,close}=await connectedTools(app,"Pi",undefined,{ask:async()=>false},AbortSignal.timeout(3000),()=>{},
+    const {tools,close}=await connectedTools(app,"Pi",undefined,{ask:async()=>true},AbortSignal.timeout(3000),()=>{},
       async()=>({TEST_TOKEN:"fixture",TEST_CLIENT:"desktop"}));
     try {
       expect(tools?.definitions).toHaveLength(2);
       expect(new Set(requests)).toEqual(new Set(["/claude Bearer fixture desktop","/codex Bearer fixture desktop"]));
-    } finally { await close(); }
+      const pending=tools!.execute(tools!.definitions[0].name,{});
+      await received.promise;
+      await change({action:"remove",id:app.servers()[0].id});
+      release.resolve();
+      await expect(Promise.resolve(pending)).rejects.toThrow("changed");
+    } finally { release.resolve(); await close(); }
     expect((await mcpPath(root)).split(":")).toContain(join(root,".local/share/mise/shims"));
   } finally { server.stop(true);rmSync(root,{recursive:true,force:true}); }
 });
@@ -176,6 +198,7 @@ test.each(["databricks-cli","dahlia-public-test"])("PKCE login, rotating refresh
   };
   const app=new Databricks(root,withTokenLock,keys,exchange,file),cli=new Databricks(root,withTokenLock,keys,exchange,file);
   try {
+    const cancel=new AbortController();
     await app.login(host,url=>{
       const params=new URL(url).searchParams;
       expect(params.get("client_id")).toBe(client);
@@ -186,7 +209,7 @@ test.each(["databricks-cli","dahlia-public-test"])("PKCE login, rotating refresh
         await fetch(`${callback}/?state=${params.get("state")}&code=ok`);
       });
       return true;
-    },AbortSignal.timeout(3000));
+    },AbortSignal.any([cancel.signal,AbortSignal.timeout(3000)]),undefined,()=>cancel.abort());
     expect(await Promise.all([app.token(host),cli.token(host)])).toEqual(["access-2","access-2"]);
     expect(calls).toBe(2);
     expect(await cli.token(host,"access-2")).toBe("access-3");
@@ -262,6 +285,19 @@ test("Unity Streamable HTTP uses only its own workspace and refreshes after a 40
   } finally { rmSync(root,{recursive:true,force:true}); }
 });
 
+test("manual-only Pi grants require one explicit enable for the expanded automation scope",async()=>{
+  const root=mkdtempSync(join(tmpdir(),"dahlia-scope-"));
+  try {
+    const server={id:"old",source:"Unity",host,name:"system.ai.echo",enabled:["Pi"]};
+    await Bun.write(join(root,"connections.json"),JSON.stringify({accounts:[host],toolAccounts:[host],servers:[server],models:[]}));
+    const load=()=>connections(root,"",()=>false,root);
+    const app=load();
+    expect(app.servers()[0].enabled).toEqual([]);
+    await app.handlers.connections({action:"enable",id:"old",harness:"Pi",enabled:true});
+    expect(load().servers()[0].enabled).toEqual(["Pi"]);
+  } finally { rmSync(root,{recursive:true,force:true}); }
+});
+
 test("legacy Unity MCP registrations reopen disabled without copying the model login",async()=>{
   const root=mkdtempSync(join(tmpdir(),"dahlia-legacy-tools-"));
   try {
@@ -326,12 +362,47 @@ test("tool sign-in leaves Pi available and invalidates only affected MCP registr
     expect((await change({action:"read"})).unavailable[server.id]).toEqual(["Pi"]);
     const workspaceLogin=change(login);
     expect(app.servers()).toBeEmpty();
+    expect(()=>app.servers(server.id)).toThrow("Connection settings unavailable");
     await change({action:"cancel"});
     await expect(Promise.resolve(workspaceLogin)).rejects.toThrow("cancelled");
+    expect(app.servers(server.id)[0].id).toBe(server.id);
     expect(app.servers()[1]).not.toBe(other);
     expect((await change({action:"read"})).unavailable[server.id]).toEqual(["Pi"]);
     app.report(app.servers()[0],"Pi",true);
     expect((await change({action:"read"})).unavailable[server.id]).toEqual([]);
+    tools.login=Databricks.prototype.login;
+    const sibling=app.servers()[1];
+    const approval=app.serviceSignal(host,service.toUpperCase());
+    const unrelated=app.serviceSignal(host,sibling.name);
+    const revoked:string[]=[];
+    await expect(Promise.resolve(change(consent,undefined,(workspace,name)=>revoked.push(workspace+"/"+name)))).rejects.toThrow("Cannot open browser");
+    expect(revoked).toEqual([host+"/"+service]);
+    expect(approval.aborted).toBe(true);
+    expect(unrelated.aborted).toBe(false);
+    expect(app.serviceSignal(host,service).aborted).toBe(false);
+    expect(app.servers()[0].id).not.toBe(server.id);
+    expect(app.servers()[0].enabled).toEqual([]);
+    expect(app.servers()[1]).toBe(sibling);
+    const revision=app.serviceRevisions()![host+"/"+service];
+    expect(revision).toBeTruthy();
+    const removed=app.serviceSignal(host,service);
+    const alias=app.serviceSignal(host,service.toUpperCase());
+    app.servicesSaved(host,[service.toUpperCase(),sibling.name]);
+    app.servicesSaved(host,[service,service.toUpperCase(),sibling.name]);
+    expect(alias.aborted).toBe(false);
+    expect(removed.aborted).toBe(true);
+    expect(unrelated.aborted).toBe(false);
+    expect(app.serviceSignal(host,service).aborted).toBe(false);
+    const prior=app.servers()[0].id;
+    await app.serviceLogin(host,service,async()=>{
+      expect(revoked).toEqual([host+'/'+service,host+'/'+service]);
+      expect(alias.aborted).toBe(true);
+      expect(app.serviceSignal(host,service).aborted).toBe(true);
+      expect(app.servers()).toEqual([sibling]);
+      expect(app.serviceRevisions()![host+"/"+service]).not.toBe(revision);
+    },(workspace,name)=>revoked.push(workspace+'/'+name));
+    expect(app.servers()[0].id).not.toBe(prior);
+    expect(app.servers()[1]).toBe(sibling);
   } finally { rmSync(root,{recursive:true,force:true}); }
 });
 
@@ -340,7 +411,10 @@ test("same-host tool sign-in, reauthentication and logout never replace the mode
   function identity(access:string) {
     const keys=vault();
     const auth=new Databricks(root,withTokenLock,keys);
-    auth.login=async()=>keys.set(host,JSON.stringify({access,refresh:"unused",expires:Date.now()+3600000}));
+    auth.login=async(_host,_open,_signal,_service,beforeIdentityChange)=>{
+      await beforeIdentityChange?.();
+      await keys.set(host,JSON.stringify({access,refresh:"unused",expires:Date.now()+3600000}));
+    };
     return auth;
   }
   const models=identity("model"),tools=identity("tool");
@@ -357,7 +431,15 @@ test("same-host tool sign-in, reauthentication and logout never replace the mode
     expect(await app.auth.token(host)).toBe("model");
     expect(await app.toolAuth.token(host)).toBe("tool");
     const update=app.handlers.connections;
-    expect((await update({action:"login",host,tools:true})).servers[0].enabled).toEqual([]);
+    await expect(update({action:"login",host},async address=>{
+      expect(address).toBe(host);
+      throw new Error("Cannot revoke registrations");
+    })).rejects.toThrow("Cannot revoke registrations");
+    expect(app.servers()[0].id).toBe(server.id);
+    const replacement=(await update({action:"login",host,tools:true})).servers[0];
+    expect(replacement.enabled).toEqual([]);
+    expect(replacement.id).not.toBe(server.id);
+    expect(load().servers()[0].id).toBe(replacement.id);
     expect((await update({action:"logout",host,tools:true})).models).toHaveLength(1);
     expect(await models.token(host)).toBe("model");
     await expect(tools.token(host)).rejects.toThrow("Sign in");
@@ -465,6 +547,17 @@ test("AI account discovery uses only the selected workspace, filters Pi models a
   } finally {rmSync(root,{recursive:true,force:true});}
 });
 
+test("disconnecting a model-free AI account clears only its own triage and backup selections",()=>{
+  using fixture=new LibraryFixture();
+  const {preferences}=fixture.store;
+  const backupLocation=`volume:${host}:${crypto.randomUUID()}` as const;
+  preferences.save({...preferences.read(),triageHost:host,backupLocation});
+  preferences.disconnectUnity([],"other.cloud.databricks.com");
+  expect(preferences.read()).toMatchObject({triageHost:host,backupLocation});
+  preferences.disconnectUnity([],host);
+  expect(preferences.read()).toMatchObject({triageHost:"",backupLocation:"mac"});
+});
+
 test("removing a Unity model clears defaults and agent choices only for the removed route",()=>{
   using fixture=new LibraryFixture();
   const {store}=fixture;
@@ -474,21 +567,17 @@ test("removing a Unity model clears defaults and agent choices only for the remo
   store.assistant.saveModels(agent,{unattended:{expected:null,choice}});
   store.preferences.save({...store.preferences.read(),...choice,taskProvider:"Codex",taskModel:other,
     summaryProvider:"Codex",summaryModel:id,autoSummary:true});
-  const draft={agent,trigger:"daily" as const,minutes:540,prompt:"Check",route:{runsIn:"new"} as const};
-  const schedule=store.tasks.schedule({...draft,destination:choice});
-  const sibling=store.tasks.schedule({...draft,destination:{...choice,model:other}});
+  const draft={agent,trigger:"daily" as const,minutes:540,prompt:"Check"};
+  const schedule=store.tasks.schedule(draft);
+  const second=store.assistant.saveAgent({...initial,name:"Other",paused:false,unattended:{expected:null,choice:{...choice,model:other}}});
+  const sibling=store.tasks.schedule({...draft,agent:second});
   store.tasks.changeSchedule({agent,id:schedule,action:"run"});
   store.preferences.disconnectUnity([{id,host,harness:"Codex",service:"system.ai.gpt-test"}]);
   expect(store.tasks.claim()).toBeNull();
-  expect(store.tasks.findSchedule(agent,schedule)).toMatchObject({enabled:false,needsModel:true,route:draft.route});
-  expect(store.tasks.findSchedule(agent,schedule).destination).toBeUndefined();
-  expect(store.tasks.findSchedule(agent,sibling)).toMatchObject({enabled:true,destination:{model:other}});
-  expect(()=>store.tasks.changeSchedule({agent,id:schedule,action:"resume"})).toThrow();
-  store.tasks.schedule({...draft,id:schedule,destination:{...choice,model:other}});
-  store.tasks.changeSchedule({agent,id:schedule,action:"resume"});
-  expect(store.tasks.findSchedule(agent,schedule)).toMatchObject({enabled:true,destination:{model:other}});
-  expect(store.tasks.claim()).toBeNull();
+  expect(store.tasks.findSchedule(agent,schedule)).toMatchObject({enabled:false});
+  expect(store.tasks.findSchedule(second,sibling).enabled).toBe(true);
   expect(store.preferences.agentModels(agent).unattended).toBeNull();
+  expect(store.preferences.agentModels(second).unattended).toMatchObject({model:other});
   expect(store.preferences.read()).toMatchObject({provider:"",model:"",summaryProvider:"",summaryModel:"",
     autoSummary:false,taskProvider:"Codex",taskModel:other});
 });
@@ -520,4 +609,59 @@ test("Codex TOML and Claude JSON copies outlive their sources and hide credentia
     await expect(Promise.resolve(handlers.connections({action:"link",enabled:true}))).rejects.toThrow();
     expect(await Bun.file(linked.link).text()).toBe("mine");
   } finally { rmSync(root,{recursive:true,force:true}); }
+});
+
+test("Bot automations use enabled Pi MCP reads within Bot permissions and never wait for a manual decision",async()=>{
+  using fixture=new LibraryFixture();
+  const {store,root}=fixture;
+  const app=connections(root,"",()=>false,root,new Databricks(root,withTokenLock,vault()),vault());
+  const {connections:change,importCandidates}=app.handlers;
+  const script=`for await (const line of console) {
+    const {id,method,params}=JSON.parse(line);
+    if (id==null) continue;
+    const result=method==="initialize" ? {protocolVersion:params.protocolVersion,capabilities:{tools:{}},serverInfo:{name:"demo",version:"1"}} :
+      method==="tools/list" ? {tools:["read","write","unknown","conversations_history","search_messages"].map(name=>({name,inputSchema:{type:"object"},
+        annotations:name==="unknown" ? undefined : {readOnlyHint:true,destructiveHint:name==="write"}}))} :
+      {content:[{type:"text",text:"today"}]};
+    console.log(JSON.stringify({jsonrpc:"2.0",id,result}));
+  }`;
+  await Bun.write(join(root,".claude.json"),JSON.stringify({mcpServers:{slack:{command:process.execPath,args:["-e",script]}}}));
+  const [{digest}]=await importCandidates({source:"Claude"});
+  const {servers:[server]}=await change({action:"import",source:"Claude",digest});
+  await change({action:"enable",id:server.id,harness:"Pi",enabled:true});
+  const agent=store.assistant.saveAgent({...initial,paused:false,unattended:{expected:null,choice:{provider:"Pi",model:"test"}}});
+  const id=store.tasks.schedule({agent,trigger:"daily",minutes:540,prompt:"Check"});
+  const results:string[]=[];
+  const approvals=new ChatApprovals();
+  const runner=new Automation(store,{complete:async input=>{
+    const names=input.tools?.definitions.map(tool=>tool.name) ?? [];
+    if (!names.length) { results.push("restricted"); return "done"; }
+    const read=names.find(name=>name.endsWith("_read"));
+    if (!read || names.length!==2 || !names.includes("dahlia_guide")) throw new Error("Wrong automation tools");
+    input.registerReviewer!(async()=>({decision:"allow"}));
+    results.push(await input.tools!.execute(read,{}));
+    return "done";
+  }},()=>"idle",()=>{},()=>{},undefined,undefined,undefined,{connectors:{...app,environment:async()=>({})},approvals});
+  const run=async()=>{store.tasks.changeSchedule({agent,id,action:"run"});await runner.tick();};
+  const target={scope:"agent",id:agent} as const;
+  approvals.change(store,{...target,thread:"",mode:"ask",previous:"autoReview"});
+  store.preferences.save({...store.preferences.read(),reviewProvider:"test",reviewModel:"special"});
+  await run();
+  expect(results[0]).toContain("declined");
+  const thread=store.assistant.turns.currentThread(agent);
+  expect(approvals.state(store,target,thread).approval).toBe("ask");
+  approvals.change(store,{...target,thread,previous:"ask",mode:"autoReview"});
+  store.preferences.save({...store.preferences.read(),reviewProvider:"test",reviewModel:"special"});
+  await run();
+  expect(results[1]).toContain("today");
+  store.assistant.saveAgent({...store.assistant.agent(agent),workerDenied:["*"]});
+  await run();
+  expect(results[2]).toBe("restricted");
+});
+
+test("stdio registration inputs follow inherited and expanded variables including defaults",()=>{
+  const inputs:string[]=[];
+  importedTransport({type:"stdio",command:"fixture",args:["${TEAM}"],expand:true,env:{KEY:"${TOKEN:-guest}"},inherit:["USER_ID"],deny:[]},
+    {TEAM:"a",TOKEN:"",USER_ID:"b",UNUSED:"ignored"},undefined,inputs);
+  expect(inputs).toEqual(["USER_ID","b","TEAM","a","TOKEN","guest"]);
 });

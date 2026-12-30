@@ -7,7 +7,7 @@ import { chatUpdateLimit, type AssistantRequests, type ChatTarget, type Thread }
 import type { AIPreferences, SummaryAutomation } from "../contract/ai-preferences";
 import { SummaryCanceled, SummaryTasks } from "./summary-tasks";
 import type { AssistantProvider, ProviderRuntime } from "../contract/provider";
-import { chatDelivery } from "./chat-delivery";
+import { chatDelivery, prepareChat } from "./chat-delivery";
 import { AssistantRuns } from "./assistant-runs";
 import type { ChatAddress } from "../contract/chat-queue";
 import { agentSettings } from "./agent-settings";
@@ -48,7 +48,7 @@ export class Assistant {
   readonly recovery:ChatRecovery;
   readonly agentTurns:AgentTurns;
   private runs = new AssistantRuns();
-  private approvals = new ChatApprovals();
+  readonly approvals = new ChatApprovals();
   private readonly generation:ReturnType<typeof assistantGeneration>;
   private readonly store:AssistantStore;
   private summaries: SummaryTasks;
@@ -72,8 +72,8 @@ export class Assistant {
       summaries:this.summaries,workerWaits:this.workerWaits,delegations:this.delegations,dispatch:this.dispatch,
       updateThread:input=>this.updateThread(input)});
     this.agentTurns=new AgentTurns(store,provider,this.runs,this.workerWaits,{
-      available:services.agentTurnAvailable ?? (()=>true),busy:()=>this.busy,language:services.settings?.language ?? (()=>"en"),
-      pending:services.pendingThreads,changed,reviewRequested:services.agentReviewRequested,
+      approvals:this.approvals,available:services.agentTurnAvailable ?? (()=>true),busy:()=>this.busy,language:services.settings?.language ?? (()=>"en"),
+      pending:services.pendingThreads,changed,reviewRequested:services.agentReviewRequested,connections:services.connections,
     });
   }
 
@@ -127,6 +127,7 @@ export class Assistant {
     }
     this.store.assistant.update(input);
     if (input.archived) this.approvals.forget(input,input.thread);
+    else if (input.archived===false) this.approvals.homeOpened(this.store.assistant,input);
     this.changed({kind:"conversation",target:{scope:input.scope,id:input.id},thread:input.thread});
   }
 
@@ -143,6 +144,7 @@ export class Assistant {
     const {assistant,library}=this.store;
     const settings=this.store.preferences.chatSettings();
     const {language}=settings;
+    if (scope==="agent" && choice===undefined) choice=assistant.botModel(id);
     const beforeSend=pinChatDestination(this.store,this.provider,target,choice,expected,defaultModel);
     const {provider,model,thinking}=choice ? await chatModel(this.provider,choice,false) : defaultModel(settings);
     if (!provider || !model) throw new Error("チャット入力欄でモデルを選択してください。");
@@ -200,8 +202,9 @@ export class Assistant {
     const {failure,held,...page} = this.store.assistant.conversationDetail(target,target.thread,target.before);
     const settings = this.store.preferences.read();
     const {model,followUp,calendar}=settings;
-    return {...page,recentModel:target.thread==="" ? this.store.preferences.recentChatModel() : undefined,
-      accountRevision:this.provider.accountRevision,defaultModel:model ? defaultChatModel(settings) : undefined,running:!!run,activeThread:run?.thread,compacting:run?.compacting,
+    const bot=target.scope==="agent";
+    return {...page,recentModel:!bot && target.thread==="" ? this.store.preferences.recentChatModel() : undefined,
+      accountRevision:this.provider.accountRevision,defaultModel:!bot && model ? defaultChatModel(settings) : undefined,running:!!run,activeThread:run?.thread,compacting:run?.compacting,
       runId:run?.runId,agentTurn:run?.agentTurn,agentTurnModel:run?.agentTurnModel,
       greetingStatus:!page.last && !run ? this.agentTurns.greetingStatus(target) : undefined,
       started:run?.started,waitingForModel:run?.waitingForModel,atCapacity:!run && this.runs.full(target),
@@ -225,6 +228,12 @@ export class Assistant {
     const threads=changed.map(id=>this.store.assistant.thread(target,id)).filter(row=>row!==undefined);
     return {...this.chatDirectory(target,threads),atCapacity:!this.runs.chat(target) && this.runs.full(target),
       page:includePage ? this.conversationDetail(target) : undefined};
+  }
+
+  runPersonalSchedule(prompt:string) {
+    const target={scope:"personal",id:""} as const;
+    const beforeSend=pinChatDestination(this.store,this.provider,target);
+    return this.generation.generate({...target,operation:"chat",prompt},{beforeSend});
   }
 
   requests(materializeMeeting:(id:string)=>void): Handlers<AssistantRequests> {
@@ -348,6 +357,7 @@ export class Assistant {
         const changed=assistant.placeThreads(input,blocked);
         if (input.settled) for (const thread of changed) this.approvals.forget(target,thread);
         if (changed.length) {
+          if (!input.settled) this.approvals.homeOpened(assistant,target);
           this.changed({kind:"conversation",target});
           if (target.scope==="agent") this.changed({kind:"tasks",agent:target.id});
         }
@@ -356,7 +366,8 @@ export class Assistant {
       ...summaryImageRequests(this.store,this.provider,this.services.media,materializeMeeting),
       generate:async input=>{
         if (input.scope===undefined) materializeMeeting(input.id);
-        const options=input.operation==="canvas" ? await prepareCanvas(this.store,this.provider,input.id,input.expected) : undefined;
+        const options=input.operation==="canvas" ? await prepareCanvas(this.store,this.provider,input.id,input.expected) :
+          input.scope==="agent" && input.operation==="chat" ? await prepareChat(this.store,this.provider,input) : undefined;
         return this.generation.generate(input,options);
       },
       summarizeMany:input=>this.summaries.startBatch(input, (request, options) => this.generation.generate(request, options)),

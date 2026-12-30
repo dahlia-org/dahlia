@@ -5,7 +5,7 @@ import type { AssistantProvider, Completion, ToolAccess } from "../src/contract/
 import { defaultPreferences, validatePreferences } from "../src/contract/preferences";
 import { ProviderConnection } from "../src/storage/provider-connection";
 import { databaseName, Store } from "../src/storage/store";
-import { assistantService } from "./fixtures/assistant";
+import { assistantService, automaticModel } from "./fixtures/assistant";
 import { initial } from "./fixtures/agent-conversation";
 import { LibraryFixture } from "./fixtures/library";
 
@@ -53,7 +53,7 @@ test("connection generation survives launch, rotates on changes and never shares
 test("pausing Dreaming for another Agent preserves chat recovery",async()=>{
   using fixture=new LibraryFixture();
   const {api}=client(fixture);
-  const id=await api.saveAgent(initial);
+  const id=await api.saveAgent({...initial,...automaticModel});
   const other=await api.saveAgent({...initial,name:"Other"});
   await api.sendChat({scope:"agent",id,prompt:"Interrupted question"});
   await api.saveAgent({...fixture.store.assistant.agent(other),dreaming:false});

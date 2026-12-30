@@ -2,6 +2,9 @@ import type { Database } from "bun:sqlite";
 import library from "./schema/library.sql" with { type: "text" };
 import chat from "./schema/chat.sql" with { type: "text" };
 import tasks from "./schema/tasks.sql" with { type: "text" };
+import calendarBoundary from "./schema/calendar-boundary.sql" with { type: "text" };
+import calendarEvents from "./schema/calendar-events.sql" with { type: "text" };
+import personal from "./schema/personal-schedules.sql" with { type: "text" };
 import automation from "./schema/automation.sql" with { type: "text" };
 import search from "./schema/search.sql" with { type: "text" };
 import { readAttendees } from "../contract/calendar-attendees";
@@ -9,7 +12,7 @@ import { searchableLabels } from "./meeting-labels";
 import { createSearchTriggers } from "./search-schema";
 
 const applicationId = 0x44484c41; // DHLA distinguishes this schema from prototype databases that also used v1.
-const schemaVersion = 3;
+const schemaVersion = 6;
 
 export class PrototypeDatabaseError extends Error {}
 
@@ -23,9 +26,16 @@ export function migrate(db: Database) {
   const version = db.query<{user_version: number}, []>("PRAGMA user_version").get()!.user_version;
   const id = db.query<{application_id: number}, []>("PRAGMA application_id").get()!.application_id;
   if (id === applicationId && version === schemaVersion) return;
-  if (id === applicationId && version === 2) {
+  if (id === applicationId && version >= 2 && version < schemaVersion) {
     db.transaction(()=>{
-      db.exec(automation);
+      if (version===2) db.exec(automation);
+      if (version<4) db.exec(personal);
+      if (version<5) db.exec(calendarEvents);
+      db.exec(calendarBoundary);
+      // Older builds expired receipts even while a scheduled task was on hold.
+      if (version<5) db.exec(`INSERT INTO agent_events(id,agent,kind,received)
+        SELECT id,agent,'run',created FROM tasks t WHERE status IN ('pending','running') AND runMode='automatic'
+        AND NOT EXISTS (SELECT 1 FROM agent_events WHERE id=t.id)`);
       db.exec(`PRAGMA user_version=${schemaVersion}`);
     })();
     return;
@@ -39,6 +49,9 @@ export function migrate(db: Database) {
     db.exec(chat);
     db.exec(tasks);
     db.exec(automation);
+    db.exec(personal);
+    db.exec(calendarEvents);
+    db.exec(calendarBoundary);
     db.exec(search);
     installRecentTriggers(db);
     createSearchTriggers(db);

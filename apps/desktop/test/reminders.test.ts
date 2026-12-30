@@ -44,7 +44,7 @@ test("the reminder and task queue commit together, then wait for recording to st
   let recording = true;
   const sent:unknown[] = [];
   const service = new Automation(store,{complete:async({prompt,tools})=>{
-    sent.push({input:JSON.parse(prompt),tools});
+    sent.push({input:JSON.parse(prompt),tools:tools?.definitions.map(tool=>tool.name)});
     return "Done";
   }},()=>recording ? "recording" : "idle",()=>{},()=>{});
   const api = service.requests();
@@ -60,7 +60,7 @@ test("the reminder and task queue commit together, then wait for recording to st
   recording = false;
   await service.tick(draft.at+5000);
   await service.tick(draft.at+10000);
-  expect(sent).toEqual([{input:{request:draft.note},tools:undefined}]);
+  expect(sent).toEqual([{input:{request:draft.note},tools:["dahlia_guide"]}]);
   expect(store.tasks.inbox(agent).tasks).toMatchObject([{status:"completed",preview:"Done",seen:false}]);
 });
 

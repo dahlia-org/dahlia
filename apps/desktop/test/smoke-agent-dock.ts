@@ -15,6 +15,23 @@ export async function exerciseAgentDock(
   };
   const composer='.agents .composer textarea:enabled';
   const input=await find(composer) as HTMLTextAreaElement;
+  await click('.sidebar-automations');
+  await click('.automation-list .primary','オートメーションを作成');
+  await find('.automation-route','個人チャット');
+  await click('.automation-trigger');
+  await click('.automation-menu:popover-open button[value=slack]');
+  await find('.external-automation','イベントを受け取る Bot が必要です');
+  await find('.editor-dialog:has(> form .external-automation) .editor-dialog-actions .primary:disabled');
+  await click('.editor-dialog-actions button','キャンセル');
+  const owner=await find('.automation-list select:has(option:nth-child(2))') as HTMLSelectElement;
+  owner.selectedIndex=1;
+  owner.dispatchEvent(new Event('change',{bubbles:true}));
+  await click('.automation-list .intake-default');
+  await find('.settings-dialog[open] [data-setting="agents.intakeModel"]');
+  await click('.settings-dialog .session button:enabled','閉じる');
+  await waitFor(()=>!document.querySelector('.settings-dialog[open]'));
+  await click('.automation-list > header button');
+  await waitFor(()=>!document.querySelector(dialog));
   const previous=input.value;
   await type(composer,'パネルを開いてもこのまま');
   const split=await find('.workspace-split');
@@ -56,16 +73,46 @@ export async function exerciseAgentDock(
   await focused('#agent-panel-settings[aria-selected=true]');
   await click('.schedule-link:enabled');
   await focused('.agent-settings-path button');
+  await find('.agent-settings-path strong','オートメーション');
   await find('.automation-status');
+  await find('.intake-sources','取り込み元');
   await click('.agent-settings-path button');
   await focused('.schedule-link');
   await click('.agent-heading .agent-settings');
   await focused('#agent-panel-settings[aria-selected=true]');
   const panel='.agent-panel-settings';
-  await find(`${panel} .agent-language-hint[hidden]`);
+  if (document.querySelector(`${panel} .agent-language`)) throw new Error("Unexpected language setting");
   if (document.querySelector('.panel-help')) throw new Error('Unexpected settings help');
-  await find(`${panel} section:has(.agent-language) .worker-routing`);
-  await find(`${panel} section:has([data-detail=skills]) [data-detail=tools]`);
+  const headings=Array.from(document.querySelectorAll(`${panel} .editor-fields > h3`),item=>item.textContent);
+  if (headings.join("/")!=="エージェント/スケジュール/ソウルとメモリー/スキルとツール") throw new Error("Unexpected Bot sections: "+headings);
+  await find(`${panel} section:has(.agent-identity) + h3 + section:has(.chat-model) .worker-routing`);
+  for (const [detail,label] of [["skills","スキル"],["tools","ツール"]]) {
+    const row=await find(`${panel} .agent-files [data-detail="${detail}"]`);
+    if (!row.innerText.startsWith(label)) throw new Error("Unexpected setting: "+row.innerText);
+  }
+  await find(`${panel} .model-label:has(> svg)`,'モデル');
+  await find(`${panel} .automation-models + .agent-permission`,'権限レベル');
+  const permission='.agent-permission .approval-trigger:enabled';
+  const composerMode='.agents .composer .approval-trigger:enabled';
+  if (document.querySelector(composerMode)) {
+    await click(permission+'[data-approval=autoReview]');
+    await click('.agent-permission .approval-picker:popover-open [data-approval=ask]');
+    await find(permission+'[data-approval=ask]');
+    await click(composerMode+'[data-approval=ask]');
+    await click('.composer .approval-picker:popover-open [data-approval=autoReview]');
+    await find(permission+'[data-approval=autoReview]');
+  }
+  await click(`${panel} .model-help`);
+  await find(`${panel} .model-help-content:popover-open`,'取り込みには全 Bot 共通のモデル');
+  await click(`${panel} .model-help`);
+  const modelButton=await find(`${panel} .bot-model .chat-model`);
+  modelButton.click();
+  await waitFor(()=>modelButton.getAttribute('aria-expanded')==='true');
+  const picker=await find('.chat-model-popup:popover-open');
+  const trigger=modelButton.getBoundingClientRect();
+  if (innerHeight-trigger.bottom>trigger.top && picker.getBoundingClientRect().top<trigger.bottom) throw new Error('Model picker missed available space below');
+  press(picker,'Escape');
+  await waitFor(()=>!picker.matches(':popover-open'));
   if (document.querySelector('.worker-approval')) throw new Error('Unexpected worker approval setting');
   const content=await find('.agent-panel-content');
   if (content.scrollWidth>content.clientWidth+1 || document.querySelector(dialog)) throw new Error('Invalid inline settings layout');
@@ -73,11 +120,11 @@ export async function exerciseAgentDock(
   for (const value of ['名前の変更','記録係']) {
     (await find(name)).focus();
     await type(name,value);
-    const language=await find(`${panel} .agent-language select`);
-    language.focus();
+    const next=await find(`${panel} .worker-routing input`);
+    next.focus();
     await waitFor(()=>!document.querySelector('.panel-save'));
     await find('.agent-crumb',value);
-    if (document.activeElement!==language) throw new Error('Agent autosave lost keyboard focus');
+    if (document.activeElement!==next) throw new Error('Agent autosave lost keyboard focus');
   }
   (await find(name)).focus();
   await type(name,'保存しない名前');
@@ -90,7 +137,7 @@ export async function exerciseAgentDock(
   const skills='[data-detail="skills"]';
   await find(`section:has(.agent-dreaming) + h3 + section ${skills}`);
   await click('[data-detail=tools]');
-  await find('.agent-settings-path [aria-current=page]','Bot のツール');
+  await find('.agent-settings-path [aria-current=page]','ツール');
   await find('.worker-meetings input');
   if (document.querySelector(skills)) throw new Error('Tools did not replace settings');
   await click('.agent-settings-path button');

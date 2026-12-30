@@ -17,8 +17,8 @@ export function agentPermissions(agent:AgentPreference):Setting[] {
       reason:`${packageRule} An absent allowlist is unrestricted; an empty list permits nothing.`},
     {...common,id:"agent.disallowedTools",label:{ja:"パッケージの禁止リスト",en:"Bot and worker disallowed tools"},
       terms:"ツール パッケージ denied package",value:packageTools?.denied.length ?? 0,meetingTools,reason:packageRule},
-    {...common,id:"agent.workerDeniedTools",label:{ja:"Bot のツール",en:"Bot tools"},
-      terms:"禁止パターン 会議の読み取り 単発タスク meeting access blocked patterns",value:workerDenied?.length ?? "unavailable",
+    {...common,id:"agent.workerDeniedTools",label:{ja:"ツール",en:"Tools"},
+      terms:"Bot のツール Bot tools 禁止パターン 会議の読み取り 単発タスク meeting access blocked patterns",value:workerDenied?.length ?? "unavailable",
       meetingTools,reason:workerDenied===null ? "Invalid agent restrictions. Reset them in Agent settings."
         : "Count of local blocks. meetingTools lists eligible chat reads. Tasks may have additional package restrictions and require separate consent."},
   ];

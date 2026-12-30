@@ -1,4 +1,3 @@
-import type { AutomationRoute } from "./automation";
 import type { ModelChoice } from "./provider";
 import type { MeetingSearchName } from "./agent-tools";
 import type { Request } from "./request";
@@ -6,23 +5,23 @@ import type { CalendarRule } from "./calendar-signals";
 
 export const weekdays = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"] as const;
 export const meetingSignals = ["meetingStarted","meetingEnded","meetingAfterTranscript"] as const;
-export const chatScheduleTriggers = [...weekdays,"interval","daily","weekday","weeklyReview","rollingReview","preparation","started","finished",...meetingSignals] as const;
+export const chatScheduleTriggers = [...weekdays,"cron","interval","daily","weekday","weeklyReview","rollingReview","preparation","started","finished",...meetingSignals] as const;
 export type Trigger = typeof chatScheduleTriggers[number] | "calendar";
 export function isMeetingSignal(trigger:Trigger):trigger is typeof meetingSignals[number] {
   return meetingSignals.some(signal=>trigger===signal);
 }
-export function routable(trigger:Trigger) {
+export function runsInHome(trigger:Trigger) {
   return !isMeetingSignal(trigger) && trigger!=="rollingReview";
 }
 
-export type ScheduleDraft = {name?:string; trigger:Trigger; minutes:number; prompt:string; calendar?:CalendarRule; route?:AutomationRoute; destination?:ModelChoice};
+export type ScheduleDraft = {name?:string; trigger:Trigger; minutes:number; prompt:string; cron?:string; calendar?:CalendarRule};
 export function validateScheduleName(name: unknown) {
   if (name !== undefined && (typeof name !== "string" || name.length > 80 || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(name))) {
     throw new Error("予定名は80文字以内の1行で入力してください。");
   }
 }
-export type ScheduleInput = ScheduleDraft & {agent:string};
-export type Schedule = ScheduleInput & {id:string; due:number|null; enabled:boolean; needsModel?:boolean};
+export type ScheduleInput = ScheduleDraft & {agent:string; needsModel?:boolean};
+export type Schedule = ScheduleInput & {id:string; due:number|null; enabled:boolean};
 export type ReminderDraft = {at:number; note:string};
 export type Reminder = ReminderDraft & {id:string};
 export type TaskNotice = "question" | "suggestion" | "report";
@@ -40,7 +39,8 @@ export type InboxQuery = {agent?: string; filter?: InboxFilter; before?: string;
 export type QueuedRequest={runId:string; preview:string; provider:string; model:string; created:number};
 export type RelatedTask = {id:string; thread:string; title:string};
 export type InboxTask = Task & {executionModel?:ModelChoice | null; retryDestination?:ManualDestination;
-  retryContext?:{route:AutomationRoute;threads:{id:string;title:string}[]}; calendarNote?:string|null;
+  resultPosition?:number;
+  calendarNote?:string|null;
   hasCalendarPage?:boolean; hasIntakeLink?:boolean; queued?:QueuedRequest[]; related?:RelatedTask[]};
 export type InboxPage = {tasks: InboxTask[]; schedules: Schedule[]; reminders: Reminder[]; pendingRecordings:number; next?: string; calendarEnabled?:boolean};
 export type InboxCounts = {total: number; byAgent: Record<string, number>};
@@ -60,12 +60,19 @@ export type TaskReply = Target & {revision: number} & (
   | {action: "answer" | "followUp"; prompt: string}
   | {action: "accept" | "dismiss"}
 );
+export type PersonalDraft=ScheduleDraft & {at?:number};
+export type PersonalSchedule=PersonalDraft & {id:string;revision:number;enabled:boolean;due:number|null;thread:string|null;status:"ready"|"running"|"done"|"failed"};
+
 export type TaskRequests = {
+  personalSchedules: Request<{},PersonalSchedule[]>;
+  savePersonalSchedule: Request<PersonalDraft & {previous?:{id:string;revision:number}}>;
+  changePersonalSchedule: Request<{id:string;revision:number;action:"pause"|"resume"|"delete"}>;
   inbox: Request<InboxQuery, InboxPage>;
   inboxCounts: Request<{}, InboxCounts>;
   assignTask: Request<{agent: string; prompt: string; meetingTools?:readonly MeetingSearchName[]}, string>;
   replyTask: Request<TaskReply>;
   cancelQueuedRequest: Request<Target & {runId:string}>;
+  previewCron: Request<{cron:string},number|null>;
   schedule: Request<ScheduleInput & {id?: string; previous?:Schedule; expectedAutomatic?:ModelChoice|null},string>;
   saveReminder: Request<ReminderDraft & {agent:string; replace?:string},string>;
   cancelReminder: Request<Target>;

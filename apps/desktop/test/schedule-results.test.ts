@@ -17,8 +17,8 @@ function withDatabase<T>(fixture:LibraryFixture,use:(db:Database)=>T) {
 
 function runSchedule(fixture:LibraryFixture,body:string) {
   const {assistant,tasks}=fixture.store;
-  const agent=assistant.saveAgent(active);
-  const id=tasks.schedule({agent,trigger:"interval",minutes:15,prompt:"Check the backlog",route:{runsIn:"new"},destination:{provider:"test",model:"test"}});
+  const agent=assistant.saveAgent({...active,unattended:{expected:null,choice:{provider:"test",model:"test"}}});
+  const id=tasks.schedule({agent,trigger:"interval",minutes:15,prompt:"Check the backlog"});
   tasks.changeSchedule({agent,id,action:"run"});
   const task=tasks.claim()!;
   expect(tasks.finish(task,{body,kind:"report"})).toBe(true);

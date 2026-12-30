@@ -1,6 +1,6 @@
 import type { ModelChoice } from "./provider";
 
-export type ThreadOrigin="request"|"answer"|"notice";
+export type { ThreadOrigin } from "./chat-history";
 export type ThreadRunState="queued"|"running"|"completed"|"cancelled"|"interrupted"|"failed";
 export type ThreadDelivery="none"|"pending"|"received"|"relaying"|"notified"|"held";
 export type ThreadRun={

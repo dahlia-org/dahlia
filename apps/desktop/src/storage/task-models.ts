@@ -1,4 +1,4 @@
-import { readAutomation } from "./schedule-row";
+import { intakeChoice } from "../contract/ai-preferences";
 import type { Database } from "bun:sqlite";
 import type { ModelChoice, Thinking } from "../contract/provider";
 import { taskDestinationChanged, type ManualDestination, type Task } from "../contract/tasks";
@@ -22,6 +22,8 @@ export class TaskModels {
   }
 
   private get connection() { return `${this.session}:${this.revision() ?? 0}`; }
+
+  intake() { return intakeChoice(this.preferences.read()); }
 
   manual():ManualDestination {
     const {taskProvider:provider,taskModel:model}=this.preferences.read();
@@ -48,17 +50,12 @@ export class TaskModels {
     if (expected===undefined || !sameChoice(expected ?? {provider:"",model:""},current)) throw new Error(taskDestinationChanged);
   }
 
-  scheduled(task:string) {
-    const row=this.db.query<{automation:string|null}, [string]>("SELECT automation FROM task_schedules WHERE task=?").get(task);
-    return readAutomation(row?.automation ?? null);
-  }
-
-  automaticRetry(agent:string,model?:ModelChoice):ManualDestination {
-    return {...model ?? this.automatic(agent),connection:this.connection};
+  automaticRetry(agent:string):ManualDestination {
+    return {...this.automatic(agent),connection:this.connection};
   }
 
   pinRetry(task:string,agent:string,expected?:ManualDestination) {
-    const destination=this.automaticRetry(agent,this.scheduled(task).destination);
+    const destination=this.automaticRetry(agent);
     this.verifyDestination(destination,expected);
     this.write(task,destination,undefined,destination.connection);
   }
@@ -84,6 +81,14 @@ export class TaskModels {
       connection ?? null,defaults?.provider ?? null,defaults?.model ?? null]);
   }
 
+  start(task:Task) {
+    const choice=this.resolve(task);
+    if (task.runMode==="automatic") {
+      this.db.run<[string,string,string|null,string]>("UPDATE task_models SET provider=?,model=?,thinking=? WHERE task=?",[choice.provider,choice.model,choice.thinking ?? null,task.id]);
+    }
+    return choice;
+  }
+
   resolve(task:Task):ModelChoice {
     const pinned=this.db.query<PinnedModel, [string,string,string]>(`
       SELECT m.* FROM task_models m JOIN tasks t ON t.id=m.task JOIN agents a ON a.id=t.agent
@@ -92,7 +97,7 @@ export class TaskModels {
       provider:pinned.manualDefaultProvider ?? pinned.provider,model:pinned.manualDefaultModel ?? pinned.model,connection:pinned.connection,
     } : undefined);
     else if (pinned?.connection && pinned.connection!==this.connection) throw new Error(taskDestinationChanged);
-    if (!pinned) return this.automatic(task.agent);
+    if (!pinned || (task.runMode==="automatic" && !pinned.connection)) return this.automatic(task.agent);
     return {provider:pinned.provider,model:pinned.model,thinking:pinned.thinking ?? undefined};
   }
 }

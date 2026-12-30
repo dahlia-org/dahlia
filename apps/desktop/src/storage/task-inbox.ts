@@ -10,15 +10,16 @@ import type { WorkerQueue } from "./worker-queue";
 const unread = "t.seen=0 AND t.status IN ('completed','failed','cancelled')";
 const pageSize = 50;
 
-type InboxRow = Task & {provider:string|null; model:string|null; thinking:Thinking|null; calendarNote:string|null; hasCalendarPage:number; hasIntakeLink:number; hasQueued:number};
+type InboxRow = Task & {resultPosition:number|null;home:string|null;provider:string|null; model:string|null; thinking:Thinking|null; calendarNote:string|null; hasCalendarPage:number; hasIntakeLink:number; hasQueued:number};
 
-function inboxTask({provider,model,thinking,hasQueued,...task}:InboxRow,queue:WorkerQueue):InboxTask {
+function inboxTask({home,resultPosition,provider,model,thinking,hasQueued,...task}:InboxRow,queue:WorkerQueue):InboxTask {
   if (task.searchGrant!==null) {
     try { readSearchGrant(task.searchGrant); }
     catch { task.searchGrant=null; }
   }
-  const item:InboxTask = {...task,seen:!!task.seen,waiting:!!task.waiting,hasCalendarPage:!!task.hasCalendarPage,hasIntakeLink:!!task.hasIntakeLink};
+  const item:InboxTask = {...task,thread:task.thread ?? home,seen:!!task.seen,waiting:!!task.waiting,hasCalendarPage:!!task.hasCalendarPage,hasIntakeLink:!!task.hasIntakeLink};
   if (hasQueued) item.queued=queue.list(task.agent,task.id);
+  if (home && resultPosition) item.resultPosition=resultPosition;
   if (model!==null && provider!==null) {
     item.executionModel = model && provider ? {provider,model,thinking:thinking ?? undefined} : null;
   }
@@ -39,14 +40,20 @@ export function taskInbox(db: Database, workspace: string, {agent, before, task,
     filter==="active" ? "(t.status IN ('pending','running') OR EXISTS(SELECT 1 FROM worker_queue q WHERE q.task=t.id))" :
     filter==="resolved" ? "t.resolution IS NOT NULL" : filter==="all" ? "1" : null;
   if (!condition) throw new Error("Invalid inbox filter");
-  const tasks = db.query<InboxRow, [string,string|null,string|null,string|null,number]>(`SELECT t.*, m.provider,m.model,m.thinking,
+  const tasks = db.query<InboxRow, [string,string|null,string|null,string|null,number]>(`SELECT t.*,
+      CASE WHEN t.status='pending' AND t.runMode='automatic' AND m.connection IS NULL THEN coalesce(live.provider,'') ELSE m.provider END AS provider,
+      CASE WHEN t.status='pending' AND t.runMode='automatic' AND m.connection IS NULL THEN coalesce(live.model,'') ELSE m.model END AS model,
+      CASE WHEN t.status='pending' AND t.runMode='automatic' AND m.connection IS NULL THEN live.thinking ELSE m.thinking END AS thinking,
+      CASE WHEN t.thread IS NULL THEN result.thread END AS home, result.rowid AS resultPosition,
       EXISTS(SELECT 1 FROM worker_queue q WHERE q.task=t.id) AS hasQueued,
       c.note AS calendarNote, c.calendarPage IS NOT NULL AS hasCalendarPage,
       EXISTS(SELECT 1 FROM intake_items item WHERE item.task=t.id AND item.url IS NOT NULL) AS hasIntakeLink,
       ${taskWaitFields},
-      CASE WHEN t.status='completed' THEN (SELECT substr(body,1,501) FROM messages
-        WHERE task=t.id AND role='assistant' ORDER BY rowid DESC LIMIT 1) END AS preview
+      substr(result.body,1,501) AS preview
     FROM tasks t JOIN agents a ON a.id=t.agent LEFT JOIN task_models m ON m.task=t.id
+    LEFT JOIN agent_models live ON live.agent=t.agent AND live.kind='unattended'
+    LEFT JOIN messages result ON result.rowid=CASE WHEN t.status='completed' THEN
+      (SELECT rowid FROM messages WHERE task=t.id AND role='assistant' ORDER BY rowid DESC LIMIT 1) END
     LEFT JOIN calendar_signals c ON c.task=t.id
     WHERE a.workspace=?1 AND (?2 IS NULL OR t.agent=?2) AND (?3 IS NULL OR t.id=?3) AND ${condition}
       AND (?4 IS NULL OR (t.created,t.rowid)<(SELECT prev.created,prev.rowid FROM tasks prev

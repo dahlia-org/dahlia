@@ -6,9 +6,8 @@ import type { AgentToolPolicy } from "../../contract/agent-tools";
 import type { Client } from "../../contract/api";
 import type { ScheduleDraft } from "../../contract/tasks";
 import { translate, type Message } from "../language";
-import { TemplateSchedules } from "./TemplateSchedules";
+import { packageScheduleLabel, TemplateSchedules } from "./TemplateSchedules";
 import { EditorDialog } from "../EditorDialog";
-import { scheduleLabel } from "./schedule-options";
 import "./package-review.css";
 
 type Contents = {api:Client; review:AgentPackageReview};
@@ -55,12 +54,12 @@ export function PackagePolicy({skills, tools}: {skills:string[]; tools:AgentTool
       <dt>{translate("禁止")}</dt><dd tabIndex={-1} data-setting="agent.disallowedTools">{tools.denied.join(", ") || none}</dd>
       <dt>{translate("タスクで追加禁止")}</dt><dd>{tools.workers.denied.join(", ") || none}</dd>
     </dl>
-    <small>{translate("同梱スキルはこの Bot の対話・タスクと、共有を許可した取り込みでモデルに送ります。許可リストより禁止が優先されます。")}</small>
+    <small>{translate("同梱スキルはこの Bot の対話と通常のタスクで使います。取り込みには渡しません。許可リストより禁止が優先されます。")}</small>
   </details>;
 }
 
 const unsupportedLabels = {
-  tool:"MCP ツール", event:"イベントの候補", schedule:"変換できない予定", timezone:"この Mac の時刻で実行する予定",
+  tool:"MCP ツール", event:"イベントの候補", schedule:"変換できないオートメーション", timezone:"この Mac の時刻で実行するオートメーション",
   results:"引き継がない結果の送り先", memory:"メモ", avatar:"アイコン", file:"ファイル", field:"未対応の項目", missing:"含まれていないファイル",
 } as const satisfies Record<UnsupportedPart["part"],Message>;
 
@@ -95,8 +94,10 @@ export function PackageReview({api, review, exporting, close, saved}: Props) {
     </div>
     {files ? <FilePreview api={api} review={review}/> : <>
       {!exporting && <label>{translate("Bot 名")}<input aria-label={translate("Bot 名")} value={name} required maxLength={80} onChange={event => setName(event.target.value)}/></label>}
-      <p className="agent-sharing">{exporting ? translate("役割・スキル・予定・ビューに加え、取り込みの指示、チャンネル、ドメインも含みます。接続設定・送信者リスト・メモリー・会話・作業ファイル・履歴は除外します。共有前に各ファイルを確認してください。")
+      <p className="agent-sharing">{exporting ? translate("役割・スキル・オートメーション・ビューに加え、取り込みの条件と一致後の指示も含みます。接続設定・選択式の送信者条件とリスト・メモリー・会話・作業ファイル・履歴は除外します。自由記述に含まれる名前やメールアドレスはそのまま書き出されます。共有前に各ファイルを確認してください。")
         : translate("信頼できる提供元のファイルだけを追加してください。取り込み時にコマンドの実行、サービスの接続、モデルへの送信は行いません。")}</p>
+      {exporting && schedules.some(item=>item.calendar?.conditions?.length) &&
+        <small>{translate("カレンダーの条件に入力した会議名や参加者の名前・メールアドレスも書き出されます。")}</small>}
       {!!commands.length && <section className="package-commands"><b>{translate("アプリビューの起動コマンド")}</b>
         {commands.map((command, index) => <code key={index}>{command}</code>)}
       </section>}
@@ -106,13 +107,13 @@ export function PackageReview({api, review, exporting, close, saved}: Props) {
       {!!connectors.length && <small>{translate("接続の候補：{0}", connectors.join("、"))}</small>}
       {!!review.intake?.length && <section className="package-policy">
         <b>{translate("取り込みの指示 · {0}",review.intake.length)}</b>
-        <small>{translate("読み込み後に接続とモデルを選び、共有を許可するまで実行しません。")}</small>
+        <small>{translate("読み込み後に接続を割り当て、取り込み元を再開するまで実行しません。")}</small>
         {review.intake.map(({name,minutes,instructions},index)=><details key={index}>
           <summary>{translate("{0}（{1}分ごと）",name,minutes)}</summary><p className="package-note">{instructions}</p>
         </details>)}
       </section>}
-      {!!schedules.length && (exporting ? <details className="agent-skill-list"><summary>{translate("予定 · {0}", schedules.length)}</summary>
-        {schedules.map((item, index) => <p key={index}><b>{scheduleLabel(item)}</b> · {item.prompt}</p>)}</details>
+      {!!schedules.length && (exporting ? <details className="agent-skill-list"><summary>{translate("オートメーション · {0}", schedules.length)}</summary>
+        {schedules.map((item, index) => <p key={index}><b>{packageScheduleLabel(item)}</b> · {item.prompt}</p>)}</details>
         : <TemplateSchedules options={schedules} selected={selected} change={setSelected}/>)}
     </>}
   </EditorDialog>;

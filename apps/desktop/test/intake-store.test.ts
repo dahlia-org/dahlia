@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { acceptsSender, initialRule, intakeChanged, intakeRequest, intakeToolPageSize, normalizeRule } from "../src/contract/intake";
+import { acceptsSender, initialRule, intakeChanged, intakeRequest, intakeToolPageSize, normalizeRule, selectionCriteria } from "../src/contract/intake";
 import { intakeKind } from "../src/contract/gateway";
 import { initial } from "./fixtures/agent-conversation";
 import { LibraryFixture } from "./fixtures/library";
@@ -8,16 +8,29 @@ const connection={host:"fixture.cloud.databricks.com",service:"system.ai.gmail",
 const destination={provider:"fixture",model:"model",thinking:"high" as const};
 const now=Date.now();
 const hour=3600000;
-const draft={connection,destination,enabled:true,rule:initialRule(connection.service)};
+const draft={connection,enabled:true,rule:initialRule(connection.service)};
 const item={key:"1",note:"Review the proposed date.",occurred:now,url:"https://mail.google.com/mail/u/0/#all/1"};
 const success={status:"success" as const,observed:3,items:[item],response:"One suggestion"};
 
 function setup(fixture:LibraryFixture) {
+  fixture.store.preferences.save({...fixture.store.preferences.read(),intakeProvider:destination.provider,intakeModel:destination.model,intakeThinking:destination.thinking});
   const {tasks,assistant}=fixture.store;
   const agent=assistant.saveAgent({...initial,paused:false});
   const id=tasks.intake.save({agent,...draft},now);
   return {agent,id,revision:1};
 }
+
+test("overlapping rules share message IDs within a Bot and registration only",()=>{
+  using fixture=new LibraryFixture();
+  const {agent}=setup(fixture);
+  const {intake,signals}=fixture.store.tasks;
+  expect(intake.finish(intake.begin(now)!,success,now)).toBe(1);
+  intake.save({agent,...draft,rule:{...draft.rule,name:"Also important"}},now);
+  expect(intake.finish(intake.begin(now)!,success,now)).toBe(0);
+  intake.save({agent,...draft,connection:{...connection,registration:"second"}},now);
+  expect(intake.finish(intake.begin(now)!,success,now)).toBe(1);
+  expect(signals.list(agent,0,10)).toMatchObject([1,2].map(()=>({kind:"incoming",service:connection.service,key:item.key})));
+});
 
 test("blank Slack and Gmail rules provide selection instructions without widening access",()=>{
   const slack="system.ai.slack";
@@ -28,6 +41,8 @@ test("blank Slack and Gmail rules provide selection instructions without widenin
   expect(prompt).toContain("event_record");
   expect(prompt).toContain("event inbox");
   expect(()=>normalizeRule(slack,{...rule,scope:"all"})).toThrow();
+  const filtered=normalizeRule(slack,{...rule,scope:"all",conditions:[{field:"text",operator:"contains",value:"Incident"}]});
+  expect(intakeRequest(slack,filtered)).toContain("Incident");
   const mail=intakeRequest(connection.service,draft.rule);
   expect(mail).toContain("Select emails");
   expect(mail).toContain("To or Cc");
@@ -82,6 +97,7 @@ test("crash, failed reads and the 20-item cap do not narrow the original interva
 test("selected items appear once as local suggestions, with no unattended second model call or cross-agent access",()=>{
   using fixture=new LibraryFixture();
   const target=setup(fixture);
+  fixture.store.preferences.save({...fixture.store.preferences.read(),intakeProvider:destination.provider,intakeModel:destination.model,intakeThinking:destination.thinking});
   const {tasks,assistant}=fixture.store;
   const other=assistant.saveAgent({...initial,name:"Other"});
   const {intake}=tasks;
@@ -91,7 +107,7 @@ test("selected items appear once as local suggestions, with no unattended second
   expect(tasks.claim()).toBeNull();
   const task=tasks.inbox(target.agent).tasks[0]!;
   expect(task).toMatchObject({notice:"suggestion",status:"completed",preview:item.note,executionModel:destination,hasIntakeLink:true});
-  expect(tasks.events({agent:target.agent,filter:"incoming"}).events[0]).toMatchObject({id:task.id,kind:"mail",title:item.note});
+  expect(tasks.events({agent:target.agent,filter:"incoming"}).events[0]).toMatchObject({id:task.id,kind:"mail",mailService:connection.service,title:item.note});
   expect(intake.items.link(target.agent,task.id)).toBe(item.url);
   expect(intake.items.link(other,task.id)).toBeUndefined();
   expect(()=>intake.history({...target,agent:other})).toThrow(intakeChanged);
@@ -124,6 +140,7 @@ test("editing or pausing fences stale attempts and stale editors, keeps checkpoi
 
 test("tool pages survive a crash, are owner scoped and reject late writes or clearing an active check",()=>{
   using fixture=new LibraryFixture();
+  fixture.store.preferences.save({...fixture.store.preferences.read(),intakeProvider:destination.provider,intakeModel:destination.model,intakeThinking:destination.thinking});
   const {assistant,tasks:{intake}}=fixture.store;
   const agent=assistant.saveAgent({...initial,paused:false});
   const other=assistant.saveAgent({...initial,name:"Another"});
@@ -153,6 +170,7 @@ test("tool pages survive a crash, are owner scoped and reject late writes or cle
 
 test("each tool field is capped on a UTF-8 boundary and excludes protocol metadata and non-text parts",()=>{
   using fixture=new LibraryFixture();
+  fixture.store.preferences.save({...fixture.store.preferences.read(),intakeProvider:destination.provider,intakeModel:destination.model,intakeThinking:destination.thinking});
   const {assistant,tasks:{intake}}=fixture.store;
   const agent=assistant.saveAgent({...initial,paused:false});
   const id=intake.save({...draft,agent,keepToolDetails:true},now);
@@ -169,5 +187,69 @@ test("each tool field is capped on a UTF-8 boundary and excludes protocol metada
     expect(field).toContain("日本語🌸");
     expect(Buffer.byteLength(field)).toBeLessThanOrEqual(65536);
     expect(Buffer.byteLength(field)).toBeGreaterThan(65532);
+  }
+});
+
+test("all sources read the shared model at start, preserving running work, history and pending cursors",()=>{
+  using fixture=new LibraryFixture();
+  const target=setup(fixture);
+  const {preferences,assistant,tasks:{intake}}=fixture.store;
+  const agent=assistant.saveAgent({...initial,name:"Other",paused:false});
+  const id=intake.save({...draft,agent},now);
+  const first=intake.begin(now)!;
+  expect(first.source.id).toBe(target.id);
+  preferences.save({...preferences.read(),intakeProvider:"",intakeModel:"",intakeThinking:""});
+  expect(intake.finish(first,success,now)).toBe(1);
+  expect(intake.begin(now)).toBeUndefined();
+  expect(intake.get(agent,id)).toMatchObject({enabled:true,since:null,due:now});
+  expect(()=>intake.change({agent,id,action:"run",revision:1},now)).toThrow("モデル");
+  const next={provider:"other",model:"small",thinking:"low"} as const;
+  preferences.save({...preferences.read(),intakeProvider:next.provider,intakeModel:next.model,intakeThinking:next.thinking});
+  const second=intake.begin(now)!;
+  expect(second.source).toMatchObject({id,destination:next});
+  intake.finish(second,success,now);
+  expect(intake.begin(now+hour)?.source).toMatchObject({id:target.id,destination:next});
+  expect(intake.history(target).map(run=>run.destination)).toEqual([next,destination]);
+});
+
+test("editable prompts express Slack scope, exclusions and each condition without run instructions",()=>{
+  const draft={...initialRule("slack"),scope:"channel" as const,include:["#team","#news"],exclude:["#random"],
+    conditions:[{field:"text",operator:"contains",value:"error"},{field:"sender",operator:"equals",value:"alex"},
+      {field:"text",operator:"excludes",value:"resolved"},{field:"channel",operator:"startsWith",value:"te"}] as const};
+  const rule=normalizeRule("slack",{...draft,conditions:[...draft.conditions]});
+  const ja=selectionCriteria("slack",rule,"ja").join("\n");
+  for (const part of ["#team","#news","#random","除","すべて", "本文に \"error\" を含む","送信者が \"alex\" と一致","含まない","で始まる"]) expect(ja).toContain(part);
+  expect(ja).not.toContain("event_record");
+  expect(ja).not.toContain("Source:");
+  expect(selectionCriteria("slack",rule,"en").join("\n")).toContain('text contains "error"');
+  const dm=normalizeRule("slack",{...initialRule("slack"),scope:"group_dm",people:["alex","sam"]});
+  expect(selectionCriteria("slack",dm,"ja").join("\n")).toContain("@alex、@sam が全員");
+});
+
+test("editable mail filters preserve sender alternatives, default selection and custom criteria",()=>{
+  const draft={...initialRule(connection.service),direct:false,senders:["a@company.org"],domains:["example.org"]};
+  const rule=normalizeRule(connection.service,draft);
+  const ja=selectionCriteria(connection.service,rule,"ja").join("\n");
+  expect(ja).toContain("a@company.org");
+  expect(ja).toContain("または");
+  expect(ja).toContain("example.org");
+  expect(ja).toContain("期限の変更");
+  expect(ja).not.toContain("To");
+  const en=selectionCriteria(connection.service,{...rule,instructions:"Renewals only"},"en").join("\n");
+  expect(en).toContain(" OR ");
+  expect(en).toContain("Renewals only");
+  expect(en).not.toContain("need my reply");
+  expect(en).not.toContain("event_record");
+});
+
+test("adding a display origin to an old registration does not repeat a delivered message",()=>{
+  using fixture=new LibraryFixture();
+  const {agent,id}=setup(fixture);
+  const {intake}=fixture.store.tasks;
+  intake.change({agent,id,revision:1,action:"delete"},now);
+  const direct={...connection,host:"dahlia"};
+  for (const origin of [undefined,connection.host]) {
+    intake.save({agent,...draft,connection:{...direct,origin}},now);
+    expect(intake.finish(intake.begin(now)!,success,now)).toBe(origin ? 0 : 1);
   }
 });

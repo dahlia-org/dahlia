@@ -18,6 +18,7 @@ const turn=()=>Bun.sleep(0);
 async function begin(fixture:LibraryFixture,target:ChatTarget=personal,available?:DelegationAvailability,slots=new GenerationSlots()) {
   const {store}=fixture;
   configureModel(store);
+  if (target.scope==="agent") store.assistant.saveModels(target.id,{unattended:{expected:null,choice:recipient}});
   const chat=Promise.withResolvers<ToolAccess>();
   const answer=Promise.withResolvers<string>();
   const background:{input:Completion;signal:AbortSignal;reply:PromiseWithResolvers<string>}[]=[];
@@ -339,6 +340,20 @@ test("cancel wins over a late provider; destructive controls never cancel a subs
   relay.reply.resolve("ignore this");
   await turn();
   expect(await chat.api.delegationDetails({...chat.address,task:next.task_id})).toMatchObject({status:"completed",delivery:"held",excerpt:"kept",summary:null});
+});
+
+test("clearing the Bot model blocks queued helpers even when the personal default matches",async()=>{
+  using fixture=new LibraryFixture();
+  const agent=fixture.store.assistant.saveAgent({...initial,paused:false});
+  let availability:ReturnType<DelegationAvailability>="busy";
+  const chat=await begin(fixture,{scope:"agent",id:agent},()=>availability);
+  await chat.approve("delegate_task",request);
+  await chat.finish();
+  fixture.store.assistant.saveModels(agent,{unattended:{expected:recipient,choice:null}});
+  availability="idle";
+  chat.service.delegations.refresh();
+  await turn();
+  expect(chat.background).toBeEmpty();
 });
 
 test("recording gates queued work and automatic notifications separately; connection changes prevent sends",async()=>{

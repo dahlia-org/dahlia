@@ -1,8 +1,10 @@
-import { expect, test } from "bun:test";
+import { expect, setSystemTime, test } from "bun:test";
 import { join } from "node:path";
+import { initial } from "./fixtures/agent-conversation";
 import { emptyMemory } from "../src/contract/assistant";
 import type { CalendarEntry, CalendarLoad } from "../src/contract/calendar";
-import { calendarRule, type CalendarRule } from "../src/contract/calendar-signals";
+import { participantFields } from "../src/contract/calendar-attendees";
+import { attends, calendarRule, type CalendarRule } from "../src/contract/calendar-signals";
 import { prepareSchedule } from "../src/main/agent-actions/schedules";
 import { Automation } from "../src/main/automation";
 import { Calendar } from "../src/main/calendar";
@@ -23,12 +25,12 @@ function event(start:number,overrides:Partial<CalendarEntry>={}):CalendarEntry {
     url:"https://example.org/secret",description:"Private agenda",location:"Private room",participants:"Private guest",...overrides};
 }
 
-function create(store:Store,calendar:CalendarRule) {
+function create(store:Store,calendar:CalendarRule,now=Date.now()) {
   configureModel(store);
   store.preferences.save({...store.preferences.read(),calendar:true,calendarSource:"both"});
   const agent=store.assistant.saveAgent({id:"",name:"Planner",soul:"",skills:[],memory:emptyMemory,dreaming:false,
-    paused:false,revision:0,language:"日本語",...automaticModel});
-  const id=store.tasks.schedule({agent,trigger:"calendar",minutes:0,prompt:"Plan",calendar});
+    paused:false,revision:0,...automaticModel});
+  const id=store.tasks.schedule({agent,trigger:"calendar",minutes:0,prompt:"Plan",calendar},now);
   return {id,agent};
 }
 
@@ -46,7 +48,7 @@ function setup(store:Store,read:()=>Promise<CalendarLoad>,beforeSend?:()=>void) 
 
 test("calendar rules reject incomplete timing, invalid weekdays, non-finite offsets and missing consent filters",()=>{
   for (const input of [{},{dailyAt:"9:00"},{weeklyAt:"08:00"},{weeklyAt:"08:00",weekday:0},{weekday:2,dailyAt:"09:00"},
-    {leadHours:NaN},{leadHours:0},{leadHours:168},{leadHours:0.1,acceptedOnly:null}]) {
+    {eventAt:"before"},{eventAt:"before",leadHours:0.001},{eventAt:"before",leadHours:168},{eventAt:"now"},{eventAt:"start",leadHours:1},{eventAt:"invitation",acceptedOnly:true},{leadHours:NaN},{leadHours:0},{leadHours:168},{leadHours:0.1,acceptedOnly:null}]) {
     expect(()=>calendarRule({acceptedOnly:false,...input} as CalendarRule)).toThrow();
   }
   expect(calendarRule(rule)).toEqual(rule);
@@ -276,4 +278,335 @@ test("clocks keep their original scope; agent rename preserves the rule but chat
   expect(()=>prepareSchedule(store.tasks,agent,false,{action:"update",schedule_id,trigger:"preparation",minutes:0})).toThrow();
   expect(()=>prepareSchedule(store.tasks,agent,false,{action:"create",trigger:"calendar",minutes:0,name:"New",prompt:"Plan"})).toThrow();
   expect(()=>store.tasks.changeSchedule({agent,id:schedule_id,action:"run"})).toThrow();
+});
+
+test.each(["paused","active","partial"])("a %s event window cannot block another Bot's upcoming preparations",async state=>{
+  using fixture=new LibraryFixture();
+  const {store}=fixture;
+  const now=Date.now();
+  const schedule=create(store,{eventAt:"start",acceptedOnly:false},now-1000);
+  if (state==="paused") store.tasks.changeSchedule({...schedule,action:"pause"});
+  const agent=store.assistant.saveAgent({...initial,...automaticModel,name:"Other",paused:false});
+  store.tasks.schedule({agent,trigger:"calendar",minutes:0,prompt:"Prepare",calendar:{leadHours:1,acceptedOnly:false}},now);
+  const item=event(now+300000);
+  const calls:boolean[]=[];
+  const calendar=new Calendar(store,async range=>{
+    calls.push(!!range);
+    if (!range) return {entries:[item],missing:[]};
+    if (state==="partial") return {entries:[],missing:["mac"]};
+    throw new Error("Calendar limit");
+  },()=>{},()=>false);
+  const runner=new Automation(store,{complete:async()=>"Ready"},()=>"idle",()=>{},()=>{},()=>{},calendar);
+  await runner.discoverPreparations();
+  expect(calls).toEqual(state==="paused" ? [false] : [true,false]);
+  expect(store.tasks.inbox(agent).tasks[0]?.prompt).toBe("Prepare");
+});
+
+test("start and end enter the Bot inbox exactly once, including events that ended between checks",async()=>{
+  using fixture=new LibraryFixture();
+  const {store}=fixture;
+  const now=Date.now();
+  const {agent}=create(store,{eventAt:"start",acceptedOnly:false},now-2*hour);
+  store.tasks.schedule({agent,trigger:"calendar",minutes:0,prompt:"End",calendar:{eventAt:"end",acceptedOnly:false}},now-2*hour);
+  const item=event(now-hour-1000,{title:"A & </title>"});
+  const entries=[item,item,event(now-4*hour),event(now+hour),event(now-2000,{allDay:true}),
+    event(now-3000,{away:true}),event(now-4000,{response:"declined"})];
+  const {runner,prompts}=setup(store,async()=>({entries,missing:[]}));
+  await runner.discoverPreparations();
+  await runner.discoverPreparations();
+  expect(store.tasks.events({agent,filter:"meetings"}).events.map(item=>item.kind).sort()).toEqual(["calendarEnd","calendarStart"]);
+  await runner.tick();
+  await runner.tick();
+  expect(prompts).toHaveLength(2);
+  for (const prompt of prompts) {
+    const {request,calendar}=JSON.parse(prompt);
+    expect(calendar).toContain(`<calendar_event><trigger>${request==="Plan" ? "start" : "end"}</trigger>`);
+    expect(calendar).toContain("<title>A &amp; &lt;/title&gt;</title>");
+    expect(calendar).toContain(new Date(item.end).toISOString());
+    expect(prompt).not.toMatch(/Private|secret/);
+  }
+  const reopened=fixture.reopen();
+  expect(reopened.tasks.calendarSignals.dispatch({entries,missing:[],preparations:[]},now+1000,"ja")).toBe(0);
+});
+
+test("an ongoing event can trigger its end, never its past start, and cancellation before send revokes it",async()=>{
+  using fixture=new LibraryFixture();
+  const {store}=fixture;
+  const now=Date.now();
+  const {agent,id}=create(store,{eventAt:"start",acceptedOnly:false},now-10000);
+  const item=event(now-hour-1000);
+  let entries=[item];
+  const {runner,prompts,calendar}=setup(store,async()=>({entries,missing:[]}));
+  await runner.discoverPreparations();
+  expect(store.tasks.inbox(agent).tasks).toHaveLength(0);
+  store.tasks.schedule({id,agent,trigger:"calendar",minutes:0,prompt:"End",calendar:{eventAt:"end",acceptedOnly:false}},now-9000);
+  await runner.discoverPreparations();
+  expect(store.tasks.inbox(agent).tasks).toHaveLength(1);
+  entries=[];
+  calendar.reset();
+  await runner.tick();
+  expect(prompts).toEqual([]);
+  expect(store.tasks.inbox(agent).tasks[0]?.status).toBe("cancelled");
+});
+
+test("only new unanswered invitations within a previous complete window count, once per series across restart",async()=>{
+  using fixture=new LibraryFixture();
+  const {store}=fixture;
+  const now=Date.now();
+  const {agent}=create(store,{eventAt:"invitation",acceptedOnly:false},now-1000);
+  const invite=(series:string,start=now+hour)=>event(start,{series,participation:"invitee",response:"unconfirmed"});
+  const initial={entries:[invite("old"),event(now+hour,{series:"existing"})],missing:[],preparations:[],observedAt:now,until:now+168*hour};
+  const signals=store.tasks.calendarSignals;
+  expect(signals.dispatch({...initial,entries:[],missing:["google"]},now,"ja")).toBe(0);
+  expect(signals.dispatch(initial,now,"ja")).toBe(0);
+  const entries=[invite("old"),invite("existing"),invite("new",now+2*hour),invite("new",now+3*hour),
+    invite("horizon",initial.until),event(now+4*hour,{series:"mine",participation:"organizer",response:"unconfirmed"}),
+    event(now+5*hour,{series:"answered",participation:"invitee",response:"accepted"})];
+  const snapshot={...initial,entries,until:initial.until+60000,observedAt:now+60000};
+  expect(signals.dispatch({...snapshot,missing:["mac"]},now+60000,"ja")).toBe(0);
+  const reopened=fixture.reopen();
+  expect(reopened.tasks.calendarSignals.dispatch(snapshot,now+60000,"ja")).toBe(1);
+  expect(reopened.tasks.calendarSignals.dispatch(snapshot,now+70000,"ja")).toBe(0);
+  expect(reopened.tasks.events({agent}).events.map(item=>item.kind)).toEqual(["calendarInvitation"]);
+  const {runner,prompts}=setup(reopened,async()=>({entries,missing:[]}));
+  await runner.tick();
+  expect(prompts[0]).toContain("<trigger>invitation</trigger>");
+});
+
+test("connecting an unused Google account preserves Mac invitation history",()=>{
+  using fixture=new LibraryFixture();
+  const {store}=fixture;
+  create(store,{eventAt:"invitation",acceptedOnly:false});
+  store.preferences.save({...store.preferences.read(),calendarSource:"mac"});
+  const now=Date.now();
+  const snapshot={entries:[],missing:[],preparations:[],observedAt:now,until:now+168*hour};
+  expect(store.tasks.calendarSignals.dispatch(snapshot,now,"ja")).toBe(0);
+  store.preferences.googleCalendarChanged();
+  const invite=event(now+hour,{participation:"invitee",response:"unconfirmed"});
+  expect(store.tasks.calendarSignals.dispatch({...snapshot,entries:[invite],observedAt:now+1,until:snapshot.until+1},now+1,"ja")).toBe(1);
+});
+
+test("scope changes and resuming start with a fresh invitation baseline",()=>{
+  using fixture=new LibraryFixture();
+  const {store}=fixture;
+  const schedule=create(store,{eventAt:"invitation",acceptedOnly:false});
+  const {calendarSignals}=store.tasks;
+  const now=Date.now();
+  const entries:CalendarEntry[]=[];
+  function sync(index:number) {
+    const observedAt=now+index*60000;
+    entries.push(event(now+(index+1)*hour,{series:String(index),participation:"invitee",response:"unconfirmed"}));
+    return calendarSignals.dispatch({entries,preparations:[],missing:[],observedAt,until:observedAt+168*hour},observedAt,"ja");
+  }
+  expect(sync(1)).toBe(0);
+  store.preferences.save({...store.preferences.read(),calendarSource:"mac"});
+  expect(sync(2)).toBe(0);
+  store.tasks.changeSchedule({...schedule,action:"pause"});
+  expect(sync(3)).toBe(0);
+  store.tasks.changeSchedule({...schedule,action:"resume"});
+  expect(sync(4)).toBe(0);
+  expect(sync(5)).toBe(1);
+  expect(store.tasks.events({agent:schedule.agent}).events[0]?.title).toContain("Review");
+});
+
+test.each([-1,0])("an end corrected to activation time plus %i ms is checked again after restart",async delta=>{
+  using fixture=new LibraryFixture();
+  const now=Date.now(),since=now-60000;
+  const {agent}=create(fixture.store,{eventAt:"end",acceptedOnly:false},since);
+  const item=event(now-hour-1000);
+  await setup(fixture.store,async()=>({entries:[item],missing:[]})).runner.discoverPreparations();
+  const store=fixture.reopen();
+  const {runner,prompts}=setup(store,async()=>({entries:[{...item,end:since+delta}],missing:[]}));
+  await runner.tick();
+  expect(store.tasks.inbox(agent).tasks[0]?.status).toBe(delta<0 ? "cancelled" : "completed");
+  expect(prompts).toHaveLength(delta<0 ? 0 : 1);
+});
+
+test("adding calendars cannot shift the activation boundary of an already queued end",async()=>{
+  using fixture=new LibraryFixture();
+  const {store}=fixture;
+  const {agent}=create(store,{eventAt:"end",acceptedOnly:false},Date.now()-2*hour);
+  store.preferences.save({...store.preferences.read(),calendarSelection:{mac:["work"],google:["primary"]}});
+  const now=Date.now()+10000;
+  const item=event(now-hour-1000);
+  const {runner,prompts}=setup(store,async()=>({entries:[item],missing:[]}));
+  try {
+    setSystemTime(new Date(now));
+    await runner.discoverPreparations();
+    expect(store.tasks.inbox(agent).tasks[0]?.status).toBe("pending");
+    store.preferences.save({...store.preferences.read(),calendarSelection:{mac:["work","home"],google:["primary"]}});
+    await runner.tick();
+    expect(prompts).toHaveLength(1);
+  } finally { setSystemTime(); }
+});
+
+test("an extended meeting waits for its updated end and reuses the pending receipt",async()=>{
+  using fixture=new LibraryFixture();
+  const {store}=fixture;
+  const now=Date.now();
+  const {agent}=create(store,{eventAt:"end",acceptedOnly:false},now-2*hour);
+  let item=event(now-hour-1000);
+  let offline=false;
+  const {runner,prompts}=setup(store,async()=>{
+    if (offline) throw new Error("Offline");
+    return {entries:[item],missing:[]};
+  });
+  await runner.discoverPreparations();
+  item={...item,end:now+2*hour};
+  await runner.tick();
+  expect(prompts).toHaveLength(0);
+  await runner.discoverPreparations(); // Replays the earlier cached end.
+  expect(store.tasks.inbox(agent).tasks[0]?.status).toBe("pending");
+  try {
+    setSystemTime(new Date(now+25*hour));
+    offline=true;
+    await runner.tick();
+    expect(store.tasks.inbox(agent).tasks[0]?.status).toBe("pending");
+    offline=false;
+    setSystemTime(new Date(now+25*hour+61000));
+    await runner.discoverPreparations();
+    await runner.tick();
+    expect(prompts).toHaveLength(1);
+    expect(prompts[0]).toContain(new Date(item.end).toISOString());
+    expect(store.tasks.events({agent}).events).toHaveLength(1);
+  } finally { setSystemTime(); }
+});
+
+test("an offline end receipt survives restart but never delivers outside the actual 24 hour window",async()=>{
+  using fixture=new LibraryFixture();
+  const now=Date.now();
+  const {agent}=create(fixture.store,{eventAt:"end",acceptedOnly:false},now-2*hour);
+  const item=event(now-hour-1000);
+  const first=setup(fixture.store,async()=>({entries:[item],missing:[]}));
+  await first.runner.discoverPreparations();
+  const store=fixture.reopen();
+  let offline=true;
+  const {runner,prompts}=setup(store,async()=>offline ? {entries:[],missing:["mac"]} : {entries:[item],missing:[]});
+  try {
+    setSystemTime(new Date(now+25*hour));
+    await runner.tick();
+    expect(store.tasks.inbox(agent).tasks[0]?.status).toBe("pending");
+    offline=false;
+    setSystemTime(new Date(now+25*hour+61000));
+    await runner.tick();
+    expect(store.tasks.inbox(agent).tasks[0]?.status).toBe("cancelled");
+    expect(prompts).toEqual([]);
+  } finally { setSystemTime(); }
+});
+
+test("preparation fires once at the requested lead and expires at the meeting start",async()=>{
+  for (const minutes of [17,120]) {
+    using fixture=new LibraryFixture();
+    const {store}=fixture;
+    const now=Date.now();
+    const {agent}=create(store,{eventAt:"before",leadHours:minutes/60,acceptedOnly:false},now-1000);
+    const start=now+minutes*60000;
+    const snapshot={entries:[event(start),event(start-2000),event(start+1,{away:true})],preparations:[],missing:[]};
+    const signals=store.tasks.calendarSignals;
+    expect(signals.dispatch(snapshot,now-1,"ja")).toBe(0);
+    expect(signals.dispatch(snapshot,now,"ja")).toBe(1);
+    expect(signals.dispatch(snapshot,now+1,"ja")).toBe(0);
+    expect(store.tasks.events({agent}).events.map(item=>item.kind)).toEqual(["beforeMeeting"]);
+    const {runner,prompts}=setup(store,async()=>snapshot);
+    try {
+      setSystemTime(new Date(minutes===17 ? now+1 : start));
+      await runner.tick();
+    } finally { setSystemTime(); }
+    if (minutes===17) {
+      expect(prompts[0]).toContain("<trigger>before</trigger>");
+      expect(prompts[0]).toContain(new Date(start).toISOString());
+      expect(prompts[0]).not.toMatch(/Private|secret/);
+    } else {
+      expect(prompts).toHaveLength(0);
+      expect(store.tasks.inbox(agent).tasks[0]?.status).toBe("cancelled");
+    }
+  }
+});
+
+test("a weekend wakeup can still queue and run preparation until the meeting begins",async()=>{
+  using fixture=new LibraryFixture();
+  const {store}=fixture;
+  const now=Date.now();
+  create(store,{eventAt:"before",leadHours:72,acceptedOnly:false},now-49*hour);
+  const snapshot={entries:[event(now+25*hour)],missing:[],preparations:[]};
+  expect(store.tasks.calendarSignals.dispatch(snapshot,now,"ja")).toBe(1);
+  const {runner,prompts}=setup(store,async()=>snapshot);
+  await runner.tick();
+  expect(prompts).toHaveLength(1);
+});
+
+test("moving a meeting cancels queued prep and schedules the new start with the same lead",()=>{
+  using fixture=new LibraryFixture();
+  const {store}=fixture;
+  const now=Date.now();
+  const {agent}=create(store,{eventAt:"before",leadHours:0.5,acceptedOnly:false},now-1000);
+  const sync=(start:number,at:number)=>store.tasks.calendarSignals.dispatch({entries:[event(start)],preparations:[],missing:[]},at,"ja");
+  expect(sync(now+hour/2,now)).toBe(1);
+  expect(sync(now+hour,now+1000)).toBe(1);
+  expect(store.tasks.inbox(agent).tasks[0]?.status).toBe("cancelled");
+  expect(sync(now+hour,now+hour/2-1)).toBe(0);
+  expect(sync(now+hour,now+hour/2)).toBe(1);
+  expect(store.tasks.inbox(agent).tasks.filter(task=>task.status==="pending")).toHaveLength(1);
+});
+
+test("calendar rules validate filter fields, operations and text instead of silently dropping a condition",()=>{
+  const rule={eventAt:"start",acceptedOnly:false} as const;
+  const clause={field:"title",operator:"contains",value:"   定例  "};
+  for (const conditions of [null,"word",[{...clause,field:"sender"}],[{...clause,operator:"matches"}],
+    [{...clause,value:"   "}],[{...clause,value:"x".repeat(513)}],Array(17).fill(clause)]) {
+    expect(()=>calendarRule({...rule,conditions} as CalendarRule)).toThrow();
+  }
+  expect(calendarRule({...rule,conditions:[clause]} as CalendarRule).conditions?.[0]?.value).toBe("定例");
+  expect(()=>calendarRule({...daily,conditions:[clause]} as CalendarRule)).toThrow();
+});
+
+test("Mac filters use intact identities instead of splitting the displayed guest names",()=>{
+  const meeting=event(Date.now(),{participants:"開発、営業",attendees:[],[participantFields]:["開発、営業","me@example.com"]});
+  for (const [value,expected] of [["開発、営業",true],["営業",false],["me@example.com",true]] as const) {
+    expect(attends(meeting,{acceptedOnly:false,conditions:[{field:"participant",operator:"equals",value}]})).toBe(expected);
+  }
+});
+
+test("meeting title and participants are matched locally before inbox delivery and omitted participant data stays local",async()=>{
+  using fixture=new LibraryFixture();
+  const now=Date.now();
+  const rule:CalendarRule={eventAt:"before",leadHours:1,acceptedOnly:false,conditions:[
+    {field:"title",operator:"startsWith",value:"acme"},
+    {field:"participant",operator:"contains",value:"@EXAMPLE.COM"},
+    {field:"participant",operator:"equals",value:"佐藤 太郎"},
+    {field:"participant",operator:"excludes",value:"blocked"},
+  ]};
+  const {agent,id}=create(fixture.store,rule,now-hour);
+  const store=fixture.reopen();
+  expect(store.tasks.findSchedule(agent,id).calendar).toEqual(rule);
+  expect(JSON.stringify(prepareSchedule(store.tasks,agent,false,{action:"list"}).apply())).not.toMatch(/EXAMPLE|佐藤/);
+  const meeting=event(now+hour/2,{provider:"google",title:"ＡＣＭＥ 定例",participantNames:["佐藤　太郎","Guest"],
+    attendees:[{email:"guest@example.com",displayName:"Guest"}]});
+  const entries=[meeting,{...meeting,event:"other",title:"Other ACME"},
+    {...meeting,event:"email",attendees:[]},{...meeting,event:"person",participantNames:["佐藤 太郎さん"]},
+    {...meeting,event:"excluded",attendees:[...meeting.attendees!,{email:"blocked@example.org"}]}];
+  const {runner,prompts}=setup(store,async()=>({entries,missing:[]}));
+  await runner.discoverPreparations();
+  expect(store.tasks.events({agent}).events).toHaveLength(1);
+  await runner.tick();
+  expect(prompts).toHaveLength(1);
+  expect(prompts[0]).toContain("<title>ＡＣＭＥ 定例</title>");
+  expect(prompts[0]).not.toMatch(/佐藤|Guest|example|EXAMPLE|blocked/);
+});
+
+test("a participant removed before execution cancels an already queued event without a model call",async()=>{
+  using fixture=new LibraryFixture();
+  const {store}=fixture;
+  const now=Date.now();
+  const {agent}=create(store,{eventAt:"start",acceptedOnly:false,conditions:[
+    {field:"participant",operator:"equals",value:"Sam"},
+  ]},now-hour);
+  const item=event(now-1000,{participants:"田中、Sam",attendees:[]});
+  const {runner,prompts}=setup(store,async()=>({entries:[item],missing:[]}));
+  await runner.discoverPreparations();
+  expect(store.tasks.inbox(agent).tasks[0]?.status).toBe("pending");
+  item.participants="田中";
+  await runner.tick();
+  expect(store.tasks.inbox(agent).tasks[0]?.status).toBe("cancelled");
+  expect(prompts).toEqual([]);
 });

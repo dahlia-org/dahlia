@@ -1,7 +1,7 @@
 import { McpClient, StreamableHttpTransport } from "@earendil-works/pi-mcp";
 import { join } from "node:path";
 import { intakeConnections } from "./gateway.mjs";
-import { isGateway, serviceName } from "./gateway.ts";
+import { gatewayFile, isGateway, serviceName } from "../src/contract/gateway.ts";
 import { mcpReader, pageTransport } from "./mcp-reader.mjs";
 
 export async function externalTools({host,service,registration,server,interactiveMcp,pages}, workspaces, runtime, dir, {filterTools,review,observe,page}) {
@@ -22,7 +22,10 @@ export async function externalTools({host,service,registration,server,interactiv
   }
   async function checkService(signal) {
     signal?.throwIfAborted();
-    const current = await Bun.file(join(dir,`gateway-${host}.json`)).json().catch(revokeService);
+    const current = await Bun.file(join(dir,gatewayFile(host,config.managed))).json().catch(revokeService);
+    const registration=current?.registrations?.[service] ?? current?.revision;
+    const expected=config.registrations[service];
+    if (registration!==expected && !(intake && registration && expected?.startsWith(registration+":"))) revokeService();
     if (revoked || current?.revision!==config.revision || !Array.isArray(current?.services) || !current.services.includes(service)) revokeService();
     signal?.throwIfAborted();
   }

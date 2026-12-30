@@ -34,11 +34,16 @@ type Runtime = Pick<ProviderRuntime,"models"> & ChatConnection;
 export async function prepareChat(store:Pick<Store,"assistant"|"preferences"|"library">, runtime:Runtime, input:Question) {
   const {assistant}=store;
   const {thread,images}=input;
-  const savedChoice=()=>thread ? assistant.threadModel(input,thread) :
+  const savedChoice=()=>input.scope==="agent" ? assistant.botModel(input.id) : thread ? assistant.threadModel(input,thread) :
     input.draft!==undefined ? assistant.draftModel({...input,thread:input.draft}) : undefined;
   const saved=savedChoice();
   const requested=input.choice===undefined ? saved : input.choice;
-  const beforeSend=pinChatDestination(store,runtime,input,requested,input.expected);
+  const validate=pinChatDestination(store,runtime,input,requested,input.expected);
+  const service=input.external && runtime.serviceSignal?.(input.external.host,input.external.service);
+  const beforeSend=()=>{
+    if (service?.aborted) throw new Error("接続が変更されました。送信先を確認してください。");
+    validate();
+  };
   const defaults=store.preferences.chatSettings();
   const destination=requested ?? defaultChatModel(defaults);
   if (requested==null && !destination.thinking && images===undefined) return {choice:requested,beforeSend};
@@ -50,7 +55,7 @@ export async function prepareChat(store:Pick<Store,"assistant"|"preferences"|"li
   const revision=input.scope==="agent" && assistant.agent(input.id).revision;
   const checked=await chatModel(runtime,destination,!!bytes);
   const current=store.preferences.chatSettings();
-  if (current.provider!==defaults.provider || current.model!==defaults.model ||
+  if (input.scope!=="agent" && (current.provider!==defaults.provider || current.model!==defaults.model) ||
       !sameChoice(saved ?? null,savedChoice() ?? null) ||
       (thread && assistant.chatPosition(input,thread)!==position) ||
       (input.scope==="agent" && assistant.agent(input.id).revision!==revision)) {
@@ -72,6 +77,7 @@ export function chatDelivery(
     }
     const prepared=extra.createCanvas ? await prepareCanvas(store,runtime,input.id,expected) : await prepareChat(store,runtime,question);
     prepared.beforeSend();
+    if (input.scope==="agent" && draft==="") assistant.turns.requireEmptyHome(input.id);
     if (extra.createCanvas) requireCanvas(store,input.id,null);
     return new Promise<string>((resolve,reject)=>{
       void generate(input,{...extra,...prepared,initialApproval,draft,accepted:resolve}).catch(reject);

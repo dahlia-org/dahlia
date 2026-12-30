@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, ChevronRight, Ellipsis, LogIn, LogOut, Pencil, Plus, RefreshCw, X } from "lucide-react";
-import type { AccountRequests, ConnectionRequests } from "../../contract/connections";
+import type { ConnectionRequests } from "../../contract/connections";
 import { subscriptions, type Subscription, type SubscriptionRequests } from "../../contract/assistant";
 import { checkedWorkspaceName, defaultWorkspaceName, workspaceAddressHost } from "../../contract/gateway";
 import type { RequestClient } from "../../contract/request";
@@ -10,10 +10,9 @@ import { useComposerPopover } from "../chat/useComposerPopover";
 import "./ai-accounts.css";
 
 type Props={
-  api:RequestClient<AccountRequests & ConnectionRequests & SubscriptionRequests>;
+  api:RequestClient<ConnectionRequests & SubscriptionRequests>;
   disabled:boolean;
   lock:(busy:boolean)=>void;
-  prepared:()=>void;
   reload:()=>void;
 };
 type Account=Subscription|"Databricks";
@@ -37,16 +36,18 @@ function AccountRow({account,host,run,workspaceName,rename}:{account:Account;hos
       <button type="button" onClick={()=>{close();run(account,host);}}><LogIn aria-hidden/>{t("再ログイン")}</button>
       <button type="button" className="disconnect" onClick={()=>{close();confirm.current?.showModal();}}><LogOut aria-hidden/>{t("接続を解除")}</button>
     </div>
-    <DisconnectDialog dialog={confirm} label={label} disconnect={()=>run(account,host,"logout")}/>
+    <DisconnectDialog dialog={confirm} label={label} workspace={!!host} disconnect={()=>run(account,host,"logout")}/>
   </div>;
 }
 
-export function DisconnectDialog({dialog:confirm,label,tools,disconnect}:{
-  dialog:React.RefObject<HTMLDialogElement|null>;label:string;tools?:boolean;disconnect:()=>void;
+export function DisconnectDialog({dialog:confirm,label,tools,workspace,disconnect}:{
+  dialog:React.RefObject<HTMLDialogElement|null>;label:string;tools?:boolean;workspace?:boolean;disconnect:()=>void;
 }) {
   return <dialog className="settings ai-confirm" ref={confirm} aria-label={t("接続を解除")} onClick={event=>{if (clickedBackdrop(event)) confirm.current?.close();}}>
       <h2>{t("{0} の接続を解除しますか？",label)}</h2>
-      <p>{t(tools ? "この接続の MCP サーバーを削除します。AI アカウントは残ります。" : "このアカウントのモデルは利用できなくなります。会話履歴は残ります。")}</p>
+      <p>{t(tools ? "この接続の MCP サーバーを削除します。AI アカウントは残ります。" : workspace ?
+        "この接続のモデル、コネクタ、事前審査、保存場所の設定を解除します。会話履歴と保存済みのファイルは残ります。" :
+        "このアカウントのモデルは利用できなくなります。会話履歴は残ります。")}</p>
       <div className="actions">
         <button type="button" onClick={()=>confirm.current?.close()}>{t("キャンセル")}</button>
         <button type="button" className="disconnect" onClick={()=>{confirm.current?.close();disconnect();}}>{t("接続を解除")}</button>
@@ -74,7 +75,7 @@ function RenameWorkspace({host,initial,save}:{host:string;initial:string;save:(v
   </div>;
 }
 
-export function AIAccounts({api,disabled,lock,prepared,reload}:Props) {
+export function AIAccounts({api,disabled,lock,reload}:Props) {
   const dialog=useRef<HTMLDialogElement>(null);
   const [connected,setConnected]=useState<Subscription[]>([]);
   const [hosts,setHosts]=useState<string[]>([]);
@@ -113,6 +114,7 @@ export function AIAccounts({api,disabled,lock,prepared,reload}:Props) {
     lock(true);
     setFailure(undefined);
     let retry=()=>void run(account,host,action,workspaceName);
+    let started=false;
     try {
       let workspace=host ?? "";
       if (!host && account==="Databricks") {
@@ -124,12 +126,8 @@ export function AIAccounts({api,disabled,lock,prepared,reload}:Props) {
         retry=()=>void run(account,workspace,"login",workspaceName);
       }
       dialog.current?.close();
+      started=true;
       if (action!=="logout") {
-        setPhase(t("初回セットアップ中…"));
-        controller.signal.onabort=()=>void api.cancelAccount({}).catch(()=>{});
-        await api.prepareAccount({});
-        prepared();
-        controller.signal.throwIfAborted();
         controller.signal.onabort=()=>void (account==="Databricks" ? api.connections({action:"cancel"}) : api.cancelSignIn({})).catch(()=>{});
       }
       if (action==="login") setPhase(t("ブラウザで認証してください。"));
@@ -149,7 +147,6 @@ export function AIAccounts({api,disabled,lock,prepared,reload}:Props) {
       } else {
         await api.signIn({provider:account});
       }
-      reload();
     } catch (error) {
       if (!controller.signal.aborted) setFailure({message:requestError(error),retry});
     } finally {
@@ -157,6 +154,7 @@ export function AIAccounts({api,disabled,lock,prepared,reload}:Props) {
       setPhase("");
       lock(false);
       refresh(n=>n+1);
+      if (started) reload();
     }
   }
 

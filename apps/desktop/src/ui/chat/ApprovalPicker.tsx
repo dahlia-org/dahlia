@@ -1,14 +1,16 @@
-import { Check, Settings } from "lucide-react";
+import { createContext } from "react";
+import { Check, ChevronDown, Settings } from "lucide-react";
 import { approvalModes, type ApprovalMode } from "../../contract/tool-review";
 import { approvalOptions } from "../approval-options";
 import { translate } from "../language";
 import { useComposerPopover } from "./useComposerPopover";
 import "./approval.css";
 
-type Props={mode:ApprovalMode; disabled:boolean; change:(value:ApprovalMode)=>void; openReview:()=>void};
+export type ApprovalControls={mode:ApprovalMode; disabled:boolean; change:(value:ApprovalMode)=>void; openReview:()=>void};
+export const ApprovalPanel=createContext<[ApprovalControls|undefined,(controls?:ApprovalControls)=>void] | null>(null);
 
-export function ApprovalPicker({mode,disabled,change,openReview}:Props) {
-  const {button,popup,close}=useComposerPopover('[aria-pressed="true"]');
+export function ApprovalPicker({panel,mode,disabled,change,openReview}:ApprovalControls & {panel?:boolean}) {
+  const {button,popup,close}=useComposerPopover('[aria-pressed="true"]',panel ? "end" : "start",panel ? "auto" : "above");
   const {title,Icon,description}=approvalOptions[mode];
   function choose(value:ApprovalMode) {
     close();
@@ -17,7 +19,7 @@ export function ApprovalPicker({mode,disabled,change,openReview}:Props) {
   return <>
     <button className="quiet approval-trigger" type="button" {...button} disabled={disabled} data-approval={mode}
       aria-label={translate("この会話の承認方法：{0}",translate(title))} aria-description={`${translate(title)} · ${translate(description)}`}>
-      <Icon aria-hidden/><span>{translate(title)}</span>
+      {!panel && <Icon aria-hidden/>}<span>{translate(title)}</span>{panel && <ChevronDown aria-hidden/>}
     </button>
     <div className="approval-picker" {...popup} aria-label={translate("この会話の承認方法")}>
       <header><strong>{translate("この会話の承認方法")}</strong><small>{translate("次の操作から適用")}</small></header>

@@ -1,3 +1,4 @@
+import { attends } from "../src/contract/calendar-signals";
 import { expect, test } from "bun:test";
 import { GoogleAccount, googleKeychain, googleLocation, type GoogleClient } from "../src/platform/google";
 import { googleCalendars, googleEvents } from "../src/platform/calendar";
@@ -132,4 +133,28 @@ test("Google all-day dates are local and invitation links prefer video over esca
     start:new Date(2026, 11, 21).getTime(), end:new Date(2026, 11, 22).getTime(), url:"https://team.zoom.us/j/1?x=3&y=7"});
   expect(video.url).toBe("https://meet.google.com/abc");
   expect(other.url).toBe("");
+});
+
+test("calendar participant filters include emails beyond the saved invitation limit",async()=>{
+  const now=Date.now();
+  const attendees=Array.from({length:1000},(_,i)=>({email:"a"+i+"@example.com",displayName:"Guest"}));
+  attendees.push({email:"z@blocked.com",displayName:"External"});
+  const items=[{id:"team",attendees:[...attendees,{self:true,email:"me@own.com",displayName:"Me"}],start:{dateTime:new Date(now+60000).toISOString()},end:{dateTime:new Date(now+120000).toISOString()}}];
+  const [entry]=await googleEvents({namespace:"work",request:async()=>Response.json({items})},"primary",now);
+  expect(entry!.attendees).toHaveLength(1000);
+  expect(JSON.stringify(entry)).not.toContain("@blocked.com");
+  expect(JSON.stringify(entry)).not.toContain("me@own.com");
+  expect(attends(entry!,{acceptedOnly:false,conditions:[{field:"participant",operator:"excludes",value:"me@own.com"}]})).toBe(false);
+  for (const operator of ["contains","excludes"] as const) {
+    expect(attends(entry!,{acceptedOnly:false,conditions:[{field:"participant",operator,value:"@blocked.com"}]})).toBe(operator==="contains");
+  }
+});
+
+test("Google invitations need an explicit unanswered status for the current participant",async()=>{
+  const now=Date.now();
+  const items=[{self:true,responseStatus:"needsAction"},{self:true},{self:false,responseStatus:"needsAction"}].map((person,id)=>({
+    id:String(id),attendees:[person],start:{dateTime:new Date(now+60000).toISOString()},end:{dateTime:new Date(now+120000).toISOString()},
+  }));
+  const entries=await googleEvents({namespace:"work",request:async()=>Response.json({items})},"primary",now);
+  expect(entries.filter(item=>item.participation==="invitee" && item.response==="unconfirmed")).toEqual([entries[0]!]);
 });

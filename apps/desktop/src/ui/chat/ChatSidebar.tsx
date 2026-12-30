@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Client } from "../../contract/api";
 import type { Thread } from "../../contract/assistant";
+import { AutomationList } from "../agents/AutomationList";
 import { AgentSidebar } from "../agents/AgentSidebar";
 import { requestError, translate } from "../language";
 import type { AgentPlace } from "../navigation";
 import { affectsConversation, latestRequest, observeWorkspace } from "../workspace-changes";
+import { DraftOption } from "./ThreadSection";
 import { ThreadDirectory } from "./ThreadDirectory";
 import { chatPrefix } from "./draft-text";
-import { sidebarHistory, type ThreadShelf } from "./thread-shelf";
+import { agentHome, type ThreadShelf } from "./thread-shelf";
 import { useDraftDirectory } from "./useDraftDirectory";
 
-type Props = {api:Client; changes:EventTarget; workspace:string; shelf?:ThreadShelf; place?:AgentPlace; visit:(place:AgentPlace)=>void};
+type Props = {calendarEnabled?:boolean; api:Client; changes:EventTarget; workspace:string; shelf?:ThreadShelf; place?:AgentPlace; visit:(place:AgentPlace)=>void};
 const personal = {scope:"personal", id:""} as const;
 
 function sections(active:ReactNode, settled:ReactNode) {
@@ -38,12 +40,17 @@ function PersonalThreads({api, changes, workspace, visit, shelf}:Props) {
 }
 
 export function ChatSidebar(props:Props) {
-  const {api, place, visit, shelf} = props;
-  const history = useMemo(() => shelf && sidebarHistory(shelf), [shelf]);
+  const {api, changes, place, visit, shelf} = props;
+  const [automations,showAutomations]=useState(false);
+  const home = useMemo(() => shelf && agentHome(shelf), [shelf]);
   return <>
-    <AgentSidebar place={place} visit={visit} dialogue={history?.dialogue} otherSelected={history?.otherSelected}/>
-    {shelf && history ? <ThreadDirectory api={api} {...shelf} threads={history.threads} key={`${shelf.target.scope}:${shelf.target.id}`}
-      renderSidebar={shelf.target.scope==="agent" ? (active,settled)=><>{active}{settled}</> : sections}/> : null}
-    {(!shelf || shelf.target.scope==="agent") && <PersonalThreads {...props}/>}
+    {automations && <AutomationList calendarEnabled={props.calendarEnabled} api={api} changes={changes} visit={visit} close={()=>showAutomations(false)}/>}
+    <AgentSidebar showAutomations={()=>showAutomations(true)} place={place} visit={visit} dialogue={home?.dialogue} otherSelected={home?.otherSelected}/>
+    {shelf && home && !!shelf.drafts.items.length && <div className="thread-directory">
+      {shelf.drafts.items.map(row=><DraftOption key={row.thread} row={row} current={row.thread===shelf.drafts.current}
+        disabled={shelf.disabled} open={shelf.open}/>)}
+    </div>}
+    {shelf && !home ? <ThreadDirectory api={api} {...shelf} key={`${shelf.target.scope}:${shelf.target.id}`} renderSidebar={sections}/>
+      : <PersonalThreads {...props}/>}
   </>;
 }

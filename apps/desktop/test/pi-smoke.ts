@@ -1,8 +1,8 @@
+import "./pi-session.mjs";
 import { mkdtemp, rm, copyFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { browserLogin, readReply, toolBridge } from "../src/platform/pi";
-import { workerFiles } from "../src/platform/pi-resources";
 import { connectedCatalog } from "../src/platform/pi-models";
 import { PiSteering } from "../src/platform/pi-steering";
 import { PiReviews } from "../src/platform/pi-reviews";
@@ -19,13 +19,21 @@ if (!bun) throw new Error("Run bun run build first");
 const home = await mkdtemp(join(tmpdir(),"dahlia-pi-"));
 try {
   const runtime = resolve(bun,"../../Resources/pi");
-  for (const file of ["package.json","bun.lock",...workerFiles]) await copyFile(join(runtime,file),join(home,file));
-  const install = Bun.spawn([resolve(bun),"install","--ignore-scripts","--frozen-lockfile"],{
-    cwd:home,env:{HOME:process.env.HOME,PATH:"/usr/bin:/bin"},stdout:"ignore",stderr:"inherit",
-  });
-  if (await install.exited !== 0) throw new Error("Install failed");
+  for (const file of ["worker.js","web-client.js","image-resize-worker.js","photon_rs_bg.wasm","oauth-callback.html"]) {
+    await copyFile(join(runtime,file),join(home,file));
+  }
+  const image=Bun.spawn([resolve(bun),"--no-install","-e",`
+    import { Worker } from "node:worker_threads";
+    process.exitCode=1;
+    const worker=new Worker("./image-resize-worker.js");
+    const inputBytes=Uint8Array.from(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP4z8AARAwQCgAf7gP9i18U1AAAAABJRU5ErkJggg==","base64"));
+    worker.once("message",({result})=>process.exit(result?.wasResized && result.width===1 && result.height===1 ? 0 : 1));
+    worker.postMessage({inputBytes,mimeType:"image/png",options:{maxWidth:1,maxHeight:1}});
+  `],{cwd:home,env:{HOME:home,PATH:"/usr/bin:/bin"},signal:AbortSignal.timeout(10000)});
+  if (await image.exited!==0) throw new Error("Bundled Pi image resize failed");
+  console.log("PASS: bundled image worker and Photon WASM without node_modules");
   const start = (input:object,signal=AbortSignal.timeout(30000),tools?:ToolAccess,external?:ExternalAccess,stderr:"inherit"|"pipe"="inherit",reviews?:PiReviews) => Bun.spawn(
-    [resolve(bun),"--preload",resolve("test/pi-response.mjs"),"--no-install","worker.mjs"],{
+    [resolve(bun),"--preload",resolve("test/pi-response.mjs"),"--no-install","worker.js"],{
       cwd:home,env:{HOME:home,PI_CODING_AGENT_DIR:home,PATH:"/usr/bin:/bin",
         DAHLIA_TEST_MCP:external?.interactiveMcp ? "reader" : "key" in input && input.key==="model-only" ? "same-host" : undefined,
         DAHLIA_PI_AUTO_REVIEW:reviews && join(runtime,"pi-auto-review","index.ts")},signal,
@@ -37,7 +45,7 @@ try {
   const appReply=await readReply(appModel.stdout,()=>{});
   if (await appModel.exited!==0 || appReply!=="こんにちは！") throw new Error(`App-managed Gateway model failed without Pi login: ${JSON.stringify(appReply)}`);
   console.log("PASS: app-managed Gateway model without a Pi credential");
-  if (process.platform === "darwin") await exerciseWebWorker(resolve(bun),join(home,"web-client.mjs"),join(runtime,"web-access.sb"));
+  if (process.platform === "darwin") await exerciseWebWorker(resolve(bun),join(home,"web-client.js"),join(runtime,"web-access.sb"));
   const listing=start({});
   const initial=await readReply(listing.stdout);
   const catalog=initial.models;
@@ -132,6 +140,15 @@ try {
   if (!volume.key || volume.userId!=="930" || volume.namespace!=="demo.notes" || (await list())[0].id!=="1730462400000-00000000-0000-0000-0000-000000000001") throw new Error("Volume list failed");
   if (JSON.stringify(await run({listGateways:true})).includes("fixture@example.com")) throw new Error("Storage metadata in AI connections");
   await run({host,gateway:"services",services:[service,mail]});
+  const overlap={unityAccounts:[host,"other.cloud.databricks.com"]};
+  const combined=await run({...overlap,listGateways:true});
+  if (combined.length!==2 || combined[0].managed || combined[0].services.join()!==[service,mail].join() ||
+      !combined[1].managed || combined[1].services.length) throw new Error("Gateway account collision");
+  const shadow=Bun.file(join(home,`unity-${host}.json`));
+  await Bun.write(shadow,JSON.stringify({services:[mail]}));
+  if (await run({...overlap,host,gateway:"logout",managed:true})!==false || (await list()).length!==1)
+    throw new Error("AI logout changed the legacy connection");
+  if (await shadow.exists()) throw new Error("Hidden Unity registration survived logout");
   if ((await list()).length!==1) throw new Error("Lost storage configuration");
   if (await transfer({action:"change",previous:volume.key,namespace:"demo.updated"})!=="ok" || await list()!=="changed") throw new Error("Stale destination accepted");
   const [updated]=await run({listStorage:true});
@@ -273,6 +290,8 @@ try {
   if ((await run({account:"list"})).length) throw new Error("Storage sign-in outlived its gateway");
   if ((await run({listGateways:true})).length || await Bun.file(join(home,`gateway-${host}.json`)).exists()) throw new Error("Gateway logout failed");
   console.log("PASS: simulated workspace OAuth, model discovery, MCP denial and approval, logout");
+  const [managed]=await run({...overlap,listGateways:true});
+  if (managed.host!==host || !managed.managed || managed.services.length) throw new Error("Inherited a legacy service");
 } finally {
   await rm(home,{recursive:true,force:true});
 }

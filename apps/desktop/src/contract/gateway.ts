@@ -10,9 +10,12 @@ export function offersTriage(services:unknown) {
 }
 
 export type GatewayService = {name:string; signInState:string; comment?:string; metadataUnavailable?:boolean};
-export type Gateway = {host:string; services:string[]};
+export type Gateway = {host:string; services:string[]; managed?:boolean};
+export function gatewayFile(host:string,managed=false) {
+  return `${managed ? "unity" : "gateway"}-${gatewayHost(host)}.json`;
+}
 export type ServiceSelection = {host:string; service:string};
-export type ServiceRegistration = ServiceSelection & {registration:string};
+export type ServiceRegistration = ServiceSelection & {registration:string;origin?:string};
 export type IntakeConnection = ServiceRegistration & {server:string};
 
 export function serviceAliases(services:string[],saved:Record<string,string>={},reserved:Iterable<string>=[]) {
@@ -43,6 +46,11 @@ export function intakeKind(service:string) {
   if (/mail|outlook/.test(name)) return "mail";
   return "other";
 }
+
+export function isGmail(service:string) {
+  return /(?:^|[._-])gmail(?:[_-][^.]+)?$/i.test(service);
+}
+
 export type AutoReviewConfig={reviewProvider:string;reviewModel:string;triageHost:string};
 export type AutoReviewRequests={
   autoReviewConfig:Request<{},AutoReviewConfig>;
@@ -50,7 +58,7 @@ export type AutoReviewRequests={
 };
 export type GatewayRequests = AutoReviewRequests & {
   gateways:Request<{},Gateway[]>;
-  gatewayLogin:Request<{host:string; service?:string; adding?:boolean}>;
+  gatewayLogin:Request<{host:string; service?:string}>;
   gatewayLogout:Request<{host:string}>;
   gatewayRefresh:Request<{host:string},GatewayService[]>;
   gatewayServices:Request<Gateway>;

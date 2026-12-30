@@ -81,15 +81,15 @@ function TemplatePreview({template}: {template:Template}) {
     </ul>
     <h4><FileText/>SOUL.md</h4>
     <p>{translate(template.soul)}</p>
-    <h4><CalendarClock/>{translate("予定の候補")}</h4>
+    <h4><CalendarClock/>{translate("オートメーションの候補")}</h4>
     {template.schedules.length ? <>
-      <small>{translate("予定は選んだものだけ追加され、自動実行は初期状態でオフです。")}</small>
+      <small>{translate("選んだオートメーションだけを停止状態で追加します。")}</small>
       {template.schedules.map(item=><div className="template-trigger" key={item.trigger}>
         <b>{scheduleLabel(item)}</b><p>{translate(item.prompt)}</p><small>{sharingScope(item.trigger)}</small>
       </div>)}
-    </> : <p>{translate("予定はありません。作成後に追加できます。")}</p>}
+    </> : <p>{translate("オートメーションはありません。作成後に追加できます。")}</p>}
     <h4><ShieldCheck/>{translate("Bot のツール")}</h4>
-    <small>{translate("チャットとタスクで利用できる範囲です。会議の共有には別途許可が必要です。")}</small>
+    <small>{translate("チャットとタスクで利用できる範囲です。録音イベントでは対象の会議だけを参照できます。全会議の検索には別途許可が必要です。")}</small>
     <ul className="template-access">{workerMeetingTools().map(name=><li key={name}>{translate(meetingAccessLabels[name])}</li>)}</ul>
   </section>;
 }

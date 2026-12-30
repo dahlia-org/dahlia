@@ -80,7 +80,7 @@ test("desktop imports respect the dependency graph, including type imports", asy
       }
       if (fileName.startsWith(".")) {
         const path = resolve(src, dirname(file), fileName);
-        if (file==="platform/pi-resources.ts" && path===resolve(src,"../pi/databricks-models.json")) continue;
+        if (file==="platform/pi-resources.ts" && [resolve(src,"../pi/databricks-models.json"),resolve(src,"../pi/package.json")].includes(path)) continue;
         const dependency = relative(src, path).replace(/\.tsx?$/, "");
         dependencies.push(dependency);
         if (file.startsWith("ui/settings/") && dependency === "contract/api") expect(file).toBe("ui/settings/Settings.tsx");

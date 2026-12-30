@@ -2,6 +2,7 @@ import type { exercisePackageIntake } from "./smoke-intake";
 import type { exerciseMemory } from "./smoke-memory";
 import type { exerciseAgentDock } from "./smoke-agent-dock";
 import type { exerciseAgentSidebar } from "./smoke-agent-sidebar";
+import type { Client } from "../src/contract/api";
 
 export async function exerciseAgents(
   find: (selector: string, text?: string) => Promise<HTMLElement>,
@@ -12,6 +13,7 @@ export async function exerciseAgents(
   memory: typeof exerciseMemory,
   agentDock: typeof exerciseAgentDock,
   agentSidebar: typeof exerciseAgentSidebar,
+  slide:(index:number,label:string)=>Promise<void>,
 ) {
   const dialog = '.editor-dialog[open]:not(:has(~ .agent-gallery[open]))';
   const trace=(window as Window & {smokeTrace?:(input:{step:string;recordingSignals?:boolean;holdAgentTurns?:boolean})=>Promise<void>}).smokeTrace!;
@@ -26,11 +28,11 @@ export async function exerciseAgents(
     return document.activeElement as HTMLElement;
   }
   const modelPopup='.chat-model-popup:popover-open';
-  async function chooseModel(trigger:string,account:string,model:string,effort?:string) {
+  async function chooseModel(trigger:string,account:string,model:string,effort?:"低"|"高") {
     await click(`${trigger}:enabled`);
     await click(`${modelPopup} .account-option[aria-label="${account}"]`);
     await click(`${modelPopup} .model-option[aria-description="${model}"]`);
-    if (effort) await click(`${modelPopup} .chat-reasoning button`,effort);
+    if (effort) await slide(effort==="低" ? 1 : 2,effort);
     await waitFor(()=>!document.querySelector(modelPopup));
   }
   async function click(selector:string,label?:string) {
@@ -49,6 +51,16 @@ export async function exerciseAgents(
     const button=`.agent-tasks .agent-filters button[value=${value}]`;
     await click(button);
     await find(`${button}[aria-pressed=true]`);
+  }
+  async function openSources() {
+    await click('.agent-settings-path button');
+    await click('[data-detail=schedules]:enabled');
+    await find('.intake-sources');
+  }
+  async function openRuns() {
+    await click('.agent-settings-path button');
+    await click('.schedule-link:enabled');
+    await find('.automation-status');
   }
   async function editAgent() {
     document.querySelector<HTMLButtonElement>('.dock-toggle[aria-expanded=false]')?.click();
@@ -72,12 +84,6 @@ export async function exerciseAgents(
     }
     await trace({step:cancel?'cancel introduction':'resume introduction',holdAgentTurns:false});
   }
-  async function responseLanguage(value:string) {
-    const control=await find('.agent-language select') as HTMLSelectElement;
-    control.value=value;
-    control.dispatchEvent(new Event('change',{bubbles:true}));
-    await waitFor(()=>control.value===value);
-  }
   async function chooseTemplate(name:string) {
     if (!document.querySelector('.agent-gallery[open]')) await click('.browse-templates');
     await click('.agent-templates label',name);
@@ -93,7 +99,7 @@ export async function exerciseAgents(
   await agentSidebar(find,type,waitFor,focused,'draft');
   await click('.agent-sidebar-start button','新規作成');
   await chooseTemplate('Meeting Follow-up');
-  await find('.template-schedules label', '確定した文字起こし');
+  await find('.template-schedules label', '録音の開始・停止時刻');
   await find('.template-schedules input:not(:checked)');
   await type(`${dialog} input[aria-label="Bot 名"]`, '記録係');
   await type(`${dialog} [data-setting="agent.soul"] textarea`, '## 確認事項\n\n- 宿題を整理');
@@ -116,19 +122,9 @@ export async function exerciseAgents(
     await find('.chat article[data-role=assistant]','まずは宿題を整理しましょう');
   }
   await editAgent();
-  const languages=await find('.agent-language select') as HTMLSelectElement;
-  if (languages.value!=='auto' || languages.options.length!==9) throw new Error('Missing automatic or fixed languages');
-  await find('.agent-language-hint','アプリの表示言語');
-  await responseLanguage('custom');
-  await type('.agent-language-other input','Italiano');
-  await responseLanguage('English');
-  await waitFor(()=>!document.querySelector('.agent-language-other'));
-  await responseLanguage('custom');
-  if ((await find('.agent-language-other input') as HTMLInputElement).value!=='Italiano') throw new Error('Custom language draft lost');
-  await responseLanguage('auto');
-  await find('.agent-language-hint','会話に合わせて');
+  if (document.querySelector('.agent-language')) throw new Error('Unexpected reply language setting');
   const identity=await find('.agent-identity');
-  if (identity.scrollWidth>identity.clientWidth+1) throw new Error('Agent name and language overflow');
+  if (identity.scrollWidth>identity.clientWidth+1) throw new Error('Agent name overflow');
   const portrait = '.avatar-trigger .agent-avatar';
   const chosen = '.agent-avatar[data-mascot="K2"]';
   await find(`${portrait}[data-mascot="H2"]`);
@@ -253,10 +249,7 @@ export async function exerciseAgents(
   await agentSidebar(find,type,waitFor,focused,'ready');
   await memory(find,waitFor);
   await editAgent();
-  await find('.agent-language-hint','アプリの表示言語');
   if (document.querySelector('.agent-greeting')) throw new Error('Introduction offered on an existing agent');
-  await responseLanguage('English');
-  await find('.agent-language-hint','依頼したときだけ');
   await click('.avatar-trigger');
   await find('.avatar-colors input[value="#b5e3d8"]:checked');
   await click('.avatar-choices input[value="A1"]');
@@ -323,13 +316,13 @@ export async function exerciseAgents(
     await find('.worker-status[data-settled=true]');
   }
   await click('.worker-status button', 'チャットに戻す');
-  await find('aside .thread-section[data-group=chat] [aria-current=true]');
+  await find('.worker-status[data-settled=false]');
+  if (document.querySelector('aside .thread-option[data-current=true]')) throw new Error('Bot chat listed in the sidebar');
   await find('.agent-sidebar-row [aria-current=false]','記録係');
-  await click('.agent-sidebar-row button','記録係');
+  await click('.agents .thread-bar button','Bot のチャットに戻る');
   await find('.agent-sidebar-row [aria-current=true]','記録係');
   if (withModel) await find('.chat article[data-role=assistant]','まずは宿題を整理しましょう');
   else await find('.agent-welcome','記録係');
-  await find('aside .thread-section[data-group=chat] [aria-current=false]');
   if (document.querySelector('.worker-status,aside .thread-option[data-current=true]')) throw new Error('Worker replaced direct Agent conversation');
   await click('.window-navigation button[aria-label="戻る"]:enabled');
   await click('.worker-status[data-settled=false] button:enabled', '対応済みにする');
@@ -390,37 +383,46 @@ export async function exerciseAgents(
     await click(`${model}:enabled`);
     await click(`${modelPopup} .account-option[aria-label="fixture"]`);
     await click(`${modelPopup} .model-option[aria-description="fixture / reasoning"]`);
-    await find(`${modelPopup} .chat-reasoning button`,'高');
-    const levels=Array.from(document.querySelectorAll<HTMLElement>(`${modelPopup} .chat-reasoning button`),button=>button.innerText.trim()).join();
-    if (levels!=='自動,低,高') throw new Error(`Unexpected automation levels: ${levels}`);
-    await click(`${modelPopup} .chat-reasoning button`,'高');
-    await waitFor(()=>!document.querySelector(modelPopup));
+    await find(`${modelPopup} .chat-reasoning input[max="2"]`);
+    await slide(2,'高');
     const picked = await find(model,'高');
     if (!picked.ariaLabel?.includes(destination)) throw new Error(`Wrong automation choice: ${picked.ariaLabel}`);
     await click(model);
     (await find(modelPopup)).dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
     await waitFor(()=>!document.querySelector(modelPopup));
-    await find(`${field} .automation-reset`);
+    await click(`${field} .model-help`);
+    await find(`${field} .model-help-content:popover-open`,'取り込みには全 Bot 共通のモデル');
+    await click(`${field} .model-help`);
     if (document.querySelector(`${dialog} .editor-dialog-actions[role=alert]`)) throw new Error('Escape also closed the parent editor');
-    const intake=`${dialog} .automation-model[data-kind="intake"] .chat-model`;
-    const intakeModel=await find(intake,'取り込み元ごとに選択');
-    const group=await find(`${dialog} .automation-models`);
-    if (!intakeModel.clientHeight || group.scrollHeight>group.clientHeight+1) {
-      throw new Error(`Hidden intake model: ${intakeModel.innerText} ${intakeModel.clientHeight}, group ${group.clientHeight}/${group.scrollHeight}`);
-    }
-    await chooseModel(intake,'fixture','fixture / reasoning','低');
-    if (!(await find(intake,'低')).ariaLabel?.includes('fixture / reasoning · 低')) throw new Error('Wrong intake default');
+    if (document.querySelector(`${dialog} [data-kind="intake"]`)) throw new Error('Unexpected per-bot intake model');
     await find(model,'高');
     const fields = await find(`${dialog} .editor-fields`);
     if (fields.scrollWidth>fields.clientWidth+1) throw new Error('Automation settings overflow');
     await click(`${dialog} .primary:enabled`, 'Bot を保存');
     await close();
     await find(`${status} bdi`,destination);
+    await openSources();
+    await click('.intake-default','取り込みのモデル');
+    const intake='.settings-dialog [data-setting="agents.intakeModel"] .chat-model';
+    await chooseModel(intake,'fixture','fixture / reasoning','低');
+    await find(intake,'低');
+    await click('.settings-dialog .session button:enabled','閉じる');
     await find('.intake-default','fixture / reasoning · 低');
+    await openRuns();
+    const composerModel='.agents .composer .chat-model';
+    await find(composerModel,'高');
+    await click(composerModel+':enabled');
+    await slide(1,'低');
+    await find(`${status} bdi`,'fixture / reasoning · 低');
+    await click(composerModel+':enabled');
+    await slide(2,'高');
+    await find(`${status} bdi`,destination);
     await click(status);
     await find('.worker-routing input:checked');
     await find(model,'高');
-    await click(`${field} .automation-reset`);
+    await click(model);
+    await click(`${modelPopup} .model-default`,'未選択に戻す');
+    await waitFor(()=>!document.querySelector(modelPopup));
     const reset = await find(`${model} bdi`,'未選択');
     if (reset.innerText !== '未選択' || !reset.clientWidth || !reset.clientHeight) {
       throw new Error(`Hidden model choice: ${reset.innerText} ${reset.clientWidth} × ${reset.clientHeight}`);
@@ -441,14 +443,19 @@ export async function exerciseAgents(
     await click(`${dialog} .editor-dialog-actions button`,'キャンセル');
     await close();
   }
-  await click('.agent-task-toolbar button', 'リマインダーを追加');
+  await click('.agent-task-toolbar button', 'オートメーションを作成');
+  await click('.automation-timing');
+  await click('.automation-menu:popover-open button[value=once]');
+  await find('.automation-options input[type="datetime-local"]');
+  if (document.querySelector('.automation-name, .automation-route')) throw Error("Unexpected schedule fields on a reminder");
   await find(`${dialog} .primary:disabled`);
   await type(`${dialog} textarea`, '明日の準備');
-  await click(`${dialog} .primary:enabled`, 'リマインダーを追加');
+  await click(`${dialog} .primary:enabled`, '作成');
   await close();
   const reminder = '.agent-task.reminder';
   await find(reminder, '明日の準備');
   await click(`${reminder} button`, '編集');
+  await find('.automation-trigger:disabled');
   await type(`${dialog} textarea`, '明日の会議資料を確認');
   await click(`${dialog} .primary:enabled`, '保存');
   await close();
@@ -456,27 +463,48 @@ export async function exerciseAgents(
   await click(`${reminder} button`, '取り消す');
   await click(`${reminder} dialog[open] button`, '取り消す');
   await waitFor(() => !document.querySelector(reminder));
-  await click('.agent-task-toolbar button', '予定を追加');
-  const trigger = await find(`${dialog} select`) as HTMLSelectElement;
-  trigger.value = 'preparation';
-  trigger.dispatchEvent(new Event('change', {bubbles: true}));
-  await find(`${dialog} .agent-sharing`, '直近3件');
-  await click(`${dialog} .agent-sharing input`);
-  trigger.value = 'finished';
-  trigger.dispatchEvent(new Event('change', {bubbles: true}));
+  await click('.agent-task-toolbar button', 'オートメーションを作成');
+  await click('.automation-timing');
+  const trigger=await find('.automation-menu:popover-open');
+  if (Array.from(trigger.querySelectorAll('button[value]'),o=>o.textContent).join()!=="一度だけ,毎時,毎日,平日,毎週,カスタム cron,アプリ内イベント") throw Error("Unexpected timing options");
+  const bot=await find('.automation-editor select[aria-label="Bot"]') as HTMLSelectElement;
+  if (bot.selectedOptions[0]?.textContent!==(await find('.agent-crumb bdi')).innerText) throw new Error("Wrong default automation Bot");
+  await click('.automation-menu:popover-open button[value=weekly]');
+  await find('.automation-options label','曜日');
+  await find('.automation-options input[type=time]');
+  await click('.automation-menu:popover-open button[value=cron]');
+  await find('.cron-fields','1-5');
+  await find('.cron-preview','次回');
+  await type('.automation-options input[maxlength="256"]','0 25 * * *');
+  await find('.automation-options [role=alert]','cron 式');
+  await click('.automation-menu:popover-open button[value=event]');
+  const eventSelector='.automation-options select[aria-label="イベント"]';
+  const recording=await find(eventSelector) as HTMLSelectElement;
+  if (Array.from(recording.options,o=>o.text).join()!=="録音開始時,録音停止時" || recording.value!=="started" ||
+    document.querySelector('.automation-options input[type=time], .cron-fields')) throw Error("Unexpected recording events");
+  await find(`${dialog} .automation-disclosure`, '録音開始時刻');
+  if (document.querySelector('.automation-editor input[type=checkbox]')) throw Error("Unexpected recording start consent");
+  recording.value = 'finished';
+  recording.dispatchEvent(new Event('change', {bubbles: true}));
   await type(`${dialog} textarea`, '初回の指示');
-  await find(`${dialog} .agent-sharing`, '確定した文字起こし');
-  await find(`${dialog} .primary:disabled`);
-  trigger.value = 'interval';
-  trigger.dispatchEvent(new Event('change', {bubbles: true}));
-  await find(`${dialog} .automation-route`, '実行先');
-  if (withModel) await click(`${dialog} .agent-sharing input`);
-  else await find(`${dialog} small`, '停止状態で保存');
+  await find(`${dialog} .automation-disclosure`, '録音の開始・停止時刻');
+  await find(`${dialog} .automation-disclosure`, '必要なときだけ');
+  if (document.querySelector('.automation-editor input[type=checkbox]')) throw Error("Unexpected recording stop consent");
+  await find(`${dialog} .automation-route`, 'ホームチャットで実行');
+  if (document.querySelector('.automation-editor .chat-model, .automation-route select')) throw Error("Unexpected model or chat picker");
+  if (!withModel) await find('.automation-editor small', '停止状態で保存');
   await click(`${dialog} .primary:enabled`);
   await close();
+  await find('.agent-task-meta','会議名・時刻・ID を送信');
   if (withModel) await click('.agent-task button', '一時停止');
   await find(withModel ? '.agent-task button:enabled' : '.agent-task button:disabled', '再開');
   await click('.agent-task button', '編集');
+  if ((await find(eventSelector) as HTMLSelectElement).value!=="finished") throw Error("Lost recording stop event");
+  await find('.automation-disclosure','開始・停止時刻');
+  await click('.automation-timing');
+  await click('.automation-menu:popover-open button[value=daily]');
+  await find('.automation-options input[type=time]');
+  if (document.querySelector(eventSelector+', .automation-disclosure, .automation-editor input[type=checkbox]')) throw Error("Unexpected event settings");
   await type(`${dialog} textarea`, '変更済み');
   await click(`${dialog} .primary:enabled`, '保存');
   await close();
@@ -496,7 +524,10 @@ export async function exerciseAgents(
   await chooseTemplate('Meeting Prep');
   await click('.template-schedules label', '直近3件');
   await type(`${dialog} input[aria-label="Bot 名"]`, '一時テスト');
-  if (withModel) await holdIntroduction();
+  if (withModel) {
+    await chooseModel(`${automaticField} .chat-model`,'test','test / test');
+    await holdIntroduction();
+  }
   await click(`${dialog} .primary:enabled`, 'Bot を作成');
   await close();
   await find('.agent-crumb', '一時テスト');
@@ -524,7 +555,7 @@ export async function exerciseAgents(
       }
       await find('.tool-review .review-content', '朝の準備 · 平日 · 09:00');
       await find('.tool-review .review-content', '自動実行は停止中');
-      await click('.tool-review button:enabled', allow ? '予定を追加' : '拒否');
+      await click('.tool-review button:enabled', allow ? 'オートメーションを作成' : '拒否');
       await find('.chat article[data-role=assistant]', allow ? '予定を保存しました' : '保存しませんでした');
       await waitFor(()=>!document.querySelector('.workspace-bar .review-shortcut'));
     }
@@ -554,11 +585,14 @@ export async function exerciseAgents(
   await click('.agent-heading .agent-settings');
   await click('.schedule-link:enabled');
   await find('.agent-task', '変更済み');
-  if (withModel) await packageIntake(find,type,waitFor,'prepare');
+  if (withModel) {
+    await openSources();
+    await packageIntake(find,type,waitFor,'prepare');
+  }
   await editAgent();
   await click('.package-actions button', 'パッケージを書き出す');
   await find(`.package-identity ${chosen}`);
-  if (withModel) await find('.agent-sharing','チャンネル、ドメイン');
+  if (withModel) await find('.agent-sharing','取り込みの条件と一致後の指示');
   await click('.package-tabs button', 'ファイル · 4');
   await find('.package-preview pre', '確認事項');
   const files = await find('.package-preview select') as HTMLSelectElement;
@@ -573,7 +607,10 @@ export async function exerciseAgents(
   await find('.package-actions');
   await click(`${dialog} button`, 'キャンセル');
   await close();
-  if (withModel) await packageIntake(find,type,waitFor,'exported');
+  if (withModel) {
+    await openSources();
+    await packageIntake(find,type,waitFor,'exported');
+  }
   await click('.agent-sidebar-heading button[aria-label="Bot を作成"]');
   await click('.browse-templates');
   await click('.gallery-heading button', 'パッケージを読み込む');
@@ -593,11 +630,26 @@ export async function exerciseAgents(
   await click('.schedule-link:enabled');
   await find('.agent-task', '変更済み');
   await find('.agent-task', '停止中');
-  if (withModel) await packageIntake(find,type,waitFor,'imported');
-  await click('.agent-task-toolbar button', '予定を追加');
-  const calendarTrigger = await find(`${dialog} select`) as HTMLSelectElement;
-  calendarTrigger.value='calendar';
-  calendarTrigger.dispatchEvent(new Event('change',{bubbles:true}));
+  if (withModel) {
+    await openSources();
+    await packageIntake(find,type,waitFor,'imported');
+    await openRuns();
+  }
+  // Specialized timings from existing Bots remain editable, but aren't creation options.
+  async function editExisting(botName:string,trigger:"calendar"|"rollingReview") {
+    const api=(window as Window & {smokeRequests?:Client}).smokeRequests!;
+    const agent=(await api.agents({})).find(row=>row.name===botName)!.id;
+    const {unattended}=await api.agentModels({id:agent});
+    const prompt="既存の設定 "+trigger;
+    await api.schedule({agent,trigger,prompt,expectedAutomatic:unattended,...(trigger==="calendar"
+      ? {minutes:0,calendar:{dailyAt:"08:00",acceptedOnly:false}} : {minutes:540})});
+    const row=await find('.agent-task',prompt);
+    Array.from(row.querySelectorAll('button')).find(button=>button.textContent==='編集')!.click();
+    await click('.automation-timing');
+    const timing=await find('.automation-menu:popover-open');
+    if (!timing.querySelector(`button[value="${trigger}"][aria-pressed=true]`) || timing.querySelectorAll('button[value]').length!==7) throw Error("Lost specialized timing");
+  }
+  await editExisting('取り込みの確認','calendar');
   await type(`${dialog} textarea`, '予定の確認');
   await click('.calendar-rule label','今日の残り');
   await find('.calendar-rule [role=alert]','通知を1つ以上');
@@ -610,13 +662,9 @@ export async function exerciseAgents(
   await type('.calendar-rule input[type=number]','168');
   await find('.calendar-rule [role=alert]','30分前は 0.5');
   await type('.calendar-rule input[type=number]','0.5');
-  await find(`${dialog} .agent-sharing`,'過去の要約は送りません');
-  await click(`${dialog} .agent-sharing input`);
+  await find(`${dialog} .automation-disclosure`,'過去の要約は送りません');
   await find(`${dialog} small`, '停止状態で保存');
-  await find(`${dialog} .primary:enabled`);
   await click('.calendar-rule label','承諾した予定だけ');
-  await find(`${dialog} .primary:disabled`);
-  await click(`${dialog} .agent-sharing input`);
   await click(`${dialog} .primary:enabled`);
   await close();
   const signal=await find('.agent-task','毎週金曜日 08:00 · 会議の30分前 · 承諾した予定だけ');
@@ -642,13 +690,8 @@ export async function exerciseAgents(
   await find('.agent-crumb', '記録係');
   await click('.agent-heading .agent-settings');
   await click('.schedule-link:enabled');
-  await click('.agent-task-toolbar button', '予定を追加');
-  const listTrigger = await find(`${dialog} select`) as HTMLSelectElement;
-  listTrigger.value = 'rollingReview';
-  listTrigger.dispatchEvent(new Event('change', {bubbles:true}));
+  await editExisting('記録係','rollingReview');
   await type(`${dialog} textarea`, '継続確認');
-  await find(`${dialog} .primary:disabled`);
-  await click(`${dialog} .agent-sharing input`);
   await click(`${dialog} .primary:enabled`);
   await close();
   await click('.review-list', '初回の確認前');
@@ -659,10 +702,10 @@ export async function exerciseAgents(
   await click(`${dialog} .primary:enabled`, '保存');
   await close();
   const list = await find('.agent-task', '継続確認');
-  const remove = Array.from(list.querySelectorAll('button')).find(button=>button.textContent==='予定を削除');
+  const remove = Array.from(list.querySelectorAll('button')).find(button=>button.textContent==='オートメーションを削除');
   if (!remove) throw new Error('Missing list schedule');
   remove.click();
-  await click('dialog[open] button', '予定を削除');
+  await click('dialog[open] button', 'オートメーションを削除');
   await waitFor(()=>!list.isConnected);
   window.smokeBot.views();
   await click('.agent-views .review-list', '未完了 0件');
@@ -673,6 +716,9 @@ export async function exerciseAgents(
     await click('.agent-crumb');
     await click('.agent-list:popover-open button','記録係');
     await find('.chat .worker-status, .chat .agent-welcome, .chat article[data-role=assistant]');
+    const chatModel='.agents .composer .chat-model';
+    await chooseModel(chatModel,'test','test / test');
+    await find(chatModel,'test');
     await type(question,'ヘルパーに点検を頼む');
     await click('.composer button.primary:enabled','質問を送信');
     await find('.tool-review .review-heading','ヘルパーに依頼');
@@ -745,7 +791,7 @@ export async function exerciseAgents(
     await window.smokeBot.detach();
     await waitFor(()=>!localStorage.getItem('smoke-helper-history'),20_000);
     await find('.agents .composer');
-    if ((await find(question) as HTMLTextAreaElement).value!=='準備を別のタスクに依頼') throw new Error('Lost the requesting chat draft');
+    await waitFor(()=>document.querySelector<HTMLTextAreaElement>(question)?.value==='準備を別のタスクに依頼');
     await click('.composer button.primary:enabled', '質問を送信');
     await find('.tool-review .review-heading', 'タスクを依頼');
     const route=await find('.tool-review .worker-destination', '提案モデル');
@@ -836,6 +882,22 @@ export async function exerciseAgents(
     await find('.agent-task[data-unread=false] .task-resolution[data-resolution=dismissed]');
     await openBot();
     await exerciseInboxItems();
+    await type(question,'保存中の下書き');
+    const composer=await find('.agents .composer');
+    let sawBusy=false,enabledWhileBusy=false;
+    const observe=new MutationObserver(()=>{
+      if (!composer.querySelector('.chat-model-popup[aria-busy=true]')) return;
+      sawBusy=true;
+      if (composer.querySelector('.composer-send:enabled')) enabledWhileBusy=true;
+    });
+    observe.observe(composer,{attributes:true,subtree:true});
+    try {
+      await chooseModel(chatModel,'fixture','fixture / reasoning','高');
+      await find(chatModel,'高');
+      await find('.agents .composer .composer-send:enabled');
+      if (!sawBusy || enabledWhileBusy || (await find(question) as HTMLTextAreaElement).value!=='保存中の下書き') throw Error('Model change did not protect the draft');
+    } finally { observe.disconnect(); }
+    await type(question,'');
   }
 
   async function exerciseInboxItems() {

@@ -4,7 +4,7 @@
 .agent-panel-settings h3 { margin:12px 6px 0; font-size:var(--secondary); font-weight:550; color:var(--sub) }
 .agent-panel-settings .editor-fields > section { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; background:var(--color-muted); padding:12px; border-radius:12px; overflow-wrap:anywhere }
 .agent-panel-settings .editor-fields > section:first-child { padding-block:9px 7px }
-.agent-panel-settings .agent-identity { grid-template-columns:auto minmax(0,1fr); gap:7px 12px }
+.agent-panel-settings .agent-identity { gap:7px 12px }
 .agent-panel-settings small[hidden] { display:none }
 .agent-panel-settings .avatar-trigger .agent-avatar { --avatar-size:42px }
 .agent-panel-settings .avatar-choices { grid-template-columns:repeat(5,minmax(0,1fr)) }
@@ -12,19 +12,23 @@
 .agent-panel-settings [data-setting="agent.name"] { font-size:0 }
 .agent-panel-settings [data-setting="agent.name"] input { margin:0; font-weight:600; font-size:1rem; border-color:transparent; background:transparent; padding-inline:4px }
 .agent-panel-settings [data-setting="agent.name"] input:is(:hover,:focus) { border-color:var(--line); background:var(--surface) }
-.agent-panel-settings .agent-language,.agent-panel-settings .agent-language-other,.agent-panel-settings .agent-language-hint { grid-column:1/-1 }
-.agent-panel-settings .agent-language { display:flex; align-items:center; justify-content:space-between; border-top:1px solid var(--line); padding-top:6px }
-.agent-panel-settings .agent-identity .agent-language select { width:auto; max-width:58%; margin:0; padding-block:4px }
 .agent-panel-settings .editor-fields small { line-height:1.5 }
-.agent-panel-settings .worker-routing { gap:6px; border-top:1px solid var(--line); padding-block:10px 4px }
+.agent-panel-settings .worker-routing { gap:6px; border-top:1px solid var(--line); padding-block:10px }
 .agent-panel-settings .worker-routing small { padding:0 }
 .agent-panel-settings .editor-fields > .agent-options { gap:0; padding-block:0 }
 .agent-options > label { padding-block:11px }
 .agent-options > small { margin:-4px 0 10px }
-.agent-options > :is(.schedule-link,.automation-models) { border:0; border-top:1px solid var(--line); border-radius:0 }
-.agent-options .schedule-link { min-height:40px; padding:9px 0; gap:8px; font-weight:500; color:inherit; justify-content:start; text-align:start; white-space:normal }
-.agent-options .schedule-link svg { color:var(--sub) }
-.agent-options .schedule-link svg:last-child { margin-left:auto }
+.agent-options > .automation-models { border:0 }
+.agent-options > button[data-detail],.agent-permission { border-top:1px solid var(--line); border-radius:0 }
+.agent-permission { display:flex; align-items:center; gap:9px; min-height:42px; font-weight:500 }
+.agent-permission > svg { flex:none; width:16px; height:16px; color:var(--sub) }
+.agent-permission > :is(button,small) { margin-left:auto }
+.agent-permission > small { text-align:end; font-weight:400 }
+.agent-permission button.approval-trigger { color:inherit; padding:6px 10px; gap:6px; font-size:inherit; border-radius:18px }
+.agent-permission .approval-trigger svg { color:var(--sub); width:14px; height:14px }
+.agent-options > button[data-detail] { min-height:40px; padding:9px 0; gap:8px; font-weight:500; color:inherit; justify-content:start; text-align:start; white-space:normal }
+.agent-options > button[data-detail] svg { color:var(--sub) }
+.agent-options > button[data-detail] svg:last-child { margin-left:auto }
 .agent-options .automation-model { padding-inline:0 }
 .agent-panel-settings .worker-meetings { background:var(--surface) }
 .agent-settings-path { display:flex; align-items:center; gap:6px; position:sticky; top:0; z-index:1; padding-block:8px; background:var(--surface); border-bottom:1px solid var(--line); font-size:var(--control); color:var(--sub) }

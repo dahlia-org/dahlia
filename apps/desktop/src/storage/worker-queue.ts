@@ -4,13 +4,14 @@ import type { ManualDestination, QueuedRequest } from "../contract/tasks";
 import type { InboxSignals } from "./inbox-signals";
 import { linkSignals } from "./signal-tasks";
 import type { TaskModels } from "./task-models";
-import { validatePrompt } from "./task-replies";
+import type { AssistantStore } from "./assistant";
+import { resultThread, validatePrompt } from "./task-replies";
 
-type Entry=ManualDestination & {task:string;agent:string;runId:string;prompt:string;created:number;events:string|null};
+type Entry=ManualDestination & {thread:string|null;originalPrompt:string;task:string;agent:string;runId:string;prompt:string;created:number;events:string|null};
 type Input={id:string;agent:string;revision:number;prompt:string;destination:ManualDestination;events?:TaskSignal[]};
 
 export class WorkerQueue {
-  constructor(private db:Database, private workspace:string, private models:TaskModels, private signals:InboxSignals) {}
+  constructor(private db:Database, private workspace:string, private models:TaskModels, private signals:InboxSignals, private assistant:AssistantStore) {}
 
   has(agent:string,id:string) {
     return !!this.db.query<{"1":number}, [string,string,string]>(`SELECT 1 FROM worker_queue q JOIN tasks t ON t.id=q.task JOIN agents a ON a.id=t.agent
@@ -54,10 +55,22 @@ export class WorkerQueue {
     if (!result.changes) throw new Error("タスクの状態が変わりました。受信箱を開き直してください。");
   }
 
+  continueHome(task:{agent:string;id:string;prompt:string}) {
+    // A manual follow-up gets only this run's exchange, independent of the schedule and Home.
+    const target={id:task.agent,scope:"agent" as const};
+    const body=this.db.query<{body:string},[string]>(`SELECT m.body FROM tasks t JOIN messages m ON m.task=t.id
+      WHERE t.id=? AND m.thread=${resultThread} AND m.role='assistant' ORDER BY m.rowid DESC LIMIT 1`).get(task.id);
+    if (!body) throw new Error("タスクの回答を確認してください。");
+    const source={task:task.id};
+    const thread=this.assistant.append(target,undefined,"user",task.prompt,source);
+    this.assistant.append(target,thread,"assistant",body.body,source);
+    this.db.run<[string,string]>("UPDATE tasks SET thread=? WHERE id=?",[thread,task.id]);
+  }
+
   promote(requested?:{origin:string;agent:string;runId:string}) {
     return this.db.transaction(()=>{
-      const entry=this.db.query<Entry, [string,string|null,string|null,string|null]>(`SELECT q.*,t.agent FROM worker_queue q
-        JOIN tasks t ON t.id=q.task JOIN agents a ON a.id=t.agent JOIN threads c ON c.id=t.thread AND c.agent=t.agent
+      const entry=this.db.query<Entry, [string,string|null,string|null,string|null]>(`SELECT q.*,t.agent,t.thread,t.prompt AS originalPrompt FROM worker_queue q
+        JOIN tasks t ON t.id=q.task JOIN agents a ON a.id=t.agent JOIN threads c ON c.id=${resultThread} AND c.agent=t.agent
         WHERE a.workspace=?1 AND c.workspace=a.workspace AND a.paused=0 AND c.archived=0
         AND t.status='completed' AND t.notice IN ('report','dismissed')
         AND NOT EXISTS(SELECT 1 FROM chat_attempts WHERE thread=c.id AND status='running')
@@ -66,6 +79,7 @@ export class WorkerQueue {
           SELECT 1 FROM worker_dispatches d WHERE d.task=t.id AND d.runId=q.runId AND d.origin=?4)))
         ORDER BY q.rowid LIMIT 1`).get(this.workspace,requested?.runId ?? null,requested?.agent ?? null,requested?.origin ?? null);
       if (!entry) return false;
+      if (!entry.thread) this.continueHome({id:entry.task,agent:entry.agent,prompt:entry.originalPrompt});
       this.db.run<[string|null,string,number,string]>(`UPDATE tasks SET status='pending',runMode='manual',runNumber=runNumber+1,runToken=?,prompt=?,created=?,
         notice='report',seen=0,revision=revision+1,error='',searchGrant=NULL,
         placement=CASE WHEN resolution IS NOT NULL THEN 'settling' WHEN placement='continued' THEN placement ELSE 'active' END WHERE id=?`,

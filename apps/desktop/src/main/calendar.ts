@@ -1,8 +1,9 @@
 import type { Handlers } from "../contract/request";
+import { participantFields } from "../contract/calendar-attendees";
 import type { CalendarEntry, CalendarFilter, CalendarLoad, CalendarRange, CalendarRequests, EventInfo, Occurrence, PreparationEvent } from "../contract/calendar";
 import { sameOccurrence } from "../contract/calendar";
 import { calendarNotificationsEnabled } from "../contract/meeting-notification";
-import { beforeMeeting, type PendingOccurrence, type SignalSnapshot } from "../contract/calendar-signals";
+import { calendarLookback, matchesCalendarEvent, waitingForEnd, type PendingOccurrence, type SignalSnapshot } from "../contract/calendar-signals";
 import { includesCalendar, sameCalendarScope, type CalendarProvider } from "../contract/calendar-selection";
 import { CalendarChangedError, type AppleCalendarWriter } from "../platform/calendar-writer";
 import { conferenceURL } from "../platform/conference";
@@ -21,6 +22,7 @@ function eligible(item: CalendarEntry, now: number) {
 
 export class Calendar {
   private events:CalendarEntry[] = [];
+  private signalLoad?:CalendarLoad & {observedAt:number;until:number};
   private pending?:Promise<CalendarLoad>;
   private missing:CalendarLoad["missing"]=[];
   private refreshed = 0;
@@ -44,6 +46,7 @@ export class Calendar {
   private invalidateEvents() {
     this.reservations.invalidate();
     this.generation++;
+    this.signalLoad=undefined;
     this.pending=undefined;
     this.refreshed=0;
     this.events=[];
@@ -104,30 +107,56 @@ export class Calendar {
     return this.upcoming(true);
   }
 
-  async signalSnapshot():Promise<SignalSnapshot | undefined> {
+  async signalSnapshot(extended=false):Promise<SignalSnapshot | undefined> {
     const generation=this.generation;
     const scope=this.store.preferences.read();
     if (!scope.calendar) return;
-    const entries = await this.upcoming();
+    const observedAt=Date.now();
+    let load=extended ? this.signalLoad : undefined;
+    if (!extended) await this.upcoming();
+    else if (!load || observedAt-load.observedAt>=60000) {
+      const until=observedAt+7*86400000;
+      const window=await this.read({from:observedAt-calendarLookback,to:until}).catch(()=>undefined);
+      if (window && !window.missing.length) load={...window,observedAt,until};
+      else {
+        // A large lookback can exceed a provider limit. Keep future meetings available,
+        // but never use the shorter window to revoke an event or establish an invitation baseline.
+        const upcoming=await this.read().catch(error=>{if (!window) throw error;});
+        const missing=window?.missing ?? (["mac","google"] as const).filter(id=>includesCalendar(scope.calendarSource,id));
+        const entries=window?.entries.slice() ?? [];
+        const identity=(item:CalendarEntry)=>JSON.stringify([item.provider ?? "mac",item.event,item.start]);
+        const seen=new Set(entries.map(identity));
+        for (const item of upcoming?.entries ?? []) {
+          if (missing.includes(item.provider ?? "mac") && !seen.has(identity(item))) entries.push(item);
+        }
+        entries.sort((a,b)=>a.start-b.start || a.end-b.end);
+        load={entries,missing,observedAt,until};
+      }
+    }
     if (generation!==this.generation || !sameCalendarScope(scope,this.store.preferences.read())) return;
-    const now = Date.now();
-    const preparations=entries.filter(item => eligible(item, now)).map(({event, start, series}) => ({event, start, series}));
-    return {preparations,missing:this.missing,entries:this.events.map(({event,start,series,title,end,response,provider,allDay,calendarPage})=>
-      ({event,start,series,title,end,response,provider,allDay,calendarPage}))};
+    if (load) this.signalLoad=load;
+    const entries=load?.entries ?? this.events;
+    const now=Date.now();
+    const preparations=entries.filter(item=>eligible(item,now) && visible(item,scope)).map(({event,start,series})=>({event,start,series}));
+    return {preparations,missing:load?.missing ?? this.missing,observedAt:load?.observedAt,until:load?.until,
+      entries:entries.map(({event,start,series,title,end,response,provider,allDay,calendarPage,participation,away,participants,participantNames,attendees,[participantFields]:fields})=>
+        ({event,start,series,title,end,response,provider,allDay,calendarPage,participation,away,participants,participantNames,attendees,[participantFields]:fields}))};
   }
 
   async recheckPreparation(slot:PendingOccurrence):Promise<(() => PreparationEvent) | "retry" | "cancel"> {
     const generation = this.generation;
     const scope=this.store.preferences.read();
-    await this.upcoming(true);
-    const find = () => this.events.find(entry => sameOccurrence(entry, slot) && entry.series === slot.series &&
+    const load=slot.rule?.eventAt ? await this.read({from:slot.start-60000,to:slot.start+60000},undefined,slot.provider) : undefined;
+    if (!load) await this.upcoming(true);
+    const find = () => (load?.entries ?? this.events).find(entry => sameOccurrence(entry, slot) && entry.series === slot.series &&
       (!slot.provider || (entry.provider ?? "mac")===slot.provider));
-    const eligibleNow = (item:CalendarEntry,settings:CalendarFilter) => slot.rule ? beforeMeeting(item,slot.rule,Date.now())
+    const eligibleNow = (item:CalendarEntry,settings:CalendarFilter) => slot.rule ? matchesCalendarEvent(item,slot.rule,Date.now(),slot.since)
       : visible(item, settings) && eligible(item, Date.now());
     if (slot.rule) {
       if (generation!==this.generation || !sameCalendarScope(scope,this.store.preferences.read())) return "retry";
       const item=find();
-      if (!item && this.missing.includes(slot.provider!) && slot.start>Date.now()) return "retry";
+      if (!item && (load?.missing ?? this.missing).includes(slot.provider!)) return "retry";
+      if (item && waitingForEnd(item,slot.rule,Date.now())) return "retry";
       if (!item || !eligibleNow(item,scope)) return "cancel";
     }
     return () => {

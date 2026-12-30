@@ -1,16 +1,17 @@
-import { isGateway, triageAPI, triageModel } from "./gateway.ts";
+import { isGateway, triageAPI, triageModel } from "../src/contract/gateway.ts";
 import { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import { registerGatewayModels } from "./gateway.mjs";
 
 const unavailable={decision:"ask",cause:"unavailable"};
 
-export function reviewBranch(entries) {
+export function reviewBranch(entries,restored) {
   return entries.flatMap(entry=>{
     if (entry.type!=="message") return [];
     if (entry.message.role!=="user") return [entry];
     const {content}=entry.message;
     const text=typeof content==="string" ? content : content.filter(part=>part.type==="text").map(part=>part.text).join("\n");
     const reference=value=>({type:"message",message:{role:"toolResult",toolName:"dahlia_context",content:[{type:"text",text:value}]}});
+    if (restored.has(entry.id)) return [reference(text)];
     try {
       const {request,context}=JSON.parse(text);
       if (typeof request==="string" && context && typeof context==="object") {
@@ -26,16 +27,16 @@ export function reviewerEffort({cost}) {
   return cost.input>=2 || cost.output>=10 ? "low" : "high";
 }
 
-async function triageSettings({workspaces,modelRuntime},{triageHost:host,tool}) {
+async function triageSettings({workspaces,modelRuntime},{triageHost:host,tool},triageKey) {
   if (!isGateway(host) || !workspaces.has(host)) return null;
   try {
-    const apiKey=(await modelRuntime.getAuth(host))?.auth?.apiKey;
+    const apiKey=workspaces.get(host).managed ? triageKey : (await modelRuntime.getAuth(host))?.auth?.apiKey;
     if (typeof apiKey!=="string" || !apiKey || apiKey.startsWith("!") || /[^\x21-\x7e]/.test(apiKey)) return null;
     return {enabled:true,model:triageModel,endpoint:`https://${host}/ai-gateway/${triageAPI}`,apiKey,tools:[tool]};
   } catch { return null; }
 }
 
-async function assess(context,{action,apiKey,unity}) {
+async function assess(context,{action,apiKey,unity,triageKey}) {
   const {session,cwd,signal}=context;
   const {review,configured}=await import(process.env.DAHLIA_PI_AUTO_REVIEW);
   if (typeof configured!=="function" || typeof review!=="function") return unavailable;
@@ -54,9 +55,9 @@ async function assess(context,{action,apiKey,unity}) {
   if (!selected) return unavailable;
   if (apiKey) await modelRuntime.setRuntimeApiKey(selected.provider,apiKey);
   signal.throwIfAborted();
-  const triage=await triageSettings(context,action);
+  const triage=await triageSettings(context,action,triageKey);
   signal.throwIfAborted();
-  const sessionManager={getBranch:()=>reviewBranch(session.sessionManager.getBranch())};
+  const sessionManager={getBranch:()=>reviewBranch(session.sessionManager.getBranch(),context.restored)};
   const verdict=await review({model:selected,modelRegistry:modelRuntime,cwd,signal,sessionManager},action.tool,action.input,{
     settings:{model:null,effort:reviewerEffort(selected),triage,log:false},
   });

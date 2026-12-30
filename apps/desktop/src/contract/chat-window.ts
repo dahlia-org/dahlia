@@ -16,7 +16,7 @@ export type MainDestination={view:"chat"|"inbox"|"settings";location:ChatLocatio
 
 export type ChatServices=PluginChatRequests & OpenAgentLink & ShowCanvasRequest & ChatDraftRequests & OutboxRequests & Pick<AssistantRequests,
   "incomingRunPage"|"openRelated"|"stopThreadRun"|"delegationDetails"|"chatOperations"|"noticeWorkPage"|"cancelGreeting"|
-  "mySkills"|"saveSkill"|"skillVersion"|"learn"|"previewReference"|"chatImage"|"sendChat"|"retryChat"|"chatProgress"|
+  "saveAgentModels"|"mySkills"|"saveSkill"|"skillVersion"|"learn"|"previewReference"|"chatImage"|"sendChat"|"retryChat"|"chatProgress"|
   "interrupt"|"reviewTool"|"setChatApproval"|"delegationPage"|"delegationResult"|"stopDelegation"|"conversations"|"refreshChat"|"markChatRead"|"searchChats"|"updateThread"|"placeThreads"> &
   Pick<LibraryRequests,"search"> & Pick<TaskRequests,"changeTask"|"moveWorker"|"resolveTask"> &
   Pick<PreferenceRequests,"models"> & Pick<GatewayRequests,"gateways"> & AutoReviewRequests;

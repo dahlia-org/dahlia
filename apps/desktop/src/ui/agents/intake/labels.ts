@@ -1,4 +1,6 @@
-import type { IntakeResult, IntakeRun, IntakeSource } from "../../../contract/intake";
+import { settingPages } from "../../../contract/setting-navigation";
+import type { ServiceRegistration } from "../../../contract/gateway";
+import { isDahliaConnector, type IntakeResult, type IntakeRun, type IntakeSource } from "../../../contract/intake";
 import { language, translate, type Message } from "../../language";
 
 const results={running:"取り込み中…",success:"取り込み完了",limit:"上限に到達",incomplete:"取得が未完了",failed:"取り込み失敗",
@@ -18,6 +20,12 @@ export function frequency(minutes:number) {
   if (minutes===1440) return translate("毎日");
   if (minutes===60) return translate("1時間ごと");
   return minutes%60 ? translate("{0}分ごと",minutes) : translate("{0}時間ごと",minutes/60);
+}
+
+export function connectionLabel(connection:ServiceRegistration) {
+  const direct=isDahliaConnector(connection);
+  const page=direct ? settingPages.connections : settingPages.connectors;
+  return [connection.service,page[language()],direct ? connection.origin : connection.host].filter(Boolean).join(" · ");
 }
 
 export function bindingReason(source:IntakeSource) {

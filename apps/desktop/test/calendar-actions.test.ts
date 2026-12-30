@@ -64,7 +64,7 @@ for (const change of ["calendar","selection","reset","connection","default","age
   test(`no calendar data leaves a stale preview after ${change}`,async()=>{
     using fixture=new LibraryFixture();
     const {assistant,preferences}=fixture.store;
-    const agent=assistant.saveAgent(initial);
+    const agent=assistant.saveAgent({...initial,unattended:{expected:null,choice:model}});
     const {begin,calendar,provider}=setup(fixture);
     const {tools,review,decide,interrupt,finish}=await begin({id:agent,scope:"agent"});
     const result=Promise.resolve(tools.execute(list,{})).catch(()=>"cancelled");
@@ -73,7 +73,7 @@ for (const change of ["calendar","selection","reset","connection","default","age
     if (change==="selection") preferences.save({...preferences.read(),calendarSelection:{mac:["other"],google:["primary"]}});
     if (change==="reset") calendar.reset();
     if (change==="connection") Object.defineProperty(provider,"accountRevision",{value:2});
-    if (change==="default") preferences.save({...preferences.read(),model:"other"});
+    if (change==="default") assistant.saveModels(agent,{unattended:{expected:model,choice:null}});
     if (change==="agent") assistant.saveAgent({...assistant.agent(agent),soul:"New"});
     if (change==="interrupt") await interrupt();
     if (change==="finished") await finish();
@@ -133,7 +133,7 @@ test("calendar tools are absent for disabled, programmatic, external and worker 
     const question={...personal,prompt:"Check"};
     reply.resolve("Done");
     if (mode==="worker") {
-      const id=store.assistant.saveAgent({...initial,paused:false});
+      const id=store.assistant.saveAgent({...initial,paused:false,unattended:{expected:null,choice:model}});
       store.tasks.assign({agent:id,prompt:"Task"});
       store.tasks.finish(store.tasks.claim()!,{body:"Report"});
       const thread=store.tasks.inbox(id).tasks[0]!.thread!;

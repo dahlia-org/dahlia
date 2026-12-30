@@ -27,10 +27,11 @@ async function start({store,id}:LibraryFixture,target:ChatTarget={id},searchMeet
     if (input.tools) grant.resolve(input.tools);
     else grant.reject(new Error("Missing tools"));
     return reply.promise;
-  },{language:()=>"ja",runtime:{managedPi:true,pluginCount:()=>2,fileAccess:()=>files,launch:()=>({customRegistry:true,variableCount:3})},meetingApplications:async()=>applications,open:async destination=>{opened.push(destination);return true;},
+  },{language:()=>"ja",runtime:{pluginCount:()=>2,fileAccess:()=>files,launch:()=>({customRegistry:true,variableCount:3})},meetingApplications:async()=>applications,open:async destination=>{opened.push(destination);return true;},
     refresh:(previous,next)=>{expect(store.preferences.read()).toEqual(next);updates.push(previous.theme);}});
   provider.models = async ()=>models;
   const api = service.requests(key=>store.requireMeeting(key));
+  if (target.scope==="agent" && !store.assistant.botModel(target.id)) store.assistant.saveModels(target.id,{unattended:{expected:null,choice:models[0]!}});
   const thread = await api.sendChat({...target,prompt:"設定を確認",searchMeetings});
   const tools = await grant.promise;
   const review = async ()=>(await api.conversations({...target,thread})).review;
@@ -44,10 +45,11 @@ test("runtime settings report current choices, open concrete locations and never
   using fixture = new LibraryFixture();
   const {tools,files,opened,edit,finish} = await start(fixture);
   const lookup = async (id:string)=>JSON.parse(await tools.execute("settings_search",{query:id})).settings[0];
+  expect(await lookup("agents.managedPi")).toBeUndefined();
   const open = async (id:string)=>JSON.parse(await tools.execute("settings_open",{id}));
   for (const [id,page,current] of [
     ["agents.workingDirectory","chat",true],["agents.fileAccess","chat",2],
-    ["agents.managedPi","runtime",true],["workspace.processingLocation","recording","local"],
+    ["workspace.processingLocation","recording","local"],
   ] as const) {
     expect(await lookup(id)).toMatchObject({id,current,changeable:false,scope:page==="recording" ? "workspace" : "app"});
     expect(await open(id)).toMatchObject({opened:true});
@@ -80,6 +82,7 @@ test("the live chat approval method can only be changed by its picker",async()=>
   const id="agents.approvalMethod";
   const method = async ()=>JSON.parse(await tools.execute("settings_search",{query:id})).settings[0];
   expect(await method()).toMatchObject({current:"autoReview",changeable:false});
+  expect(JSON.parse(await tools.execute("settings_search",{query:"権限レベル"})).settings[0]).toMatchObject({id,changeable:false});
   await api.setChatApproval({id:fixture.id,thread,previous:"autoReview",mode:"ask"});
   expect(await method()).toMatchObject({current:"ask"});
   expect(JSON.parse(await tools.execute("settings_open",{id}))).toMatchObject({opened:false,location:"この会話 → 入力欄の承認方法"});
@@ -243,25 +246,15 @@ test("a denial, cancellation, completed turn or cancellation during model rechec
   }
 });
 
-test("agent language is scoped and updates only its durable field together with preferences",async()=>{
+test("Bot language and per-bot intake overrides are absent from settings tools",async()=>{
   using fixture = new LibraryFixture();
-  const {store} = fixture;
-  const id = store.assistant.saveAgent(initial);
-  const other = store.assistant.saveAgent({...initial,name:"Different"});
-  const {tools,thread,opened,review,edit,decide,finish} = await start(fixture,{scope:"agent",id});
-  expect(JSON.parse(await tools.execute("settings_search",{scope:"agent",query:"agent.language"})).settings).toMatchObject([{id:"agent.language",agent:id,current:"english"}]);
-  await tools.execute("settings_open",{id:"agent.language"});
-  expect(opened).toEqual([{page:"agent",agent:id,thread,focus:"agent.language"}]);
-  await expect(edit({id:"agent.language",agent:other,value:"japanese"})).rejects.toThrow();
-  const pending = edit(dark,{id:"agent.language",agent:id,value:"japanese"});
-  await decide((await review())!.id);
-  expect((await pending).applied).toHaveLength(2);
-  expect(JSON.parse(await tools.execute("settings_search",{scope:"agent",query:"agent.language"})).settings).toMatchObject([{agent:id,current:"japanese"}]);
+  const id=fixture.store.assistant.saveAgent(initial);
+  const {tools,edit,finish}=await start(fixture,{scope:"agent",id});
+  for (const key of ["agent.language","agent.intakeModel","agent.intakeEffort"]) {
+    expect(JSON.parse(await tools.execute("settings_search",{scope:"agent",query:key})).settings).toEqual([]);
+    await expect(edit({id:key,agent:id,value:"english"})).rejects.toThrow();
+  }
   await finish();
-  const reopened = fixture.reopen();
-  expect(reopened.assistant.agent(id)).toMatchObject({language:"日本語",revision:2,soul:initial.soul});
-  expect(reopened.assistant.agent(other).language).toBe("English");
-  expect(reopened.preferences.read().theme).toBe("dark");
 });
 
 test("worker rules are scoped, openable and read-only without exposing patterns, package sources or instructions",async()=>{
@@ -323,38 +316,6 @@ test("permission search distinguishes a missing allowlist, an empty list, inheri
   await finish();
 });
 
-test("the empty agent language choice restores automatic responses with approval, preserving SOUL and the app language",async()=>{
-  using fixture=new LibraryFixture();
-  const {store}=fixture;
-  const id=store.assistant.saveAgent(initial);
-  const previous=store.preferences.read().appLanguage;
-  const {tools,edit,review,decide,finish}=await start(fixture,{scope:"agent",id});
-  const change=edit({id:"agent.language",agent:id,value:"",expected:"english"});
-  const request=(await review())!;
-  expect(store.assistant.agent(id).language).toBe("English");
-  await decide(request.id);
-  expect((await change).applied).toMatchObject([{id:"agent.language",before:"english",after:""}]);
-  expect(JSON.parse(await tools.execute("settings_search",{scope:"agent",query:"agent.language"})).settings).toMatchObject([{current:""}]);
-  await finish();
-  const reopened=fixture.reopen();
-  expect(reopened.assistant.agent(id)).toMatchObject({language:"auto",soul:initial.soul});
-  expect(reopened.preferences.read().appLanguage).toBe(previous);
-});
-
-test("a renamed agent cannot be targeted by an old proposal even if its previous name is reused",()=>{
-  using fixture = new LibraryFixture();
-  const {store} = fixture;
-  const id = store.assistant.saveAgent(initial);
-  const proposal = prepareSettings(store,[],[dark,{id:"agent.language",agent:initial.name,value:"japanese"}]);
-  store.assistant.saveAgent({...store.assistant.agent(id),name:"Another"});
-  const other = store.assistant.saveAgent(initial);
-  const {result} = proposal.commit!([]);
-  expect(result.conflicts).toMatchObject([{id:"agent.language",agent:id}]);
-  expect(result.applied).toMatchObject([{id:dark.id}]);
-  expect(store.assistant.agent(id).language).toBe("English");
-  expect(store.assistant.agent(other).language).toBe("English");
-});
-
 test("models are revalidated at commit, and live image sharing is not reset by a setting change",()=>{
   using fixture = new LibraryFixture();
   const {store} = fixture;
@@ -378,26 +339,38 @@ const fallback = {id:"summary.fallbackModel",value:"fixture/text"};
 
 const automatic = {id:"agent.unattendedModel",value:"reasoning"};
 const thinking = {id:"agent.unattendedEffort",value:"high"};
-const intakeModel = {id:"agent.intakeModel",value:"reasoning"};
-const intakeEffort = {id:"agent.intakeEffort",value:"low"};
+
+test("a renamed agent cannot be targeted by an old proposal even if its previous name is reused",()=>{
+  using fixture = new LibraryFixture();
+  const {store} = fixture;
+  const id = store.assistant.saveAgent(initial);
+  const proposal = prepareSettings(store,choices,[dark,{...automatic,agent:initial.name}]);
+  store.assistant.saveAgent({...store.assistant.agent(id),name:"Another"});
+  const other = store.assistant.saveAgent(initial);
+  const {result} = proposal.commit!(choices);
+  expect(result.conflicts).toMatchObject([{id:automatic.id,agent:id},{id:thinking.id,agent:id}]);
+  expect(result.applied).toMatchObject([{id:dark.id}]);
+  expect(store.preferences.agentModels(id).unattended).toBeNull();
+  expect(store.preferences.agentModels(other).unattended).toBeNull();
+});
 
 test("a missing catalog permits removing an override but never authorizes a new destination",async()=>{
   using fixture = new LibraryFixture();
   const {store} = fixture;
   const id = store.assistant.saveAgent(initial);
-  const {edit,review,decide,provider,finish} = await start(fixture,{scope:"agent",id});
+  const {edit,review,decide,provider,finish} = await start(fixture);
   const choice = {provider:"other",model:"reasoning",thinking:"high"} as const;
   store.assistant.saveModels(id,{unattended:{expected:null,choice}});
   const unavailable = async()=>{throw new Error("Offline");};
   provider.models = unavailable;
-  await expect(edit({...automatic,value:"photo"})).rejects.toThrow();
-  const reset = edit({...automatic,value:""});
+  await expect(edit({...automatic,agent:id,value:"photo"})).rejects.toThrow();
+  const reset = edit({...automatic,agent:id,value:""});
   await Bun.sleep(0);
   await decide((await review())!.id);
   expect((await reset).applied).toHaveLength(2);
   expect(store.preferences.agentModels(id).unattended).toBeNull();
   provider.models = async()=>choices;
-  const pending = edit(dark,automatic,thinking);
+  const pending = edit(dark,{...automatic,agent:id},{...thinking,agent:id});
   await Bun.sleep(0);
   provider.models = unavailable;
   await decide((await review())!.id);
@@ -408,22 +381,17 @@ test("a missing catalog permits removing an override but never authorizes a new 
   await finish();
 });
 
-test("agent model search, targeted reveal and undo work in the same manual turn without changing the conversation",async()=>{
+test("agent model search, targeted reveal and undo work in the same manual turn with the shared Bot model",async()=>{
   using fixture = new LibraryFixture();
   const {store} = fixture;
   const id = store.assistant.saveAgent(initial);
   const other = store.assistant.saveAgent({...initial,name:"Another"});
   const {edit,review,decide,tools,opened,provider,thread,finish} = await start(fixture,{scope:"agent",id});
-  const scopes:boolean[]=[];
-  provider.models = async(_refresh,_provider,piOnly)=>{scopes.push(!!piOnly);return choices;};
-  await tools.execute("settings_search",{scope:"agent",query:intakeModel.id});
-  expect(scopes).toEqual([true]);
+  provider.models=async()=>choices;
   const search = async()=>JSON.parse(await tools.execute("settings_search",{scope:"agent",modelQuery:"Reas"})).settings;
-  expect(await search()).toMatchObject([{id:"agent.language"},
-    {id:automatic.id,agent:id,current:"",options:["","other/reasoning"],levelsByModel:{"other/reasoning":["low","high"]}},
+  expect(await search()).toMatchObject([
+    {id:automatic.id,agent:id,current:"fixture/text",options:["","other/reasoning"],levelsByModel:{"other/reasoning":["low","high"]}},
     {id:thinking.id,agent:id,current:"",options:[""]},
-    {id:intakeModel.id,agent:id,current:"",options:["","other/reasoning"],levelsByModel:{"other/reasoning":["low","high"]}},
-    {id:intakeEffort.id,agent:id,current:"",options:[""]},
     {id:"agent.smartRouting",current:true},{id:"agent.allowedTools",current:"unrestricted"},
     {id:"agent.disallowedTools",current:0},{id:"agent.workerDeniedTools",current:0}]);
   await tools.execute("settings_open",{id:thinking.id});
@@ -435,50 +403,30 @@ test("agent model search, targeted reveal and undo work in the same manual turn 
   const proposal = (await review())!;
   expect(proposal).toMatchObject({changes:[{id:automatic.id,agent:initial.name,after:"other/reasoning",applies:"automation"},
     {id:thinking.id,after:"high",applies:"automation"}]});
-  expect(store.preferences.agentModels(id).unattended).toBeNull();
+  expect(store.preferences.agentModels(id).unattended).toEqual(models[0]!);
   await decide(proposal.id);
   const {applied} = await pending;
   expect(applied).toHaveLength(2);
   expect(store.assistant.agent(id).revision).toBe(1);
-  expect((await search())[2]).toMatchObject({current:"high",options:["","low","high"]});
-  const undo = edit(...applied.map(({id,agent,before,after}:{id:string;agent:string;before:string;after:string})=>({id,agent,value:before,expected:after})));
-  await Bun.sleep(0);
-  await decide((await review())!.id);
-  expect((await undo).applied).toHaveLength(2);
-  expect(store.preferences.agentModels(id).unattended).toBeNull();
-  expect(store.preferences.read()).not.toHaveProperty("unattendedModel");
+  expect((await search())[1]).toMatchObject({current:"high",options:["","low","high"]});
   await finish();
+  const next=await start(fixture);
+  next.provider.models=async()=>choices;
+  const undo = next.edit(...applied.map(({id,agent,before,after}:{id:string;agent:string;before:string;after:string})=>({id,agent,value:before,expected:after})));
+  await Bun.sleep(0);
+  await next.decide((await next.review())!.id);
+  expect((await undo).applied).toHaveLength(2);
+  expect(store.preferences.agentModels(id).unattended).toEqual(models[0]!);
+  expect(store.preferences.read()).not.toHaveProperty("unattendedModel");
+  await next.finish();
 });
 
-test("intake review, navigation and undo are scoped to new sources, separately from scheduled work",async()=>{
+test("shared intake settings open in Chat and cannot be silently changed by a bot",async()=>{
   using fixture=new LibraryFixture();
-  const {store}=fixture;
-  const id=store.assistant.saveAgent(initial);
-  const {edit,review,decide,tools,opened,provider,thread,finish}=await start(fixture,{scope:"agent",id});
-  provider.models=async()=>choices;
-  await tools.execute("settings_open",{id:intakeEffort.id});
-  expect(opened).toEqual([{page:"agent",agent:id,thread,focus:intakeEffort.id}]);
-  await expect(edit(intakeEffort)).rejects.toThrow();
-  const pending=edit(intakeModel,intakeEffort,automatic,thinking);
-  await Bun.sleep(0);
-  const proposal=(await review())!;
-  expect(proposal).toMatchObject({changes:[{id:automatic.id},{id:thinking.id},
-    {id:intakeModel.id,applies:"intake",after:"other/reasoning"},{id:intakeEffort.id,applies:"intake",after:"low"}]});
-  expect(store.preferences.agentModels(id).intake).toBeNull();
-  store.assistant.saveModels(id,{unattended:{expected:null,choice:models[0]!}});
-  await decide(proposal.id);
-  const {applied,conflicts}=await pending;
-  expect(conflicts).toMatchObject([{id:automatic.id},{id:thinking.id}]);
-  expect(applied).toMatchObject([{id:intakeModel.id},{id:intakeEffort.id}]);
-  expect(store.preferences.agentModels(id)).toMatchObject({intake:{model:"reasoning",thinking:"low"},unattended:models[0]!});
-  const results=JSON.parse(await tools.execute("settings_search",{scope:"agent"})).settings;
-  expect(results.find((field:{id:string})=>field.id===intakeEffort.id)).toMatchObject({current:"low",options:["","low","high"]});
-  provider.models=async()=>{throw new Error("offline");};
-  const reset=edit({...intakeModel,value:""});
-  await Bun.sleep(0);
-  await decide((await review())!.id);
-  expect((await reset).applied).toHaveLength(2);
-  expect(store.preferences.agentModels(id)).toMatchObject({intake:null,unattended:models[0]!});
+  const {tools,opened,edit,finish}=await start(fixture);
+  await tools.execute("settings_open",{id:"agents.intakeModel"});
+  expect(opened).toEqual([{page:"chat",focus:"agents.intakeModel"}]);
+  await expect(edit({id:"agents.intakeModel",value:"reasoning"})).rejects.toThrow();
   await finish();
 });
 
@@ -489,17 +437,14 @@ test("automatic model groups are independent by agent, but model and effort neve
     const agent = store.assistant.saveAgent(initial);
     const other = store.assistant.saveAgent({...initial,name:"Another"});
     const proposal = prepareSettings(store,choices,[dark,{...automatic,agent},{...thinking,agent},
-      {id:"agent.language",agent,value:"japanese"},{...automatic,agent:other,value:"photo"},
-      {id:"agent.language",agent:other,value:"french"}]);
+      {...automatic,agent:other,value:"photo"}]);
     if (mode==="change") store.assistant.saveModels(agent,{unattended:{expected:null,choice:models[0]!}});
     const available = mode==="change" ? choices : choices.map(item=>({...item,levels:[]}));
     const {result,agents} = proposal.commit!(available);
-    expect(agents).toHaveLength(2);
+    expect(agents).toHaveLength(1);
     expect(result.conflicts).toMatchObject([{id:automatic.id,agent},{id:thinking.id,agent}]);
-    expect(result.applied).toHaveLength(5);
-    expect(store.assistant.agent(agent)).toMatchObject({language:"日本語",revision:2});
+    expect(result.applied).toHaveLength(3);
     expect(store.preferences.agentModels(agent).unattended).toEqual(mode==="change" ? models[0]! : null);
-    expect(store.assistant.agent(other)).toMatchObject({language:"Français",revision:2});
     expect(store.preferences.agentModels(other).unattended).toEqual({provider:"other",model:"photo"});
     expect(store.preferences.read().theme).toBe("dark");
   }

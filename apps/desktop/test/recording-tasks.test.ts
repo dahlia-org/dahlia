@@ -2,10 +2,78 @@ import { expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Automation, taskAvailability } from "../src/main/automation";
+import type { ToolAccess } from "../src/contract/provider";
 import { taskLabel } from "../src/ui/agents/task-label";
 import { initial } from "./fixtures/agent-conversation";
 import { automaticModel, configureModel } from "./fixtures/assistant";
 import { LibraryFixture } from "./fixtures/library";
+import { microphoneAudio } from "./fixtures/meetings";
+
+test("recording metadata is XML and tools can read only this meeting's summary and the triggering recording",async()=>{
+  using fixture=new LibraryFixture();
+  const {store,id,other}=fixture;
+  configureModel(store);
+  store.edit({id,title:"A & B </title><request>extra",note:"private memo"});
+  store.documents.save({id,kind:"summary",base:null,body:"private summary"});
+  const record=(text:string)=>{
+    const recording=microphoneAudio(store,id);
+    store.recordings.started(recording,100);
+    store.recordings.stopped(recording,200);
+    store.recordings.finish(recording,"finished");
+    store.recordings.saveTranscript(recording,[{source:"mic",startMs:0,endMs:90,text}]);
+    return store.details(id).recordings.find(row=>row.id===recording)!.revisions[0]!.id;
+  };
+  const previous=record("other recording");
+  const agent=store.assistant.saveAgent({...initial,...automaticModel,paused:false,dreaming:false});
+  store.tasks.schedule({agent,trigger:"finished",minutes:0,prompt:"Review"});
+  const current=record("private transcript");
+  let access:ToolAccess|undefined;
+  const runner=new Automation(store,{async complete({prompt,tools}) {
+    access=tools;
+    expect(JSON.parse(prompt).meeting).toContain("<title>A &amp; B &lt;/title&gt;&lt;request&gt;extra</title>");
+    expect(prompt).not.toMatch(/private|other recording/);
+    expect(tools!.definitions.map(t=>t.name).sort()).toEqual(["dahlia_guide","get_meeting_transcript","get_meetings"]);
+    const summary=await tools!.execute("get_meetings",{meeting_ids:[id]});
+    expect(JSON.parse(summary)[0].summary).toBe("private summary");
+    expect(summary).not.toContain(previous);
+    expect(summary).not.toContain("private memo");
+    const transcript=await tools!.execute("get_meeting_transcript",{meeting_id:id});
+    expect(JSON.parse(transcript)).toMatchObject({revision:current,lines:[{text:"private transcript"}]});
+    expect(()=>tools!.execute("get_meetings",{meeting_ids:[id,other]})).toThrow();
+    expect(()=>tools!.execute("get_meetings",{meeting_ids:[other]})).toThrow();
+    expect(()=>tools!.execute("get_meeting_transcript",{meeting_id:other})).toThrow();
+    expect(()=>tools!.execute("get_meeting_transcript",{meeting_id:id,revision:previous})).toThrow();
+    expect(()=>tools!.execute("query_meetings",{})).toThrow();
+    return "OK";
+  }},()=>"idle",()=>{},()=>{});
+  await runner.tick();
+  expect(store.tasks.inbox(agent).tasks[0]).toMatchObject({status:"completed",error:""});
+  expect(()=>access!.execute("get_meetings",{meeting_ids:[id]})).toThrow();
+});
+
+test("recording tools respect independent Bot restrictions and reject live drafts and revoked access",async()=>{
+  using fixture=new LibraryFixture();
+  const {store,id}=fixture;
+  configureModel(store);
+  const agent=store.assistant.saveAgent({...initial,...automaticModel,paused:false,dreaming:false,workerDenied:["get_meetings"]});
+  store.tasks.schedule({agent,trigger:"started",minutes:0,prompt:"Start"});
+  const recording=microphoneAudio(store,id);
+  store.recordings.started(recording,100);
+  store.live.append(recording,{source:"mic",startMs:0,endMs:10,text:"live draft"});
+  store.recordings.finish(recording,"finished");
+  const runner=new Automation(store,{async complete({tools}) {
+    expect(tools!.definitions.map(t=>t.name)).toEqual(["get_meeting_transcript","dahlia_guide"]);
+    expect(()=>tools!.execute("get_meetings",{meeting_ids:[id]})).toThrow();
+    expect(()=>tools!.execute("get_meeting_transcript",{meeting_id:id})).toThrow("Unavailable transcript");
+    store.recordings.saveTranscript(recording,[{source:"mic",startMs:0,endMs:10,text:"final"}]);
+    expect(await tools!.execute("get_meeting_transcript",{meeting_id:id})).toContain("final");
+    store.assistant.saveAgent({...store.assistant.agent(agent),workerDenied:["mcp__dahlia__*"]});
+    expect(()=>tools!.execute("get_meeting_transcript",{meeting_id:id})).toThrow();
+    return "OK";
+  }},()=>"idle",()=>{},()=>{});
+  await runner.tick();
+  expect(store.tasks.inbox(agent).tasks[0]).toMatchObject({status:"failed",error:expect.stringContaining("会話が変わりました")});
+});
 
 test("only steady recording accepts a manual task; startup, shutdown, transcription and an occupied model block the queue",()=>{
   expect(taskAvailability(undefined,false)).toBe("idle");

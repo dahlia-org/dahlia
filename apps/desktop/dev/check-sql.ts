@@ -111,7 +111,7 @@ export function checkSql(files=Array.from(new Bun.Glob("src/storage/**/*.ts").sc
         if (text.split(";").some(part=>part.trim() && !control.test(part))) throw new Error("Do not mix control SQL with data statements");
         return;
       }
-      if (method==="exec" && name==="schema" && /^(library|chat|tasks|search|automation)$/.test(sql.getText())) return;
+      if (method==="exec" && name==="schema" && /^(library|chat|tasks|search|automation|personal|calendarEvents|calendarBoundary)$/.test(sql.getText())) return;
       const receiver=ts.isPropertyAccessExpression(node.expression) ? node.expression.expression.getText() : "";
       const db=backup && (receiver==="source" || receiver==="snapshot.source") ? backup : local ?? main;
       const read=method==="query" || method==="prepare";

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Inbox, Square, X } from "lucide-react";
+import { Square, X } from "lucide-react";
 import type { Client } from "../../../contract/api";
 import type { IntakeHistory, IntakeSource } from "../../../contract/intake";
 import { requestError, translate } from "../../language";
 import { useTaskPage } from "../agent-data";
 import { useDestinationLabel } from "../../model-catalog";
 import { resultLabel, runTime } from "./labels";
+import { IntakeIcon } from "./IntakeIcon";
 import { IntakeTools } from "./IntakeTools";
 
 type Props={api:Client; changes:EventTarget; source:IntakeSource; name:string; close:()=>void; stop:()=>void; busy:boolean; failure:string};
@@ -42,13 +43,13 @@ export function IntakeLog({api,changes,source,name,close,stop,busy,failure}:Prop
   return <dialog ref={dialog} className="editor-dialog intake-log" aria-label={title} onCancel={event=>{if (event.target===event.currentTarget) close();}}
     onClick={event=>{if (event.target===event.currentTarget) close();}}>
     <div className="editor-dialog-title">
-      <div><small>{name}</small><h2><Inbox aria-hidden="true"/>{title}</h2></div>
+      <div><small>{name}</small><h2><IntakeIcon service={source.connection.service}/>{title}</h2></div>
       {source.last?.status==="running" && <button disabled={busy} onClick={stop}><Square/>{translate("今回のみ停止")}</button>}
       <button className="quiet" onClick={close} aria-label={translate("閉じる")}><X/></button>
     </div>
     <div className="editor-fields" key={before}>
       {failure && <p role="alert">{failure}</p>}
-      <small>{translate("実行ログは次回の取り込みに送りません。指定した会話の履歴は共有されます。")}</small>
+      <small>{translate("取り込みのたびに新しいセッションを開始します。過去の実行ログや会話履歴は送りません。")}</small>
       {error ? <p role="alert">{requestError(error)}<button onClick={retry}>{translate("再試行")}</button></p>
         : !page ? <p role="status">{translate("読み込み中…")}</p> : !page.length ? <p>{translate("取り込み履歴はありません。")}</p>
         : page.map(run=><IntakeRunRow key={run.id} api={api} source={source} run={run}/>)}

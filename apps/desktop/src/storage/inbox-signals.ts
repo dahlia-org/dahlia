@@ -1,9 +1,21 @@
+import type { AgentEventKind } from "../contract/agent-events";
+import { recordAgentEvent } from "./agent-events";
 import type { Database } from "bun:sqlite";
 import { recordingData, type InboxSignal, type RecordingSignal, type TaskSignal } from "../contract/inbox-items";
 import { openRecordingSignals, recordingSignal, reportTarget, signalDeadline } from "./recording-signals";
 import type { Task } from "../contract/tasks";
 import type { Reminders } from "./reminders";
 import { linkSignals, relatedTasks } from "./signal-tasks";
+
+// Scheduled events already have a user-authored action. Claim them directly instead of asking
+// the notice model to interpret the same event and create a second task.
+export function enqueueAutomation(db:Database,kind:AgentEventKind,{agent,prompt}:{agent:string;prompt:string},now:number,meeting?:string) {
+  const id=crypto.randomUUID();
+  recordAgentEvent(db,id,agent,kind,now);
+  db.run<[string,string|null,string]>(`INSERT INTO tasks(id,agent,prompt,meeting,created)
+    SELECT id,agent,?,?,received FROM agent_events WHERE id=?`,[prompt,meeting ?? null,id]);
+  return id;
+}
 
 type SignalRow = {
   id:string; kind:InboxSignal["kind"]; at:number; note:string; item:string|null; answer:string|null;
@@ -14,7 +26,9 @@ type SignalRow = {
 const pendingReplies=`owner.workspace=?1 AND reply.responseEvent IS NOT NULL AND reply.handled IS NULL`;
 const replies=`FROM agent_items reply JOIN agents owner ON owner.id=reply.agent`;
 // Intake receipts and scheduled results routed to the inbox share one undecided-suggestion shape.
-const receipts=`(SELECT receipt.task,source.agent,receipt.occurred,receipt.topic,receipt.reference FROM intake_items receipt
+const receipts=`(SELECT receipt.task,source.agent,receipt.occurred,receipt.topic,
+      json_object('service',json_extract(source.connection,'$.service'),'key',receipt.itemKey,'ref',receipt.reference) AS reference
+    FROM intake_items receipt
     JOIN intake_sources source ON source.id=receipt.source
     WHERE NOT EXISTS(SELECT 1 FROM intake_decisions decision WHERE decision.task=receipt.task)
   UNION ALL SELECT result.task,scheduled.agent,result.occurred,NULL,NULL FROM schedule_results result
@@ -51,7 +65,10 @@ function signal(db:Database,{id,kind,at,note,item,itemKind,answer,task,thread,to
   }
   if (kind==="reminder") return {id,kind,at,note};
   if (kind==="reply" && item && (itemKind==="question" || itemKind==="suggestion")) return {id,kind,at,note,item,itemKind,answer,task,thread};
-  if (kind==="incoming" && task && thread && note) return {id,kind,at,note,task,thread,topic,reference};
+  if (kind==="incoming" && task && thread && note) {
+    const {service,key,ref}=reference ? JSON.parse(reference) : {ref:null};
+    return {id,kind,at,note,task,thread,topic,reference:ref,service,key};
+  }
   throw new Error("Invalid event");
 }
 

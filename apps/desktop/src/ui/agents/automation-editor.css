@@ -1,0 +1,45 @@
+.editor-dialog:has(> form > .editor-fields > :is(.automation-editor,.external-automation)) { width:min(720px,94vw) }
+.editor-dialog-title > fieldset { flex:1; min-width:0 }
+.editor-dialog-title input.automation-name { font-weight:600; font-size:1.05rem; width:100% }
+.automation-editor,.external-automation,.automation-options,.trigger-conditions { display:grid; gap:12px; min-width:0; grid-template-columns:minmax(0,1fr) }
+.automation-selectors,.trigger-target,.slack-target { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr)); gap:12px; align-items:center }
+.automation-bot { position:relative; min-width:0 }
+.editor-fields .automation-bot select { margin:0; padding-left:32px; text-overflow:ellipsis; min-width:0 }
+.automation-bot svg { position:absolute; top:50%; transform:translateY(-50%); left:10px; pointer-events:none }
+.automation-menu svg,.automation-trigger svg,.automation-timing svg,.automation-bot svg { width:16px; height:16px; flex:none; color:var(--sub) }
+.automation-menu button,.automation-trigger,.automation-timing { display:flex; align-items:center; justify-content:flex-start; gap:7px; padding:7px 10px; min-width:0; border-radius:7px }
+.automation-trigger,.automation-timing { border:1px solid var(--line); background:var(--surface); min-height:35px }
+.automation-menu button[aria-pressed=true],.automation-menu button:hover,.automation-trigger:enabled:hover,.automation-timing:hover { background:var(--color-muted) }
+.automation-menu button svg:last-child,.automation-trigger svg:last-child,.automation-timing svg:last-child { margin-left:auto }
+.automation-timing bdi { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.automation-menu { position:fixed; margin:0; inset:auto; color:inherit; background:var(--surface); width:min(330px,92vw); height:fit-content; max-height:var(--popover-space);
+  padding:8px; border:1px solid var(--line); border-radius:11px; box-shadow:0 8px 28px #10102b1a; overflow:auto; font-size:var(--control) }
+.automation-menu:popover-open { display:grid; align-content:start; grid-template-columns:minmax(0,1fr) }
+.details .automation-menu > button { border:none; font-weight:400 }
+.automation-menu button + .automation-options:not(:empty) { border-top:1px solid var(--line); padding:10px 4px 4px; margin-top:6px }
+.automation-options > label:has(select,input[type=time],input[type=number]) { display:flex; align-items:center; justify-content:space-between; gap:8px }
+.editor-fields .automation-options label :is(select,input[type=time],input[type=number]) { margin:0; width:auto; max-width:70% }
+.calendar-lead { display:grid; grid-template-columns:auto minmax(60px,1fr) auto; gap:8px; align-items:center }
+.editor-fields .calendar-lead :is(input,select) { margin:0; min-width:0; width:100% }
+.automation-more summary { cursor:pointer; color:var(--sub); font-size:var(--secondary) }
+.automation-disclosure { background:var(--tint); border-radius:10px; padding:10px 12px; line-height:1.6; overflow-wrap:anywhere }
+.cron-fields { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:4px; margin:-6px 0 }
+.cron-fields > div { border:1px solid var(--line); border-radius:7px; padding:5px 2px; text-align:center; overflow-wrap:anywhere }
+.cron-fields dt { color:var(--sub); font-size:0.8em }
+.cron-fields dd { margin:2px 0 0; font-variant-numeric:tabular-nums }
+.cron-preview { display:flex; gap:6px; align-items:center }
+.cron-preview svg { width:14px; height:14px }
+.automation-list[open] { display:flex; flex-direction:column; width:min(700px,94vw) }
+.automation-list > .editor-fields { padding:6px 24px 24px; overflow:auto }
+.automation-list > .editor-fields > .primary { justify-self:end }
+.trigger-condition { display:grid; grid-template-columns:min(26%,140px) min(28%,152px) minmax(0,1fr) auto; gap:6px; align-items:center }
+.trigger-conditions .slack-event,.trigger-condition > select { min-width:0; width:100%; color:var(--color-primary); background-color:var(--tint) }
+.trigger-condition > input { min-width:0 }
+.trigger-conditions > button { justify-self:start; gap:5px }
+.trigger-conditions svg { width:15px; height:15px }
+.slack-target label { display:flex; align-items:center; gap:8px; white-space:nowrap; min-width:0; color:var(--sub); font-size:var(--secondary) }
+.editor-fields .slack-target input[type=text] { min-width:0; margin:0 }
+@media (max-width:500px) {
+  .trigger-condition { grid-template-columns:1fr 1fr auto }
+  .trigger-condition > input { grid-column:1 / 3 }
+}

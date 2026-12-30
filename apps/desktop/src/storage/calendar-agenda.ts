@@ -1,5 +1,5 @@
 import type { DisplayLanguage } from "../contract/appearance";
-import { attends, type CalendarRule, type SignalOccurrence } from "../contract/calendar-signals";
+import { attends, type CalendarEvent, type CalendarRule, type SignalOccurrence } from "../contract/calendar-signals";
 
 const day = 86400000;
 const pad = (value:number) => String(value).padStart(2,"0");
@@ -36,7 +36,8 @@ function description(item:SignalOccurrence,weekly:boolean,japanese:boolean) {
   return `${date}${time} ${title}`;
 }
 
-export function meetingNote(entry:SignalOccurrence,language:DisplayLanguage) {
+export function meetingNote(entry:SignalOccurrence,language:DisplayLanguage,eventAt?:CalendarEvent) {
+  if (eventAt) return Array.from(description(entry,true,language==="ja")).slice(0,500).join("");
   const japanese = language === "ja";
   const header = japanese ? "会議前にカレンダーで詳細を確認してください。" : "Check the calendar for details before the meeting.";
   return Array.from(`${header}\n${description(entry,true,japanese)}`).slice(0,500).join("");

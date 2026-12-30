@@ -1,6 +1,5 @@
 import { useEffect, useRef } from "react";
 import { agentModelKind, agentModelKinds, type AgentModelKind, type AgentModelState } from "../../contract/agent-model";
-import { harnessName } from "../../contract/provider";
 import type { Client } from "../../contract/api";
 import { useChatCatalog } from "../chat/ChatModel";
 import type { Catalog } from "../model-catalog";
@@ -24,9 +23,7 @@ type PanelProps = {current:AgentModelState;draft:Props["draft"][AgentModelKind];
 
 function ModelPanel({current,draft,focus,models}:PanelProps) {
   const {kind,edit,conflict,reset,select}=draft;
-  const intake=kind==="intake";
-  const catalog=intake ? models.catalog?.filter(item=>harnessName(item)==="Pi") : models.catalog;
-  const error=models.error || (intake && !catalog?.length && models.catalog?.length ? translate("取り込みには Pi のモデルを設定してください。") : "");
+  const {catalog}=models;
   const panel = useRef<HTMLDivElement>(null);
   useEffect(()=>{
     if (!focus) return;
@@ -39,11 +36,9 @@ function ModelPanel({current,draft,focus,models}:PanelProps) {
     {conflict ? <div role="alert">
       <p>{translate("別の画面で変更されました。現在の設定：{0}",automationLabel(current,kind,catalog))}</p>
       <button type="button" onClick={reset}>{translate("現在の設定を使う")}</button>
-    </div> : <>
-      <BotModel label={translate(intake ? "取り込みの既定モデル" : "自動実行のモデル")} models={{...models,catalog,error}} value={choice}
-        empty={translate(intake ? "取り込み元ごとに選択" : "未選択")} reset={translate(intake ? "取り込みの既定モデルを解除" : "自動実行のモデルを解除")}
-        choose={model=>select(model ?? null)}/>
-      <small>{translate(intake ? "新しい取り込み元と初めて割り当てる接続で選択されます。既存の送信先や共有の許可は変わりません。" : "モデルを個別に指定していない予定・録音イベント・リマインダーの新規タスクと再試行に使います。待機中のタスクや手動の会話は変わりません。")}</small>
-    </>}
+    </div> : <BotModel label={translate("モデル")} models={models} value={choice}
+        empty={translate("未選択")} reset={translate("未選択に戻す")}
+        help={translate("この Bot のチャットと自動実行に反映されます。取り込みには全 Bot 共通のモデルを使います。")}
+        choose={model=>select(model ?? null)}/>}
   </div>;
 }

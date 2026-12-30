@@ -74,8 +74,9 @@ test("a follow-up accepts only selected intake notes, not raw messages, and retr
   const task_id=tasks.assign({agent,prompt:"Plan"});
   tasks.finish(tasks.claim()!,{body:"Which group?",kind:"question"});
   const now=Date.now();
+  store.preferences.save({...store.preferences.read(),intakeProvider:"fixture",intakeModel:"model"});
   const connection={host:"fixture.cloud.databricks.com",service:"system.ai.gmail",registration:"first"};
-  tasks.intake.save({agent,connection,destination:{provider:"fixture",model:"model"},enabled:true,rule:initialRule(connection.service)},now);
+  tasks.intake.save({agent,connection,enabled:true,rule:initialRule(connection.service)},now);
   tasks.intake.finish(tasks.intake.begin(now)!,{status:"success",observed:1,items:[{
     key:"private-key",note:"Invitation",topic:"Planning",reference:"Public note",occurred:now,
   }],response:"Private message"},now);

@@ -73,7 +73,7 @@ export function WorkerDetails({review}:{review:WorkerReview}) {
         <strong>{translate("取り消す送信待ち · {0} 件",review.queued.length)}</strong>
         {review.queued.map(entry=><pre key={entry.runId} dir="auto">{entry.preview}</pre>)}
       </>}
-      <small>{review.prompt ? translate("このタスクだけを中止します。予定や過去の結果は残ります。")
+      <small>{review.prompt ? translate("このタスクだけを中止します。オートメーションや過去の結果は残ります。")
         : translate("ここに表示した依頼だけを取り消します。今の作業は止まりません。")}</small>
     </>}
     {review.action === "finish" && <p className="review-disclosure">{workerActive(review.item)

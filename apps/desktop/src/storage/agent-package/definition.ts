@@ -1,5 +1,7 @@
 import type { AgentToolPolicy } from "../../contract/agent-tools";
 import type { AgentView } from "../../contract/agent-views";
+import { calendarConditions, calendarEvents, validEventLead } from "../../contract/calendar-signals";
+import { slackScopes, triggerOptions } from "../../contract/intake";
 import { validatedViews } from "../agent-home";
 
 type Text = {en:string; ja?:string};
@@ -79,9 +81,23 @@ function source(item: Source, connectors: Connector[]): Source {
     if (!Array.isArray(values)) throw invalid();
     options[field] = values.map(value => label(value));
   }
-  const {slackScope, weeklyAt, weekday} = item.options;
+  if (kind==="mcp" && item.options.naturalLanguage!==undefined) {
+    if (item.options.naturalLanguage!==true || service!=="mail" && service!=="slack" || !instructions.trim()) throw invalid();
+    if (["conditions","addressedOnly","allowedDomains","slackScope","includeChannels","excludeChannels"].some(key=>Object.hasOwn(item.options,key))) throw invalid();
+    options.naturalLanguage=true;
+  }
+  if (kind==="mcp") {
+    const filters=triggerOptions(service==="slack" || service==="mail" ? service : "other",item.options);
+    if (filters.conditions?.some(item=>item.field==="sender")) throw invalid();
+    Object.assign(options,filters);
+  }
+  const {slackScope, weeklyAt, weekday, eventAt} = item.options;
+  if (kind==="calendar" && item.options.conditions!==undefined) {
+    if (!eventAt) throw invalid();
+    options.conditions=calendarConditions(item.options.conditions);
+  }
   if (slackScope !== undefined) {
-    if (slackScope !== "mentions" && slackScope !== "joined" && slackScope !== "all") throw invalid();
+    if (!slackScopes.some(value=>value===slackScope)) throw invalid();
     options.slackScope = slackScope;
   }
   const clock = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
@@ -95,8 +111,13 @@ function source(item: Source, connectors: Connector[]): Source {
   if (options.electrobunRunTask && (kind!=="meeting" || options.waitForTranscript)) throw invalid();
   if (dailyAt !== undefined && (typeof dailyAt !== "string" || !clock.test(dailyAt))) throw invalid();
   if (leadHours !== undefined && (!Number.isFinite(leadHours) || leadHours <= 0 || leadHours >= 168)) throw invalid();
-  if (kind === "calendar" && !leadHours && !dailyAt && !weeklyAt) throw invalid();
-  if (options.includeSeriesSummaries && (kind !== "calendar" || leadHours !== 24 || dailyAt || weeklyAt || options.acceptedOnly)) throw invalid();
+  if (eventAt !== undefined) {
+    if (kind !== "calendar" || !calendarEvents.some(value=>value===eventAt && validEventLead(value,leadHours)) || dailyAt !== undefined ||
+        weeklyAt !== undefined || eventAt === "invitation" && options.acceptedOnly) throw invalid();
+    options.eventAt = eventAt;
+  }
+  if (kind === "calendar" && !leadHours && !dailyAt && !weeklyAt && !eventAt) throw invalid();
+  if (options.includeSeriesSummaries && (kind !== "calendar" || leadHours !== 24 || eventAt || dailyAt || weeklyAt || options.acceptedOnly)) throw invalid();
   return {id:item.id, name:label(item.name), kind, connector, instructions, intervalMinutes, leadHours, dailyAt, service, options};
 }
 

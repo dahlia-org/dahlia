@@ -25,13 +25,13 @@ export function WorkerTools({agent, change, open}: {agent: Agent; open?:()=>void
   }
   const count=translate("チャット · {0}/{1}",available.length,meetingSearchNames.length);
   if (open) return <button type="button" className="quiet" data-detail="tools" onClick={open}>
-    <Wrench aria-hidden/>{translate("Bot のツール")}<small>{count}</small><ChevronRight aria-hidden/>
+    <Wrench aria-hidden/>{translate("ツール")}<small>{count}</small><ChevronRight aria-hidden/>
   </button>;
   return <section className="worker-tools" data-setting="agent.workerDeniedTools">
     <header>{translate("会議の読み取り")}<small role="status">{count}</small></header>
     {restricted ? <p role="alert">{translate("禁止設定を読み込めません。再設定するまでタスクは実行できません。")}
       <button type="button" onClick={() => replace(["*"])}>{translate("すべて禁止して再設定")}</button></p> : <div className="worker-limits">
-      <small>{translate("チェックした項目はチャットで利用できます。タスクではパッケージの制限も適用されます。会議の共有には別途許可が必要です。")}</small>
+      <small>{translate("チェックした項目はチャットで利用できます。タスクではパッケージの制限も適用されます。録音イベントでは対象の会議だけを参照できます。全会議の検索には別途許可が必要です。")}</small>
       <div className="worker-meetings">
         <label><input type="checkbox" checked={blocked} onChange={() => replace(blocked ? denied.filter(item => item !== allMeetingTools)
           : [...denied, allMeetingTools])}/>{translate("会議の読み取りを一括停止")}</label>

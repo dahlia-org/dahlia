@@ -15,14 +15,14 @@ type Props=ThreadShelf & {
 };
 type Menu={id:string;left:number;top:number};
 
-export function ThreadDirectory({api,target,threads,agentThread,selected,open,disabled,error,hits,renderSidebar,drafts,branch}:Props) {
+export function ThreadDirectory({api,target,threads,selected,open,disabled,error,hits,renderSidebar,drafts,branch}:Props) {
   const [selection,select]=useState<Selection>();
   const [pending,save]=useState(false);
   const [failure,fail]=useState<{message:string;settled?:boolean}>();
   const [menu,show]=useState<Menu>();
   const popup=useRef<HTMLDivElement>(null);
   const groups=matchingThreads(hits ? threads.filter(row=>hits.has(row.id)) : threads);
-  const marked=selection ? groups[selection.group].filter(row=>row.id!==agentThread && selection.ids.has(row.id)) : [];
+  const marked=selection ? groups[selection.group].filter(row=>selection.ids.has(row.id)) : [];
   const subject=threads.find(row=>row.id===menu?.id);
   const locked=disabled || pending;
   const unavailable=translate("実行中・待機中の会話は移動できません。");
@@ -38,9 +38,9 @@ export function ThreadDirectory({api,target,threads,agentThread,selected,open,di
 
   function clear() {select(undefined);fail(undefined);show(undefined);}
   function choose(row:Thread,visible:Thread[],event:MouseEvent) {
-    if (row.id!==agentThread && !row.archived && (event.metaKey || event.shiftKey)) {
+    if (!row.archived && (event.metaKey || event.shiftKey)) {
       fail(undefined);
-      select(extendSelection(selection,row.settled ? "settled" : "chat",visible.filter(item=>item.id!==agentThread),row.id,event));
+      select(extendSelection(selection,row.settled ? "settled" : "chat",visible,row.id,event));
     } else { clear(); open(row.id,hits?.get(row.id)?.position); }
   }
   function context(row:Thread,event:MouseEvent) {
@@ -50,7 +50,7 @@ export function ThreadDirectory({api,target,threads,agentThread,selected,open,di
     show({id:row.id,left:event.clientX || rect.left+10,top:event.clientY || rect.bottom});
   }
   async function move(row:Thread) {
-    if (locked || row.archived || row.id===agentThread) return;
+    if (locked || row.archived) return;
     const report=(message:string)=>fail({message,settled:row.settled});
     const marks=placementMarks(marked.includes(row) ? marked : [row]);
     show(undefined);
@@ -65,10 +65,7 @@ export function ThreadDirectory({api,target,threads,agentThread,selected,open,di
   }
 
   const sidebar=!!renderSidebar;
-  const supplemental=sidebar && target.scope==="agent";
-  if (supplemental && !reason && !threads.length && !drafts.items.length) return renderSidebar(null,null);
-  const showSettled=!supplemental || groups.settled.length>0;
-  const atEnd=sidebar && showSettled && (failure ? failure.settled : selection?.group==="settled");
+  const atEnd=sidebar && (failure ? failure.settled : selection?.group==="settled");
   const controls=<>
     {!!marked.length && <div className="thread-actions">
       <button className="quiet" aria-label={translate("選択を解除")} disabled={pending} onClick={clear}><X/></button>
@@ -80,9 +77,9 @@ export function ThreadDirectory({api,target,threads,agentThread,selected,open,di
     {reason && <p role="alert">{reason}</p>}
   </>;
   function section(group:ThreadGroup) {
-    return <ThreadSection key={group} agentThread={agentThread} group={group} rows={groups[group]}
+    return <ThreadSection key={group} group={group} rows={groups[group]}
       selected={selected} marked={selection?.group===group ? selection.ids : undefined} disabled={locked} hits={hits} branch={branch}
-      sidebar={sidebar} supplemental={supplemental} drafts={group==="chat" && !hits ? drafts : undefined} clear={clear} openDraft={thread=>{clear();open(thread);}} choose={choose} move={move} menu={context}/>;
+      sidebar={sidebar} drafts={group==="chat" && !hits ? drafts : undefined} clear={clear} openDraft={thread=>{clear();open(thread);}} choose={choose} move={move} menu={context}/>;
   }
   function escape(event:KeyboardEvent) {
     if (event.key==="Escape" && (menu || marked.length)) {event.preventDefault();event.stopPropagation();clear();}
@@ -102,7 +99,7 @@ export function ThreadDirectory({api,target,threads,agentThread,selected,open,di
     </div>}
   </div>;
   if (!renderSidebar) return directory;
-  return renderSidebar(directory,showSettled && <div className="thread-directory" aria-busy={pending} onKeyDown={escape}>
+  return renderSidebar(directory,<div className="thread-directory" aria-busy={pending} onKeyDown={escape}>
     {atEnd && controls}{section("settled")}
   </div>);
 }

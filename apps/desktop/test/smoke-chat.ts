@@ -5,6 +5,7 @@ export async function exerciseChat(
   withModel:boolean,
   readReply:(choice:HTMLElement,number:number,body?:string)=>Promise<void>,
   closeGatewaySettings:()=>Promise<void>,
+  slide:(index:number,label:string)=>Promise<void>,
 ) {
   const click = async (selector:string,label?:string)=>(await find(selector,label)).click();
   async function expandHistory() {
@@ -352,18 +353,14 @@ export async function exerciseChat(
     return clearSibling();
   }
   const popup='.chat-model-popup:popover-open';
-  const effort=`${popup} .chat-reasoning button`;
+  const effort=`${popup} .chat-reasoning input[type=range]`;
   const account=(name:string)=>click(`${popup} .account-option[aria-label="${name}"]`);
-  async function setEffort(label:string) {
-    await click(effort,label);
-    await find('.composer .chat-model[data-custom=true]',label);
-  }
   await find(approval('ask'));
   await click(".composer .chat-model:enabled");
   await account("fixture");
   await click(popup+" .model-option","Claude Opus 5.5");
-  await setEffort("低");
-  await waitFor(()=>!document.querySelector(popup));
+  await slide(1,"低");
+  await find('.composer .chat-model[data-custom=true]',"低");
   const current=await find('.composer .chat-model[data-custom=true]:enabled','Claude Opus 5.5');
   const bar=await find('.composer-actions');
   const buttons=Array.from(bar.querySelectorAll<HTMLElement>(':scope > button'));
@@ -378,7 +375,7 @@ export async function exerciseChat(
   composerField.focus();
   if (document.activeElement!==composerField) throw new Error("Composer did not receive initial focus");
   current.click();
-  await find(`${effort}[aria-pressed=true]`,"低");
+  await find(`${effort}[aria-valuetext="低"]`);
   const list=await find(`${popup} .chat-model-list`);
   await find(`${popup} .model-option[aria-pressed=true]`,'Claude Opus 5.5');
   if (document.querySelector(`${popup} .model-default,${popup} .chat-default-action`)) throw new Error("Unexpected chat defaults");
@@ -416,8 +413,9 @@ export async function exerciseChat(
   await account("fixture");
   await click(`${popup} .model-option[aria-description="fixture / reasoning"]`,'Claude Opus 5.5');
   await find('.chat-model[data-custom=true]','Claude Opus 5.5');
-  await find(effort,'自動');
-  await setEffort('高');
+  await find(`${effort}[aria-valuetext="自動"]`);
+  await slide(2,'高');
+  await find('.composer .chat-model[data-custom=true]','高');
   await waitFor(()=>!document.querySelector(popup) && document.activeElement===current);
   await type(question,'再送を確認');
   await click('.composer button.primary:enabled','質問を送信');
@@ -457,7 +455,7 @@ export async function exerciseChat(
   const after = await find(question) as HTMLTextAreaElement;
   if (after.value!=='次の質問の下書き') throw new Error(`Retry lost draft: length ${after.value.length}, remounted ${after!==draft}`);
   await click('.composer .chat-model:enabled');
-  await find(`${effort}[aria-pressed=true]`,'高');
+  await find(`${effort}[aria-valuetext="高"]`);
   await find(`${popup} .model-option[aria-pressed=true]`,'Claude Opus 5.5');
   await account("test");
   await click(`${popup} .model-option[aria-description="test / test"]`);
@@ -492,7 +490,7 @@ export async function exerciseChat(
   await find('.chat-running','圧縮できる新しい会話はありません');
   await click('.chat-running button[aria-label="閉じる"]');
   await click('aside .thread-create:enabled');
-  await waitFor(()=>!document.querySelector('.agents .thread-bar'));
+  await find('.agents .new-chat');
   await find('.composer .chat-model:enabled','test');
   const enter=async(metaKey=false)=>{
     const field=await find(`${question}:enabled`);
@@ -522,7 +520,7 @@ export async function exerciseChat(
   await click('.chat-queue .reference-chips button[aria-description="参照を外す"]');
   await type('.chat-queue textarea','編集後');
   await click('aside .thread-create:enabled');
-  await waitFor(()=>!document.querySelector('.agents .thread-bar'));
+  await find('.agents .new-chat');
   await waitFor(()=>!document.querySelector('.chat-running'));
   await type(`${question}:enabled`,'並行の質問');
   await enter();
@@ -561,7 +559,7 @@ export async function exerciseChat(
   if (document.querySelectorAll('.chat .session-divider').length!==1) throw new Error('Incorrect session boundary count');
 
   await click('aside .thread-create:enabled');
-  await waitFor(()=>!document.querySelector('.agents .thread-bar'));
+  await find('.agents .new-chat');
   await find(approval('autoReview'));
   for (const [prompt,decision,before,after,reply] of [
     ['文字サイズの変更を見送る','拒否',14,17,'変更を見送りました'],

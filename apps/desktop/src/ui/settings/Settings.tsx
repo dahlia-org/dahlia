@@ -5,7 +5,6 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Client } from "../../contract/api";
 import type { Model } from "../../contract/provider";
 import { modelCatalog, type ModelVisibility } from "../../contract/model-visibility";
-import type { Gateway } from "../../contract/gateway";
 import { volumeHost } from "../../contract/volume";
 import { Skills } from "../Skills";
 import { AutoReviewDialog } from "../AutoReviewDialog";
@@ -46,7 +45,7 @@ import type { Category } from "./categories";
 export { useSetupProgress } from "./setup-progress";
 
 function AccountDetails({focus,children}:{focus?:string;children:ReactNode}) {
-  const [open,setOpen]=useState(focus==="agents.modelVisibility" || !!focus?.startsWith("providers."));
+  const [open,setOpen]=useState(focus==="agents.modelVisibility" || (!!focus?.startsWith("providers.") && focus!=="providers.accounts"));
   const [visited,visit]=useState(open);
   return <details className="account-advanced" open={open} onToggle={event=>{
     setOpen(event.currentTarget.open);
@@ -80,11 +79,7 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
   const settings = draft?.value;
   const [version, setVersion] = useState("");
   const [models, setModels] = useState<Model[]>();
-  const [managedInstalled,setManagedInstalled]=useState(false);
-  const [managed,setManaged]=useState(false);
-  const [installed,setInstalled] = useState(false);
   const catalog = useMemo(()=>modelCatalog(models ?? [],settings?.modelVisibility ?? {}),[models,settings?.modelVisibility]);
-  const [accounts,setAccounts]=useState<Gateway[]>([]);
   const [providerConnecting, setProviderConnecting] = useState(false);
   const [googleConnecting, setGoogleConnecting] = useState(false);
   const [drive, setDrive] = useState<string>();
@@ -120,9 +115,6 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
         if (autosave.saves()!==saves) return void refresh();
         autosave.received(result.preferences);
         setVersion(result.version);
-        setInstalled(result.installed);
-        setManaged(result.managed);
-        setManagedInstalled(result.managedInstalled);
       },reason=>setError(String(reason)));
     };
     const stop = observeWorkspace(changes,change=>{
@@ -137,10 +129,9 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
   useEffect(()=>{
     if (!draft) return;
     setModels(undefined);
-    if (!installed) return;
     void reload().catch(reason=>setError(requestError(reason)));
     return modelRequest.cancel;
-  },[api,installed,!!draft]);
+  },[api,!!draft]);
 
   function saveVisibility(value:ModelVisibility) {
     if (!draft || busy || connecting) return;
@@ -168,7 +159,7 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
   const edit = settings && {settings, update, disabled: !!busy};
   const microphoneTest = settings && <MicrophoneTest key={settings.locale} api={api} settings={settings} blocked={audioBusy}/>;
   const resolve = autosave.status.kind!=="saving" && draft?.conflicts.length ? autosave.resolve : undefined;
-  const gateway = useGatewaySettings({api,installed,accounts,setAccounts,disabled:!!pending,lock:setProviderConnecting,reload,disconnected});
+  const gateway = useGatewaySettings({api,disabled:!!pending,lock:setProviderConnecting,reload,disconnected});
   const focus=destination.focus;
   function refreshModels() {
     setError("");
@@ -188,40 +179,34 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
       onDisconnect={() => {if (edit.settings.backupLocation==="drive") update({backupLocation:"mac"});}}/>,
     providers: <>
       <AIAccounts key={`${accountRevision}:${runtimeRevision}`} api={api}
-        disabled={!!pending} lock={setProviderConnecting} prepared={()=>syncProvider(n=>n+1)} reload={refreshModels}/>
+        disabled={!!pending} lock={setProviderConnecting} reload={()=>{refreshModels();gateway.reload();}}/>
       <AccountDetails key={focus} focus={focus}>
       <div className="harness-body" data-setting="providers.pi">
         <fieldset className="details harness-config" disabled={!!pending} aria-labelledby="harness-title">
           <div className="harness-heading">
-            <h2 id="harness-title">Pi SDK · {installed ? version : translate("未検出")}</h2>
+            <h2 id="harness-title">Pi SDK · {version}</h2>
           </div>
           <HarnessLaunch setBusy={setLaunchBusy} revision={providerRevision} api={api} harness="Pi"
-            runtime={{managed,managedInstalled,installed,removed:()=>setManagedInstalled(false)}}
             changed={()=>{syncRuntime(n=>n+1);refreshModels();}}/>
-          {installed && <ModelVisibilitySettings loading={!models || loadingModels} catalog={catalog} visibility={edit.settings.modelVisibility}
-            disabled={!!pending} update={saveVisibility} refresh={refreshModels}/>}
+          <ModelVisibilitySettings loading={!models || loadingModels} catalog={catalog} visibility={edit.settings.modelVisibility}
+            disabled={!!pending} update={saveVisibility} refresh={refreshModels}/>
         </fieldset>
-        {installed && <>
-          <ModelKeys api={api} catalog={catalog} disabled={!!pending} lock={setProviderConnecting} reload={reload}/>
-          {gateway.providers}
-        </>}
+        <ModelKeys api={api} catalog={catalog} disabled={!!pending} lock={setProviderConnecting} reload={reload}/>
       </div>
       </AccountDetails></>,
-    connections: <ConnectionSettings api={api} reload={()=>{syncAccounts(n=>n+1);refreshModels();}}/>,
-    connectors: <details className="account-advanced" open={focus?.startsWith("connectors.") || undefined}>
-      <summary>{translate("詳細設定")}</summary>
+    connections: <ConnectionSettings api={api} disabled={!!pending} lock={setProviderConnecting} reload={()=>{syncAccounts(n=>n+1);refreshModels();gateway.reload();}}/>,
+    connectors: <>
       {gateway.connectors}
-      <button type="button" onClick={()=>setDestination({page:"providers",focus:"providers.gateway"})}>{translate("プロバイダーを開く")}</button>
-    </details>,
+      <button type="button" onClick={()=>setDestination({page:"providers",focus:"providers.accounts"})}>{translate("AI アカウントを開く")}</button>
+    </>,
     runtime: <details className="account-advanced" open={focus?.startsWith("agents.") || undefined}>
       <summary>{translate("詳細設定")}</summary>
       <fieldset className="details" disabled={!!busy}>
-      <legend>Pi {installed && version}</legend>
-      <small data-setting="agents.managedPi" tabIndex={-1}>{translate(managed ? "Dahlia 管理の Pi を使用" : "外部の Pi を使用")}</small>
+      <legend>Pi SDK · {version}</legend>
       <PiLaunchControls key={runtimeRevision} api={api} disabled={!!pending} changed={()=>{syncProvider(n=>n+1);refreshModels();}}/>
     </fieldset></details>,
     chat: <>
-      <ChatSettings {...edit} catalog={catalog} openReview={openReview}/>
+      <ChatSettings {...edit} catalog={catalog} openReview={openReview} refreshModels={refreshModels}/>
       <ChatFileSettings api={api} disabled={!!busy}/>
     </>,
     generation: <SummarySettings {...edit} catalog={catalog}/>,
@@ -232,7 +217,7 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
     mcp: <LocalMcpSettings savedAccess={draft!.base.mcp} api={api} access={edit.settings.mcp} update={mcp => update({mcp})} disabled={!!busy}/>,
     storage: <StorageSettings api={api} drive={drive} disabled={!!pending} lock={setProviderConnecting}
       changed={key=>{if (key===edit.settings.backupLocation) update({backupLocation:"mac"});}}
-      open={page=>setDestination({page,focus:page==="providers" ? "providers.gateway" : undefined})}/>,
+      open={page=>setDestination({page,focus:page==="providers" ? "providers.accounts" : undefined})}/>,
     backup: <BackupSettings api={api} location={edit.settings.backupLocation} drive={drive} connecting={connecting}
       disabled={!!busy} select={backupLocation => update({backupLocation})} manage={()=>setDestination({page:"storage"})}/>,
     diagnostics: <DiagnosticSettings api={api}/>,

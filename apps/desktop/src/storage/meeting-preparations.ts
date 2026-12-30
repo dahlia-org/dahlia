@@ -1,6 +1,6 @@
 import type { Database } from "bun:sqlite";
 import type { PreparationEvent, PreparationSlot } from "../contract/calendar";
-import { calendarRule, type PendingOccurrence } from "../contract/calendar-signals";
+import { calendarLookback, calendarRule, type PendingOccurrence } from "../contract/calendar-signals";
 import type { CalendarProvider } from "../contract/calendar-selection";
 import type { Schedule, Task } from "../contract/tasks";
 import { enqueueScheduledTask } from "./schedules";
@@ -20,7 +20,7 @@ export class MeetingPreparations {
     if (!slots.length) return 0;
     return this.db.transaction(() => {
       const schedules = this.db.query<Schedule, [string]>(`SELECT s.* ${active}`).all(this.workspace);
-      const exists = this.db.query<{"1":number}, [string,string,number]>("SELECT 1 FROM task_events WHERE schedule=? AND event=? AND start=?");
+      const exists = this.db.query<{"1":number}, [string,string,number]>("SELECT 1 FROM task_events WHERE schedule=? AND event=? AND start=? AND phase=''");
       const link = this.db.query<never, [string,string,string,number,string]>("INSERT INTO task_events(task,schedule,event,start,series) VALUES (?,?,?,?,?)");
       let count = 0;
       for (const schedule of schedules) {
@@ -36,16 +36,19 @@ export class MeetingPreparations {
   }
 
   next(excludeAgent?:string): (PendingOccurrence & {id:string;revision:number}) | undefined {
-    type Row = PreparationSlot & {id:string;revision:number;raw:string|null;provider:CalendarProvider|null};
-    const row = this.db.query<Row, [string,string|null,number]>(`SELECT t.id,t.revision,e.event,e.start,e.series,s.calendarRule AS raw,c.provider
+    type Row = PreparationSlot & {id:string;revision:number;raw:string|null;since:number|null;provider:CalendarProvider|null};
+    const row = this.db.query<Row, [string,string|null,number]>(`SELECT t.id,t.revision,e.event,e.start,e.series,s.calendarRule AS raw,c.provider,e.watchSince AS since
       FROM tasks t JOIN task_events e ON e.task=t.id JOIN agents a ON a.id=t.agent
       JOIN schedules s ON s.id=e.schedule LEFT JOIN calendar_signals c ON c.task=t.id
       WHERE a.workspace=? AND a.paused=0 AND t.status='pending' AND t.thread IS NULL
       AND t.runMode='automatic' AND (?2 IS NULL OR t.agent<>?2) AND NOT EXISTS (SELECT 1 FROM held_tasks WHERE task=t.id)
       AND (c.retryAt IS NULL OR c.retryAt<=?3) ORDER BY e.start,t.rowid LIMIT 1`).get(this.workspace,excludeAgent ?? null,Date.now());
     if (!row) return;
-    const {raw,provider,...slot}=row;
-    return provider ? {...slot,provider,rule:calendarRule(JSON.parse(raw ?? "null"))} : slot;
+    const {raw,provider,since,...slot}=row;
+    if (!provider) return slot;
+    const rule=calendarRule(JSON.parse(raw ?? "null"));
+    const expires=rule.eventAt==="end" ? undefined : rule.eventAt==="start" ? slot.start+calendarLookback : slot.start;
+    return {...slot,provider,rule,expires,since:since ?? undefined};
   }
 
   pending({id,revision}:{id:string;revision:number}) {

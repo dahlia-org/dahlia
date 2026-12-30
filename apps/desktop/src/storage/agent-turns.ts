@@ -1,13 +1,11 @@
 import type { InputId } from "../contract/ids";
 import type { Database } from "bun:sqlite";
-import { readThread } from "./worker-threads";
-import type { AutomationRoute } from "../contract/automation";
 import type { AgentTurn } from "../contract/assistant";
 import type { ModelChoice } from "../contract/provider";
 import { endNotice, finishWork, startWork } from "./chat-work";
 
 type CurrentThread={thread:string;last:number|null;blocked:number};
-type Destination={agent:string;thread:string;last:number|null};
+export type Destination={agent:string;thread:string;last:number|null};
 export type GreetingDestination=Pick<ModelChoice,"provider"|"model"> & {connection:string};
 export type PendingGreeting=GreetingDestination & {agent:string;thread:string;revision:number};
 const currentDialogue=`SELECT chat.id thread FROM threads chat
@@ -20,6 +18,16 @@ export class AgentTurnStore {
 
   currentThread(agent:string) {
     return this.db.query<{thread:InputId<"thread">}, [string,string]>(currentDialogue).get(this.workspace,agent)?.thread ?? "";
+  }
+
+  requireEmptyHome(agent:string) {
+    if (this.currentThread(agent)) throw new Error("会話の状態が変わりました。選択し直してください。");
+  }
+
+  sessionId(thread:string) {
+    const reset=this.db.query<{position:number}, [InputId<"thread">]>(
+      "SELECT rowid AS position FROM messages WHERE thread=? AND fresh_session=1 ORDER BY rowid DESC LIMIT 1").get(thread);
+    return reset ? `${thread}-${reset.position}` : thread;
   }
 
   renameCurrent(agent:string,name:string) {
@@ -67,24 +75,14 @@ export class AgentTurnStore {
     return current?.thread===thread && current.last===last && !current.blocked;
   }
 
-  automationThread(agent:string,target:AutomationRoute["runsIn"]) {
-    const thread=target==="home" ? this.currentThread(agent) : typeof target==="object" ? target.thread : undefined;
-    if (!thread) return;
-    const ready=this.db.query<{last:number|null}, [string,string,string]>(`SELECT (SELECT max(rowid) FROM messages WHERE thread=c.id) AS "last"
-      FROM threads c WHERE c.workspace=? AND c.agent=? AND c.id=? AND c.meeting IS NULL AND c.archived=0 AND c.settled=0
-        AND NOT EXISTS(SELECT 1 FROM tasks WHERE thread=c.id)
-        AND NOT EXISTS(SELECT 1 FROM chat_attempts WHERE thread=c.id)
-        AND NOT EXISTS(SELECT 1 FROM chat_work WHERE thread=c.id AND status='running')`).get(this.workspace,agent,thread);
-    if (!ready) throw new Error("会話を確認してください。");
-    return {thread,last:ready.last};
-  }
-
-  validateRoute(agent:string,route?:AutomationRoute) {
-    if (!route) return;
-    const target=route.runsIn;
-    if (typeof target!=="object") return;
-    const chat=readThread(this.db,[this.workspace,null,agent],target.thread);
-    if (!chat || chat.archived || chat.settled || chat.worker) throw new Error("会話を確認してください。");
+  appendAutomation(home:Destination,task:string,prompt:string,body:string) {
+    if (!this.matches(home)) throw new Error("会話が変わりました。再試行してください。");
+    const {thread}=home;
+    const now=Date.now();
+    this.db.run<[number,string]>("UPDATE threads SET updated=?,restored=0 WHERE id=?",[now,thread]);
+    this.db.run<[InputId<"thread">]>("UPDATE messages SET unread_reply=NULL WHERE thread=? AND unread_reply IS NOT NULL",[thread]);
+    this.db.run<[string,string,number,string,string]>(`INSERT INTO messages(thread,role,body,created,task,unread_reply)
+      VALUES (?1,'user',?2,?3,?4,NULL),(?1,'assistant',?5,?3,?4,?4)`,[thread,prompt,now,task,body]);
   }
 
   beginWork({thread}:Destination,attempt:string,started:number) {

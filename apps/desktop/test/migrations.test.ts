@@ -22,7 +22,7 @@ test("initialization is atomic and reopening preserves the workspace and search 
   expect(db.query("PRAGMA application_id").get()).toEqual({application_id:0});
   db.exec("PRAGMA max_page_count=10000");
   migrate(db);
-  expect(db.query("PRAGMA user_version").get()).toEqual({user_version:3});
+  expect(db.query("PRAGMA user_version").get()).toEqual({user_version:6});
   expect(db.query("PRAGMA integrity_check").get()).toEqual({integrity_check:"ok"});
   expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
   const workspaces = db.query("SELECT id,personal FROM workspaces");
@@ -75,10 +75,10 @@ test.each([undefined, profile])("legacy profile %s rejects startup without modif
 test("a newer Dahlia database requires an app update", () => {
   using db = new Database(":memory:");
   migrate(db);
-  db.exec("PRAGMA user_version=4");
+  db.exec("PRAGMA user_version=7");
   expect(() => migrate(db)).not.toThrow(PrototypeDatabaseError);
   expect(() => migrate(db)).toThrow("新しいバージョン");
-  expect(db.query("PRAGMA user_version").get()).toEqual({user_version:4});
+  expect(db.query("PRAGMA user_version").get()).toEqual({user_version:7});
 });
 
 test("dev reset refuses a busy database, archives the entire data directory and starts empty", () => {
@@ -152,14 +152,55 @@ test("worktrees open independent stores and reset only their own data", () => {
 test("v2 schedules and active work keep their original sharing defaults on upgrade",()=>{
   using db=new Database(":memory:");
   migrate(db);
-  db.exec(`DROP TABLE schedule_results;
+  db.exec(`DROP TRIGGER resume_calendar_watches; DROP TABLE calendar_watches; DROP TABLE personal_schedules; DROP TABLE schedule_results;
     ALTER TABLE schedules DROP COLUMN automation;
     ALTER TABLE task_schedules DROP COLUMN automation;
     PRAGMA user_version=2;
     INSERT INTO schedules(id,agent,trigger,minutes,prompt) VALUES('s','agent','daily',90,'keep');
+    INSERT INTO tasks(id,agent,prompt,created,runMode) VALUES('t','agent','old',1,'automatic'),('m','agent','manual',2,'manual');
     INSERT INTO task_schedules(task,schedule) VALUES('t','s');`);
   migrate(db);
+  expect(db.query("SELECT * FROM agent_events").all()).toEqual([{id:"t",agent:"agent",kind:"run",received:1}]);
   expect(db.query("SELECT prompt,automation FROM schedules").get()).toEqual({prompt:"keep",automation:null});
   expect(db.query("SELECT * FROM task_schedules").get()).toEqual({task:"t",schedule:"s",automation:null});
-  expect(db.query("PRAGMA user_version").get()).toEqual({user_version:3});
+  expect(db.query("PRAGMA user_version").get()).toEqual({user_version:6});
+});
+
+test("v3 databases gain personal schedules and keep older intake receipts",()=>{
+  using db=new Database(":memory:");
+  migrate(db);
+  db.exec(`DROP TRIGGER resume_calendar_watches; DROP TABLE calendar_watches; DROP TABLE personal_schedules;
+    INSERT INTO intake_items(source,itemKey,task,occurred) VALUES('source','abc','task',50);
+    PRAGMA user_version=3;`);
+  migrate(db);
+  expect(db.query("SELECT itemKey,occurred FROM intake_items").get()).toEqual({itemKey:"abc",occurred:50});
+  expect(db.query("SELECT * FROM personal_schedules").all()).toEqual([]);
+});
+
+test("v4 calendar receipts survive migration and remain distinct from later event triggers",()=>{
+  using db=new Database(":memory:");
+  migrate(db);
+  db.exec(`DROP TRIGGER resume_calendar_watches;
+    DROP TABLE calendar_watches;
+    DROP TABLE task_events;
+    CREATE TABLE task_events(task TEXT PRIMARY KEY NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+      schedule TEXT NOT NULL,event TEXT NOT NULL,start INTEGER NOT NULL,series TEXT NOT NULL,
+      UNIQUE(schedule,event,start)) STRICT;
+    INSERT INTO task_events VALUES('task','schedule','event',100,'series');
+    PRAGMA user_version=4;`);
+  migrate(db);
+  expect(db.query("SELECT * FROM task_events").get()).toEqual({task:"task",schedule:"schedule",event:"event",start:100,series:"series",phase:"",watchSince:null});
+  expect(db.query("PRAGMA user_version").get()).toEqual({user_version:6});
+});
+
+test("v5 end receipts keep the last known activation boundary through later watch resets",()=>{
+  using db=new Database(":memory:");
+  migrate(db);
+  db.exec(`ALTER TABLE task_events DROP COLUMN watchSince;
+    INSERT INTO calendar_watches(schedule,since) VALUES('s',100);
+    INSERT INTO task_events VALUES('task','s','event',50,'series','end:mac');
+    PRAGMA user_version=5;`);
+  migrate(db);
+  db.exec("UPDATE calendar_watches SET since=300");
+  expect(db.query("SELECT watchSince FROM task_events").get()).toEqual({watchSince:100});
 });

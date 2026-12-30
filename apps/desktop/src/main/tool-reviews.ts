@@ -40,7 +40,7 @@ export class ToolReviews {
     return false;
   }
 
-  constructor(private signal:AbortSignal, private changed:()=>void) {
+  constructor(private signal:AbortSignal, private changed:()=>void,private interactive=true) {
     signal.addEventListener("abort",()=>{
       for (const entry of this.pending.values()) entry.resolve(false);
       this.pending.clear();
@@ -123,6 +123,10 @@ export class ToolReviews {
         }
         fallback=verdict.cause;
       }
+    }
+    if (!this.interactive) {
+      denied?.("Manual approval required. Ask the user in chat.");
+      return this.block();
     }
     if (this.signal.aborted || this.full) return this.block();
     const id=crypto.randomUUID();

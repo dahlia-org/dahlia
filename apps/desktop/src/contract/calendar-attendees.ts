@@ -40,6 +40,14 @@ export function calendarAttendees(people:Person[]) {
   return [...invited.keys()].sort().slice(0,1000).map(email => invited.get(email)!);
 }
 
+// Local filter data includes self and is never serialized with the invitation list.
+export const participantFields=Symbol("participantFields");
+export function eventAttendees(people:Person[]) {
+  const fields=people.flatMap(person=>person.resource ? [] : [person.displayName,person.email])
+    .filter((value):value is string=>typeof value==="string" && !!value.trim());
+  return {attendees:calendarAttendees(people),[participantFields]:fields};
+}
+
 export function readAttendees(source:unknown):CalendarAttendee[] {
   if (typeof source !== "string" || source.length > 4_000_000) throw new Error("Invalid calendar attendees");
   const entries:unknown = JSON.parse(source);

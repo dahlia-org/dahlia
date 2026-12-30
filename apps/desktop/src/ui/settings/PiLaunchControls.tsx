@@ -15,7 +15,7 @@ type DialogProps = Pick<Props, "api"> & {
 function LaunchValue({initial, save, close}: {initial: string; save: (value: string) => void; close: () => void}) {
   const [value, setValue] = useState(initial);
   return <>
-    <p id="pi-launch-help">{translate("次に Pi をインストールするときの取得先です。インストール済みの Pi やほかのアプリには影響しません。")}</p>
+    <p id="pi-launch-help">{translate("プラグインと Web ツールの取得先です。")}</p>
     <label>{translate("レジストリ URL")}
       <input type="text" inputMode="url" dir="ltr" spellCheck={false} autoComplete="off" value={value}
         placeholder="https://registry.example.com/" onChange={event => setValue(event.target.value)}/>

@@ -4,7 +4,7 @@ import { bindSkillFolders } from "./skill-folders";
 import type { Database } from "bun:sqlite";
 import type { AgentModelEdits } from "../contract/agent-model";
 import { agentAvatar, avatarFor } from "../contract/agent-avatar";
-import { saveAgentModels } from "./agent-model";
+import { agentModel, saveAgentModels } from "./agent-model";
 import type { ModelChoice, Thinking } from "../contract/provider";
 import { readSchedule, type ScheduleRow } from "./schedule-row";
 import { SkillStore, readSkills } from "./skills";
@@ -18,7 +18,7 @@ import { defaultDreamTime } from "../contract/assistant";
 import { isDraftAddress } from "../contract/chat-draft";
 import { chatKey, type ChatAddress } from "../contract/chat-queue";
 import { validModelChoice } from "../contract/generation-models";
-import { insertSchedule } from "./schedules";
+import { insertTemplateSchedule } from "./schedules";
 import { canRecordIntake } from "../contract/agent-tools";
 import { exportSources, pauseAgentIntake } from "./intake-sources";
 import type { Agent, AgentIdentity, AssistantRequests, ChatCompaction, ChatRequest, ChatRetry, ChatTarget, Message } from "../contract/assistant";
@@ -35,7 +35,7 @@ type AgentRow = Omit<Agent, "skills" | "workerDenied" | "smartRouting" | "avatar
   skills:string; manifest:string|null; workerDenied:string; smartRouting:number; avatar:string|null; color:string|null;
 };
 const agentManifest = `(SELECT definition FROM agent_packages WHERE agent=agents.id)`;
-const agentFields = `id,name,soul,skills,memory,dreaming,dreamTime,paused,language,revision,workerDenied,smartRouting,avatar,color,
+const agentFields = `id,name,soul,skills,memory,dreaming,dreamTime,paused,revision,workerDenied,smartRouting,avatar,color,
   ${agentManifest} AS manifest`;
 type IdentityRow = Pick<AgentRow,"id"|"name"|"avatar"|"color"|"manifest">;
 
@@ -161,7 +161,7 @@ export class AssistantStore {
 
   private checkedName(id:string,input:string,previous?:string) {
     const name=input.trim();
-    if (!name) throw new Error("Bot の名前と言語を確認してください。");
+    if (!name) throw new Error("Bot の名前を確認してください。");
     if (name===previous) return name;
     if (name.length>80) throw new Error("名前は80文字以内で入力してください。");
     if (this.db.query<{"1":number}, [string,string,string]>("SELECT 1 FROM agents WHERE workspace=? AND name=? AND id<>?").get(this.workspace,name,id)) {
@@ -215,7 +215,7 @@ export class AssistantStore {
         this.db.run<[string,string]>("UPDATE agents SET workerDenied=? WHERE id=?", [JSON.stringify(denied), id]);
         if (!canRecordIntake(this.agent(id).bundle?.tools,denied)) pauseAgentIntake(this.db,id,Date.now());
       }
-      for (const schedule of schedules) insertSchedule(this.db, {...schedule, agent: id}, Date.now());
+      for (const schedule of schedules) insertTemplateSchedule(this.db, {...schedule, agent: id}, Date.now());
       if (!input.id && introduction) this.turns.reserveGreeting(id,introduction);
       if ((previous && previous.memory!==input.memory) || !input.dreaming) this.db.run<[string]>(`UPDATE messages SET pending_memory=0 WHERE pending_memory=1
         AND thread IN (SELECT id FROM threads WHERE agent=?)`,[id]);
@@ -225,7 +225,7 @@ export class AssistantStore {
     return saved;
   }
 
-  private writeAgent({id,name,soul,skills,memory,dreaming,dreamTime=defaultDreamTime,paused,language,revision,avatar,color}:Agent,
+  private writeAgent({id,name,soul,skills,memory,dreaming,dreamTime=defaultDreamTime,paused,revision,avatar,color}:Agent,
     {newID,previousName}:{newID?:string;previousName?:string}) {
     this.skills.instructions(skills);
     const appearance = agentAvatar(avatar,color);
@@ -233,17 +233,17 @@ export class AssistantStore {
     const next=this.checkedName(id,name,previousName);
     if (typeof dreaming!=="boolean" || typeof dreamTime!=="string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(dreamTime))
       throw new Error("自動整理の設定を確認してください。");
-    if (!language.trim() || typeof soul!=="string" || typeof paused!=="boolean") {
-      throw new Error("Bot の名前と言語を確認してください。");
+    if (typeof soul!=="string" || typeof paused!=="boolean") {
+      throw new Error("Bot の設定を確認してください。");
     }
     validateMemory(memory);
-    const values = [next,soul,JSON.stringify(skills),memory,1,Number(dreaming),dreamTime,Number(paused),language.trim()] as const;
+    const values = [next,soul,JSON.stringify(skills),memory,1,Number(dreaming),dreamTime,Number(paused)] as const;
     if (!id) {
       id = newID ?? crypto.randomUUID();
-      this.db.run<[string,string,string,string,string,string,number,number,string,number,string]>(`INSERT INTO agents(id,workspace,name,soul,skills,memory,remember,dreaming,dreamTime,paused,language,revision)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,1)`,[id,this.workspace,...values]);
+      this.db.run<[string,string,string,string,string,string,number,number,string,number]>(`INSERT INTO agents(id,workspace,name,soul,skills,memory,remember,dreaming,dreamTime,paused,language,revision)
+        VALUES (?,?,?,?,?,?,?,?,?,?,'auto',1)`,[id,this.workspace,...values]);
       bindSkillFolders(this.db,[{agent:id,name:next}]);
-    } else if (!this.db.run<[string,string,string,string,number,number,string,number,string,string,string,number]>(`UPDATE agents SET name=?,soul=?,skills=?,memory=?,remember=?,dreaming=?,dreamTime=?,paused=?,language=?,revision=revision+1
+    } else if (!this.db.run<[string,string,string,string,number,number,string,number,string,string,number]>(`UPDATE agents SET name=?,soul=?,skills=?,memory=?,remember=?,dreaming=?,dreamTime=?,paused=?,revision=revision+1
       WHERE workspace=? AND id=? AND revision=?`,[...values,this.workspace,id,revision]).changes) {
       throw new Error("Bot の設定が変更されました。開き直してください。");
     }
@@ -337,7 +337,7 @@ export class AssistantStore {
   conversationDetail(target:ChatTarget,thread?:InputId<"thread">,before=Number.MAX_SAFE_INTEGER) {
     if (!Number.isSafeInteger(before) || before<1) throw new Error("会話の読み込み位置が不正です。");
     if (thread) this.requireChat({scope:target.scope,id:target.id,thread});
-    const choice = thread ? this.threadModel(target,thread) : undefined;
+    const choice = thread ? this.threadModel(target,thread) : target.scope==="agent" ? this.botModel(target.id) : undefined;
     const page=conversationPage(this.db,thread,before);
     const failure=thread && before===Number.MAX_SAFE_INTEGER && page.last && page.messages.at(-1)?.role==="user"
       ? this.attempts.failure(thread,page.last) : undefined;
@@ -379,7 +379,12 @@ export class AssistantStore {
     return row.position;
   }
 
+  botModel(id:string) {
+    return agentModel(this.db,this.workspace,id,"unattended") ?? undefined;
+  }
+
   threadModel(target:ChatTarget, thread:string):ModelChoice | undefined {
+    if (target.scope==="agent") return this.botModel(target.id);
     const row = this.db.query<{provider:string;model:string;thinking:Thinking|null}, [string,string,InputId<"meeting">|null,string|null]>(`
       SELECT m.provider,m.model,m.thinking FROM thread_models m JOIN threads c ON c.id=m.thread
       WHERE c.id=? AND c.workspace=? AND c.meeting IS ? AND c.agent IS ?`).get(thread,...this.target(target));
@@ -453,8 +458,8 @@ export class AssistantStore {
       const {position} = this.lastQuestion(input,thread);
       if (input.freshSession && !retry) this.db.run<[InputId<"thread">,number]>("UPDATE messages SET fresh_session=1 WHERE thread=? AND rowid=?",[thread,position]);
       if (images?.length) saveChatImages(this.db,thread,position,images);
-      if (choice!==undefined) this.writeThreadModel(thread,choice);
-      if (manual && choice) this.rememberChatModel(choice);
+      if (input.scope!=="agent" && choice!==undefined) this.writeThreadModel(thread,choice);
+      if (manual && input.scope!=="agent" && choice) this.rememberChatModel(choice);
       if (!input.thread && draft!==undefined && isDraftAddress(draft)) this.saveChatModel({...input,thread:draft},null);
       const retryable=!!manual && !input.references?.length && !input.searchMeetings && !input.followTranscript && !input.external && !images;
       const question=this.attempts.start(thread,retryable);
