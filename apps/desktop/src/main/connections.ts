@@ -1,36 +1,38 @@
 import { dirname, join } from "node:path";
 import { connectionStore, withTokenLock } from "../storage/connections";
 import { homedir } from "node:os";
-import { destinations, type Connection, type ConnectionAction, type Connections, type ConnectionRequests } from "../contract/connections";
+import { destinations, type Connection, type ConnectionAction, type Connections, type ConnectionRequests, type Source } from "../contract/connections";
 import type { Harness } from "../contract/pi-launch";
-import { checkedWorkspaceName, gatewayHost, serviceName } from "../contract/gateway";
+import { checkedWorkspaceName, gatewayHost, intakeKind, restrictDiscovery, serviceName } from "../contract/gateway";
 import type { Handlers } from "../contract/request";
-import { Databricks, toolCredentials } from "../platform/databricks";
+import { Databricks } from "../platform/databricks";
 import { piSecrets } from "../platform/pi-secrets";
 import { supportsPiModel } from "../platform/pi-resources";
-import { importable, type Imported } from "../platform/mcp-import";
+import { editImport, endpoint, importable, importDraft, type Imported } from "../platform/mcp-import";
 
-export function changesModelCredential(input:ConnectionAction):input is Extract<ConnectionAction,{action:"login"|"logout"}> & {tools?:false;service?:undefined} {
-  return input.action==="login" ? !input.tools && !input.service : input.action==="logout" && !input.tools;
+export function changesModelCredential(input:ConnectionAction) {
+  return input.action==="logout" || input.action==="login" && !input.service;
 }
 
 export function connections(root:string,cli:string,open:(url:string)=>boolean,home=homedir(),
-  auth=new Databricks(root,withTokenLock,undefined,undefined,join(dirname(cli),"databricks-client.json")),keys=piSecrets(join(root,"mcp")),
-  toolAuth=new Databricks(root,withTokenLock,toolCredentials(root),undefined,join(dirname(cli),"databricks-client.json"))) {
+  auth=new Databricks(root,withTokenLock,undefined,undefined,join(dirname(cli),"databricks-client.json")),keys=piSecrets(join(root,"mcp"))) {
   const store=connectionStore(root,home,cli);
   const failures=new WeakMap<Connection,Set<Harness>>();
-  let state:Connections={accounts:[],toolAccounts:[],servers:[],models:[]};
+  let state:Connections={accounts:[],servers:[],models:[]};
   let unreadable=false;
   try {
     const saved=store.read();
-    if (!Object.hasOwn(saved,"toolAccounts")) {
-      saved.toolAccounts=[...new Set(saved.servers.flatMap(row=>row.source==="Unity" ? [row.host] : []))];
-      for (const row of saved.servers) if (row.source==="Unity") row.enabled=[];
+    if ("toolAccounts" in saved) {
+      if (!Array.isArray(saved.toolAccounts) || !Array.isArray(saved.servers)) throw new Error("Invalid connections");
+      // Keep model identities, but never reuse MCP grants from a separate sign-in.
+      delete saved.toolAccounts;
+      saved.servers=[];
     }
-    if (![saved.accounts,saved.toolAccounts,saved.servers,saved.models].every(Array.isArray) ||
-        [...saved.accounts,...saved.toolAccounts].some(host=>gatewayHost(host)!==host) ||
+    if (![saved.accounts,saved.servers,saved.models].every(Array.isArray) ||
+        saved.accounts.some(host=>gatewayHost(host)!==host) ||
         saved.models.some(row=>!saved.accounts.includes(row.host) || !["Pi","Claude","Codex"].includes(row.harness) || !serviceName(row.service)) ||
-        saved.servers.some(row=>!Array.isArray(row.enabled) || (row.source==="Unity" && !saved.toolAccounts.includes(row.host)))) {
+        saved.servers.some(row=>!Array.isArray(row.enabled) || (row.source==="Unity" ? !saved.accounts.includes(row.host) :
+          row.source!=="Dahlia" || typeof row.intakeService!=="string" || typeof row.restrictDiscovery!=="boolean"))) {
       throw new Error("Invalid connections");
     }
     if (saved.serviceRevisions!==undefined && (!saved.serviceRevisions || typeof saved.serviceRevisions!=="object" ||
@@ -97,9 +99,9 @@ export function connections(root:string,cli:string,open:(url:string)=>boolean,ho
     signingKey??=loadKey().catch(error=>{ signingKey=undefined; throw error; });
     return id+":"+new Bun.CryptoHasher("sha256",await signingKey).update(JSON.stringify([id,...values])).digest("hex");
   }
-  function account(address:string,accounts=state.accounts) {
+  function account(address:string) {
     const host=gatewayHost(address);
-    if (!accounts.includes(host)) throw new Error("Unknown Databricks workspace");
+    if (!state.accounts.includes(host)) throw new Error("Unknown Databricks workspace");
     return host;
   }
   function named(host:string,name:string) {
@@ -108,8 +110,37 @@ export function connections(root:string,cli:string,open:(url:string)=>boolean,ho
     else delete workspaceNames[host];
     return {...state,workspaceNames};
   }
+  async function saveServers(servers:Connection[],removed?:Connection) {
+    const next={...state,servers,automationScope:true as const};
+    if (!removed || removed.source==="Unity") return save(next);
+    // Persist before deleting the key, but keep the registration suspended until commit.
+    store.save(next);
+    suspended.add(removed);
+    try { await keys.remove(removed.id); }
+    catch (error) {
+      try { store.save(state); }
+      catch (rollbackError) { state=next; throw rollbackError; }
+      throw error;
+    }
+    state=next;
+  }
+  async function selectedImport({source,digest}:{source:Source;digest:string}) {
+    const selected=(await importable(source,home)).find(item=>item.candidate.digest===digest);
+    if (!selected) throw new Error("コピー元が変わりました。一覧を更新してください。");
+    return selected;
+  }
+  async function config(id:string):Promise<Imported> {
+    const value=await keys.get(id);
+    if (!value) throw new Error("Reimport the MCP server.");
+    return JSON.parse(value);
+  }
+  async function savedImport(id:string) {
+    const candidate=state.servers.find(row=>row.id===id);
+    if (!candidate || candidate.source==="Unity") throw new Error("この MCP サーバーは変更または削除されました。");
+    return {candidate,config:await config(id)};
+  }
   async function change(input:ConnectionAction,resetGateway?:(host:string)=>Promise<void>,serviceChanged?:(host:string,name:string)=>void) {
-    const {accounts,toolAccounts,servers,models}=state;
+    const {accounts,servers,models}=state;
     const id=crypto.randomUUID();
     switch (input.action) {
       case "link":
@@ -120,28 +151,24 @@ export function connections(root:string,cli:string,open:(url:string)=>boolean,ho
         return;
       case "login": {
         const name=input.workspaceName===undefined ? "" : checkedWorkspaceName(input.workspaceName);
-        const tools=!changesModelCredential(input);
-        const host=input.service ? account(input.host,toolAccounts) : gatewayHost(input.host);
-        if (tools) suspendTools(host,input.service);
+        const host=input.service ? account(input.host) : gatewayHost(input.host);
+        suspendTools(host,input.service);
         login=new AbortController();
-        await (tools ? toolAuth : auth).login(host,open,AbortSignal.any([login.signal,AbortSignal.timeout(240000)]),input.service,
-          async ()=>{
-            if (!tools) return resetGateway?.(host);
-            if (!toolAccounts.includes(host)) return;
-            revokeTools(host,input.service,serviceChanged);
-          });
-        if (tools && !input.service && !toolAccounts.includes(host)) save({...state,toolAccounts:[...toolAccounts,host]});
-        else if (!tools && !accounts.includes(host)) save({...named(host,name),accounts:[...accounts,host]});
+        await auth.login(host,open,AbortSignal.any([login.signal,AbortSignal.timeout(240000)]),input.service,async()=>{
+          if (!accounts.includes(host)) return;
+          if (!input.service) await resetGateway?.(host);
+          revokeTools(host,input.service,serviceChanged);
+        });
+        if (!accounts.includes(host)) save({...named(host,name),accounts:[...accounts,host]});
         return;
       }
       case "logout": {
-        const host=account(input.host,input.tools ? toolAccounts : accounts);
-        if (input.tools) suspendTools(host);
-        else await resetGateway?.(host);
-        await (input.tools ? toolAuth : auth).logout(host);
-        if (input.tools) save({...state,toolAccounts:toolAccounts.filter(item=>item!==host),
+        const host=account(input.host);
+        suspendTools(host);
+        await resetGateway?.(host);
+        await auth.logout(host);
+        save({...named(host,""),accounts:accounts.filter(item=>item!==host),models:models.filter(row=>row.host!==host),
           servers:servers.filter(row=>row.source!=="Unity" || row.host!==host)});
-        else save({...named(host,""),accounts:accounts.filter(item=>item!==host),models:models.filter(row=>row.host!==host)});
         return;
       }
       case "removeModel":
@@ -174,26 +201,46 @@ export function connections(root:string,cli:string,open:(url:string)=>boolean,ho
         return;
       }
       case "add": {
-        const host=account(input.host,toolAccounts),name=serviceName(input.service);
+        const host=account(input.host),name=serviceName(input.service);
         if (!servers.some(row=>row.source==="Unity" && row.host===host && row.name===name))
           save({...state,servers:[...servers,{source:"Unity",host,name,id,enabled:[]}]});
         return;
       }
+      case "create":
+      case "edit":
       case "import": {
-        const selected=(await importable(input.source,home)).find(item=>item.candidate.digest===input.digest);
-        if (!selected) throw new Error("Reload MCP settings before importing.");
-        const {name,source,endpoint}=selected.candidate;
-        if (servers.some(row=>row.source===source && row.name===name)) throw new Error("MCP already imported.");
-        await keys.set(id,JSON.stringify(selected.config));
-        try { save({...state,servers:[...servers,{id,name,source,endpoint,enabled:[]}]}); }
-        catch (error) { await keys.remove(id); throw error; }
+        const saved=input.action==="edit" ? await savedImport(input.id) : undefined;
+        const copy=input.action==="import" ? await selectedImport(input) : undefined;
+        const prior=saved?.candidate;
+        const draft=input.action==="import" ? input.draft ?? importDraft(copy!) : input.draft;
+        const edited=editImport(saved?.config ?? copy?.config,draft);
+        const name=draft.name;
+        const copiedFrom=prior?.copiedFrom ?? copy?.candidate.source;
+        const sourceName=prior?.sourceName ?? prior?.name ?? copy?.candidate.name ?? name;
+        if (servers.some(row=>row!==prior && row.source==="Dahlia" &&
+            (row.name===name || copiedFrom && row.copiedFrom===copiedFrom && (row.sourceName ?? row.name)===sourceName)))
+          throw new Error("この MCP サーバーは登録済みです。");
+        if (saved && JSON.stringify(importDraft(saved))===JSON.stringify(draft)) return;
+        // A different definition must not inherit pending approvals or a Bot's intake registration.
+        // Even a server excluded from intake can acquire stricter automation limits.
+        const previous=prior?.intakeService ?? sourceName;
+        const row:Connection={id,name,source:"Dahlia",
+          intakeService:intakeKind(previous)==="other" ? name : previous,
+          restrictDiscovery:prior?.restrictDiscovery || restrictDiscovery(sourceName) || restrictDiscovery(name),
+          copiedFrom,sourceName:name===sourceName ? undefined : sourceName,
+          type:edited.type,endpoint:endpoint(edited),enabled:prior?.enabled ?? []};
+        await keys.set(id,JSON.stringify(edited));
+        try { await saveServers(prior ? servers.map(item=>item===prior ? row : item) : [...servers,row],prior); }
+        catch (error) {
+          if (!state.servers.includes(row)) await keys.remove(id);
+          throw error;
+        }
         return;
       }
       case "remove": {
         const server=servers.find(row=>row.id===input.id);
         if (!server) return;
-        if (server.source!=="Unity") await keys.remove(server.id);
-        save({...state,servers:servers.filter(row=>row!==server)});
+        await saveServers(servers.filter(row=>row!==server),server);
         return;
       }
       case "enable": {
@@ -211,7 +258,8 @@ export function connections(root:string,cli:string,open:(url:string)=>boolean,ho
     }
   }
   const handlers={
-    discoverMcp:async({host})=>[...(await toolAuth.services(account(host,state.toolAccounts))).keys()].sort(),
+    discoverMcp:async({host})=>[...(await auth.services(account(host))).keys()].sort(),
+    importDraft:async input=>importDraft("id" in input ? await savedImport(input.id) : await selectedImport(input)),
     importCandidates:async({source})=>(await importable(source,home)).map(item=>item.candidate),
     async connections(input,resetGateway?:(host:string)=>Promise<void>,serviceChanged?:(host:string,name:string)=>void) {
       if (unreadable) throw new Error("Cannot read connections.json. Existing settings were preserved.");
@@ -226,7 +274,7 @@ export function connections(root:string,cli:string,open:(url:string)=>boolean,ho
       return {...state,linked:store.linked(),link:store.link,unavailable};
     },
   } satisfies Handlers<ConnectionRequests>;
-  return {handlers,auth,toolAuth,accounts:()=>state.accounts,workspaceNames:()=>state.workspaceNames,models:()=>state.models,
+  return {handlers,auth,accounts:()=>state.accounts,workspaceNames:()=>state.workspaceNames,models:()=>state.models,
     suspending:()=>suspended.size>0,
     servicesSaved(address:string,services:string[]) {
       const prefix=gatewayHost(address)+"/";
@@ -248,7 +296,7 @@ export function connections(root:string,cli:string,open:(url:string)=>boolean,ho
     servers(selected?:string) {
       if (selected && unreadable) throw new Error("Cannot verify MCP registrations");
       if (!suspended.size) return state.servers;
-      // A poll during login must retry, not permanently disable the source.
+      // A poll during a registration change must retry, not permanently disable the source.
       if (selected && state.servers.some(row=>row.id===selected && suspended.has(row))) throw new Error("Connection settings unavailable");
       return state.servers.filter(row=>!suspended.has(row));
     },
@@ -271,10 +319,6 @@ export function connections(root:string,cli:string,open:(url:string)=>boolean,ho
       else failed.add(harness);
       failures.set(row,failed);
     },
-    async config(id:string):Promise<Imported> {
-      const value=await keys.get(id);
-      if (!value) throw new Error("Reimport the MCP server.");
-      return JSON.parse(value);
-    },
+    config,
   };
 }

@@ -421,9 +421,11 @@ test("a Dahlia connector exposes only its allowed read tools and event_record, a
   }`;
   await Bun.write(join(dir,".claude.json"),JSON.stringify({mcpServers:{gmail:{command:process.execPath,args:["-e",script]}}}));
   const vault=()=>{ const data=new Map<string,string>(); return {get:async(key:string)=>data.get(key) ?? null,set:async(key:string,value:string)=>{data.set(key,value);},remove:async(key:string)=>data.delete(key)}; };
-  const registry=connections(dir,"",()=>false,dir,new Databricks(dir,withTokenLock,vault()),vault());
+  const keys=vault();
+  const registry=connections(dir,"",()=>false,dir,new Databricks(dir,withTokenLock,vault()),keys);
   const [candidate]=await registry.handlers.importCandidates({source:"Claude"});
-  const {servers:[server]}=await registry.handlers.connections({action:"import",source:"Claude",digest:candidate!.digest});
+  const draft=await registry.handlers.importDraft(candidate!);
+  const {servers:[server]}=await registry.handlers.connections({action:"import",source:"Claude",digest:candidate!.digest,draft:{...draft,name:"google-drive"}});
   const calls:Completion[]=[];
   try {
     const {agent,input,provider,state}=setup(fixture,async request=>{
@@ -441,16 +443,16 @@ test("a Dahlia connector exposes only its allowed read tools and event_record, a
     const catalog=await api.intakeConnections({agent});
     expect(catalog.partial).toBe(true);
     const dahlia=catalog.connections.find(item=>item.registration===server!.id)!;
-    expect(dahlia).toEqual({host:"dahlia",service:"gmail",registration:server!.id,origin:server!.source,server:"dahlia_gmail"});
+    expect(dahlia).toEqual({host:"dahlia",service:"gmail",registration:server!.id,origin:server!.source,displayName:"google-drive",server:"dahlia_google_drive"});
     provider.intakeConnections=async()=>[state.connection];
     const {assistant}=fixture.store;
-    assistant.saveAgent({...assistant.agent(agent),workerDenied:["mcp__dahlia_gmail__list_messages"]});
+    assistant.saveAgent({...assistant.agent(agent),workerDenied:["mcp__dahlia_google_drive__list_messages"]});
     expect((await api.intakeConnections({agent})).connections).not.toContainEqual(dahlia);
     await expect(api.saveIntake({...input,connection:dahlia})).rejects.toThrow(unavailableSource);
     assistant.saveAgent({...assistant.agent(agent),workerDenied:[]});
-    const id=await api.saveIntake({...input,connection:{...dahlia,origin:"Codex"}});
-    expect((await api.intakeSources({agent})).find(item=>item.id===id)?.connection.origin).toBe("Claude");
-    assistant.saveAgent({...assistant.agent(agent),workerDenied:["mcp__dahlia_gmail__list_messages"]});
+    const id=await api.saveIntake({...input,connection:{...dahlia,origin:"Codex",displayName:"unverified"}});
+    expect((await api.intakeSources({agent})).find(item=>item.id===id)?.connection).toMatchObject({origin:"Dahlia",displayName:"google-drive"});
+    assistant.saveAgent({...assistant.agent(agent),workerDenied:["mcp__dahlia_google_drive__list_messages"]});
     await coordinator.tick();
     expect(calls).toHaveLength(0);
     expect((await api.intakeHistory({agent,id}))[0]?.status).toBe("failed");
@@ -463,13 +465,28 @@ test("a Dahlia connector exposes only its allowed read tools and event_record, a
     const [run]=await api.intakeHistory({agent,id});
     expect(calls[0]!.piSession).toEqual({id:run!.id,history:[]});
     expect(run).toMatchObject({status:"success",added:1});
-    expect((await api.intakeToolCalls({agent,id,run:run!.id})).map(call=>call.name)).toEqual(["mcp__dahlia_gmail__list_messages","event_record"]);
-    await registry.handlers.connections({action:"remove",id:server!.id});
+    expect((await api.intakeToolCalls({agent,id,run:run!.id})).map(call=>call.name)).toEqual(["mcp__dahlia_google_drive__list_messages","event_record"]);
+    const started=Promise.withResolvers<void>(),finish=Promise.withResolvers<void>();
+    const remove=keys.remove;
+    keys.remove=async()=>{ started.resolve(); await finish.promise; throw new Error("Keychain unavailable"); };
+    const pending=registry.handlers.connections({action:"remove",id:server!.id});
+    await started.promise;
+    await api.changeIntake({agent,id,revision:1,action:"run"});
+    await coordinator.tick();
+    finish.resolve();
+    await expect(pending).rejects.toThrow("Keychain unavailable");
+    keys.remove=remove;
+    expect((await api.intakeHistory({agent,id}))[0]?.status).toBe("failed");
+    expect((await api.intakeSources({agent})).find(row=>row.id===id)?.enabled).toBe(true);
+    expect((await api.intakeConnections({agent})).connections).toContainEqual(dahlia);
+    const {servers:[replacement]}=await registry.handlers.connections({action:"edit",id:server!.id,draft:{...draft,name:"personal"}});
+    expect((await api.intakeSources({agent})).find(row=>row.id===id)?.connection.displayName).toBe("google-drive");
+    await registry.handlers.connections({action:"remove",id:replacement!.id});
     await api.changeIntake({agent,id,revision:1,action:"run"});
     await coordinator.tick();
     expect(calls).toHaveLength(1);
     expect((await api.intakeHistory({agent,id}))[0]).toMatchObject({status:"disconnected"});
-    expect((await api.intakeSources({agent})).find(row=>row.id===id)?.enabled).toBe(false);
+    expect((await api.intakeSources({agent})).find(row=>row.id===id)).toMatchObject({enabled:false,connection:{displayName:"google-drive"}});
   } finally { rmSync(dir,{recursive:true,force:true}); }
 });
 

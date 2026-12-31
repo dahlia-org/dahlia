@@ -34,18 +34,19 @@ export async function mcpPath(home=homedir()) {
 }
 
 export function importedTransport(config:Imported,variables:Record<string,string>={},path=process.env.PATH ?? "",inputs?:string[]) {
+  const lookup=(name:string)=>Object.hasOwn(variables,name) ? variables[name] : process.env[name];
   function environment(name:string,fallback?:string) {
-    const value=Object.hasOwn(variables,name) ? variables[name] : process.env[name];
+    const value=lookup(name);
     const resolved=value || fallback;
     if (resolved===undefined) throw new Error(`Missing MCP environment variable: ${name}`);
     inputs?.push(name,resolved);
     return resolved;
   }
-  const expand=(text:string)=>config.expand ? text.replace(/\$\{([A-Za-z_]\w*)(?::-([^}]*))?\}/g,
-    (_,name,fallback)=>environment(name,fallback)) : text;
+  const expand=(text:string)=>text.replace(/\$\$\{|\$\{([A-Za-z_]\w*)(?::-([^}]*))?\}/g,
+    (_,name,fallback)=>name ? environment(name,fallback) : "${");
   const values=(pairs:Record<string,string>)=>Object.fromEntries(Object.entries(pairs).map(([name,value])=>[name,expand(value)]));
   if (config.type==="stdio") {
-    const inherited=Object.fromEntries(config.inherit.map(name=>[name,environment(name)]));
+    const inherited=Object.fromEntries(config.inherit.filter(name=>!Object.hasOwn(config.env,name) && lookup(name)!==undefined).map(name=>[name,environment(name,"")]));
     return new StdioClientTransport({command:expand(config.command),args:config.args.map(expand),cwd:config.cwd ?? homedir(),
       env:{PATH:path,...inherited,...values(config.env)},stderr:"ignore"});
   }

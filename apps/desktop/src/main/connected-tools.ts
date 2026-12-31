@@ -1,4 +1,4 @@
-import { intakeKind } from "../contract/gateway";
+import { restrictDiscovery } from "../contract/gateway";
 import type { Harness } from "../contract/pi-launch";
 import type { ReadObservation, ToolAccess } from "../contract/provider";
 import { connectMcp, importedTransport, mcpPath, unityTransport } from "../platform/mcp-client";
@@ -18,9 +18,8 @@ export async function connectedTools(registry:ReturnType<typeof connections>,har
   const servers=registry.servers().filter(server=>intake ? server.id===intake.server.split(":")[0] : server.enabled.includes(harness));
   let variables:Record<string,string>|undefined,path:string|undefined;
   for (const server of servers) {
-    const kind=intakeKind(server.name);
-    const detailsOnly=lifecycle?.readOnly && (kind==="mail" || kind==="slack");
-    const host=server.source==="Unity" ? server.host : `${server.source} · ${server.endpoint}`;
+    const detailsOnly=lifecycle?.readOnly && (server.source==="Unity" ? restrictDiscovery(server.name) : server.restrictDiscovery);
+    const host=server.source==="Unity" ? server.host : server.endpoint;
     function validate() {
       signal.throwIfAborted();
       check();
@@ -33,7 +32,7 @@ export async function connectedTools(registry:ReturnType<typeof connections>,har
       if (config && environment) variables??=await environment();
       if (config?.type==="stdio") path??=await mcpPath();
       const inputs:string[]=[];
-      const transport=server.source==="Unity" ? unityTransport(registry.toolAuth,server.host,server.name,validate)
+      const transport=server.source==="Unity" ? unityTransport(registry.auth,server.host,server.name,validate)
         : importedTransport(config!,variables,path,inputs);
       if (intake && await registry.intakeRegistration(server.id,inputs)!==intake.server) throw new Error("MCP settings changed.");
       validate();
@@ -54,8 +53,7 @@ export async function connectedTools(registry:ReturnType<typeof connections>,har
           const hash=Bun.CryptoHasher.hash("sha256",`${server.id}/${name}`,"hex").slice(0,10);
           const alias=`mcp_${hash}_${name.replace(/\W/g,"_").slice(0,35)}`;
           if (definitions.some(item=>item.name===alias) || calls.size>=512) throw new Error("Invalid MCP catalog");
-          const origin=server.source==="Unity" ? server.host : server.source;
-          definitions.push({name:alias,description:`Dahlia / ${origin} / ${server.name} / ${name}: ${tool.description ?? ""}`,inputSchema:tool.inputSchema});
+          definitions.push({name:alias,description:`Dahlia / ${host} / ${server.name} / ${name}: ${tool.description ?? ""}`,inputSchema:tool.inputSchema});
           calls.set(alias,async args=>{
             validate();
             lifecycle?.beforeReview?.();

@@ -133,7 +133,9 @@ export function normalizeIntake({agent,connection,rule}:IntakeDraft):IntakeDraft
   if (!(isGateway(host) ? serviceName(service) : host===dahliaConnector && typeof service==="string" && /^[\w.-]{1,255}$/.test(service)) || typeof registration!=="string" || !registration || registration.length>255) invalid();
   const origin=connection.origin;
   const saved:ServiceRegistration={host,service,registration};
-  if (host===dahliaConnector && origin && (origin==="Claude" || origin==="Codex" || isGateway(origin))) saved.origin=origin;
+  if (host===dahliaConnector && origin && (origin==="Dahlia" || isGateway(origin))) saved.origin=origin;
+  if (saved.origin==="Dahlia" && typeof connection.displayName==="string" && /^[\w.-]{1,128}$/.test(connection.displayName))
+    saved.displayName=connection.displayName;
   return {agent,connection:saved,rule:normalizeRule(service,rule)};
 }
 
