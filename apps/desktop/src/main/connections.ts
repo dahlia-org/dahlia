@@ -22,8 +22,13 @@ export function connections(root:string,cli:string,open:(url:string)=>boolean,ho
   let unreadable=false;
   try {
     const saved=store.read();
-    // A grant for a separate MCP account cannot authorize a model account on the same host.
-    if (Object.hasOwn(saved,"toolAccounts") || ![saved.accounts,saved.servers,saved.models].every(Array.isArray) ||
+    if ("toolAccounts" in saved) {
+      if (!Array.isArray(saved.toolAccounts) || !Array.isArray(saved.servers)) throw new Error("Invalid connections");
+      // Keep model identities, but never reuse MCP grants from a separate sign-in.
+      delete saved.toolAccounts;
+      saved.servers=[];
+    }
+    if (![saved.accounts,saved.servers,saved.models].every(Array.isArray) ||
         saved.accounts.some(host=>gatewayHost(host)!==host) ||
         saved.models.some(row=>!saved.accounts.includes(row.host) || !["Pi","Claude","Codex"].includes(row.harness) || !serviceName(row.service)) ||
         saved.servers.some(row=>!Array.isArray(row.enabled) || (row.source==="Unity" ? !saved.accounts.includes(row.host) :

@@ -235,7 +235,7 @@ Bot の設定を開くときは分離中の対象チャットをメインに戻�
 
 Dahlia に同梱の Bun と Pi SDK でモデルを実行します。Pi CLI のインストールや PATH の設定は不要です。SDK はアプリと一緒に更新されます。以前 Codex・Claude Code を指定していた会話では、送信先を自動変更しないため、Pi のモデルを選び直してください。
 
-旧形式の `connections.json` に `toolAccounts` が含まれる場合、Dahlia はファイルを変更せず、接続設定の読み込みを停止します。この状態では設定画面から Databricks に再ログインできません。
+旧形式の `connections.json` に `toolAccounts` が含まれる場合も、AI アカウントと登録済みモデルの ID は維持されます。旧形式の MCP サーバーと利用許可は引き継ぎません。必要なサーバーは「データ・ツール連携」で追加し直し、接続先を確認してから有効にしてください。
 
 配布時は [Databricks OAuth アプリの登録](https://docs.databricks.com/aws/en/dev-tools/auth/oauth-u2m) が必要です。公開クライアントのリダイレクト URI に `http://localhost:8020` から `http://localhost:8024` までの 5 件を登録し、ビルド時に `DAHLIA_DATABRICKS_CLIENT_ID` を指定してください。空いている最初のポートを使います。開発版だけが未指定時に暫定値 `databricks-cli` を使用します。stable / canary で未設定の場合、アプリ管理の Databricks 認証は利用できません。
 

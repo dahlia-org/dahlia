@@ -51,17 +51,26 @@ test("an unreadable registry cannot confirm removal of a saved intake connector"
   } finally { rmSync(dir,{recursive:true,force:true}); }
 });
 
-test("a shared host cannot transfer legacy MCP grants to the model account",async()=>{
+for (const tools of [false,true]) test(`legacy ${tools ? "shared-host" : "model-only"} profiles keep model routes without transferring MCP grants`,async()=>{
   using fixture=new LibraryFixture();
   const file=join(fixture.root,"connections.json");
   const server={id:"saved",source:"Unity",host,name:"system.ai.echo",enabled:["Pi"]};
-  const legacy=JSON.stringify({accounts:[host],toolAccounts:[host],automationScope:true,servers:[server],models:[]});
+  const model={id:"unity-saved",host,service:"system.ai.demo",harness:"Pi" as const};
+  const legacy=JSON.stringify({accounts:[host],toolAccounts:tools ? [host] : [],automationScope:true,
+    servers:tools ? [server] : [],models:[model],workspaceNames:{[host]:"Demo"}});
   await Bun.write(file,legacy);
-  const app=connections(fixture.root,"",()=>false,fixture.root,undefined,vault());
-  expect(app.servers()).toEqual([]);
-  expect(()=>app.servers(server.id)).toThrow("Cannot verify MCP registrations");
-  await expect(app.handlers.connections({action:"read"})).rejects.toThrow("Cannot read connections.json");
+  const load=()=>connections(fixture.root,"",()=>false,fixture.root,undefined,vault());
+  const app=load();
+  expect(app.models()).toEqual([model]);
+  expect(await app.handlers.connections({action:"read"})).toMatchObject({accounts:[host],workspaceNames:{[host]:"Demo"},servers:[]});
+  expect(app.servers(server.id)).toEqual([]);
   expect(await Bun.file(file).text()).toBe(legacy);
+  const {servers:[fresh]}=await app.handlers.connections({action:"add",host,service:server.name});
+  expect(fresh.id).not.toBe(server.id);
+  expect(fresh.enabled).toEqual([]);
+  expect(await Bun.file(file).json()).not.toHaveProperty("toolAccounts");
+  expect(load().servers()).toEqual([fresh]);
+  expect(load().models()).toEqual([model]);
 });
 
 test("real stdio tools are opt-in per harness and checked again after approval",async()=>{
