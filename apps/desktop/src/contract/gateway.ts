@@ -15,7 +15,7 @@ export function gatewayFile(host:string,managed=false) {
   return `${managed ? "unity" : "gateway"}-${gatewayHost(host)}.json`;
 }
 export type ServiceSelection = {host:string; service:string};
-export type ServiceRegistration = ServiceSelection & {registration:string;origin?:string};
+export type ServiceRegistration = ServiceSelection & {registration:string;origin?:string;displayName?:string};
 export type IntakeConnection = ServiceRegistration & {server:string};
 
 export function serviceAliases(services:string[],saved:Record<string,string>={},reserved:Iterable<string>=[]) {
@@ -45,6 +45,11 @@ export function intakeKind(service:string) {
   if (name.includes("slack")) return "slack";
   if (/mail|outlook/.test(name)) return "mail";
   return "other";
+}
+
+export function restrictDiscovery(service:string) {
+  const kind=intakeKind(service);
+  return kind==="mail" || kind==="slack";
 }
 
 export function isGmail(service:string) {

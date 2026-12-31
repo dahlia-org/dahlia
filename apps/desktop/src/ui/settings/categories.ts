@@ -8,7 +8,7 @@ const keywords = {
   general: `表示言語 日本語 英語 display language english japanese 音声 保存期間 retention ${meetingNotifications}`,
   workspace: "回答言語 出力言語 output language",
   connectors: "外部 MCP サービス 接続を管理 一覧を更新 直接追加 以前の Pi 接続 再ログイン 接続を解除 external services connectors manage connections disconnect",
-  connections: "Databricks MCP Unity Gateway アカウント ワークスペース モデル サーバー インポート CLI Codex Claude Code Pi import account workspace",
+  connections: "Databricks MCP Unity Gateway アカウント ワークスペース モデル サーバー インポート 設定をコピー CLI Codex Claude Code Pi import copy server account workspace",
   runtime: "Pi npm レジストリ 取得先 環境変数 キーチェーン registry environment variables runtime",
   chat: "自動取り込み 取り込みのモデル Automatic intake Intake model チャットのファイル Chat files 手動タスクのモデル Manual task model AI チャット 実行中の追加送信 待機列 追加指示 Queue Steer chat follow-up クラッシュのあとにチャットを続ける 再起動 復帰 再開 crash restart resume AI 審査モデル 承認 auto review approval OpenJev 事前審査 トリアージ triage カスタム指示 instructions ファイルアクセス 作業フォルダ 追加の許可 アクセス権 読み取りのみ 読み書き セキュリティ 文書 file access working folder directory read write security",
   vision: "画像解析 スクリーンショット 文字認識 Apple Vision OCR screenshots ライブ Canvas vision fallback model",

@@ -25,7 +25,7 @@ export function frequency(minutes:number) {
 export function connectionLabel(connection:ServiceRegistration) {
   const direct=isDahliaConnector(connection);
   const page=direct ? settingPages.connections : settingPages.connectors;
-  return [connection.service,page[language()],direct ? connection.origin : connection.host].filter(Boolean).join(" · ");
+  return [connection.displayName ?? connection.service,page[language()],direct ? connection.origin : connection.host].filter(Boolean).join(" · ");
 }
 
 export function bindingReason(source:IntakeSource) {

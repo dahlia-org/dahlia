@@ -40,13 +40,13 @@ function AccountRow({account,host,run,workspaceName,rename}:{account:Account;hos
   </div>;
 }
 
-export function DisconnectDialog({dialog:confirm,label,tools,workspace,disconnect}:{
-  dialog:React.RefObject<HTMLDialogElement|null>;label:string;tools?:boolean;workspace?:boolean;disconnect:()=>void;
+function DisconnectDialog({dialog:confirm,label,workspace,disconnect}:{
+  dialog:React.RefObject<HTMLDialogElement|null>;label:string;workspace?:boolean;disconnect:()=>void;
 }) {
   return <dialog className="settings ai-confirm" ref={confirm} aria-label={t("接続を解除")} onClick={event=>{if (clickedBackdrop(event)) confirm.current?.close();}}>
       <h2>{t("{0} の接続を解除しますか？",label)}</h2>
-      <p>{t(tools ? "この接続の MCP サーバーを削除します。AI アカウントは残ります。" : workspace ?
-        "この接続のモデル、コネクタ、事前審査、保存場所の設定を解除します。会話履歴と保存済みのファイルは残ります。" :
+      <p>{t(workspace ?
+        "この接続のモデル、MCP サーバー、コネクタ、事前審査、保存場所の設定を解除します。会話履歴と保存済みのファイルは残ります。" :
         "このアカウントのモデルは利用できなくなります。会話履歴は残ります。")}</p>
       <div className="actions">
         <button type="button" onClick={()=>confirm.current?.close()}>{t("キャンセル")}</button>

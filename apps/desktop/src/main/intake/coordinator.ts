@@ -50,7 +50,8 @@ export class IntakeCoordinator {
     let variables:Record<string,string>|undefined;
     const id=selected?.split(":")[0];
     for (const server of this.connectors.servers(id)) {
-      if (!intakeKind(server.name) || id && server.id!==id) continue;
+      const service=server.source==="Unity" ? server.name : server.intakeService;
+      if (!intakeKind(service) || id && server.id!==id) continue;
       let registration=server.id;
       if (server.source!=="Unity") {
         try {
@@ -68,7 +69,7 @@ export class IntakeCoordinator {
           continue;
         }
       }
-      result.push({host:dahliaConnector,service:server.name,registration,origin:server.source==="Unity" ? server.host : server.source,
+      result.push({host:dahliaConnector,service,...(service!==server.name && {displayName:server.name}),registration,origin:server.source==="Unity" ? server.host : server.source,
         server:`dahlia_${server.name.toLowerCase().replace(/[^a-z0-9]+/g,"_").slice(0,32)}`});
     }
     return {connections:result,partial};
@@ -112,11 +113,11 @@ export class IntakeCoordinator {
     return id;
   }
 
-  // Older registrations did not store a display origin.
   private withOrigin<T extends {connection?:IntakeDraft["connection"]}>(items:T[]) {
     for (const {connection} of items) {
       if (!connection || !isDahliaConnector(connection) || connection.origin) continue;
-      const server=this.connectors?.servers().find(row=>row.id===connection.registration && row.name===connection.service);
+      const [id]=connection.registration.split(":");
+      const server=this.connectors?.servers().find(row=>row.id===id);
       if (server) connection.origin=server.source==="Unity" ? server.host : server.source;
     }
     return items;

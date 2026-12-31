@@ -42,10 +42,97 @@
 }
 .connection-settings span small {
   display: block;
-  opacity: .75;
+  user-select: text;
 }
 .connection-settings label {
   display: inline-flex;
   align-items: center;
   gap: 4px;
 }
+.connection-settings { font-size:var(--control) }
+.connection-settings strong { font-weight:550 }
+.connection-settings button,.connection-settings input:not([type=checkbox]) {
+  border:1px solid var(--line);
+  padding:5px 10px;
+  border-radius:8px;
+}
+.mcp-toolbar,.mcp-actions,.connection-settings .mcp-source { display:flex; align-items:center; gap:6px }
+.connection-settings .mcp-toolbar button { font-weight:400 }
+.connection-settings .mcp-filter { min-width:144px; justify-content:start; gap:7px }
+.mcp-filter svg { margin-left:auto }
+.connection-settings .mcp-menu button { border:0; padding:8px 10px }
+.mcp-menu button[aria-pressed=true] { background:var(--hover) }
+.connection-settings .mcp-discover { font-size:inherit; color:var(--color-primary); border:0; padding:0 4px }
+.connection-settings .mcp-refresh { margin-left:auto; border:0; padding:6px; color:var(--sub) }
+.connection-settings :is(.ai-logo,.harness-icon) { width:15px; height:15px; background-size:contain; border-radius:0; background-color:transparent }
+.connection-settings .harness-icon[data-name=Codex] { background:var(--sub) }
+.connection-settings .mcp-source { min-width:0; gap:4px }
+.mcp-source bdi { margin-left:2px }
+.connection-settings .settings-card > .mcp-candidates {
+  display:block;
+  max-height:min(40vh,360px);
+  overflow:auto;
+  padding:0;
+  border-radius:12px;
+}
+.mcp-candidates > small { display:block; padding:9px 14px }
+.mcp-candidate,.connection-settings .settings-card > .mcp-managed {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) minmax(0,175px) 76px;
+  align-items:center;
+  gap:12px;
+  padding:6px 14px;
+}
+.connection-settings .settings-card > .mcp-managed { grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) auto; padding-block:9px }
+.mcp-candidate + .mcp-candidate { border-top:1px solid var(--line) }
+.mcp-columns { position:sticky; top:0; z-index:1; background:var(--surface); padding-block:8px }
+:is(.mcp-candidate,.mcp-managed) strong { display:flex; min-width:0; align-items:center; gap:9px }
+:is(.mcp-candidate,.mcp-managed) strong svg { flex:none; color:var(--sub) }
+:is(.mcp-candidate,.mcp-managed) bdi,.mcp-columns small { white-space:nowrap; text-overflow:ellipsis; overflow:hidden; user-select:text }
+:is(.mcp-candidate,.mcp-managed) > bdi { color:var(--sub); font:var(--secondary)/1.5 ui-monospace,monospace }
+.mcp-candidate > button { justify-self:end }
+.mcp-managed strong bdi,.mcp-managed[data-unity] > bdi { white-space:normal; overflow-wrap:anywhere }
+.mcp-managed [role=status] { grid-column:1/-1 }
+.connection-settings .mcp-actions input[type=checkbox][role=switch] { order:0; margin-right:6px }
+.connection-settings .mcp-actions button { color:var(--sub); padding:6px; border:0 }
+.connection-settings .mcp-actions button:hover { color:inherit; background:var(--hover) }
+.connection-settings .mcp-actions button:last-child:hover,.connection-settings .disconnect { color:var(--red) }
+@container (width < 660px) {
+  .mcp-candidate,.connection-settings .settings-card > .mcp-managed { grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) 42px 76px; gap:8px; padding-inline:10px }
+  .mcp-source bdi { display:none }
+  .connection-settings .settings-card > .mcp-managed { grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) auto }
+}
+@container (width < 420px) {
+  .mcp-candidate,.connection-settings .settings-card > .mcp-managed { grid-template-columns:minmax(0,1fr) 42px auto }
+  .connection-settings .settings-card > .mcp-managed { grid-template-columns:minmax(0,1fr) auto }
+  :is(.mcp-candidate,.mcp-managed) > bdi,.mcp-columns { display:none }
+  .mcp-managed[data-unity] > bdi { display:block; grid-column:1/-1 }
+  .mcp-managed[data-unity] > .mcp-actions { grid-column:2; grid-row:1 }
+  .mcp-toolbar { flex-wrap:wrap }
+}
+dialog.settings.mcp-confirm { width:min(560px,94vw); max-height:92vh; overflow-wrap:anywhere; overscroll-behavior:contain }
+dialog.settings.mcp-confirm[open] { display:flex; flex-direction:column; overflow:hidden }
+.mcp-confirm > .actions,.mcp-confirm > p { flex:none }
+.mcp-confirm .actions { align-self:stretch; justify-content:end }
+.mcp-confirm .actions:last-child { margin-top:16px }
+.mcp-confirm p { margin:6px 0 14px }
+.mcp-confirm fieldset { gap:12px; min-height:0; overflow:auto; padding:5px; margin:-5px }
+.mcp-confirm fieldset > label { display:block; color:inherit; font-weight:550 }
+.mcp-confirm :is(input,textarea) { display:block; width:100%; min-width:0; font:var(--control)/1.5 ui-monospace,monospace }
+.mcp-confirm textarea.masked { -webkit-text-security:disc }
+.mcp-confirm textarea { padding:5px 10px; border:1px solid var(--line); border-radius:8px }
+.mcp-confirm .mcp-rows { display:grid; min-width:0; gap:6px }
+.mcp-rows > div,.mcp-field { display:flex; align-items:center; gap:6px; min-width:0 }
+.mcp-rows strong { margin-right:auto }
+.mcp-field { flex:1 }
+.mcp-rows .mcp-field + .mcp-field { flex:1.5 }
+.mcp-confirm button[aria-label] { color:var(--sub); border:0; padding:6px }
+.mcp-confirm button.primary { background:var(--color-primary); color:var(--color-primary-foreground); border-color:transparent }
+.mcp-confirm small + small { margin-top:-10px }
+.mcp-confirm .mcp-warning { color:var(--red) }
+
+.mcp-add { margin-left:auto }
+.mcp-confirm > .actions:first-child { margin-bottom:14px }
+.mcp-type { display:flex; gap:2px; padding:3px; width:fit-content; border-radius:9px; background:var(--hover) }
+.mcp-type button { border:0; padding:4px 12px; color:var(--sub) }
+.mcp-type button[aria-pressed=true] { background:var(--surface); color:inherit; box-shadow:0 1px 3px #0002 }

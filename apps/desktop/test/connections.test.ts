@@ -11,6 +11,7 @@ import { withTokenLock } from "../src/storage/connections";
 import { changesModelCredential, connections } from "../src/main/connections";
 import { connectedTools } from "../src/main/connected-tools";
 import { bundleCli } from "../bundle-cli";
+import { mcpChoices } from "../src/ui/settings/McpCandidates";
 import { destinations } from "../src/contract/connections";
 import { connectMcp, importedTransport, mcpPath, unityTransport } from "../src/platform/mcp-client";
 import { LibraryFixture } from "./fixtures/library";
@@ -48,6 +49,19 @@ test("an unreadable registry cannot confirm removal of a saved intake connector"
     expect(app.servers()).toEqual([]);
     expect(()=>app.servers("saved")).toThrow("Cannot verify MCP registrations");
   } finally { rmSync(dir,{recursive:true,force:true}); }
+});
+
+test("a shared host cannot transfer legacy MCP grants to the model account",async()=>{
+  using fixture=new LibraryFixture();
+  const file=join(fixture.root,"connections.json");
+  const server={id:"saved",source:"Unity",host,name:"system.ai.echo",enabled:["Pi"]};
+  const legacy=JSON.stringify({accounts:[host],toolAccounts:[host],automationScope:true,servers:[server],models:[]});
+  await Bun.write(file,legacy);
+  const app=connections(fixture.root,"",()=>false,fixture.root,undefined,vault());
+  expect(app.servers()).toEqual([]);
+  expect(()=>app.servers(server.id)).toThrow("Cannot verify MCP registrations");
+  await expect(app.handlers.connections({action:"read"})).rejects.toThrow("Cannot read connections.json");
+  expect(await Bun.file(file).text()).toBe(legacy);
 });
 
 test("real stdio tools are opt-in per harness and checked again after approval",async()=>{
@@ -162,7 +176,12 @@ bearer_token_env_var="TEST_TOKEN"
 env_http_headers={x-client="TEST_CLIENT"}`);
     for (const source of ["Claude","Codex"] as const) {
       const [candidate]=await importCandidates({source});
-      const result=await change({action:"import",source,digest:candidate.digest});
+      const draft=await app.handlers.importDraft(candidate);
+      if (source==="Codex") {
+        await expect(change({action:"import",source,digest:candidate.digest,draft})).rejects.toThrow("登録済み");
+        draft.name="demo-2";
+      }
+      const result=await change({action:"import",source,digest:candidate.digest,draft});
       await change({action:"enable",id:result.servers.at(-1)!.id,harness:"Pi",enabled:true});
     }
     const {tools,close}=await connectedTools(app,"Pi",undefined,{ask:async()=>true},AbortSignal.timeout(3000),()=>{},
@@ -263,9 +282,9 @@ test("Unity Streamable HTTP uses only its own workspace and refreshes after a 40
       expect(new Set(seen.slice(1))).toEqual(new Set(["Bearer new"]));
     } finally { await close(); }
     auth.login=async()=>{};
-    const app=connections(root,"",()=>false,root,auth,vault(),auth);
+    const app=connections(root,"",()=>false,root,auth,vault());
     const change=app.handlers.connections;
-    await change({action:"login",host,tools:true});
+    await change({action:"login",host});
     const {servers:[server]}=await change({action:"add",host,service:"system.ai.echo"});
     await change({action:"enable",id:server.id,harness:"Pi",enabled:true});
     let reviewed=false;
@@ -289,26 +308,12 @@ test("manual-only Pi grants require one explicit enable for the expanded automat
   const root=mkdtempSync(join(tmpdir(),"dahlia-scope-"));
   try {
     const server={id:"old",source:"Unity",host,name:"system.ai.echo",enabled:["Pi"]};
-    await Bun.write(join(root,"connections.json"),JSON.stringify({accounts:[host],toolAccounts:[host],servers:[server],models:[]}));
+    await Bun.write(join(root,"connections.json"),JSON.stringify({accounts:[host],servers:[server],models:[]}));
     const load=()=>connections(root,"",()=>false,root);
     const app=load();
     expect(app.servers()[0].enabled).toEqual([]);
     await app.handlers.connections({action:"enable",id:"old",harness:"Pi",enabled:true});
     expect(load().servers()[0].enabled).toEqual(["Pi"]);
-  } finally { rmSync(root,{recursive:true,force:true}); }
-});
-
-test("legacy Unity MCP registrations reopen disabled without copying the model login",async()=>{
-  const root=mkdtempSync(join(tmpdir(),"dahlia-legacy-tools-"));
-  try {
-    const server={id:"old",source:"Unity" as const,host,name:"system.ai.echo",enabled:["Pi"]};
-    await Bun.write(join(root,"connections.json"),JSON.stringify({accounts:[host],servers:[server],models:[]}));
-    const app=connections(root,"",()=>false,root,new Databricks(root,withTokenLock,vault()),vault(),new Databricks(root,withTokenLock,vault()));
-    const state=await app.handlers.connections({action:"read"});
-    expect(state.accounts).toEqual([host]);
-    expect(state.toolAccounts).toEqual([host]);
-    expect(state.servers).toEqual([{...server,enabled:[]}]);
-    await expect(app.toolAuth.token(host)).rejects.toThrow("Sign in");
   } finally { rmSync(root,{recursive:true,force:true}); }
 });
 
@@ -327,18 +332,17 @@ test("a tool approval revoked while obtaining a token cannot dispatch HTTP",asyn
   expect(sent).toBe(false);
 });
 
-test("tool sign-in leaves Pi available and invalidates only affected MCP registrations",async()=>{
+test("service consent leaves Pi available and invalidates only affected MCP registrations",async()=>{
   const root=mkdtempSync(join(tmpdir(),"dahlia-tool-guard-"));
   const tools=new Databricks(root,withTokenLock,vault());
   tools.login=async()=>{};
-  const app=connections(root,"",()=>false,root,new Databricks(root,withTokenLock,vault()),vault(),tools);
+  const app=connections(root,"",()=>false,root,tools,vault());
   const change=app.handlers.connections;
   try {
     expect(changesModelCredential({action:"login",host})).toBe(true);
     expect(changesModelCredential({action:"logout",host})).toBe(true);
-    expect(changesModelCredential({action:"logout",host,tools:true})).toBe(false);
-    const login={action:"login",host,tools:true} as const;
-    expect(changesModelCredential(login)).toBe(false);
+    const login={action:"login",host} as const;
+    expect(changesModelCredential(login)).toBe(true);
     await change(login);
     const service="system.ai.echo";
     const {servers:[server]}=await change({action:"add",host,service});
@@ -406,59 +410,53 @@ test("tool sign-in leaves Pi available and invalidates only affected MCP registr
   } finally { rmSync(root,{recursive:true,force:true}); }
 });
 
-test("same-host tool sign-in, reauthentication and logout never replace the model identity",async()=>{
+test("one Databricks login covers models, MCP discovery and calls, and revokes both on disconnect",async()=>{
   const root=mkdtempSync(join(tmpdir(),"dahlia-identities-"));
-  function identity(access:string) {
-    const keys=vault();
-    const auth=new Databricks(root,withTokenLock,keys);
-    auth.login=async(_host,_open,_signal,_service,beforeIdentityChange)=>{
-      await beforeIdentityChange?.();
-      await keys.set(host,JSON.stringify({access,refresh:"unused",expires:Date.now()+3600000}));
-    };
-    return auth;
-  }
-  const models=identity("model"),tools=identity("tool");
-  const load=()=>connections(root,"",()=>false,root,models,vault(),tools);
+  const keys=vault();
+  const auth=new Databricks(root,withTokenLock,keys,async(url,init)=>{
+    expect(new URL(url).pathname).toBe("/api/2.1/unity-catalog/mcp-services");
+    expect(new Headers(init.headers).get("authorization")).toBe("Bearer shared");
+    return Response.json({mcp_services:[{name:"mcp-services/system.ai.echo"}]});
+  });
+  auth.login=async(_host,_open,_signal,_service,beforeIdentityChange)=>{
+    await beforeIdentityChange?.();
+    await keys.set(host,JSON.stringify({access:"shared",refresh:"unused",expires:Date.now()+3600000}));
+  };
+  const load=()=>connections(root,"",()=>false,root,auth,vault());
   try {
-    const change=load().handlers.connections;
+    const {connections:change,discoverMcp}=load().handlers;
+    await expect(discoverMcp({host})).rejects.toThrow("Unknown");
     await change({action:"login",host});
+    expect(await discoverMcp({host})).toEqual(["system.ai.echo"]);
     await change({action:"model",host,harness:"Pi",service:"system.ai.gpt-6-1-sol"});
-    await expect(Promise.resolve(change({action:"add",host,service:"system.ai.echo"}))).rejects.toThrow("Unknown");
-    await change({action:"login",host,tools:true});
     const {servers:[server]}=await change({action:"add",host,service:"system.ai.echo"});
     await change({action:"enable",id:server.id,harness:"Pi",enabled:true});
-    const app=load();
-    expect(await app.auth.token(host)).toBe("model");
-    expect(await app.toolAuth.token(host)).toBe("tool");
-    const update=app.handlers.connections;
+    const app=load(),update=app.handlers.connections;
+    expect(await app.auth.token(host)).toBe("shared");
     await expect(update({action:"login",host},async address=>{
       expect(address).toBe(host);
       throw new Error("Cannot revoke registrations");
     })).rejects.toThrow("Cannot revoke registrations");
     expect(app.servers()[0].id).toBe(server.id);
-    const replacement=(await update({action:"login",host,tools:true})).servers[0];
+    const replacement=(await update({action:"login",host})).servers[0];
     expect(replacement.enabled).toEqual([]);
     expect(replacement.id).not.toBe(server.id);
     expect(load().servers()[0].id).toBe(replacement.id);
-    expect((await update({action:"logout",host,tools:true})).models).toHaveLength(1);
-    expect(await models.token(host)).toBe("model");
-    await expect(tools.token(host)).rejects.toThrow("Sign in");
-    await update({action:"login",host,tools:true});
-    await update({action:"logout",host});
-    expect(await tools.token(host)).toBe("tool");
-    await expect(models.token(host)).rejects.toThrow("Sign in");
+    expect(await update({action:"logout",host})).toMatchObject({accounts:[],models:[],servers:[]});
+    await expect(auth.token(host)).rejects.toThrow("Sign in");
+    await expect(app.handlers.discoverMcp({host})).rejects.toThrow("Unknown");
   } finally { rmSync(root,{recursive:true,force:true}); }
 });
 
-test("model and MCP workspaces stay independent after restart and logout",async()=>{
+test("different Databricks workspaces stay independent after restart and logout",async()=>{
   const root=mkdtempSync(join(tmpdir(),"dahlia-workspaces-"));
   const auth=new Databricks(root,withTokenLock,vault()),other="tools.azuredatabricks.net";
   auth.login=async()=>{};
-  const load=()=>connections(root,"/bundle/dahlia",()=>false,root,auth,vault(),auth).handlers.connections;
+  const load=()=>connections(root,"/bundle/dahlia",()=>false,root,auth,vault()).handlers.connections;
   try {
     const change=load();
     await change({action:"login",host});
-    await change({action:"login",host:other,tools:true});
+    await change({action:"login",host:other});
     await expect(Promise.resolve(change({action:"model",host,service:"system.ai.unknown",harness:"Pi"}))).rejects.toThrow("テンプレート");
     await expect(Promise.resolve(change({action:"model",host,service:"system.ai.gpt-test",harness:"Codex" as "Pi"}))).rejects.toThrow("Invalid harness");
     await change({action:"model",host,service:"system.ai.gpt-6-1-sol",harness:"Pi"});
@@ -466,12 +464,11 @@ test("model and MCP workspaces stay independent after restart and logout",async(
     await change({action:"enable",id:added.servers[0].id,harness:"Pi",enabled:true});
     const reloaded=load();
     const saved=await reloaded({action:"read"});
-    expect(saved.accounts).toEqual([host]);
-    expect(saved.toolAccounts).toEqual([other]);
+    expect(saved.accounts).toEqual([host,other]);
     expect(saved.models[0].host).toBe(host);
     expect(saved.models.map(model=>model.harness)).toEqual(["Pi"]);
     expect(saved.servers[0]).toMatchObject({host:other,enabled:["Pi"]});
-    expect((await reloaded({action:"logout",host:other,tools:true})).models).toEqual(saved.models);
+    expect((await reloaded({action:"logout",host:other})).models).toEqual(saved.models);
     expect((await reloaded({action:"read"})).servers).toEqual([]);
   } finally { rmSync(root,{recursive:true,force:true}); }
 });
@@ -481,7 +478,7 @@ test("Databricks display names survive re-login and restart without replacing mo
   const auth=new Databricks(root,withTokenLock,vault());
   auth.login=async()=>{};
   auth.logout=async()=>true;
-  const load=()=>connections(root,"",()=>false,root,auth,vault(),auth);
+  const load=()=>connections(root,"",()=>false,root,auth,vault());
   try {
     const app=load(),change=app.handlers.connections;
     await change({action:"login",host,workspaceName:"  分析用  "});
@@ -522,9 +519,9 @@ test("AI account discovery uses only the selected workspace, filters Pi models a
   auth.login=async()=>{};
   try {
     await keys.set(host,JSON.stringify({access:"fixture",refresh:"unused",expires:Date.now()+3600000}));
-    const change=connections(root,"",()=>false,root,auth,vault(),auth).handlers.connections;
+    const change=connections(root,"",()=>false,root,auth,vault()).handlers.connections;
     await change({action:"login",host});
-    await change({action:"login",host:other,tools:true});
+    await change({action:"login",host:other});
     const before=await change({action:"add",host:other,service:"system.ai.tools"});
     const result=await change({action:"syncModels",host});
     expect(result.models).toHaveLength(1);
@@ -582,6 +579,192 @@ test("removing a Unity model clears defaults and agent choices only for the remo
     autoSummary:false,taskProvider:"Codex",taskModel:other});
 });
 
+test("MCP discovery groups identical copies, preserves source boundaries and rechecks the selected file",async()=>{
+  const root=mkdtempSync(join(tmpdir(),"dahlia-discovery-")),keys=vault();
+  const {handlers,config}=connections(root,"",()=>false,root,new Databricks(root,withTokenLock,vault()),keys);
+  const codex=join(root,".codex/config.toml"),claude=join(root,".claude.json");
+  try {
+    const text=`[mcp_servers.echo]
+command="tool"
+args=["private"]
+env={B="2",A="1"}
+enabled=false
+startup_timeout_sec=10
+[mcp_servers.other]
+url="https://example.org/mcp"
+http_headers={Authorization="private"}
+[mcp_servers.template]
+command="tool"
+args=["\${TOKEN}"]
+[mcp_servers.helper]
+url="https://example.org"
+http_headers_helper="private"`;
+    await Bun.write(codex,text);
+    const json=JSON.stringify({mcpServers:{
+      echo:{command:"tool",args:["private"],env:{A:"1",B:"2"}},
+      other:{url:"https://example.org/mcp",headers:{Authorization:"different"}},
+      template:{command:"tool",args:["${TOKEN}"]},
+    }});
+    await Bun.write(claude,json);
+    const local=await handlers.importCandidates({source:"Codex"});
+    expect(local).toHaveLength(3);
+    const items=[...local,...await handlers.importCandidates({source:"Claude"})];
+    const choices=mcpChoices(items,[],"",host,["system.ai.echo"]);
+    expect(choices).toHaveLength(6);
+    expect(choices[0]).toMatchObject({name:"echo",sources:["Codex","Claude"],item:{source:"Claude"}});
+    expect(choices.filter(row=>row.name==="other")).toHaveLength(2);
+    expect(choices.filter(row=>row.name==="template")).toHaveLength(2);
+    expect(JSON.stringify(choices)).not.toContain("private");
+    for (const item of items.filter(item=>item.name==="echo" || item.name==="template")) {
+      const draft=await handlers.importDraft(item);
+      if (draft.type!=="stdio") throw new Error("Expected command");
+      draft.args.push("${NEW}");
+      const {servers:[server]}=await handlers.connections({action:"import",source:item.source,digest:item.digest,draft});
+      const inputs:string[]=[];
+      importedTransport(await config(server.id),{TOKEN:"secret",NEW:"added"},undefined,inputs);
+      expect(inputs).toEqual(item.source==="Claude" && item.name==="template" ? ["TOKEN","secret","NEW","added"] : ["NEW","added"]);
+      await handlers.connections({action:"remove",id:server.id});
+    }
+    const [only]=mcpChoices(items,[],"Codex");
+    expect(only.item).toMatchObject({disabled:true,source:"Codex",ignored:["startup_timeout_sec"],type:"stdio"});
+    const copy=()=>handlers.connections({action:"import",source:"Codex",digest:only.item!.digest});
+    const {servers:[saved]}=await copy();
+    expect(saved.enabled).toEqual([]);
+    expect(await Bun.file(codex).text()).toBe(text);
+    expect(await Bun.file(claude).text()).toBe(json);
+    expect(mcpChoices(items,[saved],"Claude").some(row=>row.name==="echo")).toBe(false);
+    await expect(copy()).rejects.toThrow("登録済み");
+    await handlers.connections({action:"remove",id:saved.id});
+    expect(await keys.get(saved.id)).toBeNull();
+    await Bun.write(codex,text.replace("private","changed"));
+    await expect(copy()).rejects.toThrow("一覧を更新");
+    await Bun.write(claude,"{");
+    await expect(handlers.importCandidates({source:"Claude"})).rejects.toThrow("Cannot read Claude");
+    expect(await handlers.importCandidates({source:"Codex"})).toHaveLength(3);
+    const unity={source:"Unity" as const,name:"system.ai.echo",host,id:"1",enabled:[]};
+    expect(mcpChoices(items,[unity],"Unity",host,[unity.name])).toEqual([]);
+    expect(mcpChoices(items,[unity],"Unity","other.cloud.databricks.com",[unity.name])).toHaveLength(1);
+  } finally { rmSync(root,{recursive:true,force:true}); }
+});
+
+test("MCP copy drafts edit only the selected server, preserving restrictions and stale-file checks",async()=>{
+  const root=mkdtempSync(join(tmpdir(),"dahlia-draft-")),keys=vault();
+  const app=connections(root,"",()=>false,root,undefined,keys);
+  const {connections:save,importDraft,importCandidates}=app.handlers;
+  const file=join(root,".codex/config.toml");
+  try {
+    const text=`[mcp_servers.slack]
+command="tool"
+cwd="/tmp"
+args=["--file","a b"]
+env={KEY="private"}
+env_vars=["EXAMPLE"]
+enabled_tools=["get"]
+disabled_tools=["remove"]
+[mcp_servers.api]
+url="https://example.org/mcp"
+http_headers={Authorization="private"}
+env_http_headers={Account="USER"}`;
+    await Bun.write(file,text);
+    const [local,remote]=await importCandidates({source:"Codex"});
+    const draft=await importDraft(local);
+    if (draft.type!=="stdio") throw new Error("Expected stdio");
+    expect(draft).toMatchObject({name:"slack",command:"tool",args:["--file","a b"],env:[["KEY","private"]],inherit:["EXAMPLE"]});
+    const copy=(changes:Partial<typeof draft>)=>save({action:"import",source:local.source,digest:local.digest,draft:{...draft,...changes}});
+    await expect(copy({name:"bad name"})).rejects.toThrow("サーバー名");
+    expect(draft).not.toHaveProperty("cwd");
+    await expect(copy({env:[["VAR","1"],["VAR","2"]]})).rejects.toThrow("同じ名前");
+    expect(app.servers()).toHaveLength(0);
+    const result=await copy({name:"work",command:"/bin/new",args:["two words",""],env:[]});
+    const [server]=result.servers;
+    expect(server).toMatchObject({name:"work",sourceName:"slack",enabled:[],endpoint:"new"});
+    expect(await app.config(server.id)).toMatchObject({command:"/bin/new",args:["two words",""],env:{},cwd:"/tmp",
+      inherit:["EXAMPLE"],allow:["get"],deny:["remove"]});
+    expect(mcpChoices([local],result.servers,"")).toHaveLength(0);
+    await expect(copy({name:"again"})).rejects.toThrow("登録済み");
+    const http=await importDraft(remote);
+    if (http.type!=="http") throw new Error("Expected HTTP");
+    expect(http).toMatchObject({url:"https://example.org/mcp",headers:[["Authorization","private"]],envHeaders:[["Account","USER"]]});
+    const add=(changes:Partial<typeof http>)=>save({action:"import",source:remote.source,digest:remote.digest,draft:{...http,...changes}});
+    await expect(add({url:"http://example.org"})).rejects.toThrow("HTTPS");
+    await expect(add({bearer:"TOKEN"})).rejects.toThrow("同じ名前");
+    await expect(add({headers:[["account","value"]]})).rejects.toThrow("同じ名前");
+    const {servers:[,edited]}=await add({url:"https://new.example.org/api?key=private",headers:[],bearer:"TOKEN"});
+    expect(edited).toMatchObject({endpoint:"https://new.example.org",enabled:[]});
+    expect(await app.config(edited.id)).toMatchObject({headers:{},envHeaders:{Account:"USER"},bearer:"TOKEN"});
+    expect(await Bun.file(join(root,"connections.json")).text()).not.toContain("private");
+    expect(await Bun.file(file).text()).toBe(text);
+    await Bun.write(file,"");
+    await expect(importDraft(remote)).rejects.toThrow("一覧を更新");
+    await expect(add({})).rejects.toThrow("一覧を更新");
+    await save({action:"enable",id:server.id,harness:"Pi",enabled:true});
+    const saved=await importDraft({id:server.id});
+    if (saved.type!=="stdio") throw new Error("Expected stdio");
+    expect(saved).toMatchObject({name:"work",command:"/bin/new",args:["two words",""]});
+    const edit={action:"edit",id:server.id,draft:saved} as const;
+    expect((await save(edit)).servers[0].id).toBe(server.id);
+    await expect(save({...edit,draft:http})).rejects.toThrow("接続設定");
+    await expect(save({...edit,draft:{...saved,name:"api"}})).rejects.toThrow("登録済み");
+    const remove=keys.remove;
+    keys.remove=async id=>{
+      if (id!==server.id) return remove(id);
+      expect((await save({action:"read"})).servers[0]).toMatchObject({id,endpoint:"new"});
+      expect(()=>app.servers(id)).toThrow("unavailable");
+      expect(app.servers()).toEqual([edited]);
+      throw new Error("Keychain unavailable");
+    };
+    await expect(save({...edit,draft:{...saved,command:"replacement"}})).rejects.toThrow("Keychain unavailable");
+    expect(await importDraft({id:server.id})).toEqual(saved);
+    expect(connections(root,"",()=>false,root,undefined,keys).servers()[0].id).toBe(server.id);
+    keys.remove=remove;
+    const changed=await save({...edit,draft:{...saved,name:"company",command:"/bin/client",env:[["KEY","private"]]}});
+    const [updated]=changed.servers;
+    expect(updated).toMatchObject({name:"company",intakeService:"slack",restrictDiscovery:true,sourceName:"slack",enabled:["Pi"],endpoint:"client"});
+    expect(updated.id).not.toBe(server.id);
+    expect(await keys.get(server.id)).toBeNull();
+    expect(await app.config(updated.id)).toMatchObject({cwd:"/tmp",env:{KEY:"private"},allow:["get"],deny:["remove"]});
+    expect(JSON.stringify(changed)).not.toContain("private");
+    await expect(save(edit)).rejects.toThrow("変更または削除");
+    const reloaded=connections(root,"",()=>false,root,undefined,keys);
+    const web=await reloaded.handlers.importDraft({id:edited.id});
+    if (web.type!=="http") throw new Error("Expected HTTP");
+    expect(web.bearer).toBe("TOKEN");
+    const result2=await reloaded.handlers.connections({action:"edit",id:edited.id,draft:{...web,url:"https://updated.example/mcp"}});
+    expect(result2.servers[1]).toMatchObject({endpoint:"https://updated.example",enabled:[]});
+    expect(await Bun.file(file).text()).toBe("");
+  } finally { rmSync(root,{recursive:true,force:true}); }
+});
+
+test("manual stdio and HTTP servers use the same editable registry and name checks as copies",async()=>{
+  const root=mkdtempSync(join(tmpdir(),"dahlia-manual-")),keys=vault();
+  const load=()=>connections(root,"",()=>false,root,undefined,keys).handlers;
+  try {
+    const {connections:save,importCandidates}=load();
+    const local={type:"stdio" as const,name:"docs",command:"tool",args:["a b"],env:[["KEY","line1\nline2"] as [string,string]],inherit:[]};
+    const web={type:"http" as const,name:"api",url:"https://api.example.org/mcp",headers:[],envHeaders:[],bearer:"TOKEN"};
+    await expect(save({action:"create",draft:{...web,url:"http://remote.example"}})).rejects.toThrow("HTTPS");
+    await save({action:"create",draft:local});
+    const {servers}=await save({action:"create",draft:web});
+    await Bun.write(join(root,".codex/config.toml"),'[mcp_servers.docs]\ncommand="test"');
+    const [item]=await importCandidates({source:"Codex"});
+    await expect(save({action:"import",source:"Codex",digest:item.digest})).rejects.toThrow("登録済み");
+    const app=load();
+    const {servers:[,,mail]}=await app.connections({action:"create",draft:{...web,name:"gmail"}});
+    const renamed=await app.connections({action:"edit",id:mail.id,draft:{...web,name:"team"}});
+    expect(renamed.servers[2]).toMatchObject({name:"team",intakeService:"gmail",restrictDiscovery:true});
+    await app.connections({action:"remove",id:renamed.servers[2].id});
+    for (const [index,draft] of [local,web].entries()) {
+      const {id}=servers[index];
+      expect(servers[index]).toMatchObject({source:"Dahlia",enabled:[]});
+      expect(await app.importDraft({id})).toEqual(draft);
+      const {servers:updated}=await app.connections({action:"edit",id,draft:{...draft,name:draft.name+"2"}});
+      const next=updated.find(row=>row.name===draft.name+"2")!;
+      await app.connections({action:"remove",id:next.id});
+      expect(await keys.get(next.id)).toBeNull();
+    }
+  } finally { rmSync(root,{recursive:true,force:true}); }
+});
+
 test("Codex TOML and Claude JSON copies outlive their sources and hide credentials",async()=>{
   const root=mkdtempSync(join(tmpdir(),"dahlia-import-")),keys=vault();
   const load=()=>connections(root,"/bundle/dahlia",()=>false,root,new Databricks(root,withTokenLock,vault()),keys);
@@ -589,7 +772,7 @@ test("Codex TOML and Claude JSON copies outlive their sources and hide credentia
     const {handlers}=load();
     const codex=join(root,".codex/config.toml"),claude=join(root,".claude.json");
     await Bun.write(codex,'[mcp_servers.example]\nurl="https://example.org/mcp?secret=private"\nhttp_headers={Authorization="private"}');
-    await Bun.write(claude,JSON.stringify({mcpServers:{example:{command:"echo",args:["private"]}}}));
+    await Bun.write(claude,JSON.stringify({mcpServers:{second:{command:"echo",args:["private"]}}}));
     for (const source of ["Codex","Claude"] as const) {
       const [candidate]=await handlers.importCandidates({source});
       expect(JSON.stringify(candidate)).not.toContain("private");
@@ -611,12 +794,7 @@ test("Codex TOML and Claude JSON copies outlive their sources and hide credentia
   } finally { rmSync(root,{recursive:true,force:true}); }
 });
 
-test("Bot automations use enabled Pi MCP reads within Bot permissions and never wait for a manual decision",async()=>{
-  using fixture=new LibraryFixture();
-  const {store,root}=fixture;
-  const app=connections(root,"",()=>false,root,new Databricks(root,withTokenLock,vault()),vault());
-  const {connections:change,importCandidates}=app.handlers;
-  const script=`for await (const line of console) {
+const automationServer=`for await (const line of console) {
     const {id,method,params}=JSON.parse(line);
     if (id==null) continue;
     const result=method==="initialize" ? {protocolVersion:params.protocolVersion,capabilities:{tools:{}},serverInfo:{name:"demo",version:"1"}} :
@@ -625,9 +803,39 @@ test("Bot automations use enabled Pi MCP reads within Bot permissions and never 
       {content:[{type:"text",text:"today"}]};
     console.log(JSON.stringify({jsonrpc:"2.0",id,result}));
   }`;
-  await Bun.write(join(root,".claude.json"),JSON.stringify({mcpServers:{slack:{command:process.execPath,args:["-e",script]}}}));
+
+test("an intake exclusion does not erase automation limits after rename and reload",async()=>{
+  using fixture=new LibraryFixture();
+  const {root}=fixture;
+  const keys=vault();
+  const load=()=>connections(root,"",()=>false,root,undefined,keys);
+  const save=load().handlers.connections;
+  const draft=(name:string)=>({type:"stdio" as const,name,command:process.execPath,args:["-e",automationServer],env:[],inherit:[]});
+  let saved=await save({action:"create",draft:draft("google-drive")});
+  for (const name of ["slack","team"]) saved=await save({action:"edit",id:saved.servers[0].id,draft:draft(name)});
+  await save({action:"enable",id:saved.servers[0].id,harness:"Pi",enabled:true});
+  const restored=load();
+  expect(restored.servers()[0]).toMatchObject({name:"team",intakeService:"google-drive",restrictDiscovery:true});
+  for (const readOnly of ["schedule","notice"] as const) {
+    const session=await connectedTools(restored,"Pi",undefined,{ask:async()=>true},AbortSignal.timeout(3000),()=>{},async()=>({}),{readOnly});
+    try {
+      expect(session.tools?.definitions.map(tool=>tool.name.replace(/^mcp_\w{10}_/,""))).toEqual(
+        readOnly==="schedule" ? ["read"] : ["read","search_messages"]);
+    } finally { await session.close(); }
+  }
+});
+
+test("Bot automations use enabled Pi MCP reads within Bot permissions and never wait for a manual decision",async()=>{
+  using fixture=new LibraryFixture();
+  const {store,root}=fixture;
+  const app=connections(root,"",()=>false,root,new Databricks(root,withTokenLock,vault()),vault());
+  const {connections:change,importCandidates}=app.handlers;
+  await Bun.write(join(root,".claude.json"),JSON.stringify({mcpServers:{proxy:{command:process.execPath,args:["-e",automationServer]}}}));
   const [{digest}]=await importCandidates({source:"Claude"});
-  const {servers:[server]}=await change({action:"import",source:"Claude",digest});
+  const draft=await app.handlers.importDraft({source:"Claude",digest});
+  const {servers:[copy]}=await change({action:"import",source:"Claude",digest,draft:{...draft,name:"slack"}});
+  const {servers:[server]}=await change({action:"edit",id:copy.id,draft:{...draft,name:"team"}});
+  expect(server).toMatchObject({sourceName:"proxy",intakeService:"slack",restrictDiscovery:true,name:"team"});
   await change({action:"enable",id:server.id,harness:"Pi",enabled:true});
   const agent=store.assistant.saveAgent({...initial,paused:false,unattended:{expected:null,choice:{provider:"Pi",model:"test"}}});
   const id=store.tasks.schedule({agent,trigger:"daily",minutes:540,prompt:"Check"});
@@ -659,9 +867,42 @@ test("Bot automations use enabled Pi MCP reads within Bot permissions and never 
   expect(results[2]).toBe("restricted");
 });
 
+test("new Codex stdio copies tolerate absent pass-through variables and track later changes",async()=>{
+  const root=mkdtempSync(join(tmpdir(),"dahlia-env-"));
+  try {
+    const app=connections(root,"",()=>false,root,undefined,vault());
+    const variable="DAHLIA_TEST_OPTIONAL_MCP";
+    await Bun.write(join(root,".codex/config.toml"),`[mcp_servers.proxy]
+command="ug"
+env_vars=["${variable}"]`);
+    const [candidate]=await app.handlers.importCandidates({source:"Codex"});
+    const {servers:[saved]}=await app.handlers.connections({action:"import",source:"Codex",digest:candidate.digest});
+    const config=await app.config(saved.id);
+    if (config.type!=="stdio") throw new Error("Expected stdio");
+    const inputs:string[]=[];
+    importedTransport(config,{},undefined,inputs);
+    expect(inputs).toEqual([]);
+    const next:string[]=[];
+    importedTransport(config,{[variable]:"configured"},undefined,next);
+    expect(next).toEqual([variable,"configured"]);
+  } finally { rmSync(root,{recursive:true,force:true}); }
+});
+
+test("shadowed inherited variables do not invalidate an intake registration",()=>{
+  const config={type:"stdio" as const,command:"tool",args:[],env:{KEY:"fixed"},inherit:["KEY"],deny:[]};
+  for (const variables of [undefined,{KEY:"changed"}]) {
+    const inputs:string[]=[];
+    importedTransport(config,variables,undefined,inputs);
+    expect(inputs).toEqual([]);
+  }
+  const inputs:string[]=[];
+  importedTransport({...config,env:{KEY:"${KEY}"}},{KEY:"changed"},undefined,inputs);
+  expect(inputs).toEqual(["KEY","changed"]);
+});
+
 test("stdio registration inputs follow inherited and expanded variables including defaults",()=>{
   const inputs:string[]=[];
-  importedTransport({type:"stdio",command:"fixture",args:["${TEAM}"],expand:true,env:{KEY:"${TOKEN:-guest}"},inherit:["USER_ID"],deny:[]},
+  importedTransport({type:"stdio",command:"fixture",args:["${TEAM}"],env:{KEY:"${TOKEN:-guest}"},inherit:["USER_ID"],deny:[]},
     {TEAM:"a",TOKEN:"",USER_ID:"b",UNUSED:"ignored"},undefined,inputs);
   expect(inputs).toEqual(["USER_ID","b","TEAM","a","TOKEN","guest"]);
 });

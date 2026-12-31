@@ -202,10 +202,13 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
         <ModelKeys api={api} catalog={catalog} disabled={!!pending} lock={setProviderConnecting} reload={reload}/>
       </div>
       </AccountDetails></>,
-    connections: <ConnectionSettings api={api} disabled={!!pending} lock={setProviderConnecting} reload={()=>{syncAccounts(n=>n+1);refreshModels();gateway.reload();}}/>,
+    connections: <ConnectionSettings api={api} openAccounts={()=>setDestination({page:"providers",focus:"providers.accounts"})} disabled={!!pending} lock={setProviderConnecting} reload={()=>{syncAccounts(n=>n+1);refreshModels();gateway.reload();}}/>,
     connectors: <>
       {gateway.connectors}
-      <button type="button" onClick={()=>setDestination({page:"providers",focus:"providers.accounts"})}>{translate("AI アカウントを開く")}</button>
+      <div className="actions">
+        <button type="button" onClick={()=>setDestination({page:"providers",focus:"providers.accounts"})}>{translate("AI アカウントを開く")}</button>
+        <button type="button" onClick={()=>setDestination({page:"connections"})}>{translate("チャットとオートメーションの MCP を管理")}</button>
+      </div>
     </>,
     runtime: <details className="account-advanced" open={focus?.startsWith("agents.") || undefined}>
       <summary>{translate("詳細設定")}</summary>
