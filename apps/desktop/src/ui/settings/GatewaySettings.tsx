@@ -106,5 +106,5 @@ export function useGatewaySettings({api,disabled,lock,reload,disconnected}:Props
       </details>;
     })}
   </fieldset>;
-  return {connectors,reload:loadAccounts};
+  return {accounts,loading:!loaded && !error,accountError:loaded ? "" : error,connectors,reload:loadAccounts};
 }

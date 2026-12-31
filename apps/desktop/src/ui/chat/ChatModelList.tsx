@@ -132,7 +132,7 @@ export function ChatModelList({current,custom,catalog,error,retry,choose,resetLa
               {star(item,false,()=>update(query))}
             </div>;
           })}
-          {!matches.length && <p role="status">{translate(starred && !models.length ? "モデルの星を押すと、ここに表示されます。" : available.length ? "一致するモデルがありません。" : "「AI アカウント」の詳細設定で表示するモデルを選んでください。")}</p>}
+          {!matches.length && <p role="status">{translate(starred && !models.length ? "モデルの星を押すと、ここに表示されます。" : available.length ? "一致するモデルがありません。" : "「AI アカウント」で表示するモデルを選んでください。")}</p>}
           {limit<matches.length && <button type="button" className="quiet" onClick={()=>show(limit+modelPageSize)}>{translate("さらに表示")}</button>}
         </>}
     </div>

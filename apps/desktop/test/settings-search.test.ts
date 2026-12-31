@@ -51,7 +51,7 @@ test("settings search matches all words, localized aliases and width variants", 
   const ids = (query: string) => matchingCategories(query).map(item => item.id);
   expect(matchingCategories("  ")).toEqual([...categories]);
   expect(new Set(ids("")).size).toBe(categories.length);
-  expect(ids("詳細設定")).toEqual(["providers"]);
+  expect(ids("詳細設定")).toEqual(["runtime"]);
   expect(ids("作業フォルダ")).toEqual(["chat"]);
   expect(ids("処理場所")).toEqual(["recording"]);
   for (const query of ["managed Pi","Pi アンインストール","Pi binary path"]) expect(ids(query)).toEqual([]);
@@ -59,7 +59,7 @@ test("settings search matches all words, localized aliases and width variants", 
   expect(ids("Provider accounts")).toEqual(["providers"]);
   for (const query of ["プラグイン", "npm Git", "Pi prompts", "plugin packages"]) expect(ids(query)).toEqual(["plugins"]);
   for (const query of ["npm レジストリ", "Pi registry"]) expect(ids(query)).toEqual(["runtime"]);
-  for (const query of ["Pi 環境変数","environment variables"]) expect(ids(query)).toEqual(["providers","runtime"]);
+  for (const query of ["Pi SDK","Pi 環境変数","environment variables"]) expect(ids(query)).toEqual(["runtime"]);
   for (const query of ["Claude Subscription","ChatGPT Subscription"]) expect(ids(query)).toEqual(["providers"]);
   expect(ids("Codex binary path")).toEqual([]);
   expect(ids("会議検知")).toEqual(["general","calendar"]);
@@ -69,7 +69,7 @@ test("settings search matches all words, localized aliases and width variants", 
   expect(ids("トレーシング")).toEqual([]);
   expect(ids("音声の使用状況")).toEqual(["diagnostics"]);
   expect(ids("app log")).toContain("diagnostics");
-  expect(ids("settings ＡＤＶＡＮＣＥＤ")).toEqual(["providers"]);
+  expect(ids("settings ＡＤＶＡＮＣＥＤ")).toEqual(["runtime"]);
   expect(ids("カレンダーソース")).toEqual(["calendar"]);
   expect(ids("calendar sources")).toEqual(["calendar"]);
   expect(ids("通知 ポップアップ")).toEqual(["general","calendar"]);
