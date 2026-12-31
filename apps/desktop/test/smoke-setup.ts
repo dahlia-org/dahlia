@@ -77,11 +77,9 @@ export async function exerciseSetup(
   (await find(`${picker} button.primary:enabled`)).click();
   await find(`${picker} [role=alert]`,"Already added");
   (await find(`${picker} button[aria-label=Close]:enabled`)).click();
-  (await find(`${current} details:not([open]) > summary`,"Advanced settings")).click();
-  await find(`${current} #harness-title`, "Pi SDK");
-  if (document.querySelector(".harness-nav,.harness-managed,#harness-binary")) throw new Error("Unexpected runtime controls");
-  (await find(".harness-heading .pi-secondary:enabled")).focus();
-  await check("providers", ".harness-heading .pi-secondary");
+  await find(`${list} .model-visibility`, "Models");
+  (await find(`${list} .ai-picker button:enabled`)).focus();
+  await check("providers", ".ai-picker button");
   (await find(next)).click();
   await check("calendar");
   (await find(next, "Set up later")).click();

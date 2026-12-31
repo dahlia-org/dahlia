@@ -1,9 +1,8 @@
 import { disconnectModels } from "../../contract/model-preferences";
-import "./harness-settings.css";
 import { requestError, translate } from "../language";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Client } from "../../contract/api";
-import type { Model } from "../../contract/provider";
+import type { SubscriptionRequests } from "../../contract/assistant";
 import { modelCatalog, type ModelVisibility } from "../../contract/model-visibility";
 import { volumeHost } from "../../contract/volume";
 import { Skills } from "../Skills";
@@ -23,12 +22,9 @@ import { ChatSettings, ProfileSettings, SummarySettings, VisionSettings, Workspa
 import { GoogleSettings } from "./GoogleSettings";
 import { LocalMcpSettings } from "./LocalMcpSettings";
 import { MeetingLinkSettings } from "./MeetingLinkSettings";
-import { ModelVisibilitySettings } from "./ModelVisibilitySettings";
 import { Permissions } from "./Permissions";
 import { MicrophoneTest } from "./MicrophoneTest";
-import { ModelKeys } from "./ModelKeys";
 import { PiLaunchControls } from "./PiLaunchControls";
-import { HarnessLaunch } from "./HarnessLaunch";
 import { PluginSettings } from "./PluginSettings";
 import { GeneralSettings } from "./GeneralSettings";
 import { SettingsSection } from "./SettingRow";
@@ -44,26 +40,12 @@ import type { Category } from "./categories";
 
 export { useSetupProgress } from "./setup-progress";
 
-function AccountDetails({focus,children}:{focus?:string;children:ReactNode}) {
-  const [open,setOpen]=useState(focus==="agents.modelVisibility" || (!!focus?.startsWith("providers.") && focus!=="providers.accounts"));
-  const [visited,visit]=useState(open);
-  return <details className="account-advanced" open={open} onToggle={event=>{
-    setOpen(event.currentTarget.open);
-    if (event.currentTarget.open) visit(true);
-  }}>
-    <summary>{translate("詳細設定")}</summary>
-    {visited && <div hidden={!open}>{children}</div>}
-  </details>;
-}
-
 type Props = {workspace:string; api:Client; changes:EventTarget; initial:{page:Category;focus?:string;guide?:boolean}; setup:SetupProgress; audioBusy:boolean; close:()=>void};
 
 export function Settings({workspace, api, changes, initial, setup, audioBusy, close}: Props) {
   const speech = useSpeechCatalog(api);
   const [guiding, setGuiding] = useState(!!initial.guide);
-  const [providerRevision,syncProvider]=useState(0);
   const [accountRevision,syncAccounts]=useState(0);
-  const [runtimeRevision,syncRuntime]=useState(0);
   const [destination,setDestination]=useState(initial);
   const [reviewOpen,setReviewOpen]=useState(false);
   const openReview=()=>setReviewOpen(true);
@@ -71,14 +53,14 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
     if (initial.page==="chat" && (initial.focus==="agents.autoReviewModel" || initial.focus==="agents.autoReviewTriage")) openReview();
   },[initial]);
   useEffect(()=>{setDestination(initial);},[initial]);
-  const [operation, setBusy] = useState("");
-  const [launchBusy, setLaunchBusy] = useState("");
-  const busy = launchBusy || operation;
+  const [busy, setBusy] = useState("");
   const autosave = useAutosave(api,!!busy);
   const {draft, update} = autosave;
   const settings = draft?.value;
   const [version, setVersion] = useState("");
-  const [models, setModels] = useState<Model[]>();
+  const [snapshot,setSnapshot]=useState<SubscriptionRequests["settingsModels"]["response"]>();
+  const [catalogError,setCatalogError]=useState("");
+  const models=snapshot?.models;
   const catalog = useMemo(()=>modelCatalog(models ?? [],settings?.modelVisibility ?? {}),[models,settings?.modelVisibility]);
   const [providerConnecting, setProviderConnecting] = useState(false);
   const [googleConnecting, setGoogleConnecting] = useState(false);
@@ -90,12 +72,14 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
   const [loadingModels,setLoadingModels]=useState(false);
   function reload(refresh=false) {
     setLoadingModels(true);
-    return modelRequest.run(()=>api.models({refresh}),result=>{
-      setModels(result);
+    return modelRequest.run(()=>api.settingsModels({refresh}),result=>{
+      setSnapshot(current=>result.keyProviders ? result : {...result,keyProviders:current?.keyProviders});
+      setCatalogError(result.keyProviders ? "" : translate("キーチェーンを確認できません。"));
       setLoadingModels(false);
     },reason=>{
       setLoadingModels(false);
-      setModels(current=>current ?? []);
+      setSnapshot(current=>current ?? {models:[]});
+      setCatalogError(requestError(reason) || translate("キーチェーンを確認できません。"));
       throw reason;
     });
   }
@@ -128,7 +112,7 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
 
   useEffect(()=>{
     if (!draft) return;
-    setModels(undefined);
+    setSnapshot(undefined);
     void reload().catch(reason=>setError(requestError(reason)));
     return modelRequest.cancel;
   },[api,!!draft]);
@@ -185,23 +169,17 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
     meetingLinks: <MeetingLinkSettings api={api} {...edit}/>,
     calendar: <GoogleSettings api={api} {...edit} disabled={!!pending} lock={setGoogleConnecting} onDrive={setDrive}
       onDisconnect={() => {if (edit.settings.backupLocation==="drive") update({backupLocation:"mac"});}}/>,
-    providers: <>
-      <AIAccounts key={`${accountRevision}:${runtimeRevision}`} api={api}
-        disabled={!!pending} lock={setProviderConnecting} reload={()=>{refreshModels();gateway.reload();}}/>
-      <AccountDetails key={focus} focus={focus}>
-      <div className="harness-body" data-setting="providers.pi">
-        <fieldset className="details harness-config" disabled={!!pending} aria-labelledby="harness-title">
-          <div className="harness-heading">
-            <h2 id="harness-title">Pi SDK · {version}</h2>
-          </div>
-          <HarnessLaunch setBusy={setLaunchBusy} revision={providerRevision} api={api} harness="Pi"
-            changed={()=>{syncRuntime(n=>n+1);refreshModels();}}/>
-          <ModelVisibilitySettings loading={!models || loadingModels} catalog={catalog} visibility={edit.settings.modelVisibility}
-            disabled={!!pending} update={saveVisibility} refresh={refreshModels}/>
-        </fieldset>
-        <ModelKeys api={api} catalog={catalog} disabled={!!pending} lock={setProviderConnecting} reload={reload}/>
-      </div>
-      </AccountDetails></>,
+    providers: <AIAccounts key={accountRevision} gateways={gateway.accounts} gatewayLoading={gateway.loading}
+      keys={snapshot?.keyProviders ?? []} keysDisabled={loadingModels || !!catalogError}
+      keyChanged={(provider,saved)=>{
+        setSnapshot(current=>current && {...current,keyProviders:current.keyProviders?.map(item=>
+          item.provider===provider ? {...item,saved} : item)});
+        refreshModels();
+      }}
+      accountError={gateway.accountError || catalogError}
+      api={api} disabled={!!pending} lock={setProviderConnecting} saveKey={task=>perform(translate("保存中…"),task)}
+      reload={()=>{refreshModels();gateway.reload();}} models={{loading:!models || loadingModels,catalog,
+        visibility:edit.settings.modelVisibility,update:saveVisibility,refresh:refreshModels}}/>,
     connections: <ConnectionSettings api={api} openAccounts={()=>setDestination({page:"providers",focus:"providers.accounts"})} disabled={!!pending} lock={setProviderConnecting} reload={()=>{syncAccounts(n=>n+1);refreshModels();gateway.reload();}}/>,
     connectors: <>
       {gateway.connectors}
@@ -213,8 +191,8 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
     runtime: <details className="account-advanced" open={focus?.startsWith("agents.") || undefined}>
       <summary>{translate("詳細設定")}</summary>
       <fieldset className="details" disabled={!!busy}>
-      <legend>Pi SDK · {version}</legend>
-      <PiLaunchControls key={runtimeRevision} api={api} disabled={!!pending} changed={()=>{syncProvider(n=>n+1);refreshModels();}}/>
+      <small>Pi SDK · {version}</small>
+      <PiLaunchControls api={api} disabled={!!pending} changed={refreshModels}/>
     </fieldset></details>,
     chat: <>
       <ChatSettings {...edit} catalog={catalog} openReview={openReview} refreshModels={refreshModels}/>

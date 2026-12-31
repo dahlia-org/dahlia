@@ -34,11 +34,6 @@ export async function exerciseSettings(
     const section = await find(`${page}[aria-label="${title}"]`);
     const advanced=section.querySelector<HTMLDetailsElement>("details.account-advanced");
     if (advanced && !advanced.open) {
-      if (section.dataset.category==="providers") {
-        await find(`${page} .ai-identity`,"Databricks");
-        if (section.querySelector(".ai-add[open],.ai-menu:popover-open")) throw new Error("Account controls visible by default");
-        if (section.querySelector(".harness-body")?.getClientRects().length) throw new Error("Advanced options visible by default");
-      }
       advanced.querySelector("summary")!.click();
     }
     if (node) {
@@ -59,32 +54,45 @@ export async function exerciseSettings(
   }
   const visibility = `${page} [data-setting="agents.modelVisibility"]`;
   async function modelKeys(english:boolean) {
-    const keys=`${page} .model-keys`;
-    const button=await find(`${keys} > button:enabled`,english ? "Model API keys" : "モデルの API キー");
-    if (button.getAttribute("aria-expanded")==="false") button.click();
+    (await find(`${page} .ai-heading button.primary:enabled`)).click();
+    const keys=`${page} .ai-add[open] .model-keys`;
+    (await find(`${keys} > button:enabled`)).click();
     const provider=await find(`${keys} select:enabled`) as HTMLSelectElement;
     provider.value="key-fixture";
     provider.dispatchEvent(new Event("change",{bubbles:true}));
     const field=`${keys} input[type=password]`;
     await type(field,"test-value");
     (await find(`${keys} .model-key-input button:enabled`,english ? "Save key" : "キーを保存")).click();
-    await find(`${visibility} .visibility-actions small`,english ? "Matches: 4" : "検索結果：4 件");
-    const remove=await find(`${keys} .model-key-saved > button:enabled`);
-    if ((await find(field) as HTMLInputElement).value || provider.scrollWidth>provider.clientWidth+1) {
-      throw new Error("Key entry leaked a value, changed the default or overflowed");
-    }
+    await waitFor(()=>!document.querySelector(keys) || !!document.querySelector(`${keys} .model-key-input button:disabled`));
+    const adding=document.querySelector<HTMLDialogElement>(`${page} .ai-add[open]`);
+    if (adding?.querySelector(".model-key-input button:disabled") &&
+      adding.dispatchEvent(new Event("cancel",{cancelable:true}))) throw new Error("Can dismiss while saving a key");
+    await find(`${visibility} .visibility-option`,"key-model");
+    const saved=`${page} .ai-panel .model-keys`;
+    (await find(`${visibility} .visibility-heading button:enabled`)).click();
+    const retry=await find(`${page} .ai-accounts [role=alert] button:enabled`);
+    await find(`${page} .ai-picker button[aria-pressed=true]`,"key-fixture");
+    await find(`${saved} > button:disabled`);
+    retry.click();
+    await find(`${visibility} .visibility-option`,"key-model");
+    (await find(`${saved} > button:enabled`)).click();
+    const remove=await find(`${saved} .model-key-saved > button:enabled`);
+    if ((await find(`${saved} input[type=password]`) as HTMLInputElement).value) throw new Error("Key entry leaked a value");
     remove.click();
-    (await find(`${keys} dialog[open] button`,english ? "Cancel" : "キャンセル")).click();
+    (await find(`${saved} dialog[open] button`,english ? "Cancel" : "キャンセル")).click();
     remove.click();
-    (await find(`${keys} dialog[open] button`,english ? "Delete key" : "キーを削除")).click();
-    await find(`${visibility} .visibility-actions small`,english ? "Matches: 3" : "検索結果：3 件");
-    await waitFor(()=>!document.querySelector(`${keys} .model-key-saved`));
-    button.click();
+    (await find(`${saved} dialog[open] button`,english ? "Delete key" : "キーを削除")).click();
+    await waitFor(()=>!document.querySelector(`${saved} input:enabled`));
+    if (document.querySelector(`${saved} input:disabled`) &&
+      document.querySelector(".settings-dialog > .session button:enabled")) throw new Error("Can close settings while deleting a key");
+    await waitFor(()=>!document.querySelector(`${saved}`) && !document.querySelector(`${page} .ai-picker`)?.textContent?.includes("key-fixture"));
   }
   async function hideReasoning(english:boolean) {
     await category(english ? "AI accounts" : "AI アカウント");
-    await find(`${page} #harness-title`,"Pi SDK");
+    await find(`${page} .ai-picker`);
     await modelKeys(english);
+    (await find(`${page} .ai-picker button:enabled`,"fixture")).click();
+    await find(`${visibility} .visibility-option`,"reasoning");
     if (document.querySelector(`${visibility} button.visibility-heading`)) throw new Error("Collapsible models");
     const input = `${visibility} input[type=search]`;
     await type(input,"ＦＩＸＴＵＲＥ reason");
@@ -116,14 +124,14 @@ export async function exerciseSettings(
     await type(input,"");
     await find(`${visibility} .visibility-actions button:enabled`,"すべてオン");
     await find(`${visibility} .visibility-option`,"reasoning");
-    const provider = await find(`${visibility} select`) as HTMLSelectElement;
-    provider.value = "fixture";
-    provider.dispatchEvent(new Event("change",{bubbles:true}));
     (await find(`${visibility} .visibility-actions button:enabled`,"すべてオン")).click();
     await find(`${visibility} p`,"一致するモデルがありません");
     (await find(`${visibility} button`,"非表示のみ")).click();
     (await find(`${visibility} .visibility-option`,"reasoning")).click();
     await find(`${visibility} .visibility-option input:not(:checked)`);
+    (await find(`${page} .ai-picker button:enabled`,"test")).click();
+    await find(`${visibility} .visibility-option`,"worker");
+    if (document.querySelector(`${visibility} input[role=switch]:not(:checked)`)) throw new Error("Changed another account");
     await category("要約");
     const summary = `${page} [data-setting="summary.model"]`;
     await find(`${summary} small`,"選択は維持");
@@ -201,41 +209,7 @@ export async function exerciseSettings(
   open.click();
   await category("AI アカウント");
   if (document.querySelector('.settings-pages nav [data-page=models],.settings-actions button,.harness-heading [role=switch]')) throw new Error("Obsolete settings controls");
-  await find(`${page} #harness-title`, "Pi SDK");
-  if (document.querySelector("#harness-binary,.harness-managed,.harness-remove")) throw new Error("Unexpected Pi installer");
-  (await find(`${page} .harness-heading .pi-secondary`)).click();
-  (await find(`${page} .harness-launch .pi-edit button`, "キャンセル")).click();
-  await find(`${page} .harness-heading .pi-secondary`);
-  if (!withModels) {
-    const inline = ".harness-launch";
-    const dialog = ".pi-launch-dialog[open]";
-    const valueField = " .pi-edit label:nth-child(2) input";
-    const pressButton = async (selector:string,text="")=>(await find(selector,text)).click();
-    await pressButton(inline+" .pi-secondary:enabled");
-    await type(inline+" input[placeholder=EXAMPLE_NAME]","REVISION_TEST");
-    await pressButton(inline+" .pi-edit input[type=checkbox]");
-    await type(inline+valueField,"initial");
-    await pressButton(inline+" .pi-save:enabled");
-    await pressButton(inline+" .pi-variables button:enabled","編集");
-    await type(inline+valueField,"stale");
-    await category("実行環境");
-    await pressButton('[data-setting="agents.environment"] button:enabled',"設定済み：1 件");
-    await pressButton(dialog+" .pi-variables button","編集");
-    await type(dialog+valueField,"newer");
-    await pressButton(dialog+" .pi-save:enabled");
-    await pressButton(dialog+" .pi-actions button:enabled","完了");
-    await category("AI アカウント");
-    await pressButton(inline+" .pi-save:enabled");
-    await find(".harness-error","編集をキャンセル");
-    if ((await find(inline+valueField) as HTMLInputElement).value!=="stale") throw new Error("Lost conflicted draft");
-    await pressButton(inline+" .pi-edit button","キャンセル");
-    await pressButton(inline+" .pi-variables button","編集");
-    if ((await find(inline+valueField) as HTMLInputElement).value!=="newer") throw new Error("Overwrote runtime change");
-    await pressButton(inline+" .pi-edit button","キャンセル");
-    await pressButton(inline+" .pi-variables li > button","変数を削除");
-    await pressButton(inline+" dialog[open] button","変数を削除");
-    await waitFor(()=>!document.querySelector(inline+" .pi-variables"));
-  }
+  if (document.querySelector(`${page} .pi-launch-controls`) || document.querySelector(page)?.textContent?.includes("Pi SDK")) throw new Error("Runtime controls under accounts");
   if (withModels) {
     if (document.querySelector(`${page} .gateway-accounts`)) throw new Error("AI accounts repeated under advanced settings");
     await category("コネクタ");
@@ -252,6 +226,7 @@ export async function exerciseSettings(
     if (document.querySelector(`${page} details.account-advanced[open]`)) throw new Error("AI accounts link opened advanced settings");
   }
   await category("実行環境");
+  await find(`${page} small`,"Pi SDK");
   await find(`${page} [data-setting="agents.registry"]`, "既定の取得先");
   await find(`${page} [data-setting="agents.environment"]`, "設定済み：0 件");
   await category("外観");

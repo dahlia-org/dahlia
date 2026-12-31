@@ -1,47 +1,40 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Check, ChevronRight, KeyRound } from "lucide-react";
 import type { ModelKeyProvider, SubscriptionRequests } from "../../contract/assistant";
-import type { Model } from "../../contract/provider";
 import type { RequestClient } from "../../contract/request";
 import { ConfirmButton } from "../ConfirmButton";
 import { requestError, translate } from "../language";
 import "./model-keys.css";
 
 type Props = {
-  api:RequestClient<Pick<SubscriptionRequests,"modelKeyProviders"|"changeModelKey">>;
-  catalog:Model[]; disabled:boolean; lock:(locked:boolean)=>void; reload:(refresh?:boolean)=>Promise<void>;
+  api:RequestClient<Pick<SubscriptionRequests,"changeModelKey">>;
+  providers:ModelKeyProvider[]; provider?:string; disabled:boolean; modal?:boolean;
+  saveKey:(task:()=>Promise<void>)=>Promise<void>; changed:(provider:string,saved:boolean)=>void;
 };
 
-export function ModelKeys({api,catalog,disabled,lock,reload}:Props) {
+export function ModelKeys({api,providers,provider,disabled,modal,saveKey,changed}:Props) {
   const [open,expand]=useState(false);
-  const [providers,list]=useState<ModelKeyProvider[]>();
   const [selected,select]=useState("");
   const [error,fail]=useState("");
   const [filled,fill]=useState(false);
   const input=useRef<HTMLInputElement>(null);
-  const saved=providers?.filter(item=>item.saved) ?? [];
-  const current=providers?.find(item=>item.provider===selected);
-  useEffect(()=>{
-    let active=true;
-    void api.modelKeyProviders({}).then(items=>{
-      if (!active) return;
-      fail("");
-      list(items.sort((left,right)=>Number(right.saved)-Number(left.saved) || left.provider.localeCompare(right.provider)));
-    },reason=>{if (active) { list(undefined); fill(false); fail(requestError(reason)); }});
-    return ()=>{active=false;};
-  },[api,catalog]);
-
-  async function save(key:string|null) {
+  const choices=providers.filter(item=>item.saved===!!provider);
+  const current=choices.find(item=>item.provider===(provider ?? selected));
+  function save(key:string|null) {
     if (!current || disabled) return;
-    lock(true);
     fail("");
-    try {
-      await api.changeModelKey({provider:current.provider,key});
-      if (input.current) input.current.value="";
-      fill(false);
-      await reload();
-    } catch (reason) { fail(requestError(reason)); }
-    finally { lock(false); }
+    return saveKey(async()=>{
+      try {
+        await api.changeModelKey({provider:current.provider,key});
+        if (input.current) input.current.value="";
+        fill(false);
+        expand(false);
+        changed(current.provider,key!==null);
+      } catch (reason) {
+        if (!modal) throw reason;
+        fail(requestError(reason));
+      }
+    });
   }
 
   return <div className="model-keys">
@@ -49,14 +42,14 @@ export function ModelKeys({api,catalog,disabled,lock,reload}:Props) {
       expand(!open);fill(false);
     }}>
       <KeyRound aria-hidden="true"/>{translate("モデルの API キー")}
-      <small>{saved.length ? translate("{0} 件登録済み",saved.length) : translate("接続先を追加")}</small><ChevronRight aria-hidden="true"/>
+      <small>{provider ? translate("キーを保存済み") : translate("接続先を追加")}</small><ChevronRight aria-hidden="true"/>
     </button>
     {open && <div className="model-key-editor">
       <small>{translate("キーは macOS キーチェーンに保存し、すぐに反映します。既定モデルは変わりません。")}</small>
-      {providers && <select aria-label={translate("API キーの接続先")} value={current?.provider ?? ""} disabled={disabled}
+      {!provider && <select aria-label={translate("API キーの接続先")} value={current?.provider ?? ""} disabled={disabled}
         onChange={event=>{select(event.target.value);fill(false);fail("");}}>
         <option value="">{translate("接続先を選択…")}</option>
-        {providers.map(({provider,saved})=><option key={provider} value={provider}>{provider}{saved ? " ✓" : ""}</option>)}
+        {choices.sort((a,b)=>a.provider.localeCompare(b.provider)).map(({provider})=><option key={provider} value={provider}>{provider}</option>)}
       </select>}
       {current && <>
         {current.provider==="anthropic" && <small>{translate("API キーを保存している場合は Claude サブスクリプションよりも優先します。")}</small>}
@@ -77,7 +70,6 @@ export function ModelKeys({api,catalog,disabled,lock,reload}:Props) {
         </div>}
       </>}
     </div>}
-    {error && <p role="alert">{error} {!providers && <button type="button" disabled={disabled}
-      onClick={()=>{fail("");void reload(true).catch(reason=>fail(requestError(reason)));}}>{translate("再試行")}</button>}</p>}
+    {error && <p role="alert">{error}</p>}
   </div>;
 }
