@@ -9,7 +9,7 @@ import "./model-keys.css";
 type Props = {
   api:RequestClient<Pick<SubscriptionRequests,"changeModelKey">>;
   providers:ModelKeyProvider[]; provider?:string; disabled:boolean; modal?:boolean;
-  saveKey:(task:()=>Promise<void>)=>Promise<void>; changed:(provider:string)=>void;
+  saveKey:(task:()=>Promise<void>)=>Promise<void>; changed:(provider:string,saved:boolean)=>void;
 };
 
 export function ModelKeys({api,providers,provider,disabled,modal,saveKey,changed}:Props) {
@@ -29,7 +29,7 @@ export function ModelKeys({api,providers,provider,disabled,modal,saveKey,changed
         if (input.current) input.current.value="";
         fill(false);
         expand(false);
-        changed(current.provider);
+        changed(current.provider,key!==null);
       } catch (reason) {
         if (!modal) throw reason;
         fail(requestError(reason));

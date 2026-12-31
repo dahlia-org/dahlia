@@ -19,6 +19,8 @@ type Props={
   gateways:Gateway[];
   gatewayLoading:boolean;
   keys:ModelKeyProvider[];
+  keysDisabled:boolean;
+  keyChanged:(provider:string,saved:boolean)=>void;
   accountError:string;
   disabled:boolean;
   lock:(busy:boolean)=>void;
@@ -83,7 +85,7 @@ function RenameWorkspace({host,initial,save}:{host:string;initial:string;save:(v
   </div>;
 }
 
-export function AIAccounts({api,disabled,lock,saveKey,reload,models,gateways,gatewayLoading,keys,accountError}:Props) {
+export function AIAccounts({api,disabled,lock,saveKey,reload,models,gateways,gatewayLoading,keys,keysDisabled,keyChanged,accountError}:Props) {
   const dialog=useRef<HTMLDialogElement>(null);
   const [selected,select]=useState("");
   const [connected,setConnected]=useState<Subscription[]>([]);
@@ -216,10 +218,10 @@ export function AIAccounts({api,disabled,lock,saveKey,reload,models,gateways,gat
   const active=accounts.has(selected) ? selected : accounts.keys().next().value;
   const current=active && accounts.get(active);
 
-  function keyChanged(provider:string) {
+  function onKeyChanged(provider:string,saved:boolean) {
     dialog.current?.close();
     select("provider:"+provider);
-    models.refresh();
+    keyChanged(provider,saved);
   }
   const choices=<div className="ai-list">
     {(Object.keys(subscriptions) as Subscription[]).map(account=>
@@ -246,7 +248,7 @@ export function AIAccounts({api,disabled,lock,saveKey,reload,models,gateways,gat
       <button type="button" className="primary" disabled={!address.trim()} onClick={()=>void run("Databricks")}>{t("ログイン")}</button>
       {addressError && <small role="alert">{addressError}</small>}
     </div>}
-    {keys.some(item=>!item.saved) && <ModelKeys api={api} providers={keys} modal={!!current} disabled={disabled || models.loading} saveKey={saveKey} changed={keyChanged}/>}
+    {keys.some(item=>!item.saved) && <ModelKeys api={api} providers={keys} modal={!!current} disabled={disabled || keysDisabled} saveKey={saveKey} changed={onKeyChanged}/>}
   </div>;
   return <div className="ai-accounts" data-setting="providers.accounts" aria-busy={loading}>
     <fieldset disabled={disabled || !!phase || loading}>
@@ -267,7 +269,7 @@ export function AIAccounts({api,disabled,lock,saveKey,reload,models,gateways,gat
           <div className="ai-panel details" key={active}>
             {current.account ? <AccountDetails account={current.account} host={current.host} run={run}
               workspaceName={current.label} rename={current.host ? ()=>show(current.host) : undefined}/> : <strong>{current.label}</strong>}
-            {current.keyProvider && <ModelKeys api={api} providers={keys} provider={current.keyProvider} disabled={disabled || models.loading} saveKey={saveKey} changed={keyChanged}/>}
+            {current.keyProvider && <ModelKeys api={api} providers={keys} provider={current.keyProvider} disabled={disabled || keysDisabled} saveKey={saveKey} changed={onKeyChanged}/>}
             <ModelVisibilitySettings {...models} disabled={disabled} catalog={models.catalog.filter(item=>accountID(item)===active)}/>
           </div>
         </div>

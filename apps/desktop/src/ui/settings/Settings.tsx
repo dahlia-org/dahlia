@@ -73,13 +73,13 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
   function reload(refresh=false) {
     setLoadingModels(true);
     return modelRequest.run(()=>api.settingsModels({refresh}),result=>{
-      setSnapshot(result);
+      setSnapshot(current=>result.keyProviders ? result : {...result,keyProviders:current?.keyProviders});
       setCatalogError(result.keyProviders ? "" : translate("キーチェーンを確認できません。"));
       setLoadingModels(false);
     },reason=>{
       setLoadingModels(false);
-      setSnapshot(current=>({models:current?.models ?? []}));
-      setCatalogError(requestError(reason));
+      setSnapshot(current=>current ?? {models:[]});
+      setCatalogError(requestError(reason) || translate("キーチェーンを確認できません。"));
       throw reason;
     });
   }
@@ -170,7 +170,13 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
     calendar: <GoogleSettings api={api} {...edit} disabled={!!pending} lock={setGoogleConnecting} onDrive={setDrive}
       onDisconnect={() => {if (edit.settings.backupLocation==="drive") update({backupLocation:"mac"});}}/>,
     providers: <AIAccounts key={accountRevision} gateways={gateway.accounts} gatewayLoading={gateway.loading}
-      keys={snapshot?.keyProviders ?? []} accountError={gateway.accountError || catalogError}
+      keys={snapshot?.keyProviders ?? []} keysDisabled={loadingModels || !!catalogError}
+      keyChanged={(provider,saved)=>{
+        setSnapshot(current=>current && {...current,keyProviders:current.keyProviders?.map(item=>
+          item.provider===provider ? {...item,saved} : item)});
+        refreshModels();
+      }}
+      accountError={gateway.accountError || catalogError}
       api={api} disabled={!!pending} lock={setProviderConnecting} saveKey={task=>perform(translate("保存中…"),task)}
       reload={()=>{refreshModels();gateway.reload();}} models={{loading:!models || loadingModels,catalog,
         visibility:edit.settings.modelVisibility,update:saveVisibility,refresh:refreshModels}}/>,

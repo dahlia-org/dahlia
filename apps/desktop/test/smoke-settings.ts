@@ -69,6 +69,12 @@ export async function exerciseSettings(
       adding.dispatchEvent(new Event("cancel",{cancelable:true}))) throw new Error("Can dismiss while saving a key");
     await find(`${visibility} .visibility-option`,"key-model");
     const saved=`${page} .ai-panel .model-keys`;
+    (await find(`${visibility} .visibility-heading button:enabled`)).click();
+    const retry=await find(`${page} .ai-accounts [role=alert] button:enabled`);
+    await find(`${page} .ai-picker button[aria-pressed=true]`,"key-fixture");
+    await find(`${saved} > button:disabled`);
+    retry.click();
+    await find(`${visibility} .visibility-option`,"key-model");
     (await find(`${saved} > button:enabled`)).click();
     const remove=await find(`${saved} .model-key-saved > button:enabled`);
     if ((await find(`${saved} input[type=password]`) as HTMLInputElement).value) throw new Error("Key entry leaked a value");

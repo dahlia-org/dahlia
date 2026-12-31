@@ -1033,9 +1033,14 @@ if (${audio}) {
   let chatAttempts=0;
   smokeProvider.signedIn=async()=>[];
   let keySaved=false;
-  smokeProvider.listModels=async()=>({models:await smokeProvider.models(),keyProviders:[{provider:'test',saved:true},{provider:'fixture',saved:true},{provider:'key-fixture',saved:keySaved}]});
+  let savedReads=0;
+  smokeProvider.listModels=async()=>{
+    if (keySaved && ++savedReads===2) throw new Error('fixture refresh failed');
+    return {models:await smokeProvider.models(),keyProviders:[{provider:'test',saved:true},{provider:'fixture',saved:true},{provider:'key-fixture',saved:keySaved}]};
+  };
   smokeProvider.credential=async(provider,key)=>{
     if (provider!=='key-fixture' || key!==null && key!=='test-value') throw new Error('Unexpected credential change');
+    savedReads=0;
     keySaved=key!==null;
     smokeProvider.accountChanged();
   };
