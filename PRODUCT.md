@@ -166,7 +166,7 @@ Dahlia の scope 外であり、妨げない。
 
 **設計上の判断**:
 
-- 既定の文字起こしはリアルタイムもバッチも Apple Speech の `SpeechTranscriber` が on-device で行う。Desktopで開始した再文字起こしもMacで行う。WhisperKit はMacのバッチ自動言語判定で言語を選ぶためだけに使い、文字起こし自体は行わない。
+- 既定の文字起こしはリアルタイムもバッチも Apple Speech の `SpeechTranscriber` が on-device で行う。Desktopで開始した再文字起こしもMacで行う。Electrobun 版は、ライブ字幕・ライブ初版と録音停止後の文字起こしで、端末内の Apple Speech の認識結果を使って言語を自動判定できる。一般提供の Swift 版は録音停止後の言語の選択にのみ WhisperKit を使う。
 - Desktop の会議データと端末固有ファイルはローカルの SQLite と file system だけで完結する。Desktop は Dahlia Server と
   同期しない。データの同期はプロバイダーアカウントのストレージやデータベースを使う方式を検討しており、方式は未定である
   （2026-11-24 ユーザー承認）。新規バッチ録音は [音声保管契約](docs/spec/shared/recording-audio-archive.md) に従う。

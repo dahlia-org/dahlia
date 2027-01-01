@@ -1002,7 +1002,7 @@ if (${audio}) {
   const beginCanvas = liveCanvas.begin.bind(liveCanvas);
   liveCanvas.enable = () => { throw new Error('simulated Canvas startup failure'); };
   liveCanvas.begin = job => beginCanvas(job, true);
-  store.preferences.save({...store.preferences.read(),source:'mic',live:true,liveDraft:true,autoTranscribe:true,screenshotInterval:0,taskProvider:'test',taskModel:'test',provider:'test',model:'test'});
+  store.preferences.save({...store.preferences.read(),source:'mic',live:true,subtitleLocale:'auto',autoTranscribe:true,screenshotInterval:0,taskProvider:'test',taskModel:'test',provider:'test',model:'test'});
   const retryTranscription = media.transcribe.bind(media);
   media.transcribe = async () => {
     media.transcribe = retryTranscription;
@@ -1533,7 +1533,7 @@ if (saved.recognition.automatic || saved.recognition.scope!=="selected" || saved
   throw new Error("Lost speech language selection");
 }
 console.log("PASS: regional languages → cancel → search → retain fixed language → restore → keep selected candidates with detection off → reopen");
-if (saved.source!=="both" || !saved.live || saved.subtitleLocale!=="") throw new Error("Recording setup not restored");
+if (saved.source!=="both" || !saved.live || saved.subtitleLocale!==(audio ? "auto" : "")) throw new Error("Recording setup not restored");
 if (saved.subtitleSource!=="both" || saved.subtitleSegments!==2 || saved.translateCaptions!==translation ||
     saved.translateTo!==(translation ? "en-US" : "fr-FR")) throw new Error("Lost caption translation settings");
 console.log(`PASS: caption settings while off → language status → cancel → same-language notice → ${translation ? "translation enabled" : "remember disabled target"} → reopened SQLite`);
@@ -1696,7 +1696,7 @@ if (!audio) console.log('PASS: batch activity → one failure → cancel remaini
 if (audio) {
   await checkRecoveredAudio(store);
   console.log('PASS: live draft → hold scroll on append → earlier and later pages → resume and follow → restore synthetic recording');
-  console.log(`PASS: sidebar captions → off → ${bilingual ? 'English → ' : ''}Japanese`);
+  console.log(`PASS: shared automatic draft and captions → off → automatic → ${bilingual ? 'English → ' : ''}Japanese`);
   if (await Bun.file(join(home,'capture-stopped')).text() !== '3') throw new Error('Unexpected mock window capture count');
   const conference=store.details(joined[0]!.id);
   if (await Bun.file(join(home,'followed')).text()!=='mock' || store.library.metadata(joined[0]!.id).event?.event!=='test' ||

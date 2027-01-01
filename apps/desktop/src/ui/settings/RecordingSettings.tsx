@@ -31,11 +31,8 @@ export function RecordingSettings({ api, settings, update, disabled, speech, mic
       <RecognitionLanguage settings={settings} update={update} speech={speech}/>
     </SettingsSection>
     <SettingsSection title={translate("自動処理")}>
-      <SettingRow title={translate("録音中に確定した発話を初版として保存")} setting="workspace.liveTranscriptDraft"
-        description={translate("字幕の表示や翻訳とは別に、録音元すべてを認識します。停止後の文字起こしは次の版になります。")}>
-        <input type="checkbox" role="switch" checked={settings.liveDraft || settings.liveCanvas} disabled={settings.liveCanvas} onChange={event=>update({liveDraft:event.target.checked})}/>
-      </SettingRow>
-      <SettingRow title={translate("録音停止後に文字起こしする")} setting="workspace.automaticProcessing">
+      <SettingRow title={translate("録音停止後に文字起こしする")} setting="workspace.automaticProcessing"
+        description={translate("字幕がオフでも、録音中に全音源の確定発話を初版として保存します。停止後の文字起こしは次の版になります。")}>
         <input type="checkbox" role="switch" checked={settings.autoTranscribe} onChange={event=>update({autoTranscribe:event.target.checked})}/>
       </SettingRow>
       <SettingRow title={translate("音声解析が進まないときの待機時間")} setting="meetings.stallTimeout"

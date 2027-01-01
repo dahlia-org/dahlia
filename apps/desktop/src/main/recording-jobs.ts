@@ -108,11 +108,11 @@ export class RecordingJobs {
   }
 
   confirmedHead(recording:string) {
-    return this.job?.liveDraft && this.job.recording === recording ? this.store.live.head(recording) : 0;
+    return this.job?.started && this.job.recording === recording ? this.store.live.head(recording) : 0;
   }
 
   confirmedLines(recording:string, cursor?:ConfirmedCursor) {
-    if (!this.job?.liveDraft || this.job.recording !== recording) return {lines:[],earlier:false,newer:false};
+    if (!this.job?.started || this.job.recording !== recording) return {lines:[],earlier:false,newer:false};
     return this.store.live.page(recording,cursor);
   }
 
@@ -241,10 +241,10 @@ export class RecordingJobs {
       notifyObserver("Automatic capture",()=>this.autoCapture?.stop());
       this.autoCapture = undefined;
       this.monitor = undefined;
-      notifyObserver("Canvas",()=>canvas?.freeze(job));
       try {
         const result=this.store.recordings.finish(job.recording,finished ? "finished" : "interrupted",{
-          expectJournal:job.liveDraft, addedSource, autoTranscribe:settings.autoTranscribe,
+          expectJournal:!!job.started, addedSource, autoTranscribe:settings.autoTranscribe,
+          beforeFinalizeLive:()=>notifyObserver("Canvas",()=>canvas?.freeze(job)),
         });
         if (!result.liveComplete) errors.report(job.meeting, "liveTranscript", "ライブ初版の保存を確認できません。音声を残しています。再文字起こししてください。");
         if (result.status==="finished" && job.started) this.recordingEvents(job.meeting,result.eventsSaved);
@@ -268,7 +268,6 @@ export class RecordingJobs {
       this.stopCapture = stop;
       job.started = Date.now();
       job.phase = "recording";
-      job.liveDraft = settings.liveDraft;
       const saved=this.store.recordings.started(job.recording,job.started);
       errors.clear(job.meeting, "start");
       errors.clear(job.meeting, "inputChange");
@@ -293,7 +292,6 @@ export class RecordingJobs {
 
   private async runJob(job: RecordingJob, input: RecordingInput | TranscriptionInput, settings: SessionSettings) {
     if ("recording" in input) return this.transcribeAudio(job,input,settings);
-    if (settings.liveCanvas) settings = {...settings, liveDraft:true};
     await this.recordAudio(job, input, settings);
     if (this.closing || !settings.autoTranscribe) return;
     job.phase = "transcribing";

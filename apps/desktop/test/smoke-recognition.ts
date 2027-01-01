@@ -17,6 +17,7 @@ export async function exerciseRecognition(
   if (auto.checked || field.value!=="ja-JP" || field.querySelector('[value="fr-FR"]')) throw new Error("Unexpected recognition defaults");
   auto.click();
   await waitFor(()=>auto.checked);
+  await find(`${group} small`,english ? "Available for detection" : "自動判定で使う言語");
   if (english) {
     (await toggle("en",true)).click();
     await find(`${editor} [data-language=ja]:disabled`);

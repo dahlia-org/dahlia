@@ -20,10 +20,11 @@ export function RecognitionLanguage({speech:{catalog,refresh},settings,update}:P
   const names = new Intl.DisplayNames(language(),{type:"language"});
   const summary = new Intl.ListFormat(language(),{type:"unit",style:"long"}).format(selected.map(region=>names.of(speechLanguage(region)) ?? region));
   const options = recognitionLocales(catalog?.locales ?? [],recognition);
+  const available = new Set(recognitionLocales(catalog?.detectable ?? [],recognition).map(speechLanguage));
   function edit(patch:Partial<Recognition>) { update({recognition:{...recognition,...patch}}); }
   function close() { expand(false);heading.current?.focus(); }
   return <div className="recognition-language">
-    <label data-setting="meetings.transcriptionLanguage">{automatic ? translate("ライブ初版・字幕の既定言語") : translate("文字起こしの言語")}
+    <label data-setting="meetings.transcriptionLanguage">{automatic ? translate("自動判定の優先言語") : translate("文字起こしの言語")}
       <select value={locale} onChange={event=>update({locale:event.target.value})}>
         <SpeechOptions locales={recognitionLocales(catalog?.locales ?? [],recognition,locale)}/>
       </select>
@@ -32,7 +33,7 @@ export function RecognitionLanguage({speech:{catalog,refresh},settings,update}:P
       <input type="checkbox" role="switch" checked={automatic} onChange={event=>edit({automatic:event.target.checked})}/>
       {translate("録音停止後、区間ごとに言語を自動判定")}
     </label>
-    {automatic && <small>{translate("初回のみモデルをダウンロードし、Mac 内で区間ごとに判定します。判定できない場合は候補内でライブの既定言語を優先します。")}</small>}
+    {automatic && <small>{translate("この Mac にある Apple Speech の言語を使います。短い発話は直前の言語を優先します。")}</small>}
     <div data-setting="appearance.languageScope" className="recognition-scope">
       <div data-setting="appearance.enabledLanguages">
         <button ref={heading} type="button" className="quiet recognition-heading" aria-expanded={open} onClick={()=>expand(!open)}>
@@ -47,8 +48,10 @@ export function RecognitionLanguage({speech:{catalog,refresh},settings,update}:P
         <button className="quiet" type="button" onClick={refresh}>{translate("再試行")}</button></div>}
     </div>
     {catalog?.verified && !options.includes(locale) && <small>{translate("候補外の指定言語は、変更するまで維持されます。")}</small>}
-    {catalog?.verified && automatic && !recognitionLocales(catalog.detectable,recognition).length &&
-      <small role="alert">{translate("自動判定に対応する言語を追加するか、自動判定をオフにしてください。")}</small>}
+    {catalog?.verified && automatic && <small role={available.size ? undefined : "alert"}>
+      {available.size ? translate("自動判定で使う言語　{0}",new Intl.ListFormat(language(),{type:"unit"}).format(
+        [...available].map(code=>names.of(code) ?? code))) : translate("候補の言語がこの Mac にありません。言語を指定して文字起こしすると、Apple Speech の言語データを取得できます。")}
+    </small>}
   </div>;
 }
 
@@ -77,7 +80,7 @@ function LanguageEditor({catalog,recognition:{scope,selected},edit,close}:Editor
         {options.map(({code,name,preferred,enabled,detectable})=><button type="button" key={code} data-language={code}
           aria-pressed={enabled} disabled={enabled && selected.length===1}
           onClick={()=>edit({selected:enabled ? selected.filter(locale=>locale!==preferred) : [...selected,preferred]})}>
-          <span>{name}{!detectable && <small>{translate("自動判定の対象外")}</small>}</span>
+          <span>{name}{detectable===false && <small>{translate("未インストール")}</small>}</span>
           {enabled && <Check aria-hidden/>}
         </button>)}
         {!options.length && <small role="status">{translate("一致する言語がありません。")}</small>}

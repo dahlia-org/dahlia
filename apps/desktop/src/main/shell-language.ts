@@ -54,6 +54,7 @@ const english = {
   "字幕を別ウィンドウで表示": "Show floating captions",
   "字幕言語 · 今回のみ": "Captions · This recording only",
   "字幕を切り替え中…": "Switching captions…",
+  "自動判定": "Auto-detect",
   "字幕をオフ": "Captions off",
   "マイクを再開": "Resume microphone",
   "録音元 · 今回のみ": "Sources · This recording only",

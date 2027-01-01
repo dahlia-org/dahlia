@@ -18,7 +18,7 @@ export function translationOptions(locales:string[], current:string, display:str
     .sort((left,right)=>left.name.localeCompare(right.name,display));
 }
 
-export function languageOptions(catalog:SpeechCatalog, selected:string[], display:string, query:string) {
+export function languageOptions(catalog:SpeechCatalog & {verified?:boolean}, selected:string[], display:string, query:string) {
   const names = new Intl.DisplayNames(display,{type:"language"});
   const enabled = new Map(selected.map(locale=>[speechLanguage(locale),locale]));
   const detectable = new Set(catalog.detectable.map(speechLanguage));
@@ -34,6 +34,6 @@ export function languageOptions(catalog:SpeechCatalog, selected:string[], displa
     const name=names.of(code) ?? code;
     const preferred = enabled.get(code) ?? preferredRegion(code,regions);
     const terms=[name,code,...regions,...regions.map(region=>names.of(region))].join(" ").normalize("NFKC").toLowerCase();
-    return {code,name,preferred,enabled:enabled.has(code),detectable:detectable.has(code),terms};
+    return {code,name,preferred,enabled:enabled.has(code),detectable:catalog.verified===false ? undefined : detectable.has(code),terms};
   }).filter(item=>words.every(word=>item.terms.includes(word))).sort((left,right)=>left.name.localeCompare(right.name,display));
 }

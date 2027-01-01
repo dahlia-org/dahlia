@@ -7,7 +7,7 @@ export function captionMenu(job:RecordingJob | undefined, {language,text}:Pick<S
   const names=new Intl.DisplayNames(language(),{type:"language"});
   const submenu=[null,...job.captionControl.locales].map(locale=>{
     const checked=locale===(job.captionLocale ?? null);
-    return {type:"normal" as const, label:locale ? names.of(locale) ?? locale : text("字幕をオフ"),
+    return {type:"normal" as const, label:locale==="auto" ? text("自動判定") : locale ? names.of(locale) ?? locale : text("字幕をオフ"),
       action:`caption-language:${revision}:${locale ?? "off"}`,checked,enabled:!pending && !checked};
   });
   return {type:"normal" as const,label:text(pending ? "字幕を切り替え中…" : "字幕言語 · 今回のみ"),submenu};

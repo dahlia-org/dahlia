@@ -58,7 +58,7 @@ final class MicrophoneTestInput: AudioInputSink {
     private let stop: CaptureStop
     private let count = Atomic(0)
     private let latest = AsyncStream<Sample>.makeStream(bufferingPolicy: .bufferingNewest(1))
-    private let speech = AsyncStream<AVAudioPCMBuffer>.makeStream(bufferingPolicy: .bufferingOldest(64))
+    private let speech = AsyncStream<LiveCaptions.Packet>.makeStream(bufferingPolicy: .bufferingOldest(64))
 
     init(stop: CaptureStop) { self.stop = stop }
 
@@ -69,7 +69,7 @@ final class MicrophoneTestInput: AudioInputSink {
             let latency = (ProcessInfo.processInfo.systemUptime - time) * 1000
             let index = count.wrappingAdd(1, ordering: .relaxed).newValue
             latest.continuation.yield(Sample(pcm: pcm, index: index, latencyMs: latency >= 0 ? Int(exactly: latency.rounded()) : nil))
-            if case .dropped = speech.continuation.yield(pcm) {
+            if case .dropped = speech.continuation.yield(.init(pcm)) {
                 speech.continuation.finish()
                 RecordingOutput.preview(["recognition": "interrupted"], stop: stop)
             }
@@ -93,7 +93,7 @@ final class MicrophoneTestInput: AudioInputSink {
         do {
             try await LiveCaptions.recognize(speech.stream, locale: locale, prepared: { [stop] format in
                 RecordingOutput.preview(["recognitionRate": format.sampleRate, "recognitionChannels": Double(format.channelCount)], stop: stop)
-            }) { [stop] text, final in
+            }) { [stop] text, final, _, _ in
                 guard let preview = projection.receive(text, final: final) else { return }
                 RecordingOutput.preview(["text": preview.text], stop: stop)
             }

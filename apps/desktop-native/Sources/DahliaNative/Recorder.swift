@@ -13,13 +13,13 @@ struct RecordingOptions: Decodable, Sendable {
     let subtitleSource: RecordingSource?
     let subtitleSegments: Int
     let translateTo: String
-    let draftLocale: String?
+    var captionDetection: CaptionDetection?
 }
 
 func record(_ options: RecordingOptions) async throws {
     let source = options.source
-    let journal = options.draftLocale == nil ? nil : try? SpeechJournal(url: URL(filePath: "speech.ndjson"))
-    if options.draftLocale != nil, journal == nil {
+    let journal = try? SpeechJournal(url: URL(filePath: "speech.ndjson"))
+    if journal == nil {
         RecordingOutput.send(["source": source == .system ? "system" : "mic", "speechWarning": "ライブ初版を保存できません。停止後に文字起こししてください。"])
     }
     let commands = AsyncStream<CaptureInputs.Command>.makeStream()
@@ -42,6 +42,7 @@ func record(_ options: RecordingOptions) async throws {
                 } else if range.resumed {
                     RecordingOutput.send(["source": range.source.rawValue, "status": "resumed"])
                 }
+                range.captions.activate()
             case let .resume(source):
                 if let range = inputs.resume(source) { group.addTask { await recorder.capture(range) } }
             case let .captions(request):

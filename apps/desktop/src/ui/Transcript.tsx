@@ -113,7 +113,7 @@ export function Transcript({switching,correctionInput,api,id,recordings,job,retr
   if (correction && correction.revision !== revision?.id) setCorrection(undefined);
   const editing = correction?.index;
   const running = job?.recording === recording.id;
-  const readingLive = running && job.liveDraft && job.phase !== "transcribing";
+  const readingLive = running && job.started !== undefined && job.phase !== "transcribing";
   const label = recording.failure ? translate("再試行") : revision ? translate("再文字起こし") : translate("文字起こしを開始");
   return <>
     <div className="session transcript-actions">
@@ -148,10 +148,11 @@ export function Transcript({switching,correctionInput,api,id,recordings,job,retr
         <label>{translate("今回の認識言語")}
           <select name="locale" defaultValue={recording.failure ? "previous" : ""}>
             {recording.failure && <option value="previous">{translate("前回の条件 ·")} {recording.failure.languageDetection === "off" ? recording.failure.locale : translate("自動判定")}</option>}
-            <option value="">{translate("現在の録音設定")}</option><option value="auto">{translate("区間ごとに自動判定")}</option><RetrySpeechOptions api={api}/>
+            <option value="">{translate("現在の録音設定")}</option><option value="auto">{translate("区間ごとに自動判定")}</option>
+            <RetrySpeechOptions api={api}/>
           </select>
         </label>
-        {recording.audio && <small>{translate("自動判定は初回のみモデルをダウンロードします。")}</small>}
+        {recording.audio && <small>{translate("自動判定では、録音音声を約20秒ごとに区切り、この Mac にある候補から区間ごとに1言語を選びます。")}</small>}
         <label><input type="checkbox" name="summarize"/>{translate("完了後に AI で要約を再生成する")}</label>
         <div className="actions">
           <button type="button" onClick={event=>event.currentTarget.closest("dialog")?.close()}>{translate("キャンセル")}</button>

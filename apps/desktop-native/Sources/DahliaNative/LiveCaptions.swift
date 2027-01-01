@@ -6,13 +6,15 @@ import Translation
 struct CaptionRecognizer {
     let module: SpeechTranscriber
     let format: AVAudioFormat
+    let installed: [Locale]
 
     static func installed(for locale: Locale) async -> Self? {
-        guard let supported = await SpeechTranscriber.supportedLocale(equivalentTo: locale),
-              await SpeechTranscriber.installedLocales.contains(supported) else { return nil }
+        guard let supported = await SpeechTranscriber.supportedLocale(equivalentTo: locale) else { return nil }
+        let installed = await SpeechTranscriber.installedLocales
+        guard installed.contains(supported) else { return nil }
         let module = SpeechTranscriber(locale: supported, preset: .timeIndexedProgressiveTranscription)
         guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [module]) else { return nil }
-        return Self(module: module, format: format)
+        return Self(module: module, format: format, installed: Array(installed))
     }
 }
 
@@ -25,7 +27,7 @@ struct CaptionHistory {
     mutating func display(_ text: String, final: Bool) -> String {
         let line = String(text.trimmingCharacters(in: .whitespacesAndNewlines).suffix(300))
         var lines = finalized
-        if !line.isEmpty { lines.append(line) }
+        lines.append(contentsOf: line.split(separator: "\n").map(String.init))
         lines = Array(lines.suffix(limit))
         if final { finalized = lines }
         return lines.joined(separator: "\n")
@@ -33,89 +35,328 @@ struct CaptionHistory {
 }
 
 final class CaptionProjection: Sendable {
+    struct Selection: Sendable, Equatable {
+        static let hidden = Selection(revision: nil, fixed: nil, automatic: nil)
+        let revision: String?
+        let fixed: Locale?
+        let automatic: AutomaticDisplay?
+    }
+
     struct Preview: Sendable {
         let revision: String
         let text: String
+        let locale: Locale?
     }
 
-    private let state = Mutex<(revision: String, history: CaptionHistory)?>(nil)
+    private struct State {
+        let revision: String
+        let fixed: Locale?
+        let automatic: AutomaticDisplay?
+        var history: CaptionHistory
+        var locale: Locale?
+    }
+
+    private enum ReplayEvent: Sendable {
+        case score(SpeechEvidence)
+        case backlogged
+    }
+
+    private let state = Mutex<State?>(nil)
+    private let pending = Mutex<(displayOnly: Bool, output: AsyncStream<ReplayEvent>.Continuation)?>(nil)
+    private let backlogged = Atomic(false)
     private let segments: Int
 
     init(segments: Int) { self.segments = segments }
 
-    func select(_ revision: String?) {
-        state.withLock { $0 = revision.map { ($0, CaptionHistory(limit: segments)) } }
+    func select(_ revision: String?, fixedCandidate: Locale? = nil, automatic: AutomaticDisplay? = nil) {
+        state.withLock { current in
+            current = revision.map { State(revision: $0, fixed: fixedCandidate, automatic: automatic, history: CaptionHistory(limit: segments)) }
+        }
+        cancelPending(displayOnly: true)
     }
 
-    func receive(_ text: String, final: Bool) -> Preview? {
+    func resolveAutomatic(_ revision: String, draft: String, candidates: [Locale]) {
         state.withLock { current in
-            guard let revision = current?.revision, let line = current?.history.display(text, final: final) else { return nil }
-            return Preview(revision: revision, text: line)
+            guard current?.revision == revision else { return }
+            current = AutomaticDisplay(draft: draft, candidates: candidates).map {
+                State(revision: revision, fixed: nil, automatic: $0, history: CaptionHistory(limit: segments))
+            }
+        }
+    }
+
+    func cancelPending(displayOnly: Bool = false, backlog: Bool = false) {
+        let work = pending.withLock { current -> AsyncStream<ReplayEvent>.Continuation? in
+            if displayOnly && current?.displayOnly != true { return nil }
+            defer { current = nil }
+            return current?.output
+        }
+        if backlog { work?.yield(.backlogged) }
+        work?.finish()
+    }
+
+    func updateBacklog(remaining: Int) {
+        let busy = remaining < LiveCaptions.capacity / 2
+        if !backlogged.exchange(busy, ordering: .acquiringAndReleasing), busy { cancelPending(backlog: true) }
+    }
+
+    func replay(for window: Selection?, stop: CaptureStop, onBacklog: () -> Void = {},
+                _ work: @escaping @Sendable () async throws -> SpeechEvidence) async -> SpeechEvidence? {
+        let output = AsyncStream<ReplayEvent>.makeStream()
+        pending.withLock { $0 = (window != nil, output.continuation) }
+        defer { cancelPending() }
+        guard !stop.stopped, !Task.isCancelled,
+              window == nil || (window?.revision != nil && window == selection) else { return nil }
+        if backlogged.load(ordering: .acquiring) {
+            onBacklog()
+            return nil
+        }
+        let task = Task {
+            defer { output.continuation.finish() }
+            guard !Task.isCancelled, !stop.stopped else { return }
+            if let value = try? await work() { output.continuation.yield(.score(value)) }
+        }
+        defer { task.cancel() }
+        for await result in output.stream {
+            switch result {
+            case .score(let score): return score
+            case .backlogged: onBacklog(); return nil
+            }
+        }
+        return nil
+    }
+
+    var selection: Selection {
+        state.withLock { Selection(revision: $0?.revision, fixed: $0?.fixed, automatic: $0?.automatic) }
+    }
+
+    func matches(_ preview: Preview) -> Bool {
+        state.withLock { $0?.revision == preview.revision && $0?.locale == preview.locale }
+    }
+
+    func failure(for window: Selection? = nil, stop: CaptureStop) -> Preview? {
+        guard !Task.isCancelled, !stop.stopped else { return nil }
+        return receive("字幕を表示できません。録音後に文字起こしをお試しください。", final: false, window: window)
+    }
+
+    func receive(_ text: String, final: Bool, locale: Locale? = nil, window: Selection? = nil) -> Preview? {
+        state.withLock { current in
+            guard !Task.isCancelled, var active = current else { return nil }
+            if let window, active.revision != window.revision { return nil }
+            if let locale, let fixed = active.fixed, fixed != locale { return nil }
+            if active.locale != locale {
+                active.history = CaptionHistory(limit: segments)
+                active.locale = locale
+            }
+            let line = active.history.display(text, final: final)
+            current = active
+            return Preview(revision: active.revision, text: line, locale: locale)
         }
     }
 }
 
 final class LiveCaptions: Sendable {
+    struct Secondary: Sendable {
+        enum End { case completed, failed, abandoned, cancelled }
+
+        private final class Completion: Sendable {
+            private let terminal = Mutex<End?>(nil)
+
+            @discardableResult
+            func claim(_ end: End, publish: () -> Void = {}) -> Bool {
+                terminal.withLock { current in
+                    guard current == nil else { return false }
+                    current = end
+                    publish()
+                    return true
+                }
+            }
+        }
+
+        let input: AsyncStream<AnalyzerInput>.Continuation
+        private let reader: Task<SpeechEvidence, Error>
+        let analysis: Task<SpeechEvidence, Error>
+        private let completion: Completion
+        private let reportFailure: @Sendable () -> Void
+
+        init(input: AsyncStream<AnalyzerInput>.Continuation, reader: Task<SpeechEvidence, Error>,
+             reportFailure: @escaping @Sendable () -> Void, analyze: @escaping @Sendable () async throws -> Void) {
+            self.input = input
+            self.reader = reader
+            self.reportFailure = reportFailure
+            let completion = Completion()
+            self.completion = completion
+            analysis = Task {
+                do {
+                    try await analyze()
+                    let score = try await reader.value
+                    completion.claim(.completed)
+                    return score
+                } catch {
+                    reader.cancel()
+                    completion.claim(.failed, publish: reportFailure)
+                    throw error
+                }
+            }
+        }
+
+        func cancel(_ reason: End = .cancelled) {
+            guard completion.claim(reason) else { return }
+            reader.cancel()
+            analysis.cancel()
+            input.finish()
+            if reason != .cancelled { reportFailure() }
+        }
+
+        func submit(_ sample: AnalyzerInput) {
+            if case .dropped = input.yield(sample) { cancel(.failed) }
+        }
+
+        func score(projection: CaptionProjection, window: CaptionProjection.Selection?, stop: CaptureStop) async -> SpeechEvidence? {
+            guard !analysis.isCancelled else { return nil }
+            return await projection.replay(for: window, stop: stop, onBacklog: { cancel(.abandoned) }) {
+                try await analysis.value
+            }
+        }
+    }
+
+    struct PendingDisplay {
+        private var buffers: [AVAudioPCMBuffer] = []
+        private var overflowed = false
+
+        mutating func append(_ buffer: AVAudioPCMBuffer) {
+            guard !overflowed else { return }
+            guard buffers.count < capacity else {
+                overflowed = true
+                buffers.removeAll()
+                return
+            }
+            buffers.append(buffer)
+        }
+
+        func transfer(to display: LiveCaptions) {
+            guard !overflowed else { return display.closeInput(dropped: display.projection.selection) }
+            for buffer in buffers { display.submit(buffer) }
+        }
+    }
+
+    struct Packet: Sendable {
+        let audio: AVAudioPCMBuffer
+        let display: CaptionProjection.Selection
+
+        init(_ audio: AVAudioPCMBuffer, display: CaptionProjection.Selection = .hidden) {
+            self.audio = audio
+            self.display = display
+        }
+    }
+
+    private struct LanguageUnavailable: Error {}
     private final class Input: Sendable { let sent = Atomic(false) }
-    private final class Timing: Sendable { let offset = Atomic(0) }
-    private let timing = Timing()
-    private let stream = AsyncStream<AVAudioPCMBuffer>.makeStream(bufferingPolicy: .bufferingOldest(256))
+    private final class RecognitionState: Sendable {
+        let offset = Atomic(0)
+        let locales = Mutex<[Locale]?>([])
+        let dropped = Mutex<CaptionProjection.Selection?>(nil)
+    }
+    private let recognitionState = RecognitionState()
+
+    static let capacity = 256
+    private let stream = AsyncStream<Packet>.makeStream(bufferingPolicy: .bufferingOldest(capacity))
     private let done = AsyncStream<Void>.makeStream()
     private let task: Task<Void, Never>
-    private let projection: CaptionProjection
+    let projection: CaptionProjection
     private let warn: @Sendable () -> Void
-    private let overflow = Atomic(false)
+    private let inputFailed: @Sendable () -> Void
 
-    init(source: String, locale: Locale, journal: SpeechJournal?, segments: Int, target: String, stop: CaptureStop) {
+    init(source: String, locale: Locale, journal: SpeechJournal?, segments: Int, target: String, stop: CaptureStop,
+         delivery: CaptionDelivery = CaptionDelivery(active: true), language: CaptionLanguage = CaptionLanguage(), detection: CaptionDetection? = nil,
+         initialRevision: String? = nil, displayDetection: CaptionDetection? = nil, onStateChange: @escaping @Sendable () -> Void = {}) {
         let warn: @Sendable () -> Void = {
-            journal?.markIncomplete()
+            guard let journal else { return }
+            journal.markIncomplete()
             RecordingOutput.send(["source": source, "speechWarning": "ライブ認識が途中で止まりました。録音後の文字起こしでご確認ください。"])
         }
         self.warn = warn
         let projection = CaptionProjection(segments: segments)
+        if let initialRevision { projection.select(initialRevision) }
         self.projection = projection
+        inputFailed = {
+            guard journal != nil else { return }
+            projection.select(nil)
+            if !stop.stopped { onStateChange() }
+        }
         let buffers = stream.stream
-        let timing = self.timing
+        let stopInput = stream.continuation
+        let recognitionState = self.recognitionState
         let completion = done.continuation
+        @Sendable func publish(_ preview: CaptionProjection.Preview, translation: String? = nil) {
+            delivery.submit(preview, projection: projection, translation: translation != nil) {
+                guard projection.matches(preview) else { return }
+                var event = ["source": source, "text": preview.text, "revision": preview.revision]
+                event["translation"] = translation
+                RecordingOutput.send(event, unlessStopped: stop)
+            }
+        }
         task = Task.detached(priority: .utility) {
-            defer { completion.finish() }
+            defer {
+                recognitionState.locales.withLock { $0 = nil }
+                stopInput.finish()
+                completion.finish()
+                if !stop.stopped { onStateChange() }
+            }
             let input = AsyncStream<CaptionProjection.Preview>.makeStream(bufferingPolicy: .bufferingNewest(1))
             let translation = Task {
                 guard !target.isEmpty else { return }
-                let language = locale.language
                 let destination = Locale.Language(identifier: target)
-                guard language.languageCode != destination.languageCode else { return }
                 var session: TranslationSession?
-                var checked = false
+                var checked: Locale.Language?
                 for await preview in input.stream {
-                    if !checked {
-                        checked = true
+                    guard let language = preview.locale?.language, language.languageCode != destination.languageCode else { continue }
+                    if checked != language {
+                        checked = language
+                        session = nil
                         if await CaptionLanguages.translationStatus(from: language, to: destination) == .installed {
                             session = TranslationSession(installedSource: language, target: destination)
                         }
                     }
                     let result = try? await session?.translate(preview.text).targetText
                     guard !Task.isCancelled else { return }
-                    Self.publish(stop: stop, source: source, preview: preview, translation: result ?? "翻訳を利用できません。Mac の翻訳言語を確認してください。")
+                    publish(preview, translation: result ?? "翻訳を利用できません。Mac の翻訳言語を確認してください。")
                 }
             }
             defer { input.continuation.finish(); translation.cancel() }
+            @Sendable func show(_ text: String, _ final: Bool, _ detected: Locale, window: CaptionProjection.Selection) {
+                guard let preview = projection.receive(text, final: final, locale: detected, window: window) else { return }
+                publish(preview)
+                if !target.isEmpty && !preview.text.isEmpty { input.continuation.yield(preview) }
+            }
             do {
-                try await Self.recognize(buffers, locale: locale, confirmed: { text, start, end in
-                    let offset = timing.offset.load(ordering: .acquiring)
+                try await Self.recognize(buffers, locale: locale, detection: detection, projection: projection, stop: stop,
+                                         displayOnly: journal == nil, language: language, ready: { locales, installed in
+                    if let initialRevision, let displayDetection {
+                        let catalog = SpeechLocaleCatalog(supported: installed, installed: installed)
+                        let candidates = try? displayDetection.locales(in: catalog)
+                        projection.resolveAutomatic(initialRevision, draft: locale.identifier(.bcp47), candidates: candidates ?? [])
+                    }
+                    recognitionState.locales.withLock { if $0 != nil { $0 = locales } }
+                    onStateChange()
+                }, displayFailed: { publish($0) }, confirmed: { text, start, end in
+                    let offset = recognitionState.offset.load(ordering: .acquiring)
                     do { try journal?.append(TranscriptLine(startMs: offset + start, endMs: offset + end, source: source, text: text)) }
                     catch { warn() }
-                }) { text, final in
-                    guard let preview = projection.receive(text, final: final) else { return }
-                    Self.publish(stop: stop, source: source, preview: preview)
-                    if !target.isEmpty && !preview.text.isEmpty { input.continuation.yield(preview) }
+                }) { show($0, $1, $2, window: $3) }
+                if let dropped = recognitionState.dropped.withLock({ $0 }),
+                   let preview = projection.failure(for: dropped, stop: stop) {
+                    publish(preview)
                 }
             } catch {
                 guard !Task.isCancelled else { return }
-                if let preview = projection.receive("字幕を表示できません。録音後に文字起こしをお試しください。", final: false) {
-                    Self.publish(stop: stop, source: source, preview: preview)
+                if let preview = projection.failure(stop: stop) {
+                    publish(preview)
                 }
-                if journal != nil { warn() }
+                guard let journal else { return }
+                if error is LanguageUnavailable {
+                    journal.markUnavailable()
+                    RecordingOutput.send(["source": source, "speechWarning": "ライブ認識の言語を利用できません。録音後に文字起こしをお試しください。"])
+                } else { warn() }
             }
         }
     }
@@ -125,26 +366,37 @@ final class LiveCaptions: Sendable {
         task.cancel()
     }
 
-    func display(_ revision: String?) { projection.select(revision) }
+    var activeLocales: [Locale]? { recognitionState.locales.withLock { $0 } }
+
+    private func closeInput(dropped: CaptionProjection.Selection? = nil) {
+        recognitionState.locales.withLock { $0 = nil }
+        if let dropped { recognitionState.dropped.withLock { $0 = dropped } }
+        stream.continuation.finish()
+        if dropped != nil { inputFailed() }
+    }
 
     func align(start: Double, origin: Double) {
         guard let offset = Int(exactly: ((start - origin) * 1000).rounded()), offset >= 0, offset < Int.max / 2 else {
-            overflow.store(true, ordering: .relaxed)
-            stream.continuation.finish()
+            closeInput(dropped: .hidden)
             return
         }
-        timing.offset.store(offset, ordering: .releasing)
+        recognitionState.offset.store(offset, ordering: .releasing)
     }
 
-    func submit(_ buffer: AVAudioPCMBuffer) {
-        if case .dropped = stream.continuation.yield(buffer) {
-            overflow.store(true, ordering: .relaxed)
-            stream.continuation.finish()
+    func submit(_ buffer: AVAudioPCMBuffer, visible: Bool = true) {
+        switch stream.continuation.yield(Packet(buffer, display: visible ? projection.selection : .hidden)) {
+        case .enqueued(let remaining):
+            projection.updateBacklog(remaining: remaining)
+        case .dropped(let packet):
+            closeInput(dropped: packet.display)
+        default: break
         }
     }
 
     func finish() async {
-        stream.continuation.finish()
+        projection.select(nil)
+        projection.cancelPending()
+        closeInput()
         let timeout = Task { [done] in
             try await Task.sleep(for: .seconds(8))
             done.continuation.yield(())
@@ -155,65 +407,229 @@ final class LiveCaptions: Sendable {
             warn()
             return
         }
-        if overflow.load(ordering: .relaxed) { warn() }
-    }
-
-    private static func publish(stop: CaptureStop, source: String, preview: CaptionProjection.Preview, translation: String? = nil) {
-        var event = ["source": source, "text": preview.text, "revision": preview.revision]
-        event["translation"] = translation
-        RecordingOutput.preview(event, stop: stop)
+        if recognitionState.dropped.withLock({ $0 != nil }) { warn() }
     }
 
     static func recognize(
-        _ buffers: AsyncStream<AVAudioPCMBuffer>, locale: Locale,
+        _ buffers: AsyncStream<Packet>, locale: Locale, detection: CaptionDetection? = nil,
+        projection: CaptionProjection = CaptionProjection(segments: 1), stop: CaptureStop = CaptureStop(),
+        displayOnly: Bool = false, language: CaptionLanguage = CaptionLanguage(), ready: @Sendable ([Locale], [Locale]) -> Void = { _, _ in },
+        displayFailed: @Sendable @escaping (CaptionProjection.Preview) -> Void = { _ in },
         prepared: @Sendable (AVAudioFormat) -> Void = { _ in },
         confirmed: @Sendable @escaping (String, Int, Int) -> Void = { _, _, _ in },
-        receive: @Sendable @escaping (String, Bool) -> Void
+        receive: @Sendable @escaping (String, Bool, Locale, CaptionProjection.Selection) -> Void
     ) async throws {
-        guard let recognizer = await CaptionRecognizer.installed(for: locale) else { throw NativeError("字幕用の言語を利用できません。") }
-        let module = recognizer.module
-        let format = recognizer.format
-        let analyzer = SpeechAnalyzer(modules: [module])
-        let input = AsyncStream<AnalyzerInput>.makeStream(bufferingPolicy: .bufferingOldest(256))
-        try await analyzer.start(inputSequence: input.stream)
-        prepared(format)
-        let results = Task {
-            for try await result in module.results {
-                try Task.checkCancellation()
-                let text = String(result.text.characters).trimmingCharacters(in: .whitespacesAndNewlines)
-                if result.isFinal, !text.isEmpty,
-                   let start = Int(exactly: (result.range.start.seconds * 1000).rounded()),
-                   let end = Int(exactly: (result.range.end.seconds * 1000).rounded()) {
-                    confirmed(text, start, end)
-                }
-                receive(text, result.isFinal)
+        let base: [Locale]
+        do { base = try await detection?.locales() ?? [locale] }
+        catch { throw LanguageUnavailable() }
+        let modules: [SpeechTranscriber]
+        let format: AVAudioFormat
+        var preset = SpeechTranscriber.Preset.timeIndexedProgressiveTranscription
+        preset.attributeOptions.insert(.transcriptionConfidence)
+        if base.count == 2 {
+            modules = base.map { SpeechTranscriber(locale: $0, preset: preset) }
+            guard let common = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: modules) else {
+                throw NativeError("字幕用の音声形式を確認してください。")
             }
+            format = common
+            ready(base, [])
+        } else {
+            guard let single = await CaptionRecognizer.installed(for: base[0]) else { throw LanguageUnavailable() }
+            modules = [single.module]
+            format = single.format
+            ready(base, single.installed)
         }
-        defer { input.continuation.finish(); results.cancel() }
+        var iterator = buffers.makeAsyncIterator()
         var converter: AVAudioConverter?
-        for await buffer in buffers {
-            if converter == nil { converter = AVAudioConverter(from: buffer.format, to: format) }
-            guard let converter, converter.inputFormat == buffer.format else { throw NativeError("字幕用の音声形式を確認してください。") }
-            let frames = ceil(Double(buffer.frameLength) * format.sampleRate / buffer.format.sampleRate)
-            guard let capacity = AVAudioFrameCount(exactly: frames),
-                  let output = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: capacity) else { throw NativeError("音声を変換できません。") }
-            let packet = Input()
-            var error: NSError?
-            converter.convert(to: output, error: &error) { _, status in
-                if packet.sent.exchange(true, ordering: .relaxed) {
-                    status.pointee = .noDataNow
-                    return nil
+        typealias Converted = (audio: AVAudioPCMBuffer, silent: Bool, display: CaptionProjection.Selection)
+        var pending: Converted?
+        func nextPacket() async throws -> Converted? {
+            if let next = pending { pending = nil; return next }
+            while let packet = await iterator.next() {
+                let buffer = packet.audio
+                if converter == nil { converter = AudioConverter.makeConverter(from: buffer.format, to: format) }
+                guard let converter, converter.inputFormat == buffer.format else { throw NativeError("字幕用の音声形式を確認してください。") }
+                let frames = ceil(Double(buffer.frameLength) * format.sampleRate / buffer.format.sampleRate)
+                guard let capacity = AVAudioFrameCount(exactly: frames),
+                      let output = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: capacity) else { throw NativeError("音声を変換できません。") }
+                let input = Input()
+                var error: NSError?
+                converter.convert(to: output, error: &error) { _, status in
+                    if input.sent.exchange(true, ordering: .relaxed) {
+                        status.pointee = .noDataNow
+                        return nil
+                    }
+                    status.pointee = .haveData
+                    return buffer
                 }
-                status.pointee = .haveData
-                return buffer
+                if let error { throw error }
+                guard output.frameLength > 0 else { continue }
+                let automatic = base.count == 2 || packet.display.automatic?.alternative != nil
+                return (output, automatic && AudioLevelCalculator.rootMeanSquares(in: output).max() == 0, packet.display)
             }
-            if let error { throw error }
-            if output.frameLength > 0, case .dropped = input.continuation.yield(AnalyzerInput(buffer: output)) {
-                throw NativeError("ライブ認識が追いつきません。")
+            return nil
+        }
+
+        var position = 0
+        var started = false
+        let interval = Int(format.sampleRate * SpeechWindow.seconds)
+        var boundary = interval
+        var audio = SpeechWindow(sampleRate: format.sampleRate)
+        var evidence: SpeechEvidence? = SpeechEvidence()
+        var active: Locale?
+        var displayRevision: String?
+        while let first = try await nextPacket() {
+            try Task.checkCancellation()
+            let captured = first.display
+            if displayOnly && (stop.stopped || captured.revision == nil || captured != projection.selection) { return }
+            if first.silent && audio.isEmpty {
+                position += Int(first.audio.frameLength)
+                if position >= boundary {
+                    boundary = (position / interval + 1) * interval
+                }
+                continue
+            }
+            let required = language.initial(in: base, fallback: 0)
+            let primary = started || projection.selection.automatic != nil ? SpeechTranscriber(locale: base[required], preset: preset) : modules[required]
+            let analyzer = SpeechAnalyzer(modules: [primary])
+            let input = AsyncStream<AnalyzerInput>.makeStream(bufferingPolicy: .bufferingOldest(capacity))
+            try await analyzer.start(inputSequence: input.stream)
+            if !started { prepared(format); started = true }
+
+            let selection = projection.selection
+            let window = captured.revision == selection.revision ? selection : captured
+            let display = !stop.stopped && window == selection ? window : .hidden
+            let override = display.automatic
+            let locales = override?.alternative.map { base + [$0] } ?? base
+            let current = override.map { language.initial(in: locales, fallback: $0.initial) } ?? required
+            let automatic = detection != nil || override != nil
+            let forDisplay = displayOnly || override != nil
+            let shown = display.fixed ?? locales[current]
+            let parallel = shown != base[required] && locales.contains(shown)
+            let offset = Double(position) / format.sampleRate
+            let revision = forDisplay ? window.revision : nil
+            if active != locales[current] || !automatic || displayRevision != revision {
+                evidence = SpeechEvidence()
+                audio = SpeechWindow(sampleRate: format.sampleRate)
+                active = locales[current]
+                displayRevision = revision
+            }
+            let complete = audio.isEmpty
+            func read(_ module: SpeechTranscriber, index: Int) -> Task<SpeechEvidence, Error> {
+                Task {
+                    var score = SpeechEvidence()
+                    for try await result in module.results {
+                        try Task.checkCancellation()
+                        let text = String(result.text.characters).trimmingCharacters(in: .whitespacesAndNewlines)
+                        if result.isFinal, !text.isEmpty {
+                            if index == required && !displayOnly {
+                                let span = try SpeechSpan(text, range: result.range, offset: offset)
+                                confirmed(text, span.startMs, span.endMs)
+                            }
+                            if automatic && index == current && (!forDisplay || (!stop.stopped && window == projection.selection)) {
+                                language.adopted(locales[index])
+                            }
+                            if locales.count == 2 { score.add(result.text) }
+                        }
+                        if locales[index] == shown { receive(text, result.isFinal, locales[index], window) }
+                    }
+                    return score
+                }
+            }
+            let primaryReader = read(primary, index: required)
+            let secondary: Secondary?
+            if parallel {
+                let module = SpeechTranscriber(locale: shown, preset: preset)
+                let reader = read(module, index: 1 - required)
+                let channel = AsyncStream<AnalyzerInput>.makeStream(bufferingPolicy: .bufferingOldest(capacity))
+                secondary = Secondary(input: channel.continuation, reader: reader, reportFailure: {
+                    if let preview = projection.failure(for: window, stop: stop) { displayFailed(preview) }
+                }) {
+                    let other = SpeechAnalyzer(modules: [module])
+                    guard let end = try await other.analyzeSequence(channel.stream) else {
+                        throw NativeError("字幕の再認識が完了しませんでした。")
+                    }
+                    try await other.finalizeAndFinish(through: end)
+                }
+            } else { secondary = nil }
+            @Sendable func cancelReaders() {
+                secondary?.cancel()
+                primaryReader.cancel()
+            }
+            defer {
+                cancelReaders()
+                input.continuation.finish()
+            }
+            let primaryScore = try await withTaskCancellationHandler {
+                var packet = first
+                while true {
+                    let sample = AnalyzerInput(buffer: packet.audio)
+                    if locales.count == 2 { audio.append(sample, at: position, silent: packet.silent) }
+                    if case .dropped = input.continuation.yield(sample) {
+                        throw NativeError("ライブ認識が追いつきません。")
+                    }
+                    secondary?.submit(sample)
+                    position += Int(packet.audio.frameLength)
+                    if locales.count == 2 && position >= boundary { break }
+                    guard let next = try await nextPacket() else { break }
+                    if next.display.revision != window.revision { pending = next; break }
+                    packet = next
+                }
+                try Task.checkCancellation()
+                input.continuation.finish()
+                secondary?.input.finish()
+                try await analyzer.finalizeAndFinishThroughEndOfInput()
+                return try await primaryReader.value
+            } onCancel: { cancelReaders() }
+            let ended = position >= boundary
+            let draftNeedsScore = !forDisplay && ended && complete && primaryScore.needsRetry(duration: audio.duration)
+            let otherScore = await secondary?.score(projection: projection, window: draftNeedsScore ? nil : window, stop: stop)
+            defer {
+                if ended {
+                    boundary = (position / interval + 1) * interval
+                    evidence = SpeechEvidence()
+                    audio = SpeechWindow(sampleRate: format.sampleRate)
+                }
+            }
+            guard locales.count == 2, !stop.stopped, !forDisplay || window == projection.selection else { continue }
+            if let score = current == required ? primaryScore : otherScore { evidence?.merge(score) }
+            else { evidence = nil }
+            guard ended, let evidence, !audio.isEmpty, evidence.needsRetry(duration: audio.duration) else { continue }
+            let other = 1 - current
+            let alternative: SpeechEvidence?
+            if parallel && complete {
+                alternative = current == required ? otherScore : primaryScore
+            } else {
+                alternative = await projection.replay(for: forDisplay ? window : nil, stop: stop) { [audio, preset] in
+                    try await replay(audio, locale: locales[other], preset: preset, format: format)
+                }
+            }
+            if let alternative, !stop.stopped, !forDisplay || window == projection.selection,
+               SpeechEvidence.winner([evidence, alternative]) == 1 {
+                language.adopted(locales[other])
             }
         }
-        input.continuation.finish()
-        try await analyzer.finalizeAndFinishThroughEndOfInput()
-        try await results.value
+    }
+
+    private static func replay(_ audio: SpeechWindow, locale: Locale, preset: SpeechTranscriber.Preset,
+                               format: AVAudioFormat) async throws -> SpeechEvidence {
+        let module = SpeechTranscriber(locale: locale, preset: preset)
+        let analyzer = SpeechAnalyzer(modules: [module])
+        async let results: SpeechEvidence = {
+            var evidence = SpeechEvidence()
+            for try await result in module.results where result.isFinal {
+                try Task.checkCancellation()
+                evidence.add(result.text)
+            }
+            return evidence
+        }()
+        try Task.checkCancellation()
+        try await analyzer.prepareToAnalyze(in: format)
+        try Task.checkCancellation()
+        guard let end = try await analyzer.analyzeSequence(audio.stream()) else {
+            throw NativeError("字幕の再認識が完了しませんでした。")
+        }
+        try await analyzer.finalizeAndFinish(through: end)
+        return try await results
     }
 }

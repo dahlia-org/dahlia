@@ -21,7 +21,7 @@ function snapshot(root:string, recording:string) {
   const files:Record<string,string> = {};
   let managed = true;
   for (const name of readdirSync(dir).sort()) {
-    if (!/^(?:(?:mic|system)(?:-\d+)?\.(?:caf|start)|mic(?:-\d+)?\.echo|capture\.end|echo\.enabled)$/.test(name)) {
+    if (!/^(?:(?:mic|system)(?:-\d+)?\.(?:caf|start)|mic(?:-\d+)?\.echo|capture\.end|speech\.languages|echo\.enabled)$/.test(name)) {
       managed = false;
       continue;
     }

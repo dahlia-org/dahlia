@@ -2,9 +2,9 @@ import { Captions, Languages } from "lucide-react";
 import type { DeviceRequests } from "../../contract/media";
 import type { RecordingPreferences } from "../../contract/recording-preferences";
 import type { RequestClient } from "../../contract/request";
-import { recognitionLocales } from "../../contract/recognition";
+import { captionDetectionLocales, recognitionLocales } from "../../contract/recognition";
 import { translationOptions } from "./recognition-options";
-import { SpeechOptions } from "../SpeechOptions";
+import { SpeechOptions, type useSpeechCatalog } from "../SpeechOptions";
 import { language, translate } from "../language";
 import { CaptionReadiness } from "./CaptionReadiness";
 import { SettingRow, SettingsSection } from "./SettingRow";
@@ -15,11 +15,14 @@ type Props = {
   settings: RecordingPreferences;
   update: (patch: Partial<RecordingPreferences>) => void;
   disabled: boolean;
-  locales:string[];
+  speech:ReturnType<typeof useSpeechCatalog>;
 };
 
-export function SubtitleSettings({api, settings, update, disabled, locales}: Props) {
-  const locale = settings.subtitleLocale || settings.locale;
+export function SubtitleSettings({api, settings, update, disabled, speech:{catalog,refresh}}: Props) {
+  const locales=catalog?.locales ?? [];
+  const automatic=settings.subtitleLocale==="auto";
+  const languages=automatic ? captionDetectionLocales(catalog?.verified ? catalog.detectable : [],settings.recognition,settings.locale)
+    : [settings.subtitleLocale || settings.locale];
   const target = settings.translateCaptions ? settings.translateTo : undefined;
   const names = new Intl.DisplayNames(language(), {type:"language"});
   const defaultName = names.of(settings.locale.split("-")[0]!) ?? settings.locale;
@@ -29,10 +32,11 @@ export function SubtitleSettings({api, settings, update, disabled, locales}: Pro
       <SettingRow title={<><Captions aria-hidden/>{translate("録音開始時に字幕を表示")}</>} setting="meetings.liveSubtitles">
         <input type="checkbox" role="switch" checked={settings.live} onChange={event=>update({live:event.target.checked})}/>
       </SettingRow>
-      <SettingRow title={translate("字幕の認識言語")} setting="meetings.liveSubtitleLanguage">
+      <SettingRow title={translate("字幕とライブ初版の認識言語")} setting="meetings.liveSubtitleLanguage">
         <select value={settings.subtitleLocale} onChange={event=>update({subtitleLocale:event.target.value})}>
+          <option value="auto">{translate("自動判定")}</option>
           <option value="">{translate("既定 · {0}",defaultName)}</option>
-          <SpeechOptions locales={recognitionLocales(locales,settings.recognition,settings.subtitleLocale)}/>
+          <SpeechOptions locales={recognitionLocales(locales,settings.recognition,automatic ? undefined : settings.subtitleLocale)}/>
         </select>
       </SettingRow>
       <SettingRow title={translate("字幕の対象")} description={translate("両方の音源を録音するとき")} setting="meetings.subtitleSource">
@@ -57,7 +61,14 @@ export function SubtitleSettings({api, settings, update, disabled, locales}: Pro
         </select>
       </SettingRow>
     </SettingsSection>
-    <CaptionReadiness key={`${locale}:${target ?? ""}`} inspect={api.captionLanguages} locale={locale} target={target}/>
+    {automatic && <small>{translate("字幕は随時更新し、この Mac にある最大2言語から約20秒ごとに次の区間の言語を選びます。短い言語の切り替えには追従しないことがあります。")}</small>}
+    {!catalog && <small>{translate("この Mac の言語を確認中…")}</small>}
+    {catalog && !languages.length && <div className="caption-readiness">
+      <small>{catalog.verified ? translate("候補の言語がこの Mac にありません。言語を指定して文字起こしすると、Apple Speech の言語データを取得できます。") : translate("言語の状態を確認できませんでした。")}</small>
+      <button className="quiet" type="button" onClick={refresh}>{translate("再確認")}</button>
+    </div>}
+    {catalog && languages.map(id=>
+      <CaptionReadiness key={`${id}:${target ?? ""}`} refresh={refresh} inspect={api.captionLanguages} locale={id} target={target}/>)}
     <small>{translate("次の録音から適用します。録音中も字幕をオン・オフできます。字幕と訳文は保存されません。")}</small>
   </fieldset>;
 }
