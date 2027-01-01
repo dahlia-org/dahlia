@@ -160,7 +160,15 @@ export async function exerciseSettings(
     if (!display.checked || translate.checked || (await count(4)).getAttribute("aria-pressed")!=="true") throw new Error("Unexpected saved captions");
     display.click();
     await waitFor(()=>!display.checked);
-    await chooseCaption("subtitleSource","system");
+    const mic = await find(`${subtitle("subtitleSource")} input[role=switch]:enabled`) as HTMLInputElement;
+    if (mic.checked) throw new Error("Microphone captions should default to off");
+    mic.click();
+    const mac = await find(`${page} input[name=includeMacAudio]`) as HTMLInputElement;
+    if (!mic.checked || !mac.checked) throw new Error("Expected captions from both sources");
+    mac.click();
+    await waitFor(()=>!mac.checked);
+    mic.click();
+    await waitFor(()=>!mic.checked && !mac.isConnected);
     await chooseCaption("liveSubtitleLanguage","auto");
     await find(page+" .subtitle-settings small","最大2言語");
     await chooseCaption("liveSubtitleLanguage","en-US");
@@ -180,7 +188,8 @@ export async function exerciseSettings(
     recheck.click();
     await waitFor(()=>!recheck.isConnected);
     await find(`${ready} small`,"原文だけ");
-    await chooseCaption("subtitleSource","both");
+    mic.click();
+    await waitFor(()=>mic.checked);
     await chooseCaption("subtitleTranslationLanguage",translation ? "en-US" : "fr-FR");
     if (translation) await find(`${ready} small`,"この Mac で利用できます");
     else translate.click();

@@ -37,10 +37,11 @@ func record(_ options: RecordingOptions) async throws {
                 if !started {
                     started = true
                     RecordingOutput.write(Data("ready\n".utf8))
-                } else if let change = range.change {
-                    change.report(applied: true)
                 } else if range.resumed {
-                    RecordingOutput.send(["source": range.source.rawValue, "status": "resumed"])
+                    await recorder.captions.inputChanged(range.source, enabled: true) {
+                        if let change = range.change { change.report(applied: true) }
+                        else { RecordingOutput.send(["source": range.source.rawValue, "status": "resumed"]) }
+                    }
                 }
                 range.captions.activate()
             case let .resume(source):
@@ -66,7 +67,9 @@ func record(_ options: RecordingOptions) async throws {
                 } else if let next {
                     group.addTask { await recorder.capture(next) }
                 } else if let retiring, retiring.source == range.source {
-                    retiring.report(applied: true)
+                    await recorder.captions.inputChanged(range.source, enabled: false) {
+                        retiring.report(applied: true)
+                    }
                 }
             }
             if inputs.active.isEmpty { break }

@@ -16,9 +16,9 @@ import Testing
     let restored = CaptionFrame.layout(fitting: small, on: compact, anchor: moved)
     #expect(compact.contains(restored))
     #expect(restored.width == 624)
-    let message = #"{"language":"ja","textSize":14,"anchor":[-1100,790],"mic":{"text":"こんにちは","translation":"Hello"}}"#
+    let message = #"{"language":"ja","textSize":14,"anchor":[-1100,790],"mic":[{"text":"こんにちは","partial":true,"translation":"Hello"}]}"#
     let frame = try JSONDecoder().decode(CaptionFrame.self, from: Data(message.utf8))
     #expect(frame.anchor == moved)
-    #expect(frame.mic?.translation == "Hello")
+    #expect(frame.mic?.first?.translation == "Hello")
     #expect(frame.system == nil)
 }

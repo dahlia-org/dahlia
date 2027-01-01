@@ -30,10 +30,6 @@ export function recordingChoices({source,microphone,live,subtitleLocale}:Recordi
   return {source,microphone,live,subtitleLocale};
 }
 
-export function captionInputs({source,subtitleSource}:Pick<RecordingPreferences,"source"|"subtitleSource">):Source {
-  return source === "both" || source === subtitleSource ? subtitleSource : "both";
-}
-
 export function validMicrophone(value:unknown):value is string {
   return typeof value === "string" && value.length <= 1024 && !value.includes("\0") && value.isWellFormed();
 }
@@ -60,7 +56,7 @@ export const defaultRecording: RecordingPreferences = {
   ...defaultScreenshots,
   source: "both", microphone: "", externalEcho: false, autoTranscribe: true, retentionDays: 3,
   locale: "ja-JP", recognition: defaultRecognition, stallMinutes: 1, live: false, liveCanvas: false,
-  subtitleLocale: "ja-JP", subtitleSource: "both", subtitleSegments: 4, translateCaptions: false, translateTo: "en-US",
+  subtitleLocale: "ja-JP", subtitleSource: "system", subtitleSegments: 4, translateCaptions: false, translateTo: "en-US",
   notifyCall: false, autoStop: false,
 };
 

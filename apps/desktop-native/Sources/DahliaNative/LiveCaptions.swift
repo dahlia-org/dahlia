@@ -18,36 +18,67 @@ struct CaptionRecognizer {
     }
 }
 
+struct CaptionLine: Codable, Equatable, Sendable {
+    let text: String
+    var partial: Bool
+    var translation: String?
+    var translationFailed: Bool?
+}
+
 struct CaptionHistory {
+    struct Entry: Equatable, Sendable {
+        let id: UUID
+        let start: Int
+        var line: CaptionLine
+    }
+
     let limit: Int
-    private var finalized: [(start: Int, text: String)] = []
-    private var partial: [String] = []
+    private var history: [Entry] = []
+    var entries: [Entry] { Array(history.suffix(limit)) }
     private(set) var latestStart = 0
 
     init(limit: Int) { self.limit = min(5, max(1, limit)) }
 
-    mutating func display(_ text: String, final: Bool, start: Int = 0) -> String {
-        let line = String(text.trimmingCharacters(in: .whitespacesAndNewlines).suffix(300))
-        let lines = line.split(separator: "\n").suffix(limit).map(String.init)
+    mutating func display(_ text: String, final: Bool, start: Int) {
+        let lines = text.suffix(300).split(separator: "\n").suffix(limit)
+        var previous: [Entry] = []
         if start >= latestStart {
+            if start == latestStart { previous = history.filter { $0.line.partial } }
+            history.removeAll { $0.line.partial }
             latestStart = start
-            partial = final ? [] : lines
         }
-        if final {
-            let index = finalized.firstIndex { $0.start > start } ?? finalized.endIndex
-            finalized.insert(contentsOf: lines.map { (start, $0) }, at: index)
-            finalized = Array(finalized.suffix(limit))
+        let index = history.firstIndex { $0.start > start } ?? history.endIndex
+        let added = lines.enumerated().map { offset, value in
+            // A longer prefix can reverse the meaning ("can" → "can't").
+            if offset < previous.count, previous[offset].line.text == value {
+                var prior = previous[offset]
+                prior.line.partial = !final
+                return prior
+            }
+            return Entry(id: UUID(), start: start, line: CaptionLine(text: String(value), partial: !final))
         }
-        return (finalized.map(\.text) + partial).suffix(limit).joined(separator: "\n")
+        history.insert(contentsOf: added, at: index)
+        let confirmed = history.prefix { !$0.line.partial }.count
+        if confirmed > limit { history.removeFirst(confirmed - limit) }
+    }
+
+    mutating func translate(_ entry: Entry, to translation: String?) -> Bool {
+        guard let index = history.suffix(limit).firstIndex(where: { $0.id == entry.id }) else { return false }
+        let text = translation?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let text, !text.isEmpty { history[index].line.translation = text }
+        else { history[index].line.translationFailed = true }
+        return true
     }
 }
 
 final class CaptionProjection: Sendable {
     struct Selection: Sendable, Equatable {
         static let hidden = Selection(revision: nil, fixed: nil, automatic: false)
+        // Hiding and restoring one track can reuse the same settings revision.
+        let id = UUID()
         let revision: String?
         let fixed: Locale?
-        let automatic: Bool
+        var automatic: Bool
         var startFrame: Int?
 
         func at(_ frame: Int) -> Self {
@@ -59,20 +90,23 @@ final class CaptionProjection: Sendable {
 
     final class Preview: Sendable {
         let revision: String
-        let text: String
+        let entries: [CaptionHistory.Entry]
+        var text: String { entries.map(\.line.text).joined(separator: "\n") }
+        var nextTranslation: CaptionHistory.Entry? {
+            entries.first { $0.line.translation == nil && $0.line.translationFailed != true }
+        }
         let locale: Locale?
 
-        init(revision: String, text: String, locale: Locale?) {
+        init(revision: String, entries: [CaptionHistory.Entry], locale: Locale?) {
             self.revision = revision
-            self.text = text
+            self.entries = entries
             self.locale = locale
         }
     }
 
     private struct State {
         let revision: String
-        let fixed: Locale?
-        let automatic: Bool
+        var window: Selection
         var history: CaptionHistory
         var preview: Preview?
     }
@@ -91,8 +125,12 @@ final class CaptionProjection: Sendable {
     init(segments: Int) { self.segments = segments }
 
     func select(_ revision: String?, fixedCandidate: Locale? = nil, automatic: Bool = false) {
+        select(Selection(revision: revision, fixed: fixedCandidate, automatic: automatic))
+    }
+
+    func select(_ window: Selection) {
         state.withLock { current in
-            current = revision.map { State(revision: $0, fixed: fixedCandidate, automatic: automatic, history: CaptionHistory(limit: segments)) }
+            current = window.revision.map { State(revision: $0, window: window, history: CaptionHistory(limit: segments)) }
         }
         cancelPending(displayOnly: true)
         cancelFinishingDisplay()
@@ -128,11 +166,11 @@ final class CaptionProjection: Sendable {
         _ = await tail.reader.score(projection: self, window: tail.window, stop: stop)
     }
 
-    func resolveAutomatic(_ revision: String, draft: String, candidates: [Locale]) {
+    func resolveAutomatic(_ initial: Selection, draft: String, candidates: [Locale]) {
         state.withLock { current in
-            guard current?.revision == revision else { return }
-            current = CaptionDetection.sharesFixedDraft(draft, candidates: candidates)
-                ? State(revision: revision, fixed: nil, automatic: true, history: CaptionHistory(limit: segments)) : nil
+            guard current?.window.id == initial.id else { return }
+            if CaptionDetection.sharesFixedDraft(draft, candidates: candidates) { current?.window.automatic = true }
+            else { current = nil }
         }
     }
 
@@ -181,7 +219,7 @@ final class CaptionProjection: Sendable {
     }
 
     var selection: Selection {
-        state.withLock { Selection(revision: $0?.revision, fixed: $0?.fixed, automatic: $0?.automatic == true) }
+        state.withLock { $0?.window ?? .hidden }
     }
 
     var latest: Preview? { state.withLock { $0?.preview } }
@@ -194,21 +232,34 @@ final class CaptionProjection: Sendable {
     }
 
     func receive(_ text: String, final: Bool, locale: Locale? = nil, window: Selection? = nil) -> Preview? {
-        state.withLock { current in
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard final || !text.isEmpty else { return nil }
+        return state.withLock { current in
             guard !Task.isCancelled, var active = current else { return nil }
-            if let window, active.revision != window.revision { return nil }
-            if let locale, let fixed = active.fixed, fixed != locale { return nil }
+            if let window, active.window.id != window.id { return nil }
+            if let locale, let fixed = active.window.fixed, fixed != locale { return nil }
             let start = window?.startFrame ?? active.history.latestStart
             if start < active.history.latestStart, !final || active.preview?.locale != locale { return nil }
             if active.preview?.locale != locale {
                 active.history = CaptionHistory(limit: segments)
             }
-            let line = active.history.display(text, final: final, start: start)
-            if active.preview?.locale == locale, active.preview?.text == line {
+            active.history.display(text, final: final, start: start)
+            let entries = active.history.entries
+            if active.preview?.entries == entries {
                 current = active
                 return nil
             }
-            let preview = Preview(revision: active.revision, text: line, locale: locale)
+            let preview = Preview(revision: active.revision, entries: entries, locale: locale)
+            active.preview = preview
+            current = active
+            return preview
+        }
+    }
+
+    func translated(_ entry: CaptionHistory.Entry, to translation: String?) -> Preview? {
+        state.withLock { current in
+            guard var active = current, active.history.translate(entry, to: translation) else { return nil }
+            let preview = Preview(revision: active.revision, entries: active.history.entries, locale: active.preview?.locale)
             active.preview = preview
             current = active
             return preview
@@ -340,6 +391,7 @@ final class LiveCaptions: Sendable {
         self.warn = warn
         let projection = CaptionProjection(segments: segments)
         if let initialRevision { projection.select(initialRevision) }
+        let initialSelection = projection.selection
         self.projection = projection
         inputFailed = {
             guard journal != nil else { return }
@@ -350,12 +402,10 @@ final class LiveCaptions: Sendable {
         let stopInput = stream.continuation
         let recognitionState = self.recognitionState
         let completion = done.continuation
-        @Sendable func publish(_ preview: CaptionProjection.Preview, translation: String? = nil) {
-            delivery.submit(preview, projection: projection, translation: translation != nil) {
-                guard projection.matches(preview) else { return }
-                var event = ["source": source, "text": preview.text, "revision": preview.revision]
-                event["translation"] = translation
-                RecordingOutput.send(event, unlessStopped: stop)
+        @Sendable func publish(_ preview: CaptionProjection.Preview) {
+            delivery.submit(preview, projection: projection) {
+                let event = CaptionEvent(source: source, revision: preview.revision, lines: preview.entries.map(\.line))
+                RecordingOutput.send(event, unlessStopped: stop) { projection.matches(preview) }
             }
         }
         task = Task.detached(priority: .utility) {
@@ -365,39 +415,44 @@ final class LiveCaptions: Sendable {
                 completion.finish()
                 if !stop.stopped { onStateChange() }
             }
-            let input = AsyncStream<CaptionProjection.Preview>.makeStream(bufferingPolicy: .bufferingNewest(1))
+            let input = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
             let translation = Task {
                 guard !target.isEmpty else { return }
                 let destination = Locale.Language(identifier: target)
                 var session: TranslationSession?
                 var checked: Locale.Language?
-                for await preview in input.stream {
-                    guard let language = preview.locale?.language, language.languageCode != destination.languageCode else { continue }
-                    if checked != language {
-                        checked = language
-                        session = nil
-                        if await CaptionLanguages.translationStatus(from: language, to: destination) == .installed {
-                            session = TranslationSession(installedSource: language, target: destination)
+                for await _ in input.stream {
+                    while !Task.isCancelled, let preview = projection.latest,
+                          let language = preview.locale?.language, language.languageCode != destination.languageCode,
+                          let entry = preview.nextTranslation {
+                        if checked != language {
+                            checked = language
+                            session = nil
+                            if await CaptionLanguages.translationStatus(from: language, to: destination) == .installed {
+                                session = TranslationSession(installedSource: language, target: destination)
+                            }
+                        }
+                        let result = try? await session?.translate(entry.line.text).targetText
+                        guard !Task.isCancelled else { return }
+                        if let updated = projection.translated(entry, to: result) {
+                            publish(updated)
                         }
                     }
-                    let result = try? await session?.translate(preview.text).targetText
-                    guard !Task.isCancelled else { return }
-                    publish(preview, translation: result ?? "翻訳を利用できません。Mac の翻訳言語を確認してください。")
                 }
             }
             defer { input.continuation.finish(); translation.cancel() }
             @Sendable func show(_ text: String, _ final: Bool, _ detected: Locale, window: CaptionProjection.Selection) {
                 guard let preview = projection.receive(text, final: final, locale: detected, window: window) else { return }
                 publish(preview)
-                if !target.isEmpty && !preview.text.isEmpty { input.continuation.yield(preview) }
+                if !target.isEmpty { input.continuation.yield(()) }
             }
             do {
                 try await Self.recognize(buffers, locale: locale, detection: detection, projection: projection, stop: stop,
                                          displayOnly: journal == nil, language: language, ready: { locales, installed in
-                    if let initialRevision, let displayDetection {
+                    if initialSelection.revision != nil, let displayDetection {
                         let catalog = SpeechLocaleCatalog(supported: installed, installed: installed)
                         let candidates = try? displayDetection.locales(in: catalog)
-                        projection.resolveAutomatic(initialRevision, draft: locale.identifier(.bcp47), candidates: candidates ?? [])
+                        projection.resolveAutomatic(initialSelection, draft: locale.identifier(.bcp47), candidates: candidates ?? [])
                     }
                     recognitionState.locales.withLock { if $0 != nil { $0 = locales } }
                     onStateChange()
@@ -536,7 +591,7 @@ final class LiveCaptions: Sendable {
         let interval = Int(format.sampleRate * SpeechWindow.seconds)
         func resolved(_ captured: CaptionProjection.Selection) -> CaptionProjection.Selection {
             let selection = projection.selection
-            return captured.revision == selection.revision ? selection : captured
+            return captured.id == selection.id ? selection : captured
         }
         while let first = try await nextPacket() {
             try Task.checkCancellation()
@@ -621,7 +676,7 @@ final class LiveCaptions: Sendable {
                         if base.count == 2 && position >= boundary { break }
                         guard let next = try await nextPacket() else { break }
                         packet = next
-                        if next.display.revision != window.revision { return nil }
+                        if next.display.id != window.id { return nil }
                     }
                     try Task.checkCancellation()
                     input.continuation.finish()

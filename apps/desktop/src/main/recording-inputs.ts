@@ -1,4 +1,4 @@
-import type { AudioInput, RecordingControls, RecordingJob } from "../contract/media";
+import type { AudioInput, InputSelection, RecordingControls, RecordingJob } from "../contract/media";
 import { validMicrophone } from "../contract/recording-preferences";
 import type { InputChange } from "../platform/audio-capture";
 
@@ -17,7 +17,7 @@ export class RecordingInputs {
 
   constructor(
     private job:RecordingJob,
-    private changed:(restored?:AudioInput)=>void,
+    private changed:(applied?:InputSelection)=>void,
     private warn:(source:AudioInput | "inputChange",message:string)=>void,
     private resetPreview:(source:AudioInput)=>void,
   ) {
@@ -79,7 +79,7 @@ export class RecordingInputs {
       if (this.recovery?.source === source) this.restore();
     } else this.active.delete(source);
     this.sync();
-    this.changed(source);
+    this.changed(change);
   };
 
   async resumeInput(id:string) {
@@ -110,7 +110,7 @@ export class RecordingInputs {
     this.active.add(source);
     this.restore();
     this.sync();
-    this.changed(source);
+    this.changed({source,enabled:true});
   };
 
   failed = (source:AudioInput, message:string) => {

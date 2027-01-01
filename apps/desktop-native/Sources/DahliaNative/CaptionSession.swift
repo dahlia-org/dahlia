@@ -24,14 +24,21 @@ struct CaptionChange: Decodable, Sendable {
 actor CaptionSession {
     private let settings: RecordingOptions
     private let journal: SpeechJournal?
-    private var selection: CaptionChange
+    private var requested: CaptionChange
+    private var inputs: RecordingSource
+    private var automaticCandidates: [Locale] = []
+    private var selection: CaptionChange {
+        guard inputs != .both, let preferred = requested.subtitleSource, preferred != inputs else { return requested }
+        return CaptionChange(revision: requested.revision, subtitleLocale: requested.subtitleLocale, subtitleSource: .both)
+    }
     private var languages: [RecordingSource: CaptionLanguage] = [:]
     private var tracks: [RecordingSource: TrackCaptions] = [:]
 
     init(settings: RecordingOptions, journal: SpeechJournal?) {
         self.settings = settings
         self.journal = journal
-        selection = CaptionChange(revision: "", subtitleLocale: settings.subtitleLocale, subtitleSource: settings.subtitleSource)
+        inputs = settings.source
+        requested = CaptionChange(revision: "", subtitleLocale: settings.subtitleLocale, subtitleSource: settings.subtitleSource)
     }
 
     func attach(_ range: CaptureInputs.Range) -> TrackCaptions {
@@ -57,14 +64,28 @@ actor CaptionSession {
         tracks.removeValue(forKey: source)?.detach()
     }
 
+    // Only an acknowledged input switch changes the route. Detach also runs on interruptions.
+    func inputChanged(_ source: RecordingSource, enabled: Bool, report: @Sendable () -> Void) {
+        let other: RecordingSource = source == .mic ? .system : .mic
+        let previous = selection.subtitleSource
+        if !enabled { inputs = other }
+        else if inputs != source { inputs = .both }
+        guard previous != selection.subtitleSource, let track = tracks[other] else { return report() }
+        track.delivery.changing(true)
+        track.select(selection, automaticCandidates: automaticCandidates)
+        report()
+        track.delivery.changing(false)
+    }
+
     func change(_ request: CaptionChange) async {
         let resolved = await request.resolved(detection: settings.captionDetection)
         guard !Task.isCancelled else { return }
         guard let resolved else { request.report(applied: false); return }
-        selection = request
+        requested = request
+        automaticCandidates = resolved
         for track in tracks.values {
             track.delivery.changing(true)
-            track.select(request, automaticCandidates: resolved)
+            track.select(selection, automaticCandidates: resolved)
         }
         request.report(applied: true)
         for track in tracks.values { track.delivery.changing(false) }

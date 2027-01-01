@@ -93,6 +93,8 @@ export type RecordingJob = {
   phase: "starting" | "recording" | "stopping" | "transcribing";
 };
 
+export type CaptionText = {mic?:string; system?:string; translationUnavailable?:boolean};
+
 export type RecordingControls = {
   changeInput: Request<InputSelection & {recording:InputId<"recording">; expected:string}>;
   changeCaptions: Request<{recording:InputId<"recording">; expected:string; locale:string | null; resumeOnly?:boolean}>;
@@ -103,7 +105,7 @@ export type RecordingControls = {
   captureWindows: Request<{recording:InputId<"recording">}, CaptureWindow[]>;
   startAutomatic: Request<{recording:InputId<"recording">; target:CaptureTarget; expected?:string}>;
   stopAutomatic: Request<{recording:InputId<"recording">; capture:string}>;
-  captions: Request<{recording:InputId<"recording">}, {mic?:string; system?:string}>;
+  captions: Request<{recording:InputId<"recording">}, CaptionText>;
   inputLevels: Request<{recording:InputId<"recording">}, AudioLevels>;
   liveCanvas: Request<{recording:InputId<"recording">; enabled:boolean}>;
 };

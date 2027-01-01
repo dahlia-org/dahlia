@@ -2,13 +2,9 @@ import AppKit
 import SwiftUI
 
 struct CaptionFrame: Decodable, Equatable, Sendable {
-    struct Line: Decodable, Equatable, Sendable {
-        let text: String
-        let translation: String?
-    }
-
-    let mic: Line?
-    let system: Line?
+    static let width: CGFloat = 960
+    let mic: [CaptionLine]?
+    let system: [CaptionLine]?
     let textSize: Int
     let language: String
     let anchor: CGPoint?
@@ -53,13 +49,13 @@ final class CaptionOverlay: NSObject, NSWindowDelegate {
         panel.isReleasedWhenClosed = false
         panel.title = "Dahlia · Live Captions"
         panel.isFloatingPanel = true
-        panel.level = .floating
+        panel.level = .statusBar
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false
         panel.hidesOnDeactivate = false
         panel.isMovableByWindowBackground = true
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
+        panel.collectionBehavior = [.canJoinAllSpaces, .canJoinAllApplications, .fullScreenAuxiliary, .ignoresCycle]
         NotificationCenter.default.addObserver(self, selector: #selector(reposition),
                                                name: NSApplication.didChangeScreenParametersNotification, object: nil)
     }
@@ -87,8 +83,14 @@ final class CaptionOverlay: NSObject, NSWindowDelegate {
         guard let content, let screen = anchor.flatMap({ point in NSScreen.screens.first { $0.visibleFrame.contains(point) } })
             ?? NSScreen.main else { return }
         let visible = screen.visibleFrame
-        let width = min(720, visible.width - 16)
-        content.rootView.width = width
+        var surface = content.rootView
+        surface.width = min(CaptionFrame.width, visible.width - 16)
+        surface.limit = max(surface.frame.mic?.count ?? 0, surface.frame.system?.count ?? 0)
+        content.rootView = surface
+        while surface.limit > 1 && content.fittingSize.height > visible.height - 16 {
+            surface.limit -= 1
+            content.rootView = surface
+        }
         let frame = CaptionFrame.layout(fitting: content.fittingSize, on: visible, anchor: anchor)
         guard frame != panel.frame else { return }
         repositioning = true
