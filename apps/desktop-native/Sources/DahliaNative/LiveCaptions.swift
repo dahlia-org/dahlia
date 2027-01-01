@@ -204,7 +204,7 @@ final class CaptionProjection: Sendable {
                 active.history = CaptionHistory(limit: segments)
             }
             let line = active.history.display(text, final: final, start: start)
-            if start < active.history.latestStart, active.preview?.text == line {
+            if active.preview?.locale == locale, active.preview?.text == line {
                 current = active
                 return nil
             }

@@ -112,6 +112,19 @@ private final class Captions: Sendable { let texts = Mutex<[String]>([]) }
     #expect(delayed?.revision == "first")
 }
 
+@Test func unchangedCaptionKeepsItsTranslationAndCommitsTheFinal() throws {
+    let projection = CaptionProjection(segments: 2)
+    let english = Locale(identifier: "en-US"), japanese = Locale(identifier: "ja-JP")
+    projection.select("current")
+    let partial = try #require(projection.receive("Hello", final: false, locale: english))
+    #expect(projection.receive("Hello", final: false, locale: english) == nil)
+    #expect(projection.receive(" Hello ", final: true, locale: english) == nil)
+    #expect(projection.matches(partial))
+    #expect(projection.receive("next", final: false, locale: english)?.text == "Hello\nnext")
+    #expect(!projection.matches(partial))
+    #expect(projection.receive("Hello\nnext", final: false, locale: japanese)?.locale == japanese)
+}
+
 @Test func delayedFinalPrecedesTheNextPreviewWithoutRevivingStaleOutput() throws {
     let projection = CaptionProjection(segments: 3)
     let english = Locale(identifier: "en-US"), japanese = Locale(identifier: "ja-JP")
