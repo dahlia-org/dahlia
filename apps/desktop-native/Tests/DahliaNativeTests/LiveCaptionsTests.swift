@@ -668,6 +668,40 @@ func togglingCaptionsWithoutAudioResetsOnlyDisplayEvidence(automaticDraft: Bool)
     #expect(language.initial(in: [english, japanese], fallback: 0) == (automaticDraft ? 1 : 0))
 }
 
+@Test(.enabled(if: ProcessInfo.processInfo.environment["DAHLIA_TEST_JA_CAF"] != nil && ProcessInfo.processInfo.environment["DAHLIA_TEST_EN_CAF"] != nil))
+func aLateCaptionDoesNotHoldTheNextDraftInterval() async throws {
+    let path = try #require(ProcessInfo.processInfo.environment["DAHLIA_TEST_JA_CAF"])
+    let projection = CaptionProjection(segments: 1)
+    projection.select("visible")
+    let input = AsyncStream<LiveCaptions.Packet>.makeStream()
+    for await packet in try interval(path, display: .hidden, seconds: 4) { input.continuation.yield(packet) }
+    for await packet in try interval(path, display: projection.selection, seconds: 20) { input.continuation.yield(packet) }
+    input.continuation.finish()
+
+    let entered = Atomic(false), checked = Atomic(false)
+    let captionStarted = DispatchSemaphore(value: 0), nextDraft = DispatchSemaphore(value: 0)
+    let retired = Atomic(false)
+    let detection = CaptionDetection(preferred: "ja-JP", candidates: ["ja-JP", "en-US"])
+    try await LiveCaptions.recognize(input.stream, locale: Locale(identifier: "ja-JP"), detection: detection,
+                                     projection: projection, prepared: { format, frame in
+        if frame >= Int(format.sampleRate * SpeechWindow.seconds) { nextDraft.signal() }
+    }, confirmed: { _, _, end in
+        if end > 12_000 && !checked.exchange(true, ordering: .relaxed) {
+            #expect(captionStarted.wait(timeout: .now() + 5) == .success)
+        }
+    }) { _, _, _, window in
+        guard window.revision == "visible", !entered.exchange(true, ordering: .relaxed) else { return }
+        captionStarted.signal()
+        #expect(nextDraft.wait(timeout: .now() + 5) == .success)
+        #expect(Task.isCancelled)
+        #expect(projection.receive("late", final: true, locale: Locale(identifier: "ja-JP"), window: window) == nil)
+        retired.store(true, ordering: .releasing)
+    }
+    #expect(checked.load(ordering: .relaxed) == true)
+    for _ in 0..<200 where !retired.load(ordering: .acquiring) { try await Task.sleep(for: .milliseconds(10)) }
+    #expect(retired.load(ordering: .acquiring) == true)
+}
+
 @Test(arguments: [true, false])
 func captionDeliveryWaitsForInputAndCurrentCaptionAcknowledgements(inputFirst: Bool) async throws {
     let range = try #require(CaptureInputs(source: .mic).active[.mic])
@@ -706,6 +740,24 @@ func captionDeliveryWaitsForInputAndCurrentCaptionAcknowledgements(inputFirst: B
     secondary.cancel(.abandoned)
     _ = await secondary.analysis.result
     #expect(reports.load(ordering: .relaxed) == 1)
+}
+
+@Test(arguments: [true, false]) func finishingCaptionsRetireOnReplacementOrPressure(backlogged: Bool) async {
+    let projection = CaptionProjection(segments: 1)
+    projection.select("first")
+    let channel = AsyncStream<AnalyzerInput>.makeStream()
+    let reader = Task<SpeechEvidence, Error> { try await Task.sleep(for: .seconds(5)); return SpeechEvidence() }
+    let reports = Atomic(0)
+    let secondary = LiveCaptions.Secondary(input: channel.continuation, reader: reader, reportFailure: {
+        reports.wrappingAdd(1, ordering: .relaxed)
+    }) {}
+    if backlogged { projection.updateBacklog(remaining: 0) }
+    projection.finishDisplay(secondary, for: projection.selection, stop: CaptureStop())
+    if !backlogged { #expect(!reader.isCancelled) }
+    projection.select("replacement")
+    #expect(reader.isCancelled && secondary.analysis.isCancelled)
+    _ = await secondary.analysis.result
+    #expect(reports.load(ordering: .relaxed) == (backlogged ? 1 : 0))
 }
 
 @Test(arguments: [true, false]) func backlogAfterSecondaryCompletionDoesNotReportAgain(succeeded: Bool) async {

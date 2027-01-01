@@ -63,6 +63,7 @@ final class CaptionProjection: Sendable {
 
     private let state = Mutex<State?>(nil)
     private let pending = Mutex<(displayOnly: Bool, output: AsyncStream<ReplayEvent>.Continuation)?>(nil)
+    private let finishing = Mutex<(reader: LiveCaptions.Secondary, window: Selection)?>(nil)
     private let backlogged = Atomic(false)
     private let segments: Int
 
@@ -73,6 +74,29 @@ final class CaptionProjection: Sendable {
             current = revision.map { State(revision: $0, fixed: fixedCandidate, automatic: automatic, history: CaptionHistory(limit: segments)) }
         }
         cancelPending(displayOnly: true)
+        cancelFinishingDisplay()
+    }
+
+    func finishDisplay(_ reader: LiveCaptions.Secondary, for window: Selection, stop: CaptureStop) {
+        finishing.withLock { $0 = (reader, window) }
+        if Task.isCancelled || stop.stopped || window != selection {
+            cancelFinishingDisplay()
+        } else if backlogged.load(ordering: .acquiring) {
+            cancelFinishingDisplay(.abandoned)
+        }
+    }
+
+    func cancelFinishingDisplay(_ reason: LiveCaptions.Secondary.End = .cancelled) {
+        let reader = finishing.withLock { current in
+            defer { current = nil }
+            return current?.reader
+        }
+        reader?.cancel(reason)
+    }
+
+    func drainDisplay(stop: CaptureStop) async {
+        guard let tail = finishing.withLock({ $0 }) else { return }
+        _ = await tail.reader.score(projection: self, window: tail.window, stop: stop)
     }
 
     func resolveAutomatic(_ revision: String, draft: String, candidates: [Locale]) {
@@ -468,6 +492,7 @@ final class LiveCaptions: Sendable {
 
         var position = 0
         var started = false
+        defer { projection.cancelFinishingDisplay() }
         let interval = Int(format.sampleRate * SpeechWindow.seconds)
         func resolved(_ captured: CaptionProjection.Selection) -> CaptionProjection.Selection {
             let selection = projection.selection
@@ -488,6 +513,7 @@ final class LiveCaptions: Sendable {
             let analyzer = SpeechAnalyzer(modules: [primary])
             let input = AsyncStream<AnalyzerInput>.makeStream(bufferingPolicy: .bufferingOldest(capacity))
             try await analyzer.start(inputSequence: input.stream)
+            projection.cancelFinishingDisplay()
             prepared(format, start)
             started = true
 
@@ -542,7 +568,8 @@ final class LiveCaptions: Sendable {
                 let window = resolved(packet.display)
                 let fromStart = position == start
                 let secondary = startDisplay(window, fromStart: fromStart)
-                defer { secondary?.cancel() }
+                var handedOff = false
+                defer { if !handedOff { secondary?.cancel() } }
                 let primaryScore = try await withTaskCancellationHandler { () async throws -> SpeechEvidence? in
                     while true {
                         let sample = AnalyzerInput(buffer: packet.audio)
@@ -571,13 +598,15 @@ final class LiveCaptions: Sendable {
                     continue
                 }
                 let retry = base.count == 2 && position >= boundary && primaryScore.needsRetry(duration: audio.duration)
-                let reuseScore = fromStart && secondary != nil && retry
-                let score = await secondary?.score(projection: projection, window: reuseScore ? nil : window, stop: stop)
+                if let secondary, !fromStart || !retry {
+                    projection.finishDisplay(secondary, for: window, stop: stop)
+                    handedOff = true
+                }
                 guard retry, !stop.stopped, !displayOnly || window == projection.selection else { break }
                 let other = base[1 - required]
                 let alternative: SpeechEvidence?
-                if reuseScore {
-                    alternative = score
+                if let secondary, fromStart {
+                    alternative = await secondary.score(projection: projection, window: nil, stop: stop)
                 } else {
                     alternative = await projection.replay(for: displayOnly ? window : nil, stop: stop) { [audio, preset] in
                         try await replay(audio, locale: other, preset: preset, format: format)
@@ -590,6 +619,7 @@ final class LiveCaptions: Sendable {
                 break
             }
         }
+        await projection.drainDisplay(stop: stop)
     }
 
     private static func replay(_ audio: SpeechWindow, locale: Locale, preset: SpeechTranscriber.Preset,
