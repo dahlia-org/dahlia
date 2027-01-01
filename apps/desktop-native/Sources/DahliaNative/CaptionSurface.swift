@@ -2,7 +2,8 @@ import SwiftUI
 
 struct CaptionSurface: View {
     let frame: CaptionFrame
-    var width: CGFloat = 720
+    var width = CaptionFrame.width
+    var limit = 5
     let close: () -> Void
 
     private var english: Bool { frame.language == "en" }
@@ -10,7 +11,7 @@ struct CaptionSurface: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 14) {
                 if let mic = frame.mic { caption(mic, icon: "mic.fill", label: english ? "Microphone" : "マイク") }
                 if let system = frame.system {
                     if frame.mic != nil { Divider().overlay(.white.opacity(0.14)) }
@@ -33,25 +34,35 @@ struct CaptionSurface: View {
             .help(english ? "Hide captions without stopping recording" : "録音を続けたまま字幕を隠す")
         }
         .foregroundStyle(.white)
-        .padding(.leading, 19).padding(.trailing, 13).padding(.vertical, 13)
-        .frame(width: width)
-        .background(Color(white: 0.07, opacity: 0.92), in: RoundedRectangle(cornerRadius: 17, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous).strokeBorder(.white.opacity(0.15)))
+        .padding(.horizontal, 20).padding(.vertical, 16)
+        .frame(width: width - 24)
+        .background(Color.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.white.opacity(0.12)))
+        .padding(12)
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func caption(_ line: CaptionFrame.Line, icon: String, label: String) -> some View {
+    private func caption(_ lines: [CaptionLine], icon: String, label: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Image(systemName: icon).font(.system(size: size - 5)).foregroundStyle(.white.opacity(0.68))
                 .frame(width: 18).accessibilityLabel(label)
-            VStack(alignment: .leading, spacing: 5) {
-                Text(verbatim: String(line.text.suffix(900))).font(.system(size: size, weight: .medium))
-                if let translation = line.translation, !translation.isEmpty {
-                    Text(verbatim: String(translation.suffix(900))).font(.system(size: size - 2))
-                        .foregroundStyle(Color(red: 0.79, green: 0.85, blue: 1))
+            VStack(alignment: .leading, spacing: 14) {
+                ForEach(lines.indices.suffix(limit), id: \.self) { index in
+                    let line = lines[index]
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(verbatim: line.text)
+                            .font(.system(size: size, weight: .medium))
+                            .foregroundStyle(.white.opacity(line.partial ? 0.76 : 1))
+                        if let translation = line.translation, !translation.isEmpty {
+                            Text(verbatim: translation)
+                                .font(.system(size: size - 2))
+                                .foregroundStyle(Color(red: 0.42, green: 0.87, blue: 1))
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
                 }
             }
-            .lineSpacing(3).lineLimit(frame.mic != nil && frame.system != nil ? 3 : 5).truncationMode(.head)
+            .lineSpacing(3).lineLimit(3).truncationMode(.head)
         }
     }
 }

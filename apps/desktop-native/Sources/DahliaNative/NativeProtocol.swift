@@ -1,13 +1,18 @@
 import Foundation
 import Synchronization
 
+struct CaptionEvent: Encodable {
+    let source: String
+    let revision: String
+    let lines: [CaptionLine]
+}
+
 final class CaptionDelivery: Sendable {
     private struct State {
         var active: Bool
         var changing = false
         var scheduled = false
-        var original: (@Sendable () -> Void)?
-        var translation: (@Sendable () -> Void)?
+        var pending: (@Sendable () -> Void)?
     }
 
     private let state: Mutex<State>
@@ -26,34 +31,31 @@ final class CaptionDelivery: Sendable {
         state.withLock { current in
             current.changing = changing
             if changing {
-                current.original = nil
-                current.translation = nil
+                current.pending = nil
             } else { schedule(&current) }
         }
     }
 
-    func submit(_ preview: CaptionProjection.Preview, projection: CaptionProjection, translation: Bool,
+    func submit(_ preview: CaptionProjection.Preview, projection: CaptionProjection,
                 _ send: @escaping @Sendable () -> Void) {
         state.withLock { current in
             guard !Task.isCancelled, projection.matches(preview) else { return }
-            if translation { current.translation = send }
-            else { current.original = send; current.translation = nil }
+            current.pending = send
             schedule(&current)
         }
     }
 
     private func schedule(_ current: inout State) {
-        guard current.active, !current.changing, !current.scheduled,
-              current.original != nil || current.translation != nil else { return }
+        guard current.active, !current.changing, !current.scheduled, current.pending != nil else { return }
         current.scheduled = true
         queue.async { [self] in
-            let events = state.withLock { current -> [@Sendable () -> Void] in
+            let send = state.withLock { current -> (@Sendable () -> Void)? in
                 current.scheduled = false
-                guard !current.changing else { return [] }
-                defer { current.original = nil; current.translation = nil }
-                return [current.original, current.translation].compactMap { $0 }
+                guard !current.changing else { return nil }
+                defer { current.pending = nil }
+                return current.pending
             }
-            for send in events { send() }
+            send?()
         }
     }
 }

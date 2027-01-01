@@ -21,6 +21,7 @@ type Props = {
 export function SubtitleSettings({api, settings, update, disabled, speech:{catalog,refresh}}: Props) {
   const locales=catalog?.locales ?? [];
   const automatic=settings.subtitleLocale==="auto";
+  const includeMic = settings.subtitleSource !== "system";
   const languages=automatic ? captionDetectionLocales(catalog?.verified ? catalog.detectable : [],settings.recognition,settings.locale)
     : [settings.subtitleLocale || settings.locale];
   const target = settings.translateCaptions ? settings.translateTo : undefined;
@@ -39,12 +40,13 @@ export function SubtitleSettings({api, settings, update, disabled, speech:{catal
           <SpeechOptions locales={recognitionLocales(locales,settings.recognition,automatic ? undefined : settings.subtitleLocale)}/>
         </select>
       </SettingRow>
-      <SettingRow title={translate("字幕の対象")} description={translate("両方の音源を録音するとき")} setting="meetings.subtitleSource">
-        <select value={settings.subtitleSource} onChange={event=>update({subtitleSource:event.target.value as RecordingPreferences["subtitleSource"]})}>
-          <option value="both">{translate("マイクと Mac の音声")}</option><option value="mic">{translate("マイクのみ")}</option>
-          <option value="system">{translate("Mac の音声のみ")}</option>
-        </select>
+      <SettingRow title={translate("マイクの音声を字幕に含める")} description={translate("両方の音源を録音するとき")} setting="meetings.subtitleSource">
+        <input type="checkbox" role="switch" checked={includeMic} onChange={event=>update({subtitleSource:event.target.checked ? "both" : "system"})}/>
       </SettingRow>
+      {includeMic && <SettingRow title={translate("Mac の音声も字幕に含める")}>
+        <input type="checkbox" role="switch" name="includeMacAudio" checked={settings.subtitleSource==="both"}
+          onChange={event=>update({subtitleSource:event.target.checked ? "both" : "mic"})}/>
+      </SettingRow>}
       <div className="subtitle-count" data-setting="meetings.subtitleSegments" role="group" aria-label={translate("表示する発話数")}>
         <span>{translate("表示する発話数")}</span>
         <div>{[1,2,3,4,5].map(count=><button type="button" key={count} aria-pressed={settings.subtitleSegments===count}

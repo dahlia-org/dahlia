@@ -1,7 +1,8 @@
 import type { DisplayLanguage } from "../contract/appearance";
 import type { AudioInput } from "../contract/media";
 
-export type CaptionPreview = Partial<Record<AudioInput, {text:string; translation?:string}>>;
+export type CaptionLine = {text:string; partial:boolean; translation?:string};
+export type CaptionPreview = Partial<Record<AudioInput, readonly CaptionLine[]>>;
 export type CaptionDisplay = (read:()=>CaptionPreview, ready:()=>void, signal:AbortSignal)=>Promise<void>;
 
 // Keep closing helpers excluded until their windows have actually disappeared.

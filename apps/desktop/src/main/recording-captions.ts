@@ -1,13 +1,14 @@
-import type { AudioInput, RecordingControls, RecordingJob } from "../contract/media";
-import { captionInputs, type RecordingPreferences } from "../contract/recording-preferences";
+import type { AudioInput, InputSelection, RecordingControls, RecordingJob } from "../contract/media";
+import type { RecordingPreferences } from "../contract/recording-preferences";
 import { fallbackLocales, captionLocales } from "../contract/recognition";
 import type { CaptionChange, CaptureCommands } from "../platform/audio-capture";
-import type { CaptionDisplay, CaptionPreview } from "../platform/floating-captions";
+import type { CaptionDisplay, CaptionLine, CaptionPreview } from "../platform/floating-captions";
 
 export class RecordingCaptions {
   private preview: CaptionPreview = {};
   private overlay?: AbortController;
-  private source?: RecordingJob["source"];
+  private preferredSource?: RecordingJob["source"];
+  private selectedInputs?: RecordingJob["source"];
   private send?: CaptureCommands["changeCaptions"];
   private pending?: CaptionChange;
   private revision = "";
@@ -21,7 +22,8 @@ export class RecordingCaptions {
   ) {}
 
   ready(settings:RecordingPreferences, send?:CaptureCommands["changeCaptions"], locales=fallbackLocales) {
-    this.source = captionInputs(settings);
+    this.preferredSource = settings.subtitleSource;
+    this.selectedInputs = settings.source;
     this.locales = captionLocales(locales,settings);
     this.send = send;
     this.job.resumeCaptionLocale = settings.subtitleLocale || settings.locale;
@@ -48,7 +50,7 @@ export class RecordingCaptions {
       return;
     }
     const change = this.pending = {
-      revision:crypto.randomUUID(), subtitleLocale:locale ?? "", subtitleSource:locale ? this.source : undefined,
+      revision:crypto.randomUUID(), subtitleLocale:locale ?? "", subtitleSource:locale ? this.preferredSource : undefined,
     };
     this.syncControl();
     this.changed();
@@ -89,10 +91,16 @@ export class RecordingCaptions {
     this.syncSource();
   }
 
-  syncSource(show = false) {
-    const selected = this.job.captionLocale ? this.source : undefined;
-    const active = this.job.source;
-    const source = selected === "both" ? active : active === "both" || selected === active ? selected : undefined;
+  syncSource(show = false, applied?: InputSelection) {
+    // A lost device doesn't change the user's choice of recording inputs.
+    if (applied) {
+      if (!applied.enabled) this.selectedInputs = applied.source === "mic" ? "system" : "mic";
+      else if (this.selectedInputs !== applied.source) this.selectedInputs = "both";
+    }
+    let source = this.job.captionLocale ? this.job.source : undefined;
+    if (this.selectedInputs === "both" && this.preferredSource !== "both" && source !== this.preferredSource) {
+      source = source === "both" ? this.preferredSource : undefined;
+    }
     this.job.live = source;
     if (source !== "both" && source !== "mic") delete this.preview.mic;
     if (source !== "both" && source !== "system") delete this.preview.system;
@@ -102,18 +110,17 @@ export class RecordingCaptions {
 
   clear(track:AudioInput) { delete this.preview[track]; }
 
-  receive = (track: AudioInput, text: string, translation?: string, revision = "") => {
+  receive = (track: AudioInput, lines: readonly CaptionLine[], revision: string) => {
     if (revision !== this.revision || (this.job.live !== "both" && this.job.live !== track)) return;
-    if (translation !== undefined && this.preview[track]?.text !== text) return;
-    if (!text) delete this.preview[track];
-    else this.preview[track] = translation === undefined ? {text} : {text, translation};
+    if (lines.length) this.preview[track] = lines;
+    else delete this.preview[track];
   };
 
   lines() {
     const result: Partial<Record<AudioInput, string>> = {};
     for (const track of ["mic", "system"] as const) {
-      const line = this.preview[track];
-      if (line) result[track] = line.translation ? `${line.text}\n${line.translation}` : line.text;
+      const lines = this.preview[track];
+      if (lines) result[track] = lines.map(line => line.translation ? `${line.text}\n${line.translation}` : line.text).join("\n");
     }
     return result;
   }

@@ -21,9 +21,9 @@ export class RecordingMonitor {
     display?: CaptionDisplay,
   ) {
     this.captions = new RecordingCaptions(job, display, changed, warn);
-    this.inputs = new RecordingInputs(job, restored => {
-      this.captions.syncSource();
-      changed(restored);
+    this.inputs = new RecordingInputs(job, applied => {
+      this.captions.syncSource(false, applied);
+      changed(applied?.source);
     }, (source,message) => {
       this.captions.syncSource();
       warn(source,message);

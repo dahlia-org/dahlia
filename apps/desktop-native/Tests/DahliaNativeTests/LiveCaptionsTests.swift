@@ -89,12 +89,82 @@ private final class Captions: Sendable { let texts = Mutex<[String]>([]) }
 }
 
 @Test func boundedCaptionHistoryReplacesPartialLines() {
-    var history = CaptionHistory(limit: 2)
-    #expect(history.display("朝", final: false) == "朝")
-    #expect(history.display("朝会", final: true) == "朝会")
-    #expect(history.display(" 進捗 ", final: false) == "朝会\n進捗")
-    #expect(history.display("進捗報告", final: true) == "朝会\n進捗報告")
-    #expect(history.display("質問", final: false) == "進捗報告\n質問")
+    let projection = CaptionProjection(segments: 2)
+    projection.select("live")
+    #expect(projection.receive("朝", final: false)?.text == "朝")
+    #expect(projection.receive("朝会", final: true)?.text == "朝会")
+    #expect(projection.receive(" 進捗 ", final: false)?.text == "朝会\n進捗")
+    #expect(projection.receive("進捗報告", final: true)?.text == "朝会\n進捗報告")
+    #expect(projection.receive("質問", final: false)?.text == "進捗報告\n質問")
+    #expect(projection.receive("", final: true)?.text == "朝会\n進捗報告")
+}
+
+@Test func translationsFollowGrowingSpeechAndStayWithTheirOriginal() throws {
+    let projection = CaptionProjection(segments: 2)
+    projection.select("live")
+    let first = try #require(projection.receive("朝", final: false)?.entries.first)
+    _ = projection.receive("朝会", final: false)
+    let late = try #require(projection.translated(first, to: "Morning"))
+    #expect(late.entries.first?.line == CaptionLine(text: "朝会", partial: true, translation: "Morning"))
+    let meeting = try #require(projection.receive("朝会です", final: true)?.entries.first)
+    #expect(meeting.line.translation == "Morning")
+    let next = try #require(projection.receive("予定", final: false)?.entries.last)
+    let updated = try #require(projection.translated(meeting, to: "Morning meeting"))
+    #expect(updated.entries.map(\.line) == [CaptionLine(text: "朝会です", partial: false, translation: "Morning meeting"),
+                                           CaptionLine(text: "予定", partial: true)])
+    _ = projection.receive("予算", final: false)
+    #expect(projection.translated(next, to: "Plans") == nil)
+    _ = projection.receive("予算", final: true)
+    _ = projection.receive("朝会です", final: false)
+    #expect(projection.translated(meeting, to: "Old meeting") == nil)
+    let pending = try #require(projection.latest?.entries.last)
+    projection.select("changed")
+    _ = projection.receive("朝会です", final: false)
+    #expect(projection.translated(pending, to: "Old meeting") == nil)
+}
+
+@Test func emptyInterimSpeechPreservesTheVisibleWords() throws {
+    let projection = CaptionProjection(segments: 4)
+    projection.select("live")
+    let words = try #require(projection.receive("会議の", final: false))
+    #expect(projection.receive("  ", final: false) == nil)
+    #expect(projection.receive("", final: false, locale: Locale(identifier: "en-US")) == nil)
+    #expect(projection.matches(words))
+    #expect(projection.receive("会議の予定", final: false)?.text == "会議の予定")
+}
+
+@Test func aLatePrefixTranslationIsCompletedBeforeNewInterimSpeech() throws {
+    let projection = CaptionProjection(segments: 2)
+    projection.select("live")
+    let prefix = try #require(projection.receive("朝", final: false)?.nextTranslation)
+    _ = projection.receive("朝会", final: true)
+    _ = projection.receive("次", final: false)
+    _ = projection.translated(prefix, to: "Morning")
+    let updated = try #require(projection.receive("次の", final: false))
+    let pending = try #require(updated.nextTranslation)
+    #expect(pending.line.text == "朝会")
+    let translated = try #require(projection.translated(pending, to: "Morning meeting"))
+    #expect(translated.nextTranslation?.line.text == "次の")
+}
+
+@Test(arguments: [RecordingSource.mic, .system])
+func captionPreferenceFollowsConfirmedInputChanges(preferred: RecordingSource) async throws {
+    let other: RecordingSource = preferred == .mic ? .system : .mic
+    let settings = RecordingOptions(source: other, microphone: "", externalEcho: false, subtitleLocale: "ja-JP",
+                                    subtitleSource: preferred, subtitleSegments: 2, translateTo: "")
+    let session = CaptionSession(settings: settings, journal: nil)
+    let inputs = CaptureInputs(source: .both)
+    let solo = await session.attach(try #require(inputs.active[other]))
+    #expect(solo.separateDisplay != nil)
+    let added = await session.attach(try #require(inputs.active[preferred]))
+    await session.inputChanged(preferred, enabled: true) {}
+    #expect(added.separateDisplay != nil)
+    #expect(solo.separateDisplay == nil)
+    await session.detach(preferred)
+    #expect(solo.separateDisplay == nil)
+    await session.inputChanged(preferred, enabled: false) {}
+    #expect(solo.separateDisplay != nil)
+    await session.detach(other)
 }
 
 @Test func captionSelectionDiscardsOldHistoryAndKeepsThePreviewGeneration() {
@@ -118,8 +188,10 @@ private final class Captions: Sendable { let texts = Mutex<[String]>([]) }
     projection.select("current")
     let partial = try #require(projection.receive("Hello", final: false, locale: english))
     #expect(projection.receive("Hello", final: false, locale: english) == nil)
-    #expect(projection.receive(" Hello ", final: true, locale: english) == nil)
-    #expect(projection.matches(partial))
+    let entry = try #require(partial.entries.first)
+    _ = projection.translated(entry, to: "こんにちは")
+    let final = try #require(projection.receive(" Hello ", final: true, locale: english))
+    #expect(final.entries.first?.line == CaptionLine(text: "Hello", partial: false, translation: "こんにちは"))
     #expect(projection.receive("next", final: false, locale: english)?.text == "Hello\nnext")
     #expect(!projection.matches(partial))
     #expect(projection.receive("Hello\nnext", final: false, locale: japanese)?.locale == japanese)
@@ -420,6 +492,17 @@ func automaticDisplayRunsIndependentlyOfFixedJapanese() async throws {
     #expect(events.texts.withLock { $0.contains("final-ja-JP") })
 }
 
+@Test func reselectingTheSameCaptionRevisionRejectsEarlierReaders() {
+    let projection = CaptionProjection(segments: 2)
+    projection.select("")
+    let original = projection.selection
+    projection.select(nil)
+    projection.select("")
+    #expect(projection.receive("hidden speech", final: true, window: original.at(0)) == nil)
+    #expect(projection.failure(for: original, stop: CaptureStop()) == nil)
+    #expect(projection.receive("visible", final: false, window: projection.selection)?.revision == "")
+}
+
 @Test func resumingAutomaticDraftCaptionsRejectsOlderWindowsEvenWithoutAnOverride() {
     let projection = CaptionProjection(segments: 2)
     let ja = Locale(identifier: "ja-JP")
@@ -543,11 +626,11 @@ func queuedSpeechKeepsTheDisplayRevisionAtSubmission(locales: [String]) async th
     let stream = AsyncStream<LiveCaptions.Packet>.makeStream()
     let projection = CaptionProjection(segments: 1)
     let ja = Locale(identifier: "ja-JP")
-    projection.select("old")
+    projection.select("same")
     let old = projection.selection
     projection.select(nil)
     let hidden = projection.selection
-    projection.select("new", fixedCandidate: ja)
+    projection.select("same", fixedCandidate: ja)
     for display in [old, hidden, projection.selection] {
         file.framePosition = 0
         let buffer = try #require(AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.processingFormat.sampleRate * 1.8)))
@@ -609,12 +692,13 @@ func queuedSpeechKeepsTheDisplayRevisionAtSubmission(locales: [String]) async th
 @Test func resumedDisplayChecksTheCurrentRevisionAndCandidateList() {
     let projection = CaptionProjection(segments: 1)
     let english = Locale(identifier: "en-US")
-    projection.select("old")
-    projection.select("new", fixedCandidate: english)
-    projection.resolveAutomatic("old", draft: "ja-JP", candidates: [english])
+    projection.select("same")
+    let initial = projection.selection
+    projection.select("same", fixedCandidate: english)
+    projection.resolveAutomatic(initial, draft: "ja-JP", candidates: [english])
     #expect(projection.selection.fixed == english)
     projection.select("resumed")
-    projection.resolveAutomatic("resumed", draft: "ja-JP", candidates: [english])
+    projection.resolveAutomatic(projection.selection, draft: "ja-JP", candidates: [english])
     #expect(projection.selection == .hidden)
 }
 
@@ -696,7 +780,7 @@ func togglingCaptionsWithoutAudioResetsOnlyDisplayEvidence(automaticDraft: Bool)
     try await LiveCaptions.recognize(samples, locale: english, detection: detection,
                                      projection: projection, displayOnly: !automaticDraft, language: language, prepared: { _, _ in
         projection.select(nil)
-        projection.select("second")
+        projection.select(last)
     }) { _, _, _, _ in }
     #expect(projection.selection == last)
     #expect(language.initial(in: [english, japanese], fallback: 0) == (automaticDraft ? 1 : 0))
@@ -744,11 +828,11 @@ func captionDeliveryWaitsForInputAndCurrentCaptionAcknowledgements(inputFirst: B
     let sent = Captions()
     projection.select("old")
     let old = try #require(projection.failure(stop: range.stop))
-    range.captions.submit(old, projection: projection, translation: false) { Issue.record("Sent obsolete preview") }
+    range.captions.submit(old, projection: projection) { Issue.record("Sent obsolete preview") }
     range.captions.changing(true)
     projection.select("current")
     let failure = try #require(projection.failure(stop: range.stop))
-    range.captions.submit(failure, projection: projection, translation: false) {
+    range.captions.submit(failure, projection: projection) {
         sent.texts.withLock { $0.append(failure.revision) }
     }
     if inputFirst { range.captions.activate() } else { range.captions.changing(false) }

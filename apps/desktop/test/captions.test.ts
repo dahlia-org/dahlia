@@ -52,11 +52,11 @@ test("live captions use a separate source and locale and discard stale translati
 set -e
 printf %s "$2" > ../options.json
 echo ready
-echo '{"source":"mic","text":"ignore"}'
-echo '{"source":"system","text":"start"}'
-echo '{"source":"system","text":"next"}'
-echo '{"source":"system","text":"next","translation":"次"}'
-echo '{"source":"system","text":"start","translation":"前"}'
+echo '{"source":"mic","lines":[{"text":"ignore","partial":true}],"revision":""}'
+echo '{"source":"system","lines":[{"text":"start","partial":true}],"revision":""}'
+echo '{"source":"system","lines":[{"text":"next","partial":true}],"revision":""}'
+echo '{"source":"system","lines":[{"text":"next","translation":"次","partial":true}],"revision":""}'
+echo '{"source":"system","lines":[{"text":"start","translation":"前","partial":true}],"revision":"previous"}'
 cat >/dev/null
 printf audio > system.caf
 printf 0 > system.start
@@ -64,7 +64,7 @@ printf 0 > system.start
   const store=new Store(root), app=new Meetings(store,new Media(helper),()=>{});
   const settings=store.preferences.read();
   expect(()=>store.preferences.save({...settings,subtitleSegments:100})).toThrow();
-  store.preferences.save({...settings,live:true,subtitleLocale:"en-US",subtitleSource:"system",subtitleSegments:2,translateCaptions:true,translateTo:"ja-JP",autoTranscribe:false});
+  store.preferences.save({...settings,live:true,subtitleLocale:"en-US",subtitleSegments:2,translateCaptions:true,translateTo:"ja-JP",autoTranscribe:false});
   const id=createMeeting(store,"字幕");
   const controls = recordingControls(app);
   expect(Object.keys(controls).sort()).toEqual(["cancel", "captions", "captureWindows", "changeCaptions", "changeInput", "inputLevels", "liveCanvas", "resumeInput", "setCaptionOverlay", "startAutomatic", "stop", "stopAutomatic"]);
@@ -91,7 +91,7 @@ test("live draft keeps only final speech, drains after stop, aligns tracks and s
 set -e
 printf %s "$2" > ../options.json
 echo ready
-echo '{"source":"system","text":"preview","translation":"翻訳"}'
+echo '{"source":"system","lines":[{"text":"preview","translation":"翻訳","partial":true}],"revision":""}'
 echo '{"sequence":1,"line":{"source":"system","text":"second","startMs":0,"endMs":300}}' > speech.ndjson
 cat >/dev/null
 printf audio > mic.caf

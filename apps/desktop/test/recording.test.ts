@@ -145,7 +145,7 @@ if [ "$1" = record ]; then
   echo '{"count":0}' > speech.ndjson
   echo ready
   printf %s "$2" > ../options.json
-  echo '{"source":"mic","text":"プレビュー"}'
+  echo '{"source":"mic","lines":[{"text":"プレビュー","partial":true}],"revision":""}'
   cat >/dev/null
   printf audio > mic.caf
   printf 0 > mic.start
@@ -155,7 +155,7 @@ else
 fi
 `, {mode:0o700});
   const store = new Store(root);
-  store.preferences.save({...store.preferences.read(),live:true});
+  store.preferences.save({...store.preferences.read(),live:true,subtitleSource:"both"});
   const media = new Media(helper);
   media.screenshot = async () => { throw new Error("denied"); };
   const events: string[] = [];
