@@ -340,14 +340,14 @@ func automaticDraftSealsShortTailWithCaptionsHidden() async throws {
 @Test func provisionalWindowRespectsHistoryAndFixedDraftCanShareAnAutomaticOverride() {
     let projection = CaptionProjection(segments: 1)
     let en = Locale(identifier: "en-US")
-    let automatic = AutomaticDisplay(draft: "en-US", candidates: [Locale(identifier: "ja-JP"), en])
+    let automatic = CaptionDetection.sharesFixedDraft("en-US", candidates: [en])
     projection.select("auto", automatic: automatic)
     let original = projection.selection
-    #expect(projection.selection.automatic?.initial == 1)
-    #expect(projection.selection.automatic?.alternative?.identifier(.bcp47) == "ja-JP")
+    #expect(projection.selection.automatic)
+    #expect(!CaptionDetection.sharesFixedDraft("en-US", candidates: [Locale(identifier: "ja-JP"), en]))
     #expect(projection.receive("first\nsecond\npartial", final: false)?.text == "partial")
     projection.select(nil)
-    #expect(projection.selection.automatic == nil)
+    #expect(!projection.selection.automatic)
     projection.select("fixed")
     #expect(projection.receive("stale", final: false, locale: en, window: original) == nil)
     #expect(projection.receive("fixed", final: true, locale: en)?.text == "fixed")
@@ -356,13 +356,13 @@ func automaticDraftSealsShortTailWithCaptionsHidden() async throws {
 }
 
 @Test(.enabled(if: ProcessInfo.processInfo.environment["DAHLIA_TEST_JA_CAF"] != nil && ProcessInfo.processInfo.environment["DAHLIA_TEST_EN_CAF"] != nil))
-func automaticDisplayReusesFixedJapaneseAndKeepsItsJournal() async throws {
+func automaticDisplayRunsIndependentlyOfFixedJapanese() async throws {
     let mixed = ProcessInfo.processInfo.environment["DAHLIA_TEST_MIXED_CAF"]
     let file = try AVAudioFile(forReading: URL(filePath: #require(mixed ?? ProcessInfo.processInfo.environment["DAHLIA_TEST_JA_CAF"])))
     let ja = Locale(identifier: "ja-JP")
-    let en = Locale(identifier: "en-US")
+    let detection = CaptionDetection(preferred: "ja-JP", candidates: ["ja-JP", "en-US"])
     let projection = CaptionProjection(segments: 1)
-    projection.select("auto", automatic: AutomaticDisplay(draft: "ja-JP", candidates: [ja, en]))
+    projection.select("auto")
     let stream = AsyncStream<LiveCaptions.Packet>.makeStream()
     while file.framePosition < file.length {
         let buffer = try #require(AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 4096))
@@ -370,9 +370,10 @@ func automaticDisplayReusesFixedJapaneseAndKeepsItsJournal() async throws {
         stream.continuation.yield(.init(buffer, display: projection.selection))
     }
     stream.continuation.finish()
-    let draft = Captions(), events = Captions()
-    try await LiveCaptions.recognize(stream.stream, locale: ja, projection: projection, confirmed: { text, _, _ in
-        draft.texts.withLock { $0.append(text) }
+    let events = Captions()
+    try await LiveCaptions.recognize(stream.stream, locale: ja, detection: detection, projection: projection,
+                                     displayOnly: true, confirmed: { _, _, _ in
+        Issue.record("A display-only final reached the draft")
     }) { _, final, locale, _ in
         events.texts.withLock { $0.append((final ? "final-" : "partial-") + locale.identifier(.bcp47)) }
     }
@@ -382,9 +383,7 @@ func automaticDisplayReusesFixedJapaneseAndKeepsItsJournal() async throws {
         #expect(display.dropFirst(english + 1).first { $0.hasPrefix("partial-") } == "partial-en-US")
         #expect(display.last == "final-ja-JP")
     }
-    let saved = draft.texts.withLock { $0 }
-    #expect(saved.joined().contains("こんにちは"))
-    #expect(!saved.joined().lowercased().contains("friday morning"))
+    #expect(events.texts.withLock { $0.contains("final-ja-JP") })
 }
 
 @Test func resumingAutomaticDraftCaptionsRejectsOlderWindowsEvenWithoutAnOverride() {
@@ -457,7 +456,7 @@ func reattachedAutomaticDraftSharesTheCurrentFixedCaptionLanguageWhenReady() asy
     var evidence = SpeechEvidence()
     evidence.add(word + AttributedString("!"))
     #expect(evidence.hasConfidence && !evidence.hasLanguageEvidence)
-    evidence.merge(evidence)
+    evidence.add(word)
     #expect(!evidence.needsRetry(duration: 2))
 }
 
@@ -515,7 +514,6 @@ func queuedSpeechKeepsTheDisplayRevisionAtSubmission(locales: [String]) async th
     projection.select(nil)
     let hidden = projection.selection
     projection.select("new", fixedCandidate: ja)
-    // Queue all revisions before recognition starts. The first new packet must survive the cut.
     for display in [old, hidden, projection.selection] {
         file.framePosition = 0
         let buffer = try #require(AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.processingFormat.sampleRate * 1.8)))
@@ -603,10 +601,10 @@ func queuedSpeechKeepsTheDisplayRevisionAtSubmission(locales: [String]) async th
 }
 
 private func interval(_ path: String, display: CaptionProjection.Selection,
-                      lastSecond: CaptionProjection.Selection? = nil) throws -> AsyncStream<LiveCaptions.Packet> {
+                      lastSecond: CaptionProjection.Selection? = nil, seconds: Double = 20) throws -> AsyncStream<LiveCaptions.Packet> {
     let file = try AVAudioFile(forReading: URL(filePath: path))
     let stream = AsyncStream<LiveCaptions.Packet>.makeStream()
-    var frames = Int(file.processingFormat.sampleRate * 20)
+    var frames = Int(file.processingFormat.sampleRate * seconds)
     while frames > 0 {
         if file.framePosition == file.length { file.framePosition = 0 }
         let packet = try #require(AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(min(4096, frames))))
@@ -620,25 +618,52 @@ private func interval(_ path: String, display: CaptionProjection.Selection,
     return stream.stream
 }
 
-@Test(.enabled(if: ProcessInfo.processInfo.environment["DAHLIA_TEST_JA_CAF"] != nil), arguments: [true, false])
+@Test(.enabled(if: ProcessInfo.processInfo.environment["DAHLIA_TEST_JA_CAF"] != nil && ProcessInfo.processInfo.environment["DAHLIA_TEST_EN_CAF"] != nil),
+      arguments: [false, true])
+func captionChangesPreserveDraftBoundaries(automatic: Bool) async throws {
+    let path = try #require(ProcessInfo.processInfo.environment["DAHLIA_TEST_JA_CAF"])
+    let japanese = Locale(identifier: "ja-JP")
+    let detection = CaptionDetection(preferred: "ja-JP", candidates: ["ja-JP", "en-US"])
+    func transcribe(changing: Bool) async throws -> [Int] {
+        let projection = CaptionProjection(segments: 1)
+        projection.select("visible")
+        let input = try interval(path, display: projection.selection, lastSecond: changing ? .hidden : nil, seconds: 24)
+        if changing { projection.select(nil) }
+        let starts = Mutex<[Int]>([])
+        let saved = Mutex<[TranscriptLine]>([])
+        try await LiveCaptions.recognize(input, locale: japanese, detection: automatic ? detection : nil,
+                                         projection: projection, prepared: { _, frame in starts.withLock { $0.append(frame) } },
+                                         confirmed: { text, start, end in
+            saved.withLock { $0.append(TranscriptLine(startMs: start, endMs: end, source: "mic", text: text)) }
+        }) { _, _, _, _ in }
+        let lines = saved.withLock { $0 }
+        #expect(lines.map(\.text).joined().contains("こんにちは"))
+        #expect((lines.last?.endMs ?? 0) > 20_000)
+        return starts.withLock { $0 }
+    }
+    let baseline = try await transcribe(changing: false)
+    let changed = try await transcribe(changing: true)
+    #expect(baseline.count == (automatic ? 2 : 1))
+    #expect(changed == baseline)
+}
+
+@Test(.enabled(if: ProcessInfo.processInfo.environment["DAHLIA_TEST_JA_CAF"] != nil && ProcessInfo.processInfo.environment["DAHLIA_TEST_EN_CAF"] != nil),
+      arguments: [true, false])
 func togglingCaptionsWithoutAudioResetsOnlyDisplayEvidence(automaticDraft: Bool) async throws {
     let path = try #require(ProcessInfo.processInfo.environment["DAHLIA_TEST_JA_CAF"])
     let japanese = Locale(identifier: "ja-JP"), english = Locale(identifier: "en-US")
     let language = CaptionLanguage()
     language.adopted(english)
     let detection = CaptionDetection(preferred: "en-US", candidates: ["en-US", "ja-JP"])
-    let automatic = automaticDraft ? nil : AutomaticDisplay(draft: "en-US", candidates: [english, japanese])
     let projection = CaptionProjection(segments: 1)
-    projection.select("first", automatic: automatic)
-    let last = CaptionProjection.Selection(revision: "second", fixed: nil, automatic: automatic)
+    projection.select("first")
+    let last = CaptionProjection.Selection(revision: "second", fixed: nil, automatic: false)
     let samples = try interval(path, display: projection.selection, lastSecond: last)
-    try await LiveCaptions.recognize(samples, locale: english, detection: automaticDraft ? detection : nil,
-                                     projection: projection, language: language) { _, _, _, window in
-        if window.revision == "first" && projection.selection.revision == "first" {
-            projection.select(nil)
-            projection.select("second", automatic: automatic)
-        }
-    }
+    try await LiveCaptions.recognize(samples, locale: english, detection: detection,
+                                     projection: projection, displayOnly: !automaticDraft, language: language, prepared: { _, _ in
+        projection.select(nil)
+        projection.select("second")
+    }) { _, _, _, _ in }
     #expect(projection.selection == last)
     #expect(language.initial(in: [english, japanese], fallback: 0) == (automaticDraft ? 1 : 0))
 }
@@ -716,19 +741,19 @@ func closingFixedCaptionsKeepsTheParallelScoreForTheNextDraftInterval() async th
     #expect(language.initial(in: [japanese, english], fallback: 0) == 1)
 }
 
-@Test(.enabled(if: ProcessInfo.processInfo.environment["DAHLIA_TEST_JA_CAF"] != nil), arguments: [true, false])
-func automaticDisplayKeepsLanguageWhenParallelScoreIsUnavailable(backlogged: Bool) async throws {
+@Test(.enabled(if: ProcessInfo.processInfo.environment["DAHLIA_TEST_JA_CAF"] != nil && ProcessInfo.processInfo.environment["DAHLIA_TEST_EN_CAF"] != nil),
+      arguments: [true, false])
+func automaticDisplayKeepsLanguageWhenReplayIsUnavailable(backlogged: Bool) async throws {
     let path = try #require(ProcessInfo.processInfo.environment["DAHLIA_TEST_JA_CAF"])
     let english = Locale(identifier: "en-US"), japanese = Locale(identifier: "ja-JP")
     let projection = CaptionProjection(segments: 1)
-    projection.select("auto", automatic: AutomaticDisplay(draft: "ja-JP", candidates: [english, japanese]))
+    let detection = CaptionDetection(preferred: "en-US", candidates: ["en-US", "ja-JP"])
+    projection.select("auto")
     if backlogged { projection.updateBacklog(remaining: 0) }
     let language = CaptionLanguage()
     language.adopted(english)
-    let saved = Captions()
-    try await LiveCaptions.recognize(interval(path, display: projection.selection), locale: japanese, projection: projection,
-                                     language: language, confirmed: { text, _, _ in saved.texts.withLock { $0.append(text) } }) { _, _, _, _ in }
-    #expect(saved.texts.withLock { $0.joined().contains("来週") })
+    try await LiveCaptions.recognize(interval(path, display: projection.selection), locale: japanese, detection: detection,
+                                     projection: projection, displayOnly: true, language: language) { _, _, _, _ in }
     #expect(language.initial(in: [japanese, english], fallback: 0) == (backlogged ? 1 : 0))
 }
 
@@ -958,7 +983,7 @@ func soleAutomaticDisplayLanguageSurvivesReattachment() async throws {
     let file = try AVAudioFile(forReading: URL(filePath: path))
     let japanese = Locale(identifier: "ja-JP"), english = Locale(identifier: "en-US")
     let projection = CaptionProjection(segments: 1)
-    projection.select("auto", automatic: AutomaticDisplay(draft: "ja-JP", candidates: [japanese]))
+    projection.select("auto", automatic: true)
     let language = CaptionLanguage()
     let stream = AsyncStream<LiveCaptions.Packet>.makeStream()
     let buffer = try #require(AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)))
@@ -1027,7 +1052,7 @@ func expiredAutomaticDisplayDrainsOnlyTheFixedDraft(stopped: Bool) async throws 
     let file = try AVAudioFile(forReading: URL(filePath: path))
     let ja = Locale(identifier: "ja-JP"), en = Locale(identifier: "en-US")
     let projection = CaptionProjection(segments: 1)
-    projection.select("auto", automatic: AutomaticDisplay(draft: "ja-JP", candidates: [ja, en]))
+    projection.select("auto", automatic: true)
     let language = CaptionLanguage()
     language.adopted(en)
     let stream = AsyncStream<LiveCaptions.Packet>.makeStream()
@@ -1046,8 +1071,9 @@ func expiredAutomaticDisplayDrainsOnlyTheFixedDraft(stopped: Bool) async throws 
     #expect(saved.texts.withLock { $0.joined().contains("こんにちは") })
 }
 
-@Test(.enabled(if: ProcessInfo.processInfo.environment["DAHLIA_TEST_JA_CAF"] != nil))
-func fixedDraftStartsWithoutWaitingForAutomaticDisplayReconciliation() async throws {
+@Test(.enabled(if: ProcessInfo.processInfo.environment["DAHLIA_TEST_JA_CAF"] != nil),
+      arguments: ProcessInfo.processInfo.environment["DAHLIA_TEST_EN_CAF"] == nil ? [["ja-JP"]] : [["ja-JP"], ["ja-JP", "en-US"]])
+func fixedDraftStartsWithoutWaitingForAutomaticDisplayReconciliation(candidates: [String]) async throws {
     let path = try #require(ProcessInfo.processInfo.environment["DAHLIA_TEST_JA_CAF"])
     let file = try AVAudioFile(forReading: URL(filePath: path))
     let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -1055,7 +1081,7 @@ func fixedDraftStartsWithoutWaitingForAutomaticDisplayReconciliation() async thr
     let journal = try SpeechJournal(url: url)
     let options = RecordingOptions(source: .mic, microphone: "", externalEcho: false, subtitleLocale: "ja-JP",
                                    subtitleSource: .mic, subtitleSegments: 1, translateTo: "",
-                                   captionDetection: CaptionDetection(preferred: "ja-JP", candidates: ["ja-JP"]))
+                                   captionDetection: CaptionDetection(preferred: "ja-JP", candidates: candidates))
     let range = try #require(CaptureInputs(source: .mic).active[.mic])
     let track = TrackCaptions(range: range, settings: options, journal: journal, resumeAutomatic: "resumed")
     while file.framePosition < file.length {
@@ -1070,11 +1096,21 @@ func fixedDraftStartsWithoutWaitingForAutomaticDisplayReconciliation() async thr
     for _ in 0..<trailingPackets { track.submit(silence, captured: track.captureGeneration) }
     for _ in 0..<200 where try Data(contentsOf: url).isEmpty { try await Task.sleep(for: .milliseconds(20)) }
     #expect(try !Data(contentsOf: url).isEmpty)
-    #expect(track.draft?.projection.selection.automatic != nil)
-    for _ in trailingPackets..<LiveCaptions.capacity { track.submit(silence, captured: track.captureGeneration) }
-    track.reconcile(CaptionChange(revision: "resumed", subtitleLocale: "auto", subtitleSource: .mic))
+    let shared = candidates.count == 1
+    #expect(track.draft?.projection.selection.automatic == shared)
+    if shared {
+        for _ in trailingPackets..<LiveCaptions.capacity { track.submit(silence, captured: track.captureGeneration) }
+    }
+    let selection = CaptionChange(revision: "resumed", subtitleLocale: "auto", subtitleSource: .mic)
+    track.reconcile(selection)
+    #expect((track.separateDisplay == nil) == shared)
+    #expect(track.draft?.projection.selection.revision == (shared ? "resumed" : nil))
+    track.select(CaptionChange(revision: "off", subtitleLocale: "", subtitleSource: nil))
     #expect(track.separateDisplay == nil)
-    #expect(track.draft?.projection.selection.revision == "resumed")
+    track.select(CaptionChange(revision: "new", subtitleLocale: "auto", subtitleSource: .mic),
+                 automaticCandidates: candidates.map { Locale(identifier: $0) })
+    #expect((track.separateDisplay == nil) == shared)
+    #expect(track.draft?.projection.selection.revision == (shared ? "new" : nil))
     track.detach()
     await track.draft?.finish()
     try journal.finish()

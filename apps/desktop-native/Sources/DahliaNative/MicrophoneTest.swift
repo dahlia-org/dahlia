@@ -91,7 +91,7 @@ final class MicrophoneTestInput: AudioInputSink {
         let projection = CaptionProjection(segments: 3)
         projection.select("test")
         do {
-            try await LiveCaptions.recognize(speech.stream, locale: locale, prepared: { [stop] format in
+            try await LiveCaptions.recognize(speech.stream, locale: locale, prepared: { [stop] format, _ in
                 RecordingOutput.preview(["recognitionRate": format.sampleRate, "recognitionChannels": Double(format.channelCount)], stop: stop)
             }) { [stop] text, final, _, _ in
                 guard let preview = projection.receive(text, final: final) else { return }

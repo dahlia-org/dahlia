@@ -127,7 +127,7 @@ final class TrackCaptions: Sendable {
         display.withLock { route in
             let locales = draft?.activeLocales
             guard route.separate == nil, locales?.isEmpty != true, route.pending != nil || locales == nil else { return }
-            if locales != nil, draft?.projection.selection.automatic != nil {
+            if locales != nil, draft?.projection.selection.automatic == true {
                 route.pending = nil
                 return
             }
@@ -141,8 +141,8 @@ final class TrackCaptions: Sendable {
         let fixed = enabled && settings.subtitleLocale == "auto" && selection.subtitleLocale != "auto"
         let pending = fixed && locales?.isEmpty == true
         let candidate = fixed ? locales?.first { $0.identifier(.bcp47) == selection.subtitleLocale } : nil
-        let automatic = AutomaticDisplay(draft: settings.subtitleLocale, candidates: automaticCandidates)
-        let shared = locales != nil && (selection.subtitleLocale == settings.subtitleLocale || candidate != nil || pending || automatic != nil)
+        let automatic = CaptionDetection.sharesFixedDraft(settings.subtitleLocale, candidates: automaticCandidates)
+        let shared = locales != nil && (selection.subtitleLocale == settings.subtitleLocale || candidate != nil || pending || automatic)
         // A pending fixed caption already rides the draft. Keep PCM only for a possible locale mismatch.
         if route.pending == nil || !shared {
             let requested = pending ? Locale(identifier: selection.subtitleLocale) : candidate

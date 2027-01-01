@@ -48,6 +48,10 @@ struct CaptionDetection: Decodable, Sendable {
     func locales(in catalog: SpeechLocaleCatalog) throws -> [Locale] {
         Array(try catalog.recognitionLocales(preferred: Locale(identifier: preferred), candidates: candidates).prefix(2))
     }
+
+    static func sharesFixedDraft(_ draft: String, candidates: [Locale]) -> Bool {
+        candidates.count == 1 && candidates[0].identifier(.bcp47) == draft
+    }
 }
 
 struct SpeechEvidence: Sendable {
@@ -71,11 +75,6 @@ struct SpeechEvidence: Sendable {
             add(duration: range.end.seconds - max(end, range.start.seconds), confidence: confidence)
             end = max(end, range.end.seconds)
         }
-    }
-
-    mutating func merge(_ other: Self) {
-        seconds += other.seconds
-        weighted += other.weighted
     }
 
     func needsRetry(duration: Double) -> Bool {
@@ -134,16 +133,5 @@ final class CaptionLanguage: Sendable {
                 active[input] = Decision(range: range, locale: locale)
             }
         }
-    }
-}
-
-struct AutomaticDisplay: Sendable, Equatable {
-    let alternative: Locale?
-    let initial: Int
-
-    init?(draft: String, candidates: [Locale]) {
-        guard let fixed = candidates.firstIndex(where: { $0.identifier(.bcp47) == draft }) else { return nil }
-        alternative = candidates.first { $0 != candidates[fixed] }
-        initial = fixed
     }
 }

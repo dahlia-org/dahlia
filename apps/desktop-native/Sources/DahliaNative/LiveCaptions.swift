@@ -36,10 +36,10 @@ struct CaptionHistory {
 
 final class CaptionProjection: Sendable {
     struct Selection: Sendable, Equatable {
-        static let hidden = Selection(revision: nil, fixed: nil, automatic: nil)
+        static let hidden = Selection(revision: nil, fixed: nil, automatic: false)
         let revision: String?
         let fixed: Locale?
-        let automatic: AutomaticDisplay?
+        let automatic: Bool
     }
 
     struct Preview: Sendable {
@@ -51,7 +51,7 @@ final class CaptionProjection: Sendable {
     private struct State {
         let revision: String
         let fixed: Locale?
-        let automatic: AutomaticDisplay?
+        let automatic: Bool
         var history: CaptionHistory
         var locale: Locale?
     }
@@ -68,7 +68,7 @@ final class CaptionProjection: Sendable {
 
     init(segments: Int) { self.segments = segments }
 
-    func select(_ revision: String?, fixedCandidate: Locale? = nil, automatic: AutomaticDisplay? = nil) {
+    func select(_ revision: String?, fixedCandidate: Locale? = nil, automatic: Bool = false) {
         state.withLock { current in
             current = revision.map { State(revision: $0, fixed: fixedCandidate, automatic: automatic, history: CaptionHistory(limit: segments)) }
         }
@@ -78,9 +78,8 @@ final class CaptionProjection: Sendable {
     func resolveAutomatic(_ revision: String, draft: String, candidates: [Locale]) {
         state.withLock { current in
             guard current?.revision == revision else { return }
-            current = AutomaticDisplay(draft: draft, candidates: candidates).map {
-                State(revision: revision, fixed: nil, automatic: $0, history: CaptionHistory(limit: segments))
-            }
+            current = CaptionDetection.sharesFixedDraft(draft, candidates: candidates)
+                ? State(revision: revision, fixed: nil, automatic: true, history: CaptionHistory(limit: segments)) : nil
         }
     }
 
@@ -126,7 +125,7 @@ final class CaptionProjection: Sendable {
     }
 
     var selection: Selection {
-        state.withLock { Selection(revision: $0?.revision, fixed: $0?.fixed, automatic: $0?.automatic) }
+        state.withLock { Selection(revision: $0?.revision, fixed: $0?.fixed, automatic: $0?.automatic == true) }
     }
 
     func matches(_ preview: Preview) -> Bool {
@@ -415,7 +414,7 @@ final class LiveCaptions: Sendable {
         projection: CaptionProjection = CaptionProjection(segments: 1), stop: CaptureStop = CaptureStop(),
         displayOnly: Bool = false, language: CaptionLanguage = CaptionLanguage(), ready: @Sendable ([Locale], [Locale]) -> Void = { _, _ in },
         displayFailed: @Sendable @escaping (CaptionProjection.Preview) -> Void = { _ in },
-        prepared: @Sendable (AVAudioFormat) -> Void = { _ in },
+        prepared: @Sendable (AVAudioFormat, Int) -> Void = { _, _ in },
         confirmed: @Sendable @escaping (String, Int, Int) -> Void = { _, _, _ in },
         receive: @Sendable @escaping (String, Bool, Locale, CaptionProjection.Selection) -> Void
     ) async throws {
@@ -442,9 +441,7 @@ final class LiveCaptions: Sendable {
         var iterator = buffers.makeAsyncIterator()
         var converter: AVAudioConverter?
         typealias Converted = (audio: AVAudioPCMBuffer, silent: Bool, display: CaptionProjection.Selection)
-        var pending: Converted?
         func nextPacket() async throws -> Converted? {
-            if let next = pending { pending = nil; return next }
             while let packet = await iterator.next() {
                 let buffer = packet.audio
                 if converter == nil { converter = AudioConverter.makeConverter(from: buffer.format, to: format) }
@@ -464,8 +461,7 @@ final class LiveCaptions: Sendable {
                 }
                 if let error { throw error }
                 guard output.frameLength > 0 else { continue }
-                let automatic = base.count == 2 || packet.display.automatic?.alternative != nil
-                return (output, automatic && AudioLevelCalculator.rootMeanSquares(in: output).max() == 0, packet.display)
+                return (output, base.count == 2 && AudioLevelCalculator.rootMeanSquares(in: output).max() == 0, packet.display)
             }
             return nil
         }
@@ -473,76 +469,60 @@ final class LiveCaptions: Sendable {
         var position = 0
         var started = false
         let interval = Int(format.sampleRate * SpeechWindow.seconds)
-        var boundary = interval
-        var audio = SpeechWindow(sampleRate: format.sampleRate)
-        var evidence: SpeechEvidence? = SpeechEvidence()
-        var active: Locale?
-        var displayRevision: String?
+        func resolved(_ captured: CaptionProjection.Selection) -> CaptionProjection.Selection {
+            let selection = projection.selection
+            return captured.revision == selection.revision ? selection : captured
+        }
         while let first = try await nextPacket() {
             try Task.checkCancellation()
-            let captured = first.display
-            if displayOnly && (stop.stopped || captured.revision == nil || captured != projection.selection) { return }
-            if first.silent && audio.isEmpty {
+            if displayOnly && (stop.stopped || first.display.revision == nil || first.display != projection.selection) { return }
+            if first.silent {
                 position += Int(first.audio.frameLength)
-                if position >= boundary {
-                    boundary = (position / interval + 1) * interval
-                }
                 continue
             }
+            let start = position
+            let boundary = (start / interval + 1) * interval
+            var audio = SpeechWindow(sampleRate: format.sampleRate)
             let required = language.initial(in: base, fallback: 0)
-            let primary = started || projection.selection.automatic != nil ? SpeechTranscriber(locale: base[required], preset: preset) : modules[required]
+            let primary = started ? SpeechTranscriber(locale: base[required], preset: preset) : modules[required]
             let analyzer = SpeechAnalyzer(modules: [primary])
             let input = AsyncStream<AnalyzerInput>.makeStream(bufferingPolicy: .bufferingOldest(capacity))
             try await analyzer.start(inputSequence: input.stream)
-            if !started { prepared(format); started = true }
+            prepared(format, start)
+            started = true
 
-            let selection = projection.selection
-            let window = captured.revision == selection.revision ? selection : captured
-            let display = !stop.stopped && window == selection ? window : .hidden
-            let override = display.automatic
-            let locales = override?.alternative.map { base + [$0] } ?? base
-            let current = override.map { language.initial(in: locales, fallback: $0.initial) } ?? required
-            let automatic = detection != nil || override != nil
-            let forDisplay = displayOnly || override != nil
-            let shown = display.fixed ?? locales[current]
-            let parallel = shown != base[required] && locales.contains(shown)
-            let offset = Double(position) / format.sampleRate
-            let revision = forDisplay ? window.revision : nil
-            if active != locales[current] || !automatic || displayRevision != revision {
-                evidence = SpeechEvidence()
-                audio = SpeechWindow(sampleRate: format.sampleRate)
-                active = locales[current]
-                displayRevision = revision
-            }
-            let complete = audio.isEmpty
-            func read(_ module: SpeechTranscriber, index: Int) -> Task<SpeechEvidence, Error> {
+            let offset = Double(start) / format.sampleRate
+            func read(_ module: SpeechTranscriber, locale: Locale, window: CaptionProjection.Selection,
+                      primary: Bool) -> Task<SpeechEvidence, Error> {
                 Task {
                     var score = SpeechEvidence()
                     for try await result in module.results {
                         try Task.checkCancellation()
                         let text = String(result.text.characters).trimmingCharacters(in: .whitespacesAndNewlines)
                         if result.isFinal, !text.isEmpty {
-                            if index == required && !displayOnly {
+                            if primary && !displayOnly {
                                 let span = try SpeechSpan(text, range: result.range, offset: offset)
                                 confirmed(text, span.startMs, span.endMs)
+                                if detection != nil { language.adopted(locale) }
                             }
-                            if automatic && index == current && (!forDisplay || (!stop.stopped && window == projection.selection)) {
-                                language.adopted(locales[index])
+                            if (window.automatic || (displayOnly && detection != nil)), !stop.stopped, window == projection.selection {
+                                language.adopted(locale)
                             }
-                            if locales.count == 2 { score.add(result.text) }
+                            if base.count == 2 { score.add(result.text) }
                         }
-                        if locales[index] == shown { receive(text, result.isFinal, locales[index], window) }
+                        if window.fixed == nil || window.fixed == locale { receive(text, result.isFinal, locale, window) }
                     }
                     return score
                 }
             }
-            let primaryReader = read(primary, index: required)
-            let secondary: Secondary?
-            if parallel {
+            func startDisplay(_ window: CaptionProjection.Selection, fromStart: Bool) -> Secondary? {
+                guard window.revision != nil, window == projection.selection, !stop.stopped, !Task.isCancelled else { return nil }
+                let shown = window.fixed ?? base[required]
+                guard base.contains(shown), !fromStart || shown != base[required] else { return nil }
                 let module = SpeechTranscriber(locale: shown, preset: preset)
-                let reader = read(module, index: 1 - required)
+                let reader = read(module, locale: shown, window: window, primary: false)
                 let channel = AsyncStream<AnalyzerInput>.makeStream(bufferingPolicy: .bufferingOldest(capacity))
-                secondary = Secondary(input: channel.continuation, reader: reader, reportFailure: {
+                return Secondary(input: channel.continuation, reader: reader, reportFailure: {
                     if let preview = projection.failure(for: window, stop: stop) { displayFailed(preview) }
                 }) {
                     let other = SpeechAnalyzer(modules: [module])
@@ -551,62 +531,63 @@ final class LiveCaptions: Sendable {
                     }
                     try await other.finalizeAndFinish(through: end)
                 }
-            } else { secondary = nil }
-            @Sendable func cancelReaders() {
-                secondary?.cancel()
+            }
+            let primaryReader = read(primary, locale: base[required], window: resolved(first.display), primary: true)
+            defer {
                 primaryReader.cancel()
-            }
-            defer {
-                cancelReaders()
                 input.continuation.finish()
             }
-            let primaryScore = try await withTaskCancellationHandler {
-                var packet = first
-                while true {
-                    let sample = AnalyzerInput(buffer: packet.audio)
-                    if locales.count == 2 { audio.append(sample, at: position, silent: packet.silent) }
-                    if case .dropped = input.continuation.yield(sample) {
-                        throw NativeError("ライブ認識が追いつきません。")
+            var packet = first
+            while true {
+                let window = resolved(packet.display)
+                let fromStart = position == start
+                let secondary = startDisplay(window, fromStart: fromStart)
+                defer { secondary?.cancel() }
+                let primaryScore = try await withTaskCancellationHandler { () async throws -> SpeechEvidence? in
+                    while true {
+                        let sample = AnalyzerInput(buffer: packet.audio)
+                        if base.count == 2 { audio.append(sample, at: position, silent: packet.silent) }
+                        if case .dropped = input.continuation.yield(sample) {
+                            throw NativeError("ライブ認識が追いつきません。")
+                        }
+                        secondary?.submit(sample)
+                        position += Int(packet.audio.frameLength)
+                        if base.count == 2 && position >= boundary { break }
+                        guard let next = try await nextPacket() else { break }
+                        packet = next
+                        if next.display.revision != window.revision { return nil }
                     }
-                    secondary?.submit(sample)
-                    position += Int(packet.audio.frameLength)
-                    if locales.count == 2 && position >= boundary { break }
-                    guard let next = try await nextPacket() else { break }
-                    if next.display.revision != window.revision { pending = next; break }
-                    packet = next
+                    try Task.checkCancellation()
+                    input.continuation.finish()
+                    secondary?.input.finish()
+                    try await analyzer.finalizeAndFinishThroughEndOfInput()
+                    return try await primaryReader.value
+                } onCancel: {
+                    secondary?.cancel()
+                    primaryReader.cancel()
                 }
-                try Task.checkCancellation()
-                input.continuation.finish()
-                secondary?.input.finish()
-                try await analyzer.finalizeAndFinishThroughEndOfInput()
-                return try await primaryReader.value
-            } onCancel: { cancelReaders() }
-            let ended = position >= boundary
-            let draftNeedsScore = !forDisplay && ended && complete && primaryScore.needsRetry(duration: audio.duration)
-            let otherScore = await secondary?.score(projection: projection, window: draftNeedsScore ? nil : window, stop: stop)
-            defer {
-                if ended {
-                    boundary = (position / interval + 1) * interval
-                    evidence = SpeechEvidence()
-                    audio = SpeechWindow(sampleRate: format.sampleRate)
+                guard let primaryScore else {
+                    if displayOnly { return }
+                    continue
                 }
-            }
-            guard locales.count == 2, !stop.stopped, !forDisplay || window == projection.selection else { continue }
-            if let score = current == required ? primaryScore : otherScore { evidence?.merge(score) }
-            else { evidence = nil }
-            guard ended, let evidence, !audio.isEmpty, evidence.needsRetry(duration: audio.duration) else { continue }
-            let other = 1 - current
-            let alternative: SpeechEvidence?
-            if parallel && complete {
-                alternative = current == required ? otherScore : primaryScore
-            } else {
-                alternative = await projection.replay(for: forDisplay ? window : nil, stop: stop) { [audio, preset] in
-                    try await replay(audio, locale: locales[other], preset: preset, format: format)
+                let retry = base.count == 2 && position >= boundary && primaryScore.needsRetry(duration: audio.duration)
+                let reuseScore = fromStart && secondary != nil && retry
+                let score = await secondary?.score(projection: projection, window: reuseScore ? nil : window, stop: stop)
+                guard retry, !stop.stopped, !displayOnly || window == projection.selection else { break }
+                let other = base[1 - required]
+                let alternative: SpeechEvidence?
+                if reuseScore {
+                    alternative = score
+                } else {
+                    alternative = await projection.replay(for: displayOnly ? window : nil, stop: stop) { [audio, preset] in
+                        try await replay(audio, locale: other, preset: preset, format: format)
+                    }
                 }
-            }
-            if let alternative, !stop.stopped, !forDisplay || window == projection.selection,
-               SpeechEvidence.winner([evidence, alternative]) == 1 {
-                language.adopted(locales[other])
+                if let alternative, !stop.stopped, !displayOnly || window == projection.selection,
+                   SpeechEvidence.winner([primaryScore, alternative]) == 1 {
+                    language.adopted(other)
+                }
+                break
             }
         }
     }
