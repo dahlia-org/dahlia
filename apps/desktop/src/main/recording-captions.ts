@@ -1,4 +1,4 @@
-import type { AudioInput, InputSelection, RecordingControls, RecordingJob } from "../contract/media";
+import type { AudioInput, CaptionText, InputSelection, RecordingControls, RecordingJob } from "../contract/media";
 import type { RecordingPreferences } from "../contract/recording-preferences";
 import { fallbackLocales, captionLocales } from "../contract/recognition";
 import type { CaptionChange, CaptureCommands } from "../platform/audio-capture";
@@ -117,10 +117,12 @@ export class RecordingCaptions {
   };
 
   lines() {
-    const result: Partial<Record<AudioInput, string>> = {};
+    const result: CaptionText = {};
     for (const track of ["mic", "system"] as const) {
       const lines = this.preview[track];
-      if (lines) result[track] = lines.map(line => line.translation ? `${line.text}\n${line.translation}` : line.text).join("\n");
+      if (!lines) continue;
+      result[track] = lines.map(line => line.translation ? `${line.text}\n${line.translation}` : line.text).join("\n");
+      if (lines.some(line => line.translationFailed)) result.translationUnavailable = true;
     }
     return result;
   }

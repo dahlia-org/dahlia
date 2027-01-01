@@ -55,7 +55,7 @@ echo ready
 echo '{"source":"mic","lines":[{"text":"ignore","partial":true}],"revision":""}'
 echo '{"source":"system","lines":[{"text":"start","partial":true}],"revision":""}'
 echo '{"source":"system","lines":[{"text":"next","partial":true}],"revision":""}'
-echo '{"source":"system","lines":[{"text":"next","translation":"次","partial":true}],"revision":""}'
+echo '{"source":"system","lines":[{"text":"prior","translationFailed":true,"partial":false},{"text":"next","translation":"次","partial":true}],"revision":""}'
 echo '{"source":"system","lines":[{"text":"start","translation":"前","partial":true}],"revision":"previous"}'
 cat >/dev/null
 printf audio > system.caf
@@ -70,9 +70,9 @@ printf 0 > system.start
   expect(Object.keys(controls).sort()).toEqual(["cancel", "captions", "captureWindows", "changeCaptions", "changeInput", "inputLevels", "liveCanvas", "resumeInput", "setCaptionOverlay", "startAutomatic", "stop", "stopAutomatic"]);
   await recordingRequests(app, store).record({id});
   const recording=app.state().job!.recording;
-  await waitFor(()=>app.captions(recording).system,"next\n次");
+  await waitFor(()=>app.captions(recording).system,"prior\nnext\n次");
   expect(app.active?.captionLocale).toBe("en-US");
-  expect(await controls.captions({recording})).toEqual({system:"next\n次"});
+  expect(await controls.captions({recording})).toEqual({system:"prior\nnext\n次",translationUnavailable:true});
   expect(await controls.captions({recording:"other"})).toEqual({});
   expect(await Bun.file(join(root,"options.json")).json()).toMatchObject({
     captionDetection:{preferred:"ja-JP",candidates:["ja-JP","en-US"]},

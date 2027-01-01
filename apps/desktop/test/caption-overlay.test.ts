@@ -119,6 +119,20 @@ test("late readiness, failure and hide from a previous caption window cannot aff
   expect(job.phase).toBe("recording");
 });
 
+test("unavailable translations yield one status across both inputs, separate from speech", () => {
+  using fixture = new LibraryFixture();
+  const {captions, monitor} = setup(fixture, {subtitleSource:"both"});
+  const failed = {text:"one", partial:false, translationFailed:true};
+  captions.receive("mic", [failed], "");
+  captions.receive("system", [failed,{...failed,text:"two"}], "");
+  expect(captions.lines()).toEqual({mic:"one", system:"one\ntwo", translationUnavailable:true});
+  captions.receive("system", [{text:"next",partial:true,translation:"次"}], "");
+  expect(captions.lines().translationUnavailable).toBeTrue();
+  monitor.inputs.failed("mic","lost");
+  expect(captions.lines()).toEqual({system:"next\n次"});
+  monitor.stop();
+});
+
 test("translations from prior selections are ignored; interruptions remove only the unavailable source", async () => {
   using fixture = new LibraryFixture();
   const {job, monitor, captions, windows, show, changes} = setup(fixture, {subtitleSource:"both"});

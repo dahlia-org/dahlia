@@ -8,6 +8,11 @@ struct CaptionSurface: View {
 
     private var english: Bool { frame.language == "en" }
     private var size: CGFloat { CGFloat(min(18, max(12, frame.textSize))) + 5 }
+    private var translationUnavailable: Bool {
+        [frame.mic, frame.system].contains { lines in
+            (lines ?? []).suffix(limit).contains { $0.translationFailed == true }
+        }
+    }
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -20,6 +25,10 @@ struct CaptionSurface: View {
                 if frame.mic == nil, frame.system == nil {
                     Label(english ? "Waiting for speech…" : "発話を待っています…", systemImage: "captions.bubble")
                         .font(.system(size: size - 2)).foregroundStyle(.white.opacity(0.8))
+                }
+                if translationUnavailable {
+                    Text(english ? "Translation unavailable. Check the translation languages on this Mac." : "翻訳を利用できません。Mac の翻訳言語を確認してください。")
+                        .font(.system(size: size - 4)).foregroundStyle(.white.opacity(0.8))
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

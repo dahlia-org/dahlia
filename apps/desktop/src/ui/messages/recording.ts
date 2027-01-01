@@ -212,6 +212,7 @@ export const recording = {
   "発話の確定を待っています": "Waiting for finalized speech",
   "ライブ字幕": "Live captions",
   "ライブ字幕（未確定）": "Live captions (preliminary)",
+  "翻訳を利用できません。Mac の翻訳言語を確認してください。": "Translation unavailable. Check the translation languages on this Mac.",
   "マイクの発話を待っています": "Waiting for speech from the microphone",
   "Mac の音声を待っています": "Waiting for Mac audio",
   "通知を閉じる": "Dismiss notification",

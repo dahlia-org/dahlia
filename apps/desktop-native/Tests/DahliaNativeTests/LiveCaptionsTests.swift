@@ -99,15 +99,62 @@ private final class Captions: Sendable { let texts = Mutex<[String]>([]) }
     #expect(projection.receive("", final: true)?.text == "朝会\n進捗報告")
 }
 
-@Test func translationsFollowGrowingSpeechAndStayWithTheirOriginal() throws {
+@Test func correctionsInvalidateCachedAndPendingTranslations() throws {
+    let projection = CaptionProjection(segments: 2)
+    projection.select("live")
+    let original = try #require(projection.receive("We can", final: false)?.nextTranslation)
+    _ = projection.translated(original, to: "Nous pouvons")
+    let corrected = try #require(projection.receive("We can't", final: true))
+    #expect(corrected.entries.first?.line.translation == nil)
+    #expect(projection.translated(original, to: "Nous pouvons") == nil)
+    #expect(corrected.nextTranslation?.line.text == "We can't")
+}
+
+@Test func translationFailuresLeaveTheOriginalAndAdvanceToTheNextUtterance() throws {
+    let projection = CaptionProjection(segments: 2)
+    projection.select("live")
+    let first = try #require(projection.receive("one", final: false)?.nextTranslation)
+    _ = projection.translated(first, to: nil)
+    let confirmed = try #require(projection.receive("one", final: true))
+    #expect(confirmed.nextTranslation == nil)
+    #expect(confirmed.entries.first?.line == CaptionLine(text: "one", partial: false, translationFailed: true))
+    let second = try #require(projection.receive("two", final: false)?.nextTranslation)
+    #expect(second.line.text == "two")
+    let failed = try #require(projection.translated(second, to: " "))
+    #expect(failed.entries.allSatisfy { $0.line.translationFailed == true && $0.line.translation == nil })
+    #expect(failed.nextTranslation == nil)
+    let revised = try #require(projection.receive("three", final: true)?.nextTranslation)
+    #expect(revised.line.translationFailed == nil)
+}
+
+@Test func retiredCaptionIsRejectedEvenIfTheSelectionChangesWhileEncoding() throws {
+    struct DelayedEvent: Encodable {
+        let projection: CaptionProjection
+        func encode(to encoder: Encoder) throws {
+            projection.select(nil)
+            projection.select("same")
+            var value = encoder.singleValueContainer()
+            try value.encode("retired")
+        }
+    }
+    let projection = CaptionProjection(segments: 1)
+    projection.select("same")
+    let entry = try #require(projection.receive("old", final: true)?.nextTranslation)
+    let preview = try #require(projection.translated(entry, to: "以前"))
+    #expect(projection.matches(preview))
+    let sent = RecordingOutput.send(DelayedEvent(projection: projection)) { projection.matches(preview) }
+    #expect(!sent)
+    #expect(!projection.matches(preview))
+}
+
+@Test func translationsStayWithTheirOriginal() throws {
     let projection = CaptionProjection(segments: 2)
     projection.select("live")
     let first = try #require(projection.receive("朝", final: false)?.entries.first)
     _ = projection.receive("朝会", final: false)
-    let late = try #require(projection.translated(first, to: "Morning"))
-    #expect(late.entries.first?.line == CaptionLine(text: "朝会", partial: true, translation: "Morning"))
+    #expect(projection.translated(first, to: "Morning") == nil)
     let meeting = try #require(projection.receive("朝会です", final: true)?.entries.first)
-    #expect(meeting.line.translation == "Morning")
+    #expect(meeting.line.translation == nil)
     let next = try #require(projection.receive("予定", final: false)?.entries.last)
     let updated = try #require(projection.translated(meeting, to: "Morning meeting"))
     #expect(updated.entries.map(\.line) == [CaptionLine(text: "朝会です", partial: false, translation: "Morning meeting"),
@@ -139,7 +186,7 @@ private final class Captions: Sendable { let texts = Mutex<[String]>([]) }
     let prefix = try #require(projection.receive("朝", final: false)?.nextTranslation)
     _ = projection.receive("朝会", final: true)
     _ = projection.receive("次", final: false)
-    _ = projection.translated(prefix, to: "Morning")
+    #expect(projection.translated(prefix, to: "Morning") == nil)
     let updated = try #require(projection.receive("次の", final: false))
     let pending = try #require(updated.nextTranslation)
     #expect(pending.line.text == "朝会")

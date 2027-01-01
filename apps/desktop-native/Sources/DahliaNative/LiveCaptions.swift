@@ -20,8 +20,9 @@ struct CaptionRecognizer {
 
 struct CaptionLine: Codable, Equatable, Sendable {
     let text: String
-    let partial: Bool
+    var partial: Bool
     var translation: String?
+    var translationFailed: Bool?
 }
 
 struct CaptionHistory {
@@ -29,7 +30,6 @@ struct CaptionHistory {
         let id: UUID
         let start: Int
         var line: CaptionLine
-        var translatedSource: String?
     }
 
     let limit: Int
@@ -49,23 +49,24 @@ struct CaptionHistory {
         }
         let index = history.firstIndex { $0.start > start } ?? history.endIndex
         let added = lines.enumerated().map { offset, value in
-            var line = CaptionLine(text: String(value), partial: !final)
-            guard offset < previous.count, line.text.hasPrefix(previous[offset].line.text) else {
-                return Entry(id: UUID(), start: start, line: line)
+            // A longer prefix can reverse the meaning ("can" → "can't").
+            if offset < previous.count, previous[offset].line.text == value {
+                var prior = previous[offset]
+                prior.line.partial = !final
+                return prior
             }
-            let prior = previous[offset]
-            line.translation = prior.line.translation
-            return Entry(id: prior.id, start: start, line: line, translatedSource: prior.translatedSource)
+            return Entry(id: UUID(), start: start, line: CaptionLine(text: String(value), partial: !final))
         }
         history.insert(contentsOf: added, at: index)
         let confirmed = history.prefix { !$0.line.partial }.count
         if confirmed > limit { history.removeFirst(confirmed - limit) }
     }
 
-    mutating func translate(_ entry: Entry, to translation: String) -> Bool {
+    mutating func translate(_ entry: Entry, to translation: String?) -> Bool {
         guard let index = history.suffix(limit).firstIndex(where: { $0.id == entry.id }) else { return false }
-        history[index].line.translation = translation
-        history[index].translatedSource = entry.line.text
+        let text = translation?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let text, !text.isEmpty { history[index].line.translation = text }
+        else { history[index].line.translationFailed = true }
         return true
     }
 }
@@ -92,7 +93,7 @@ final class CaptionProjection: Sendable {
         let entries: [CaptionHistory.Entry]
         var text: String { entries.map(\.line.text).joined(separator: "\n") }
         var nextTranslation: CaptionHistory.Entry? {
-            entries.first { $0.translatedSource != $0.line.text }
+            entries.first { $0.line.translation == nil && $0.line.translationFailed != true }
         }
         let locale: Locale?
 
@@ -255,7 +256,7 @@ final class CaptionProjection: Sendable {
         }
     }
 
-    func translated(_ entry: CaptionHistory.Entry, to translation: String) -> Preview? {
+    func translated(_ entry: CaptionHistory.Entry, to translation: String?) -> Preview? {
         state.withLock { current in
             guard var active = current, active.history.translate(entry, to: translation) else { return nil }
             let preview = Preview(revision: active.revision, entries: active.history.entries, locale: active.preview?.locale)
@@ -403,9 +404,8 @@ final class LiveCaptions: Sendable {
         let completion = done.continuation
         @Sendable func publish(_ preview: CaptionProjection.Preview) {
             delivery.submit(preview, projection: projection) {
-                guard projection.matches(preview) else { return }
                 let event = CaptionEvent(source: source, revision: preview.revision, lines: preview.entries.map(\.line))
-                RecordingOutput.send(event, unlessStopped: stop)
+                RecordingOutput.send(event, unlessStopped: stop) { projection.matches(preview) }
             }
         }
         task = Task.detached(priority: .utility) {
@@ -434,7 +434,7 @@ final class LiveCaptions: Sendable {
                         }
                         let result = try? await session?.translate(entry.line.text).targetText
                         guard !Task.isCancelled else { return }
-                        if let updated = projection.translated(entry, to: result ?? "翻訳を利用できません。Mac の翻訳言語を確認してください。") {
+                        if let updated = projection.translated(entry, to: result) {
                             publish(updated)
                         }
                     }

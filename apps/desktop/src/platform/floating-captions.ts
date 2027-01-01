@@ -1,7 +1,7 @@
 import type { DisplayLanguage } from "../contract/appearance";
 import type { AudioInput } from "../contract/media";
 
-export type CaptionLine = {text:string; partial:boolean; translation?:string};
+export type CaptionLine = {text:string; partial:boolean; translation?:string; translationFailed?:boolean};
 export type CaptionPreview = Partial<Record<AudioInput, readonly CaptionLine[]>>;
 export type CaptionDisplay = (read:()=>CaptionPreview, ready:()=>void, signal:AbortSignal)=>Promise<void>;
 

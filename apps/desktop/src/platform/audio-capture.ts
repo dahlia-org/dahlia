@@ -65,7 +65,8 @@ function receiveNotice(line:string, events:CaptureEvents, capturing:boolean) {
   }
   if (typeof event.revision!=="string" || !Array.isArray(event.lines) || event.lines.length>5 ||
       !event.lines.every((line:CaptionLine)=>line && typeof line.text==="string" && typeof line.partial==="boolean" &&
-        (line.translation===undefined || typeof line.translation==="string"))) return invalidNotice(events);
+        (line.translation===undefined || typeof line.translation==="string") &&
+        (line.translationFailed===undefined || (line.translationFailed===true && line.translation===undefined)))) return invalidNotice(events);
   if (capturing) events.caption(event.source,event.lines,event.revision);
 }
 

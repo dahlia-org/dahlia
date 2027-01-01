@@ -24,8 +24,8 @@ async function measure() {
   return height as number;
 }
 
-async function show(lines:CaptionPreview) {
-  child.stdin.write(JSON.stringify({language:"ja",textSize:14,...lines})+"\n");
+async function show(lines:CaptionPreview, language="ja") {
+  child.stdin.write(JSON.stringify({language,textSize:14,...lines})+"\n");
   await child.stdin.flush();
 }
 
@@ -44,6 +44,14 @@ try {
   await show({mic:[first,first,first,{...latest,translation:"Next sentence"}],system});
   const spoken = await measure();
   assert.ok(spoken>interim && history>idle,`Expected more room for captions: ${spoken} vs ${idle}`);
+  const failed = {...latest,translationFailed:true};
+  await show({mic:[latest,latest],system:[latest]},"en");
+  const plain = await measure();
+  await show({mic:[failed,latest],system:[latest]},"en");
+  const warning = await measure();
+  assert.ok(warning>plain,"Missing translation status");
+  await show({mic:[failed,failed],system:[failed]},"en");
+  assert.equal(await measure(),warning,"Repeated translation status");
   await show({});
   assert.equal(await measure(),idle);
   console.log(`PASS: nonactivating floating panel → two sources and translation (${idle} → ${spoken} pt) → idle`);

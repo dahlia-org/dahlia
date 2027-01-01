@@ -85,11 +85,15 @@ enum RecordingOutput {
         }
     }
 
-    static func send(_ event: some Encodable, unlessStopped stop: CaptureStop? = nil) {
-        guard var bytes = try? JSONEncoder().encode(event) else { return }
+    @discardableResult
+    static func send(_ event: some Encodable, unlessStopped stop: CaptureStop? = nil, ifCurrent: () -> Bool = { true }) -> Bool {
+        guard var bytes = try? JSONEncoder().encode(event) else { return false }
         bytes.append(10)
-        lock.withLock { _ in
-            if stop?.stopped != true { FileHandle.standardOutput.write(bytes) }
+        return lock.withLock { _ in
+            // Input acknowledgements must not overtake a validated caption.
+            guard stop?.stopped != true, ifCurrent() else { return false }
+            FileHandle.standardOutput.write(bytes)
+            return true
         }
     }
 
