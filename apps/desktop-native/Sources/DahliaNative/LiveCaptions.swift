@@ -20,17 +20,25 @@ struct CaptionRecognizer {
 
 struct CaptionHistory {
     let limit: Int
-    private var finalized: [String] = []
+    private var finalized: [(start: Int, text: String)] = []
+    private var partial: [String] = []
+    private(set) var latestStart = 0
 
     init(limit: Int) { self.limit = min(5, max(1, limit)) }
 
-    mutating func display(_ text: String, final: Bool) -> String {
+    mutating func display(_ text: String, final: Bool, start: Int = 0) -> String {
         let line = String(text.trimmingCharacters(in: .whitespacesAndNewlines).suffix(300))
-        var lines = finalized
-        lines.append(contentsOf: line.split(separator: "\n").map(String.init))
-        lines = Array(lines.suffix(limit))
-        if final { finalized = lines }
-        return lines.joined(separator: "\n")
+        let lines = line.split(separator: "\n").suffix(limit).map(String.init)
+        if start >= latestStart {
+            latestStart = start
+            partial = final ? [] : lines
+        }
+        if final {
+            let index = finalized.firstIndex { $0.start > start } ?? finalized.endIndex
+            finalized.insert(contentsOf: lines.map { (start, $0) }, at: index)
+            finalized = Array(finalized.suffix(limit))
+        }
+        return (finalized.map(\.text) + partial).suffix(limit).joined(separator: "\n")
     }
 }
 
@@ -40,12 +48,25 @@ final class CaptionProjection: Sendable {
         let revision: String?
         let fixed: Locale?
         let automatic: Bool
+        var startFrame: Int?
+
+        func at(_ frame: Int) -> Self {
+            var result = self
+            result.startFrame = frame
+            return result
+        }
     }
 
-    struct Preview: Sendable {
+    final class Preview: Sendable {
         let revision: String
         let text: String
         let locale: Locale?
+
+        init(revision: String, text: String, locale: Locale?) {
+            self.revision = revision
+            self.text = text
+            self.locale = locale
+        }
     }
 
     private struct State {
@@ -53,7 +74,7 @@ final class CaptionProjection: Sendable {
         let fixed: Locale?
         let automatic: Bool
         var history: CaptionHistory
-        var locale: Locale?
+        var preview: Preview?
     }
 
     private enum ReplayEvent: Sendable {
@@ -63,7 +84,7 @@ final class CaptionProjection: Sendable {
 
     private let state = Mutex<State?>(nil)
     private let pending = Mutex<(displayOnly: Bool, output: AsyncStream<ReplayEvent>.Continuation)?>(nil)
-    private let finishing = Mutex<(reader: LiveCaptions.Secondary, window: Selection)?>(nil)
+    private let finishing = Mutex<(reader: LiveCaptions.Secondary, window: Selection, deadline: Task<Void, Error>)?>(nil)
     private let backlogged = Atomic(false)
     private let segments: Int
 
@@ -78,21 +99,29 @@ final class CaptionProjection: Sendable {
     }
 
     func finishDisplay(_ reader: LiveCaptions.Secondary, for window: Selection, stop: CaptureStop) {
-        finishing.withLock { $0 = (reader, window) }
+        cancelFinishingDisplay()
+        let deadline = Task {
+            try await Task.sleep(for: LiveCaptions.drainTimeout)
+            reader.cancel(.abandoned)
+        }
+        finishing.withLock { $0 = (reader, window, deadline) }
         if Task.isCancelled || stop.stopped || window != selection {
             cancelFinishingDisplay()
         } else if backlogged.load(ordering: .acquiring) {
-            cancelFinishingDisplay(.abandoned)
+            takeFinishingDisplay()?.cancel(.abandoned)
         }
     }
 
-    func cancelFinishingDisplay(_ reason: LiveCaptions.Secondary.End = .cancelled) {
-        let reader = finishing.withLock { current in
+    private func takeFinishingDisplay() -> LiveCaptions.Secondary? {
+        let tail = finishing.withLock { current in
             defer { current = nil }
-            return current?.reader
+            return current
         }
-        reader?.cancel(reason)
+        tail?.deadline.cancel()
+        return tail?.reader
     }
+
+    func cancelFinishingDisplay() { takeFinishingDisplay()?.cancel() }
 
     func drainDisplay(stop: CaptureStop) async {
         guard let tail = finishing.withLock({ $0 }) else { return }
@@ -119,7 +148,10 @@ final class CaptionProjection: Sendable {
 
     func updateBacklog(remaining: Int) {
         let busy = remaining < LiveCaptions.capacity / 2
-        if !backlogged.exchange(busy, ordering: .acquiringAndReleasing), busy { cancelPending(backlog: true) }
+        if !backlogged.exchange(busy, ordering: .acquiringAndReleasing), busy {
+            cancelPending(backlog: true)
+            if let reader = takeFinishingDisplay() { Task { reader.cancel(.abandoned) } }
+        }
     }
 
     func replay(for window: Selection?, stop: CaptureStop, onBacklog: () -> Void = {},
@@ -152,9 +184,9 @@ final class CaptionProjection: Sendable {
         state.withLock { Selection(revision: $0?.revision, fixed: $0?.fixed, automatic: $0?.automatic == true) }
     }
 
-    func matches(_ preview: Preview) -> Bool {
-        state.withLock { $0?.revision == preview.revision && $0?.locale == preview.locale }
-    }
+    var latest: Preview? { state.withLock { $0?.preview } }
+
+    func matches(_ preview: Preview) -> Bool { latest === preview }
 
     func failure(for window: Selection? = nil, stop: CaptureStop) -> Preview? {
         guard !Task.isCancelled, !stop.stopped else { return nil }
@@ -166,13 +198,20 @@ final class CaptionProjection: Sendable {
             guard !Task.isCancelled, var active = current else { return nil }
             if let window, active.revision != window.revision { return nil }
             if let locale, let fixed = active.fixed, fixed != locale { return nil }
-            if active.locale != locale {
+            let start = window?.startFrame ?? active.history.latestStart
+            if start < active.history.latestStart, !final || active.preview?.locale != locale { return nil }
+            if active.preview?.locale != locale {
                 active.history = CaptionHistory(limit: segments)
-                active.locale = locale
             }
-            let line = active.history.display(text, final: final)
+            let line = active.history.display(text, final: final, start: start)
+            if start < active.history.latestStart, active.preview?.text == line {
+                current = active
+                return nil
+            }
+            let preview = Preview(revision: active.revision, text: line, locale: locale)
+            active.preview = preview
             current = active
-            return Preview(revision: active.revision, text: line, locale: locale)
+            return preview
         }
     }
 }
@@ -282,6 +321,7 @@ final class LiveCaptions: Sendable {
     private let recognitionState = RecognitionState()
 
     static let capacity = 256
+    static let drainTimeout: Duration = .seconds(8)
     private let stream = AsyncStream<Packet>.makeStream(bufferingPolicy: .bufferingOldest(capacity))
     private let done = AsyncStream<Void>.makeStream()
     private let task: Task<Void, Never>
@@ -421,7 +461,7 @@ final class LiveCaptions: Sendable {
         projection.cancelPending()
         closeInput()
         let timeout = Task { [done] in
-            try await Task.sleep(for: .seconds(8))
+            try await Task.sleep(for: Self.drainTimeout)
             done.continuation.yield(())
         }
         defer { timeout.cancel() }
@@ -513,7 +553,6 @@ final class LiveCaptions: Sendable {
             let analyzer = SpeechAnalyzer(modules: [primary])
             let input = AsyncStream<AnalyzerInput>.makeStream(bufferingPolicy: .bufferingOldest(capacity))
             try await analyzer.start(inputSequence: input.stream)
-            projection.cancelFinishingDisplay()
             prepared(format, start)
             started = true
 
@@ -536,7 +575,7 @@ final class LiveCaptions: Sendable {
                             }
                             if base.count == 2 { score.add(result.text) }
                         }
-                        if window.fixed == nil || window.fixed == locale { receive(text, result.isFinal, locale, window) }
+                        if window.fixed == nil || window.fixed == locale { receive(text, result.isFinal, locale, window.at(start)) }
                     }
                     return score
                 }
@@ -549,7 +588,7 @@ final class LiveCaptions: Sendable {
                 let reader = read(module, locale: shown, window: window, primary: false)
                 let channel = AsyncStream<AnalyzerInput>.makeStream(bufferingPolicy: .bufferingOldest(capacity))
                 return Secondary(input: channel.continuation, reader: reader, reportFailure: {
-                    if let preview = projection.failure(for: window, stop: stop) { displayFailed(preview) }
+                    if let preview = projection.failure(for: window.at(start), stop: stop) { displayFailed(preview) }
                 }) {
                     let other = SpeechAnalyzer(modules: [module])
                     guard let end = try await other.analyzeSequence(channel.stream) else {

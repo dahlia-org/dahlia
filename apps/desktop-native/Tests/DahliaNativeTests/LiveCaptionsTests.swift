@@ -112,6 +112,27 @@ private final class Captions: Sendable { let texts = Mutex<[String]>([]) }
     #expect(delayed?.revision == "first")
 }
 
+@Test func delayedFinalPrecedesTheNextPreviewWithoutRevivingStaleOutput() throws {
+    let projection = CaptionProjection(segments: 3)
+    let english = Locale(identifier: "en-US"), japanese = Locale(identifier: "ja-JP")
+    projection.select("visible")
+    let first = projection.selection.at(0), second = projection.selection.at(320_000)
+    let partial = try #require(projection.receive("next", final: false, locale: english, window: second))
+    let merged = try #require(projection.receive("earlier", final: true, locale: english, window: first))
+    #expect(merged.text == "earlier\nnext")
+    #expect(!projection.matches(partial))
+    #expect(projection.receive("stale", final: false, locale: english, window: first) == nil)
+    #expect(projection.failure(for: first, stop: CaptureStop()) == nil)
+    #expect(projection.matches(merged))
+    #expect(projection.receive("next final", final: true, locale: english, window: second)?.text == "earlier\nnext final")
+    #expect(projection.receive("tail", final: true, locale: english, window: first)?.text == "earlier\ntail\nnext final")
+    let newest = try #require(projection.receive("now", final: false, locale: english, window: second))
+    #expect(projection.receive("older words", final: true, locale: english, window: first)?.text == "older words\nnext final\nnow")
+    #expect(!projection.matches(newest))
+    #expect(projection.receive("次", final: false, locale: japanese, window: second)?.text == "次")
+    #expect(projection.receive("old language", final: true, locale: english, window: first) == nil)
+}
+
 @Test func disabledCaptionsDoNotRequireAModel() async {
     let revision = UUID().uuidString
     #expect(await CaptionChange(revision: revision, subtitleLocale: "", subtitleSource: nil).available())
@@ -671,8 +692,9 @@ func togglingCaptionsWithoutAudioResetsOnlyDisplayEvidence(automaticDraft: Bool)
 @Test(.enabled(if: ProcessInfo.processInfo.environment["DAHLIA_TEST_JA_CAF"] != nil && ProcessInfo.processInfo.environment["DAHLIA_TEST_EN_CAF"] != nil))
 func aLateCaptionDoesNotHoldTheNextDraftInterval() async throws {
     let path = try #require(ProcessInfo.processInfo.environment["DAHLIA_TEST_JA_CAF"])
-    let projection = CaptionProjection(segments: 1)
-    projection.select("visible")
+    let projection = CaptionProjection(segments: 2)
+    let english = Locale(identifier: "en-US")
+    projection.select("visible", fixedCandidate: english)
     let input = AsyncStream<LiveCaptions.Packet>.makeStream()
     for await packet in try interval(path, display: .hidden, seconds: 4) { input.continuation.yield(packet) }
     for await packet in try interval(path, display: projection.selection, seconds: 20) { input.continuation.yield(packet) }
@@ -693,8 +715,8 @@ func aLateCaptionDoesNotHoldTheNextDraftInterval() async throws {
         guard window.revision == "visible", !entered.exchange(true, ordering: .relaxed) else { return }
         captionStarted.signal()
         #expect(nextDraft.wait(timeout: .now() + 5) == .success)
-        #expect(Task.isCancelled)
-        #expect(projection.receive("late", final: true, locale: Locale(identifier: "ja-JP"), window: window) == nil)
+        #expect(!Task.isCancelled)
+        #expect(projection.receive("last words", final: true, locale: english, window: window)?.text == "last words")
         retired.store(true, ordering: .releasing)
     }
     #expect(checked.load(ordering: .relaxed) == true)
@@ -742,22 +764,29 @@ func captionDeliveryWaitsForInputAndCurrentCaptionAcknowledgements(inputFirst: B
     #expect(reports.load(ordering: .relaxed) == 1)
 }
 
-@Test(arguments: [true, false]) func finishingCaptionsRetireOnReplacementOrPressure(backlogged: Bool) async {
+@Test(arguments: ["replacement", "busy", "pressure", "stopped", "deadline"]) func finishingCaptionsRetireOnReplacementOrPressure(mode: String) async {
     let projection = CaptionProjection(segments: 1)
     projection.select("first")
     let channel = AsyncStream<AnalyzerInput>.makeStream()
-    let reader = Task<SpeechEvidence, Error> { try await Task.sleep(for: .seconds(5)); return SpeechEvidence() }
+    let reader = Task<SpeechEvidence, Error> { try await Task.sleep(for: LiveCaptions.drainTimeout * 2); return SpeechEvidence() }
     let reports = Atomic(0)
     let secondary = LiveCaptions.Secondary(input: channel.continuation, reader: reader, reportFailure: {
         reports.wrappingAdd(1, ordering: .relaxed)
     }) {}
-    if backlogged { projection.updateBacklog(remaining: 0) }
-    projection.finishDisplay(secondary, for: projection.selection, stop: CaptureStop())
-    if !backlogged { #expect(!reader.isCancelled) }
-    projection.select("replacement")
-    #expect(reader.isCancelled && secondary.analysis.isCancelled)
+    let stop = CaptureStop()
+    if mode == "busy" { projection.updateBacklog(remaining: 0) }
+    if mode == "stopped" { stop.request() }
+    projection.finishDisplay(secondary, for: projection.selection, stop: stop)
+    if mode == "pressure" { projection.updateBacklog(remaining: 0) }
+    if mode == "replacement" {
+        #expect(!reader.isCancelled)
+        projection.select("replacement")
+    }
     _ = await secondary.analysis.result
-    #expect(reports.load(ordering: .relaxed) == (backlogged ? 1 : 0))
+    let expected = mode == "replacement" || mode == "stopped" ? 0 : 1
+    for _ in 0..<100 where reports.load(ordering: .acquiring) < expected { try? await Task.sleep(for: .milliseconds(10)) }
+    #expect(reader.isCancelled && secondary.analysis.isCancelled)
+    #expect(reports.load(ordering: .relaxed) == expected)
 }
 
 @Test(arguments: [true, false]) func backlogAfterSecondaryCompletionDoesNotReportAgain(succeeded: Bool) async {
@@ -1021,8 +1050,7 @@ func writerDelayPreservesCaptionVisibilityAtCapture(visible: Bool) async throws 
         try await Task.sleep(for: .milliseconds(20))
     }
     #expect(try !Data(contentsOf: url).isEmpty)
-    let preview = CaptionProjection.Preview(revision: change.revision, text: "", locale: Locale(identifier: "ja-JP"))
-    #expect(draft.projection.matches(preview) == visible)
+    #expect((draft.projection.latest?.revision == change.revision) == visible)
     range.stop.request()
     await draft.finish()
     try journal.finish()
