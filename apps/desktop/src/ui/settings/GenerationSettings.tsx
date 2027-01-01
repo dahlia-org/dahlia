@@ -191,7 +191,7 @@ export function VisionSettings(props:ModelProps) {
     <SettingsSection>
       <ModelGroup {...props} kind="image"/>
       <SettingRow title={translate("次回から録音開始時にライブ Canvas を開始")} setting="meetings.liveCanvas"
-        description={translate("初版を保存し、確定発話・撮影画像・現在の Canvas を画像認識モデルに自動送信します。録音中でも送信を停止できます。")}>
+        description={translate("確定発話・撮影画像・現在の Canvas を画像認識モデルに自動送信します。録音中でも送信を停止できます。")}>
         <input type="checkbox" role="switch" disabled={!settings.imageModel} checked={settings.liveCanvas} onChange={event => update({liveCanvas: event.target.checked})}/>
       </SettingRow>
     </SettingsSection>

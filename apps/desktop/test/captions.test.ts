@@ -75,6 +75,7 @@ printf 0 > system.start
   expect(await controls.captions({recording})).toEqual({system:"next\n次"});
   expect(await controls.captions({recording:"other"})).toEqual({});
   expect(await Bun.file(join(root,"options.json")).json()).toMatchObject({
+    captionDetection:{preferred:"ja-JP",candidates:["ja-JP","en-US"]},
     subtitleLocale:"en-US", subtitleSource:"system", subtitleSegments:2, translateTo:"ja-JP",
   });
   expect(app.captions(recording).mic).toBeUndefined();
@@ -102,7 +103,7 @@ echo '{"count":2}' >> speech.ndjson
 echo '{"source":"mic","speechWarning":"認識中断"}'
 `,{mode:0o700});
   const store=new Store(root), app=new Meetings(store,new Media(helper),()=>{});
-  store.preferences.save({...store.preferences.read(),live:false,liveDraft:true,autoTranscribe:false});
+  store.preferences.save({...store.preferences.read(),live:false,subtitleLocale:"auto",autoTranscribe:false});
   const id=createMeeting(store,"初版");
   app.record(id);
   const recording=app.active!.recording;
@@ -116,7 +117,7 @@ echo '{"source":"mic","speechWarning":"認識中断"}'
   const options = await Bun.file(join(root,"options.json")).json();
   expect(options.subtitleSource).toBeUndefined();
   expect(options.translateTo).toBe("");
-  expect(options.draftLocale).toBe("ja-JP");
+  expect(options).toMatchObject({subtitleLocale:"auto",captionDetection:{preferred:"ja-JP",candidates:["ja-JP","en-US"]}});
   app.stop(recording);
   await waitFor(()=>app.active,undefined);
   expect(app.state(id).errors[0]?.message).toContain("認識中断");

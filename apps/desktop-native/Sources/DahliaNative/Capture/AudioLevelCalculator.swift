@@ -11,23 +11,27 @@ package enum AudioLevelCalculator {
     }
 
     package static func normalizedLevels(in buffer: AVAudioPCMBuffer) -> [Double] {
-        let frameCount = Int(buffer.frameLength)
+        rootMeanSquares(in: buffer).map { (rmsDecibels(rootMeanSquare: $0, floorDecibels: -60) + 60) / 60 }
+    }
+
+    static func rootMeanSquares(in buffer: AVAudioPCMBuffer) -> [Double] {
+        let frames = 0..<Int(buffer.frameLength)
         let format = buffer.format
         let channelCount = Int(format.channelCount)
-        guard frameCount > 0, channelCount > 0 else { return [] }
+        guard !frames.isEmpty, channelCount > 0 else { return [] }
 
         let interleaved = format.isInterleaved
         switch format.commonFormat {
         case .pcmFormatFloat32:
             guard let channels = buffer.floatChannelData else { return [] }
-            return calculateLevels(frameCount: frameCount, channelCount: channelCount) { channel, frame in
+            return calculateLevels(frames: frames, channelCount: channelCount) { channel, frame in
                 let samples = interleaved ? channels[0] : channels[channel]
                 let index = interleaved ? (frame * channelCount) + channel : frame
                 return Double(samples[index])
             }
         case .pcmFormatInt16:
             guard let channels = buffer.int16ChannelData else { return [] }
-            return calculateLevels(frameCount: frameCount, channelCount: channelCount) { channel, frame in
+            return calculateLevels(frames: frames, channelCount: channelCount) { channel, frame in
                 let samples = interleaved ? channels[0] : channels[channel]
                 let index = interleaved ? (frame * channelCount) + channel : frame
                 return Double(samples[index]) / Double(Int16.max)
@@ -38,20 +42,18 @@ package enum AudioLevelCalculator {
     }
 
     private static func calculateLevels(
-        frameCount: Int,
+        frames: Range<Int>,
         channelCount: Int,
         sample: (_ channel: Int, _ frame: Int) -> Double
     ) -> [Double] {
         (0 ..< channelCount).map { channel in
             var sumOfSquares = 0.0
-            for frame in 0 ..< frameCount {
+            for frame in frames {
                 let value = sample(channel, frame)
                 sumOfSquares += value * value
             }
 
-            let rootMeanSquare = sqrt(sumOfSquares / Double(frameCount))
-            let decibels = rmsDecibels(rootMeanSquare: rootMeanSquare, floorDecibels: -60)
-            return min(1, max(0, (decibels + 60) / 60))
+            return sqrt(sumOfSquares / Double(frames.count))
         }
     }
 }

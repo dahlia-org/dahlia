@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { RecordingJob } from "../src/contract/media";
@@ -8,6 +8,9 @@ import { LiveCanvas } from "../src/main/live-canvas";
 import { MeetingErrors } from "../src/main/meeting-errors";
 import type { AssistantProvider, Completion } from "../src/contract/provider";
 import { Store } from "../src/storage/store";
+import { Meetings } from "../src/main/meetings";
+import { Media } from "../src/platform/media";
+import { waitFor } from "./fixtures/meetings";
 
 const cleanup:(()=>void)[]=[];
 afterEach(()=>{ for (const close of cleanup.splice(0)) close(); });
@@ -20,7 +23,7 @@ function fixture(complete?:AssistantProvider["complete"],hold?: (signal:AbortSig
   store.preferences.save({...store.preferences.read(),imageProvider:"test",imageModel:"vision"});
   const {recording} = store.beginRecording(id);
   store.recordings.started(recording,Date.now()-100);
-  const job:RecordingJob={meeting:id,recording,phase:"recording",liveDraft:true};
+  const job:RecordingJob={meeting:id,recording,phase:"recording"};
   const requests:Completion[]=[];
   const errors = new MeetingErrors(() => {});
   const media={preview:async (jpeg:Uint8Array)=>Buffer.from(jpeg).toString()};
@@ -41,6 +44,28 @@ function fixture(complete?:AssistantProvider["complete"],hold?: (signal:AbortSig
     {image:Buffer.from("edited"),crop:{left:0,top:0,right:0.5,bottom:1}});
   return {store,id,job,recording,canvas,runtime,requests,media,append,snap,errors};
 }
+
+test("the final Canvas delivery includes speech confirmed while stopping", async()=>{
+  const {store,id,recording,canvas,requests,errors}=fixture();
+  store.recordings.finish(recording,"interrupted");
+  store.preferences.save({...store.preferences.read(),source:"mic",autoTranscribe:false,liveCanvas:true,subtitleLocale:"auto"});
+  const media=new Media("unused");
+  media.record=async(directory,_,events)=>{
+    await new Promise<void>(resolve=>events.ready(resolve));
+    writeFileSync(join(directory,"mic.caf"),"audio");
+    writeFileSync(join(directory,"mic.start"),"0");
+    writeFileSync(join(directory,"speech.ndjson"),'{"sequence":1,"line":{"source":"mic","text":"last words","startMs":0,"endMs":100}}\n{"count":1}\n');
+  };
+  const app=new Meetings(store,media,()=>{},{canvas,errors});
+  app.record(id);
+  app.stop(app.active!.recording);
+  await waitFor(()=>app.active,undefined);
+  await canvas.tick();
+  expect(requests[0]?.prompt).toContain("\nlast words\n</transcript>");
+  expect(requests[0]?.prompt).toContain('state="stopped"');
+  const revision=store.details(id).recordings[0]!.revisions[0]!;
+  expect(store.lines(id,revision.id).lines.map(line=>line.text)).toEqual(["last words"]);
+});
 
 test("live Canvas follows the selected image harness revision",()=>{
   const {canvas,job,runtime,id}=fixture();

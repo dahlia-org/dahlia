@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { Meetings } from "../src/main/meetings";
 import { MeetingErrors } from "../src/main/meeting-errors";
 import { Media } from "../src/platform/media";
-import { Store } from "../src/storage/store";
+import { Database } from "bun:sqlite";
+import { databaseName, Store } from "../src/storage/store";
 
 let root: string;
 let store: Store;
@@ -46,13 +47,39 @@ function reopen() {
   return store.recordings.transcriptions;
 }
 
+test("live and batch default to Japanese and remember independent choices",()=>{
+  expect(store.preferences.recording()).toMatchObject({subtitleLocale:"ja-JP",locale:"ja-JP",languageDetection:"off"});
+  const prefs=store.preferences.read();
+  store.preferences.save({...prefs,locale:"en-US"});
+  reopen();
+  expect(store.preferences.recording()).toMatchObject({subtitleLocale:"ja-JP",locale:"en-US",languageDetection:"off"});
+  store.preferences.save({...prefs,subtitleLocale:"auto"});
+  reopen();
+  expect(store.preferences.recording()).toMatchObject({subtitleLocale:"auto",languageDetection:"off"});
+  store.preferences.save({...prefs,recognition:{...prefs.recognition,automatic:true}});
+  reopen();
+  expect(store.preferences.recording()).toMatchObject({subtitleLocale:"ja-JP",languageDetection:["ja-JP","en-US"]});
+});
+
 test("interrupted attempts preserve their fixed language without enabling downloads", () => {
   const recording = finish();
-  store.recordings.beginTranscription(id, recording, {...store.preferences.recording(), locale:"fr-FR"});
+  store.recordings.beginTranscription(id, recording, {...store.preferences.recording(), locale:"fr-FR",languageDetection:"off"});
   expect(reopen().failure(recording)).toMatchObject({status:"interrupted", locale:"fr-FR", languageDetection:"off"});
 });
 
-test("manual detection uses the selected languages without enabling automatic detection for new recordings",async()=>{
+test("the helper receives empty options for all installed languages and no options for fixed recognition",async()=>{
+  const helper=join(root,"helper");
+  writeFileSync(helper,`#!/bin/sh
+printf '%s %s' "$#" "$4" > args
+echo '{"lines":[{"source":"mic","text":"hello","startMs":0,"endMs":5}],"fallbackCount":0}'`,{mode:0o700});
+  const media=new Media(helper);
+  for (const detection of ["all","off"] as const) {
+    await media.transcribe(root,new AbortController().signal,"en-US",1,detection);
+    expect(await Bun.file(join(root,"args")).text()).toBe(detection==="all" ? "4 {}" : "3 ");
+  }
+});
+
+test("manual detection uses selected languages without changing new recordings",async()=>{
   const recording=finish();
   const current=store.preferences.read();
   const selected=["en-US","ja-JP"];
@@ -66,12 +93,12 @@ echo '{"lines":[{"source":"mic","text":"hello","startMs":0,"endMs":5}],"fallback
   expect(()=>app.transcribe(id,recording,"fr-FR")).toThrow("認識言語");
   app.transcribe(id,recording,"auto");
   await done.promise;
-  expect(await Bun.file(join(root,"detection.json")).json()).toMatchObject({candidates:selected});
+  expect(await Bun.file(join(root,"detection.json")).json()).toEqual({candidates:selected});
   expect(store.documents.transcript(id)[0]?.text).toBe("hello");
   expect(store.preferences.recording().languageDetection).toBe("off");
 });
 
-test("automatic recognition retries restore candidates and timeout, never stale attempts or automatic summary", async () => {
+test.each([false,true])("automatic retries restore candidates and timeout without summary (legacy format %s)", async legacy => {
   const recording = finish();
   const settings = store.preferences.read();
   for (const selected of [[], ["xx"], ["ja-JP", "ja-JP"]]) {
@@ -80,7 +107,14 @@ test("automatic recognition retries restore candidates and timeout, never stale 
   store.preferences.save({...settings, recognition:{automatic:true,scope:"selected",selected:["en-US", "ja-JP"]}, stallMinutes:3});
   store.recordings.beginTranscription(id, recording, store.preferences.recording());
   store.preferences.save({...settings, autoSummary:true});
-  const failure = reopen().notice()!.failure!;
+  store.close();
+  if (legacy) {
+    using db = new Database(join(root,databaseName));
+    db.run("UPDATE transcription_attempts SET language_detection=? WHERE recording=?",
+      [JSON.stringify({redetect:true,candidates:["en-US","ja-JP"]}),recording]);
+  }
+  store = new Store(root);
+  const failure = store.recordings.transcriptions.notice()!.failure!;
   expect(failure.languageDetection).toEqual(["en-US", "ja-JP"]);
   const helper = join(root, "helper");
   writeFileSync(helper, `#!/bin/sh
@@ -96,10 +130,10 @@ echo '{"lines":[{"source":"mic","text":"hello","startMs":0,"endMs":5}],"fallback
   app.transcribe(id, recording, undefined, false, failure.attempt);
   await done.promise;
   expect(await Bun.file(join(root,"detection.json")).json()).toEqual({
-    modelDirectory:join(root,"Models","WhisperKit"), candidates:["en-US", "ja-JP"],
+    candidates:["en-US", "ja-JP"],
   });
   expect(store.documents.transcript(id)[0]?.text).toBe("hello");
-  expect(errors.get(id,"transcription")?.message).toContain("1 区間");
+  expect(errors.get(id,"transcription")?.message).toContain("1 区間の言語を判定できませんでした");
   expect(summaries).toBe(0);
 });
 

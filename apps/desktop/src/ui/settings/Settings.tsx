@@ -161,7 +161,7 @@ export function Settings({workspace, api, changes, initial, setup, audioBusy, cl
     general: <GeneralSettings {...edit}/>,
     workspace: <WorkspaceSettings {...edit}/>,
     recording: <RecordingSettings api={api} speech={speech} microphoneTest={microphoneTest} {...edit}/>,
-    subtitles: <SubtitleSettings api={api} locales={speech.catalog?.locales ?? []} {...edit}/>,
+    subtitles: <SubtitleSettings api={api} speech={speech} {...edit}/>,
     screenshots: <ScreenshotSettings {...edit}/>,
     appearance: <AppearanceSettings {...edit}/>,
     search: <SearchSettings api={api} saved={draft!.base} {...edit}/>,

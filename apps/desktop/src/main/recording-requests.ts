@@ -2,7 +2,7 @@ import type { Handlers } from "../contract/request";
 import type { MicrophoneRequests, RecordingControls, RecordingRequests, RecordingSetupRequests } from "../contract/media";
 import { recordingChoices, recordingSetup, requireRecordingSetup } from "../contract/recording-preferences";
 import type { Preferences } from "../contract/preferences";
-import { fallbackLocales, recognitionLocales } from "../contract/recognition";
+import { fallbackLocales, captionLocales } from "../contract/recognition";
 import type { SpeechDirectory } from "./speech-directory";
 import type { PreferenceStore } from "../storage/preferences";
 import type { Store } from "../storage/store";
@@ -16,9 +16,8 @@ export function recordingSetupRequests(
   speech?:SpeechDirectory,
 ): Handlers<RecordingSetupRequests> {
   function panelSetup(settings:Preferences) {
-    const captionLocales = recognitionLocales(speech?.locales ?? fallbackLocales,settings.recognition,settings.subtitleLocale || settings.locale);
     const {imageProvider:provider,imageModel:model}=settings;
-    return {...recordingSetup(settings),captionLocales,...(provider && model ? {canvasDestination:{provider,model}} : {})};
+    return {...recordingSetup(settings),captionLocales:captionLocales(speech?.locales ?? fallbackLocales,settings),...(provider && model ? {canvasDestination:{provider,model}} : {})};
   }
   return {
     ...microphones,

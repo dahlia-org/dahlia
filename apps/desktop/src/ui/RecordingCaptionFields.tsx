@@ -9,7 +9,7 @@ type Props = {
 
 export function RecordingCaptionFields({enabled,toggle,locale,locales,pending,disabled,change}:Props) {
   const label=translate("字幕言語 · 今回の録音のみ");
-  const name=locale==="off" ? translate("オフ") : new Intl.DisplayNames(language(),{type:"language"}).of(locale.split("-")[0]!);
+  const name=locale==="auto" ? translate("自動判定") : locale==="off" ? translate("オフ") : new Intl.DisplayNames(language(),{type:"language"}).of(locale.split("-")[0]!);
   return <>
     <label className="caption-switch"><Captions/>{translate("ライブ字幕")}
       <input name="liveCaptionEnabled" role="switch" type="checkbox" checked={enabled}

@@ -112,7 +112,7 @@ test("edits, deletion and trash revoke undelivered work while a rename and pause
   expect(store.tasks.claim()).toMatchObject({prompt:"Keep",meeting:id});
 });
 
-for (const failure of ["track","missing","journal","snapshot","none"] as const) {
+for (const failure of ["track","missing","journal","snapshot","unavailable","none"] as const) {
   test(`recording, transcription and agent delivery agree after ${failure}`,async()=>{
     using fixture=new LibraryFixture();
     const {id}=fixture;
@@ -120,14 +120,16 @@ for (const failure of ["track","missing","journal","snapshot","none"] as const) 
       BEGIN SELECT raise(ABORT,'busy'); END`) : fixture.store;
     const agent=store.assistant.saveAgent(active);
     store.tasks.schedule({...finished,agent});
-    store.preferences.save({...store.preferences.read(),liveDraft:failure==="journal",autoTranscribe:true});
+    store.preferences.save({...store.preferences.read(),autoTranscribe:true});
     const media=new Media("unused");
-    media.record=async(directory,_settings,{ready,trackFailed})=>{
+    media.record=async(directory,_settings,{ready,trackFailed,speechWarning})=>{
       ready(()=>{});
       for (const source of failure==="missing" ? ["mic"] : ["mic","system"]) {
         writeFileSync(join(directory,`${source}.caf`),"audio");
         writeFileSync(join(directory,`${source}.start`),"0");
       }
+      if (failure!=="journal") writeFileSync(join(directory,"speech.ndjson"),'{"count":0}\n');
+      if (failure==="unavailable") speechWarning("Language unavailable");
       if (failure==="track") trackFailed("system","Interrupted");
     };
     media.transcribe=async()=>[line];
@@ -138,8 +140,8 @@ for (const failure of ["track","missing","journal","snapshot","none"] as const) 
     expect(store.details(id).recordings[0]?.interrupted).toBe(["track","missing","journal"].includes(failure));
     expect(store.documents.transcript(id).map(item=>item.text)).toEqual(["Recovered"]);
     expect(!!errors.get(id,"recordingEvents")).toBe(failure==="snapshot");
-    expect(!!errors.get(id,"liveTranscript")).toBe(failure==="journal");
-    expect(store.tasks.events({agent}).events.map(event=>event.kind)).toEqual(failure==="none" ? ["finished"] : []);
+    expect(!!errors.get(id,"liveTranscript")).toBe(failure==="journal" || failure==="unavailable");
+    expect(store.tasks.events({agent}).events.map(event=>event.kind)).toEqual(failure==="none" || failure==="unavailable" ? ["finished"] : []);
     expect(fixture.reopen().tasks.recordings.drain()).toBe(0);
   });
 }

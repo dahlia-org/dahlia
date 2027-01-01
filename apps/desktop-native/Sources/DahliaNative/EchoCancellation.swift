@@ -47,7 +47,7 @@ enum EchoCancellation {
     static func convert(_ file: AVAudioFile, to format: AVAudioFormat) throws -> AVAudioPCMBuffer {
         let duration = Double(file.length) / file.processingFormat.sampleRate
         guard duration > 0, duration <= 310,
-              let converter = AVAudioConverter(from: file.processingFormat, to: format),
+              let converter = AudioConverter.makeConverter(from: file.processingFormat, to: format),
               let output = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(ceil(duration * format.sampleRate))),
               let chunk = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 8192) else { throw failure }
         var error: NSError?

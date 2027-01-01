@@ -15,6 +15,7 @@ test("expiry requires completed intact audio and retains the transcript",()=>{
     const {recording} = store.beginRecording(id,undefined,"mic");
     writeFileSync(join(root,recording,"mic.start"),"1");
     writeFileSync(join(root,recording,"mic.caf"),"audio");
+    writeFileSync(join(root,recording,"speech.languages"),"[]");
     store.recordings.finish(recording,status);
     if (transcribed) {
       const input = store.recordings.beginTranscription(id,recording,store.preferences.recording());
@@ -35,6 +36,7 @@ test("expiry requires completed intact audio and retains the transcript",()=>{
   expect(existsSync(file(finished))).toBe(true);
   store.recordings.retention.expire(3,now+3*86400000);
   expect(existsSync(file(finished))).toBe(false);
+  expect(existsSync(join(root,finished,"speech.languages"))).toBe(false);
   for (const recording of [swapped,interrupted,untouched,failed,redirected]) expect(existsSync(file(recording))).toBe(true);
   expect(store.details(id).recordings.find(item=>item.id===finished)?.audio).toBe(false);
   const meetings = new Meetings(store, new Media("unused"), () => {});

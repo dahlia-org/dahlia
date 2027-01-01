@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, CircleAlert, RefreshCw } from "lucide-react";
 import type { CaptionLanguages, CaptionLanguageStatus } from "../../contract/media";
+import { speechLanguage } from "../../contract/recognition";
 import { language, translate } from "../language";
 
-type Props = CaptionLanguages & {inspect: (input:CaptionLanguages)=>Promise<CaptionLanguageStatus>};
+type Props = CaptionLanguages & {refresh:()=>void; inspect: (input:CaptionLanguages)=>Promise<CaptionLanguageStatus>};
 
 function guidance(status:CaptionLanguageStatus | null | undefined, matching:boolean) {
   if (status === undefined) return translate("この Mac の言語を確認中…");
@@ -16,9 +17,8 @@ function guidance(status:CaptionLanguageStatus | null | undefined, matching:bool
   return translate("この Mac で利用できます。");
 }
 
-export function CaptionReadiness({inspect,locale,target}:Props) {
+export function CaptionReadiness({inspect,locale,target,refresh}:Props) {
   const [status,setStatus] = useState<CaptionLanguageStatus | null>();
-  const [attempt,retry] = useState(0);
   const sourceCode = locale.split("-")[0]!;
   const targetCode = target?.split("-")[0];
   const matching = sourceCode === targetCode;
@@ -30,16 +30,16 @@ export function CaptionReadiness({inspect,locale,target}:Props) {
       void inspect({locale,target}).then(result=>{if (active) setStatus(result);},()=>{if (active) setStatus(null);});
     },200);
     return ()=>{active=false;clearTimeout(timer);};
-  },[inspect,locale,target,attempt]);
+  },[inspect,locale,target]);
 
   return <div className="caption-readiness" aria-busy={status===undefined}>
     <div aria-live="polite">
       <strong>{status!==undefined && (ready ? <CheckCircle2 aria-hidden/> : <CircleAlert aria-hidden/>)}
-        {names.of(sourceCode)}{targetCode && !matching && ` → ${names.of(targetCode)}`}
+        {names.of(speechLanguage(locale))}{targetCode && !matching && ` → ${names.of(targetCode)}`}
       </strong>
       <small>{guidance(status,matching)}</small>
     </div>
-    <button className="quiet" type="button" disabled={status===undefined} onClick={()=>{setStatus(undefined);retry(value=>value+1);}}>
+    <button className="quiet" type="button" disabled={status===undefined} onClick={refresh}>
       <RefreshCw aria-hidden/>{translate("再確認")}
     </button>
   </div>;

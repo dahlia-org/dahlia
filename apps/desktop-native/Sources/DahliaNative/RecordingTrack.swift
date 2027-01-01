@@ -95,6 +95,7 @@ final class RecordingTrack: AudioInputSink, @unchecked Sendable {
 
     func receive(_ input: UnsafePointer<AudioBufferList>, format: AVAudioFormat, time: Double) {
         guard !stop.stopped else { return }
+        let generation = captions?.captureGeneration
         let pcm: AVAudioPCMBuffer
         do {
             guard let copy = try copyPCM(input, format: format) else { return }
@@ -120,7 +121,7 @@ final class RecordingTrack: AudioInputSink, @unchecked Sendable {
                     }
                 }
                 try file?.write(from: pcm)
-                captions?.submit(pcm)
+                if let generation { captions?.submit(pcm, captured: generation) }
                 meter?.submit(pcm)
             } catch {
                 file = nil

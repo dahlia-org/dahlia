@@ -1,6 +1,6 @@
 import type { AudioInput, RecordingControls, RecordingJob } from "../contract/media";
 import { captionInputs, type RecordingPreferences } from "../contract/recording-preferences";
-import { fallbackLocales, recognitionLocales } from "../contract/recognition";
+import { fallbackLocales, captionLocales } from "../contract/recognition";
 import type { CaptionChange, CaptureCommands } from "../platform/audio-capture";
 import type { CaptionDisplay, CaptionPreview } from "../platform/floating-captions";
 
@@ -22,7 +22,7 @@ export class RecordingCaptions {
 
   ready(settings:RecordingPreferences, send?:CaptureCommands["changeCaptions"], locales=fallbackLocales) {
     this.source = captionInputs(settings);
-    this.locales = recognitionLocales(locales, settings.recognition, settings.subtitleLocale || settings.locale);
+    this.locales = captionLocales(locales,settings);
     this.send = send;
     this.job.resumeCaptionLocale = settings.subtitleLocale || settings.locale;
     this.job.captionLocale = settings.live ? this.job.resumeCaptionLocale : undefined;

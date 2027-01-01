@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { checkedRecognition, defaultRecognition, fallbackLocales, recognitionLocales, speechLanguage, type SpeechCatalog } from "../src/contract/recognition";
+import { captionDetectionLocales, checkedRecognition, defaultRecognition, fallbackLocales, recognitionLocales, speechLanguage, type SpeechCatalog } from "../src/contract/recognition";
 import { defaultRecording } from "../src/contract/recording-preferences";
 import { requireLanguageChanges, SpeechDirectory } from "../src/main/speech-directory";
 import { languageOptions, translationOptions } from "../src/ui/settings/recognition-options";
@@ -27,6 +27,7 @@ test("the language editor finds a language across regions and keeps the saved re
   ]);
   expect(languageOptions(catalog,[],"ja","英語")).toMatchObject([{code:"en",preferred:"en-US",enabled:false}]);
   expect(languageOptions(catalog,selected,"ja","イタリア語")).toMatchObject([{code:"it",enabled:true,detectable:false}]);
+  expect(languageOptions({...catalog,verified:false},selected,"ja","イタリア語")[0]?.detectable).toBeUndefined();
   expect(languageOptions(catalog,selected,"en","English Japanese")).toEqual([]);
 });
 
@@ -45,6 +46,7 @@ test("speech discovery coalesces requests and retries failures without caching a
     calls++;
     if (calls===1) return pending.promise;
     if (calls===2) return {locales:[],detectable:[]};
+    if (calls===5) return {locales,detectable:locales};
     if (calls===3) return {locales:["ja-JP"],detectable:["fr-FR"]};
     return {...catalog,locales:[...locales,"en-US"]};
   });
@@ -56,15 +58,15 @@ test("speech discovery coalesces requests and retries failures without caching a
     expect(result).toMatchObject({verified:false,locales:fallbackLocales});
   }
   expect(await speech.load()).toEqual({...catalog,verified:true});
-  expect(await speech.load()).toEqual({...catalog,verified:true});
-  expect(calls).toBe(4);
+  expect(await speech.load()).toEqual({locales,detectable:locales,verified:true});
+  expect(calls).toBe(5);
 });
 
 test("only new language choices require current support and fixed recognition does not need detection",async()=>{
   const speech=new SpeechDirectory(async()=>catalog);
   await speech.load();
   const previous={...defaultRecording,locale:"it-IT",subtitleLocale:"fr-CA"};
-  const recognition={...defaultRecognition,selected:["de-DE"]};
+  const recognition={...defaultRecognition,automatic:false,selected:["de-DE"]};
   expect(()=>requireLanguageChanges(previous,{...previous,recognition},speech)).not.toThrow();
   expect(()=>requireLanguageChanges(previous,{...previous,recognition:{...recognition,automatic:true}},speech)).toThrow("自動判定");
   for (const change of [{locale:"fr-FR"},{subtitleLocale:"fr-FR"},{recognition:{...recognition,selected:["fr-FR"]}}]) {
@@ -73,4 +75,39 @@ test("only new language choices require current support and fixed recognition do
   expect(()=>requireLanguageChanges(previous,{...previous,locale:"en-GB",subtitleLocale:"",recognition},speech)).not.toThrow();
   expect(()=>requireLanguageChanges(previous,{...previous,translateTo:"zh-TW"},speech)).not.toThrow();
   expect(()=>requireLanguageChanges(previous,{...previous,translateTo:"it-IT"},speech)).toThrow("字幕");
+});
+
+test("rechecking installed languages enables a newly installed fixed language for batch detection",async()=>{
+  let installed = false;
+  const speech = new SpeechDirectory(async()=>({locales,detectable:installed ? ["de-DE"] : []}));
+  const previous = {...defaultRecording,subtitleLocale:"de-DE",recognition:{...defaultRecognition,selected:["de-DE"]}};
+  const next = {...previous,recognition:{...previous.recognition,automatic:true}};
+  await speech.load();
+  expect(()=>requireLanguageChanges(previous,next,speech)).toThrow("自動判定");
+  installed = true;
+  await speech.load();
+  expect(()=>requireLanguageChanges(previous,next,speech)).not.toThrow();
+});
+
+test("caption readiness shows at most two installed languages, even when batch detection is off",()=>{
+  const fixed={...defaultRecognition,automatic:false};
+  expect(captionDetectionLocales(locales,fixed,"ja-JP")).toEqual(["ja-JP","en-US"]);
+  expect(captionDetectionLocales(["en-GB"],fixed,"ja-JP")).toEqual(["en-GB"]);
+  expect(captionDetectionLocales(["de-DE"],fixed,"ja-JP")).toEqual([]);
+  expect(captionDetectionLocales(locales,{...fixed,scope:"all"},"zh-TW")).toEqual(["zh-TW","en-US"]);
+});
+
+test("failed inventory refresh preserves supported choices without trusting stale installed assets",async()=>{
+  let calls=0;
+  const speech=new SpeechDirectory(async()=>{
+    if (++calls===2) throw Error("unavailable");
+    if (calls===3) return {locales,detectable:["invalid"]};
+    return catalog;
+  });
+  await speech.load();
+  for (const result of [await speech.load(),await speech.load()]) {
+    expect(result).toMatchObject({verified:false,locales});
+    expect(speech.detectable).toBeUndefined();
+  }
+  expect(await speech.load()).toEqual({...catalog,verified:true});
 });

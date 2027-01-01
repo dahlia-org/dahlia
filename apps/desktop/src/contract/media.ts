@@ -86,7 +86,6 @@ export type RecordingJob = {
   captionLocale?: string;
   resumeCaptionLocale?: string;
   captionControl?: {revision:string; pending:boolean; locales:string[]};
-  liveDraft?: boolean;
   canvasThread?: string;
   meeting: InputId<"meeting">;
   recording: InputId<"recording">;

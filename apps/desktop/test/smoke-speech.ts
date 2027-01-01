@@ -3,7 +3,7 @@ export function speechFixture(home:string) {
     let speechFixture;
     function changeSmokeSpeech(action) {
       if (action==='start') {
-        if (speechFixture || !meetings.active?.liveDraft) throw new Error('Expected live draft');
+        if (speechFixture || !meetings.active?.started) throw new Error('Expected live draft');
         const source = new store.constructor(${JSON.stringify(home)}+'/speech-fixture');
         const id = crypto.randomUUID();
         const {recording} = source.beginRecording(id,{id,title:'合成発話',created:Date.now(),note:''});

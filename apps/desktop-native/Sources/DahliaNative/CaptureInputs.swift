@@ -3,6 +3,7 @@ import Foundation
 struct CaptureInputs {
     struct Range: Sendable {
         let source: RecordingSource
+        let captions = CaptionDelivery()
         let stop: CaptureStop
         let position: RecordingPosition
         let resumed: Bool

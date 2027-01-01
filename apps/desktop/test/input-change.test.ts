@@ -120,6 +120,7 @@ test("native protocol accepts a single JSON line per change and retains all sele
   writeFileSync(helper,`#!${process.execPath}
 import {writeFileSync} from "node:fs";
 import {createInterface} from "node:readline";
+writeFileSync("speech.ndjson",'{"count":0}\\n');
 writeFileSync("system.start","1");
 writeFileSync("system.caf","first");
 console.log("ready");

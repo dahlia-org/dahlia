@@ -38,7 +38,7 @@ export async function transcribeRecording(recordings:Pick<RecordingStore,"transc
       settings.languageDetection, count => { fallbacks = count; });
     signal.throwIfAborted();
     recordings.saveTranscript(input, lines);
-    if (fallbacks) services.errors.report(job.meeting, "transcription", `言語を判定できなかった ${fallbacks} 区間は候補内の優先言語で文字起こししました。`);
+    if (fallbacks) services.errors.report(job.meeting, "transcription", `${fallbacks} 区間の言語を判定できませんでした。文字起こしの結果をご確認ください。`);
     else services.errors.clear(job.meeting, "transcription");
   } catch (error) {
     const status = closing() ? "interrupted" : signal.aborted ? "cancelled" : error instanceof SpeechStalled ? "stalled" : "failed";

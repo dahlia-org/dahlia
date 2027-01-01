@@ -22,8 +22,10 @@ export function useWindowErrors() {
 }
 
 export function ErrorBanner({message, close, checkAccess}: {message: string; close: () => void; checkAccess?: () => void}) {
+  const count = Object.hasOwn(english,message) ? undefined : message.match(/^\d+(?= )/)?.[0];
+  const key = count ? message.replace(/^\d+/, "{0}") : message;
   return <div className="error-banner" role="alert">
-    <span>{Object.hasOwn(english,message) ? translate(message as Message) : message}</span>
+    <span>{Object.hasOwn(english,key) ? translate(key as Message, ...(count ? [count] : [])) : message}</span>
     {checkAccess && <button onClick={checkAccess}>{translate("アクセス権を確認")}</button>}
     <button onClick={close}>{translate("閉じる")}</button>
   </div>;

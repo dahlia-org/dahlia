@@ -37,9 +37,10 @@ test("stop recording, transcribe, save the summary and export it with finalized 
   const {store,id}=fixture;
   const {assistant,media,errors,drive,uploads}=setup(fixture);
   expect(store.preferences.read().summaryDriveEmail).toBe("");
-  store.preferences.save({...store.preferences.read(),source:"mic",liveDraft:false,autoTranscribe:true,autoSummary:true,summaryDriveEmail:email});
+  store.preferences.save({...store.preferences.read(),source:"mic",autoTranscribe:true,autoSummary:true,summaryDriveEmail:email});
   media.record=async(directory,_,events)=>{
     await new Promise<void>(resolve=>events.ready(resolve));
+    writeFileSync(join(directory,"speech.ndjson"),'{"count":0}\n');
     writeFileSync(join(directory,"mic.caf"),"audio");
     writeFileSync(join(directory,"mic.start"),"0");
   };

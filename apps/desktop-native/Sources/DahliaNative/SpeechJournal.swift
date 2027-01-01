@@ -11,6 +11,7 @@ final class SpeechJournal: Sendable {
         var count = 0
         var closed = false
         var incomplete = false
+        var unavailable = false
     }
 
     private let file: FileHandle
@@ -37,6 +38,10 @@ final class SpeechJournal: Sendable {
         }
     }
 
+    func markUnavailable() {
+        state.withLock { $0.unavailable = true }
+    }
+
     func markIncomplete() {
         state.withLock { $0.incomplete = true }
     }
@@ -45,7 +50,8 @@ final class SpeechJournal: Sendable {
         try state.withLock { state in
             state.closed = true
             // An unsealed journal lets recovery keep the verified prefix and flag the interruption.
-            if !state.incomplete { try write(["count": state.count]) }
+            // Missing assets before any recognition leave an intact audio-only recording.
+            if !state.incomplete && (!state.unavailable || state.count == 0) { try write(["count": state.count]) }
             try file.synchronize()
             try file.close()
         }

@@ -12,7 +12,7 @@ import { SpeechJournal } from "./speech-journal";
 import { TranscriptionAttempts } from "./transcription-attempts";
 import type { RecordingDeliveries } from "./recording-deliveries";
 
-type FinishOptions = {expectJournal?:boolean; addedSource?:boolean; autoTranscribe?:boolean};
+type FinishOptions = {expectJournal?:boolean; addedSource?:boolean; autoTranscribe?:boolean; beforeFinalizeLive?:()=>void};
 export type TranscriptionInput = Readonly<{directory:string; recording:InputId<"recording">; audio:AudioSnapshot}>;
 
 export class RecordingStore {
@@ -102,6 +102,8 @@ export class RecordingStore {
       const hasTrack=(track:string)=>segments.some(segment=>segment.source===track && files.has(segment.filename));
       const missingTrack=row.started!==null && ((row.source!=="mic" && !hasTrack("system")) || (row.source!=="system" && !hasTrack("mic")));
       if (!complete || missingTrack) status = "interrupted";
+      // The last words may arrive during drain. Snapshot them before finalize removes the live rows.
+      options.beforeFinalizeLive?.();
       this.live.finalize(recording);
       const end = this.nativeEnd(recording) ?? (status === "finished" ? Date.now() : null);
       if (end !== null) {

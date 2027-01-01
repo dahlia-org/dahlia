@@ -2,8 +2,8 @@ import type { AudioInput, InputSelection } from "../contract/media";
 import { captionInputs, type RecordingPreferences } from "../contract/recording-preferences";
 
 export type CaptureSettings = Pick<RecordingPreferences,
-  "locale" | "source" | "microphone" | "externalEcho" | "live" | "subtitleLocale" | "subtitleSource" |
-  "subtitleSegments" | "translateCaptions" | "translateTo" | "liveDraft">;
+  "locale" | "recognition" | "source" | "microphone" | "externalEcho" | "live" | "subtitleLocale" | "subtitleSource" |
+  "subtitleSegments" | "translateCaptions" | "translateTo">;
 
 export type InputChange = InputSelection & {revision:string};
 export type CaptionChange = {revision:string; subtitleLocale:string; subtitleSource?:RecordingPreferences["subtitleSource"]};
@@ -28,9 +28,9 @@ function recordingOptions(settings:CaptureSettings) {
   const {source,microphone,externalEcho,locale,subtitleLocale,subtitleSegments,translateTo}=settings;
   return {
     source, microphone, externalEcho, subtitleSegments, translateTo: settings.translateCaptions ? translateTo : "",
+    captionDetection: {preferred:locale,candidates:settings.recognition.scope==="selected" ? settings.recognition.selected : undefined},
     subtitleLocale: subtitleLocale || locale,
     subtitleSource: settings.live ? captionInputs(settings) : undefined,
-    draftLocale: settings.liveDraft ? locale : undefined,
   };
 }
 

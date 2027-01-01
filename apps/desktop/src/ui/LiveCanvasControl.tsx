@@ -1,13 +1,12 @@
 import { translate } from "./language";
 import { useState } from "react";
-import { Info, LayoutDashboard } from "lucide-react";
+import { LayoutDashboard } from "lucide-react";
 import type { Client } from "../contract/api";
 import type { RecordingJob } from "../contract/media";
 
 export function LiveCanvasControl({job,api,act}:{job:RecordingJob;api:Pick<Client,"liveCanvas">;act:(task:Promise<void>)=>void}) {
   const [confirm,ask]=useState(false);
-  const [showReason,setShowReason]=useState(false);
-  const {recording,canvasThread,liveDraft}=job;
+  const {recording,canvasThread}=job;
   if (job.phase!=="recording") return null;
   function toggle(enabled:boolean) {
     ask(false);
@@ -19,13 +18,8 @@ export function LiveCanvasControl({job,api,act}:{job:RecordingJob;api:Pick<Clien
   </div>;
   return <div className="canvas-switch">
     <label><LayoutDashboard/>{translate("Canvas の更新")}
-      <input type="checkbox" role="switch" name="liveCanvas" checked={!!canvasThread} disabled={!canvasThread && !liveDraft}
+      <input type="checkbox" role="switch" name="liveCanvas" checked={!!canvasThread}
         onChange={()=>canvasThread ? toggle(false) : ask(true)}/>
     </label>
-    {!liveDraft && !canvasThread && <>
-      <button className="canvas-help" aria-label={translate("Canvas を更新できない理由")} aria-expanded={showReason}
-        onClick={()=>setShowReason(!showReason)}><Info/></button>
-      {showReason && <small>{translate("次の録音前に初版の保存を有効にしてください")}</small>}
-    </>}
   </div>;
 }
