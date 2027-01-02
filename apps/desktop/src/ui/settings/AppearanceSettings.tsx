@@ -1,4 +1,4 @@
-import { createTranslator } from "../language";
+import { translate as t } from "../language-core";
 import { Moon, Sun } from "@lucide/solid";
 import { colorThemes, defaultAppearance, defaultMenuBar, readingWidths, type Appearance, type ColorTheme, type MenuBarPreferences } from "../../contract/appearance";
 import { SettingRow, SettingsSection } from "./SettingRow";
@@ -25,7 +25,6 @@ type DisplaySettings = Appearance & MenuBarPreferences;
 type Props = {settings: DisplaySettings & {calendar:boolean}; update: (change: Partial<DisplaySettings>) => void; disabled: boolean};
 
 export function DisplayLanguage(props:Pick<Props, "settings" | "update">) {
-  const t=createTranslator();
   const {update}=props;
   return <SettingRow title={t("表示言語")} description={t("文字起こしや AI の回答言語は変わりません。")} setting="appearance.language">
     <select aria-describedby="appearance.language" name="appLanguage" onChange={event=>update({appLanguage:event.currentTarget.value as Appearance["appLanguage"]})}>
@@ -36,7 +35,6 @@ export function DisplayLanguage(props:Pick<Props, "settings" | "update">) {
 }
 
 export function AppearanceSettings(props:Props) {
-  const t=createTranslator();
   const {update}=props;
   return <fieldset class="details appearance" disabled={props.disabled}>
     <legend>{t("外観")}</legend>

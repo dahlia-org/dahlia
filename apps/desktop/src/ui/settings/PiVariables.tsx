@@ -2,12 +2,11 @@ import { KeyRound, Plus } from "@lucide/solid";
 import { createSignal, createEffect, Show } from "solid-js";
 import { piVariableLimit, type PiLaunchChange, type PiVariable } from "../../contract/pi-launch";
 import { Confirm } from "../ConfirmButton";
-import { createTranslator } from "../language";
+import { translate } from "../language-core";
 
 type Props = {rows: PiVariable[]; save: (change: PiLaunchChange) => void; close: () => void; clearError: () => void};
 
 function VariableEditor({row, save, cancel}: Pick<Props, "save"> & {row?: PiVariable; cancel: () => void}) {
-  const translate=createTranslator();
   const [name, setName] = createSignal(row?.name ?? "");
   const [value, setValue] = createSignal(row && !row.secret ? row.value : "");
   const [secret, setSecret] = createSignal(row?.secret ?? true);
@@ -35,7 +34,6 @@ function VariableEditor({row, save, cancel}: Pick<Props, "save"> & {row?: PiVari
 }
 
 export function PiVariables({rows, save, close, clearError}: Props) {
-  const translate=createTranslator();
   const [editing, edit] = createSignal<PiVariable | "new">();
   let add!:HTMLButtonElement;
   let focusId:string|undefined;

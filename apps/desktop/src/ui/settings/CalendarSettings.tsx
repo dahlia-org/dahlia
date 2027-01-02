@@ -6,9 +6,8 @@ import type { Preferences } from "../../contract/preferences";
 import type { RequestClient } from "../../contract/request";
 import { calendarName } from "../calendar/coverage";
 import { Confirm } from "../ConfirmButton";
-import { requestError } from "../language-core";
-import { createLanguage, createTranslator } from "../language";
-import { latestRequest } from "../workspace-changes";
+import { language, requestError, translate as t } from "../language-core";
+import { createLatestRequest } from "../latest-request";
 import { filters } from "./calendar-filters";
 import { CalendarSelection } from "./CalendarSelection";
 import { MeetingNotifications } from "./MeetingNotifications";
@@ -21,11 +20,10 @@ type Props={
 
 export function CalendarSettings(props:Props) {
   const {api,update}=props;
-  const t=createTranslator(),language=createLanguage();
   const [status,show]=createSignal<GoogleStatus>();
   const [error,fail]=createSignal("");
   const [pending,signingIn]=createSignal(false);
-  const read=latestRequest();
+  const read=createLatestRequest();
   const google=()=>includesCalendar(props.settings.calendarSource,"google");
   const name=(source:CalendarSource)=>{language();return calendarName(source);};
   let active=true,working=false,authorizing=false;

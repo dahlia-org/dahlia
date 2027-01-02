@@ -4,7 +4,7 @@ import { Popover } from "../../../lib/components/ui/popover";
 import { sameModel } from "../../contract/generation-models";
 import { modelID, type ModelOption } from "../../contract/model-visibility";
 import type { ModelChoice } from "../../contract/provider";
-import { createTranslator } from "../language";
+import { translate as t } from "../language-core";
 import { modelDisplayName } from "../model-name";
 import { searchModels } from "../model-search";
 import { favoriteModels, parseStars, setStar, starSnapshot, subscribeStars } from "../model-stars";
@@ -19,7 +19,6 @@ type Props={
 };
 
 function Choices(props:Props & {close:()=>void}) {
-  const t=createTranslator();
   const [raw,refresh]=createSignal(starSnapshot());
   onCleanup(subscribeStars(()=>refresh(starSnapshot())));
   const ids=createMemo(()=>parseStars(raw()));
@@ -111,7 +110,6 @@ function Choices(props:Props & {close:()=>void}) {
 }
 
 export function ChatModel(props:Props) {
-  const t=createTranslator();
   const [open,toggle]=createSignal(false);
   const selected=createMemo(()=>props.catalog?.find(item=>sameModel(item,props.current)));
   const name=()=>selected() ? props.review ? modelName(selected()!) : modelDisplayName(selected()!) :

@@ -2,11 +2,10 @@ import { AudioLines, Mic, Play, Square, Volume2 } from "@lucide/solid";
 import { createEffect, createSignal, For, Show } from "solid-js";
 import type { AudioTransition, DiagnosticRequests, UsageSnapshot } from "../../contract/diagnostics";
 import type { RequestClient } from "../../contract/request";
-import { createTranslator } from "../language";
+import { translate } from "../language-core";
 import { localTimestamp } from "./diagnostic-entries";
 
 export function AudioUsageView({api}: {api: RequestClient<DiagnosticRequests>}) {
-  const translate=createTranslator();
   function appName(app: string) { return app === "other" ? translate("その他のアプリ") : app; }
 
   function action({direction, active, initial}: AudioTransition) {

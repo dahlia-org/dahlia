@@ -3,8 +3,7 @@ import { AudioLines, ChevronDown, Mic, Square } from "@lucide/solid";
 import type { DeviceRequests } from "../../contract/media";
 import { microphoneTestSeconds, type MicrophoneTestRequests, type MicrophoneTestStatus, type TestInput } from "../../contract/microphone-test";
 import type { RequestClient } from "../../contract/request";
-import { requestError } from "../language-core";
-import { createLanguage, createTranslator } from "../language";
+import { language, requestError, translate as t } from "../language-core";
 import { createMicrophones } from "../RecordingControls";
 import { MicrophoneOptions } from "./MicrophoneOptions";
 import "./microphone-test.css";
@@ -16,7 +15,6 @@ type Props={
 
 export function MicrophoneTest(props:Props) {
   const [expanded,expand]=createSignal(false);
-  const t=createTranslator();
   return <div class="mic-test" data-setting="microphoneTest">
     <button type="button" aria-expanded={expanded() ? "true":"false"} onClick={()=>expand(!expanded())}>
       <AudioLines/>{t("マイクと音声認識のテスト")}<ChevronDown/>
@@ -31,7 +29,6 @@ type Session={id:string;started:Promise<void>;timer?:ReturnType<typeof setTimeou
 
 function TestPanel(props:Props) {
   const {api}=props;
-  const t=createTranslator(),language=createLanguage();
   const {devices,failed}=createMicrophones(api);
   const [microphone,select]=createSignal(untrack(()=>props.settings.microphone));
   const [status,show]=createSignal<MicrophoneTestStatus>();
@@ -127,7 +124,6 @@ function Level(props:{title:string;value:number}) {
 }
 
 function TestReadout(props:{status:MicrophoneTestStatus}) {
-  const t=createTranslator(),language=createLanguage();
   const format=(rate:number,channels:number)=>`${rate.toLocaleString(language())} Hz · ${channels} ch`;
   const level=()=>Math.max(0,...(props.status.input?.levels ?? []));
   return <>

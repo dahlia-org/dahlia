@@ -14,8 +14,7 @@ import { SidebarThreads } from "../chat/SidebarThreads";
 import { SidebarTabs } from "../SidebarTabs";
 import type { SidebarTab } from "../navigation";
 import { highlight } from "../Highlight";
-import { projectLabel, requestError } from "../language-core";
-import { createLanguage, createTranslator } from "../language";
+import { language, projectLabel, requestError, translate as t } from "../language-core";
 import { searchFields } from "../search-fields";
 import { selectItem, type Selection } from "../list-selection";
 import { SelectionBar } from "../meetings/SelectionBar";
@@ -57,8 +56,6 @@ export function LibraryBrowser(props:Props) {
 function LibraryPanel(props:Props & {modal?:boolean}) {
   const {api,changes,modal}=props;
   const resultsId=modal ? "search-results" : "meeting-results";
-  const t=createTranslator();
-  const language=createLanguage();
   const shortDate=createMemo(()=>new Intl.DateTimeFormat(language(),{month:"numeric",day:"numeric"}));
   const meetingDate=createMemo(()=>new Intl.DateTimeFormat(language(),{dateStyle:"medium",timeStyle:"short"}));
   const [filter,setFilter]=createSignal<SearchFilter>({});

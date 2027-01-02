@@ -4,7 +4,7 @@ import type { RequestClient } from "../../contract/request";
 import type { RankingRequests } from "../../contract/search-benchmark";
 import type { DictionaryRequests } from "../../contract/search-dictionary";
 import { defaultWeights, searchFields, type SearchPreferences, type SearchWeights } from "../../contract/search";
-import { createTranslator } from "../language";
+import { translate as t } from "../language-core";
 import { searchFields as fields } from "../search-fields";
 import { RankingBenchmark } from "./RankingBenchmark";
 import { SearchDictionaries } from "./SearchDictionaries";
@@ -17,7 +17,6 @@ type Props={
 };
 
 export function SearchSettings(props:Props) {
-  const t=createTranslator();
   const [undo,remember]=createSignal<{previous:SearchPreferences;recommended:SearchWeights}>();
   const matches=(value:SearchPreferences)=>value.customRanking && searchFields.every(field=>value.searchWeights[field]===undo()?.recommended[field]);
   const selected=()=>!!undo() && matches(props.settings);

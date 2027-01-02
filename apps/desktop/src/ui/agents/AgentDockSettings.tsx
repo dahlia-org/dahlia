@@ -2,20 +2,20 @@ import { BookOpen, Brain, CalendarClock, ChevronRight, FolderOpen, PackageOpen, 
 import { createEffect, createSignal, For, onCleanup, Show, untrack, useContext } from "solid-js";
 import type { Agent } from "../../contract/assistant";
 import type { Client } from "../../contract/api";
-import { requestError, translate } from "../language-core";
-import { createTranslator } from "../language";
+import { requestError, translate as t } from "../language-core";
 import { ApprovalPicker, BotApproval } from "../chat/ApprovalPicker";
 import { createPackageReview, PackageReview, type PackageAPI } from "./PackageReview";
 import { Automation, Dreaming, Instructions, Routing, WorkerTools } from "./AgentFields";
 import { AvatarPicker } from "./AvatarPicker";
 import { BotModel, createBotModel } from "./BotModel";
-import { inboxQuery } from "./inbox-query";
+import { createWorkspaceQuery } from "../workspace-query";
+import { createAgentProfileQuery } from "./agent-queries";
 import "./agent-dock-settings.css";
 
 const details={schedules:CalendarClock,Soul:Smile,Memory:Brain,skills:BookOpen,tools:Wrench};
 export type Detail=keyof typeof details;
 export function detailLabel(page:Detail) {
-  return page==="Soul" || page==="Memory" ? page : translate(page==="skills" ? "スキル" : page==="tools" ? "ツール" : "オートメーション");
+  return page==="Soul" || page==="Memory" ? page : t(page==="skills" ? "スキル" : page==="tools" ? "ツール" : "オートメーション");
 }
 
 type Props={
@@ -25,7 +25,7 @@ type Props={
 
 function FolderSkills(props:Pick<Props,"api"|"id"|"changes"> & {name:string}) {
   const {api,id,changes}=props;
-  const list=inboxQuery(changes,()=>api.agentSkills({id}),event=>event.kind==="skills" || event.kind==="agents" && (!event.id || event.id===id));
+  const list=createWorkspaceQuery(changes,()=>api.agentSkills({id}),event=>event.kind==="skills" || event.kind==="agents" && (!event.id || event.id===id));
   list.watch();
   const [error,fail]=createSignal("");
   window.addEventListener("focus",list.refresh);
@@ -33,24 +33,23 @@ function FolderSkills(props:Pick<Props,"api"|"id"|"changes"> & {name:string}) {
   return <>
     <section class="folder-skills">
       <div><FolderOpen/><bdi>{props.name}</bdi>
-        <button type="button" class="quiet" aria-label={translate("一覧を更新")} onClick={list.refresh}><RefreshCw/></button>
+        <button type="button" class="quiet" aria-label={t("一覧を更新")} onClick={list.refresh}><RefreshCw/></button>
       </div>
-      {list.data()?.items.length===0 && <small>{translate("スキルはありません。")}</small>}
+      {list.data()?.items.length===0 && <small>{t("スキルはありません。")}</small>}
       <For each={list.data()?.items ?? []}>{item=><div><code>{item.name}</code><small>{item.description}</small></div>}</For>
       <small class="skill-path">{list.data()?.path}</small>
       <button type="button" class="quiet" onClick={()=>{fail("");void api.openAgentSkills({id}).catch(reason=>fail(requestError(reason)));}}>
-        <FolderOpen/>{translate("Finder で開く")}
+        <FolderOpen/>{t("Finder で開く")}
       </button>
     </section>
-    <small>{translate("各フォルダの SKILL.md をチャットとタスクの指示に追加します。")}</small>
-    {!!list.data()?.skipped.length && <small role="alert">{translate("読み込めなかった項目：{0}",list.data()!.skipped.join("、"))}</small>}
+    <small>{t("各フォルダの SKILL.md をチャットとタスクの指示に追加します。")}</small>
+    {!!list.data()?.skipped.length && <small role="alert">{t("読み込めなかった項目：{0}",list.data()!.skipped.join("、"))}</small>}
     {(error() || list.error()) && <small role="alert">{error() || list.error()}</small>}
   </>;
 }
 
 export function AgentDockSettings(props:Props) {
   const {id,api,changes}=props;
-  const t=createTranslator();
   const approval=useContext(BotApproval);
   const packages=createPackageReview(api,id);
   function detail(page:Detail) {
@@ -58,7 +57,7 @@ export function AgentDockSettings(props:Props) {
     return <button type="button" class={page==="schedules" ? "quiet schedule-link":"quiet"} data-detail={page}
       onClick={()=>props.open(page)}><Icon/>{detailLabel(page)}<ChevronRight/></button>;
   }
-  const profile=inboxQuery(changes,()=>api.agentProfile({id}),event=>event.kind==="agents" && (!event.id || event.id===id));
+  const profile=createAgentProfileQuery(api,changes,id);
   profile.watch();
   createEffect(()=>!!profile.data(),ready=>{if (ready) props.ready();});
   const model=createBotModel(api,changes,id);

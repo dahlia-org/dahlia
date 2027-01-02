@@ -2,8 +2,7 @@ import { createEffect, createSignal, For, onCleanup, Show, untrack } from "solid
 import { Check, Copy, BookOpen, ChevronRight, Eye, LockKeyhole, PencilLine } from "@lucide/solid";
 import { mcpClients, type McpClient, type McpAccess } from "../../contract/mcp-registration";
 import { allowsMcpWrites, mcpSkillNames, type McpSkillName } from "../../contract/mcp-skills";
-import { requestError, type Message } from "../language-core";
-import { createTranslator } from "../language";
+import { requestError, translate, type Message } from "../language-core";
 import type { McpConfigRequest } from "../../contract/preferences";
 import type { RequestClient } from "../../contract/request";
 import "./local-mcp.css";
@@ -23,7 +22,6 @@ const skillTopics = {
 } satisfies Record<McpSkillName, Message>;
 
 function AccessScope(props: {access: McpAccess}) {
-  const translate=createTranslator();
   const skills=()=>mcpSkillNames(props.access);
   return <Show when={props.access!=="off"} fallback={ <div class="mcp-off">
     <LockKeyhole aria-hidden="true"/>
@@ -59,7 +57,6 @@ type Props = {
 };
 
 export function LocalMcpSettings(props: Props) {
-  const translate=createTranslator();
   const [client, setClient] = createSignal<McpClient>("mcp.json");
   return <fieldset disabled={props.disabled} class="details local-mcp">
     <legend>{translate("外部 AI · Local MCP")}</legend>
@@ -89,7 +86,6 @@ export function LocalMcpSettings(props: Props) {
 
 function McpRegistration(props:{api:Props["api"];client:McpClient;write:boolean}) {
   const {api,client,write}=untrack(()=>({...props}));
-  const t=createTranslator();
   const [config,setConfig]=createSignal<McpConfigRequest["mcpConfig"]["response"]>();
   const [error,fail]=createSignal("");
   const [copy,state]=createSignal<"idle"|"busy"|"done">("idle");
@@ -108,14 +104,14 @@ function McpRegistration(props:{api:Props["api"];client:McpClient;write:boolean}
   onCleanup(()=>{active=false;});
   return <>
     <button type="button" disabled={!config() || copy()==="busy"} onClick={()=>load(true)} aria-live="polite">
-      {copy()==="done" ? <><Check/>{t("コピーしました")}</> : <><Copy/>{t("コピー")}</>}
+      {copy()==="done" ? <><Check/>{translate("コピーしました")}</> : <><Copy/>{translate("コピー")}</>}
     </button>
-    <Show when={config()}>{value=><textarea aria-label={t("MCP クライアント設定")} readonly spellcheck={false}
+    <Show when={config()}>{value=><textarea aria-label={translate("MCP クライアント設定")} readonly spellcheck={false}
       rows={client==="mcp.json" ? 6 : 4} value={value().registration}/>}</Show>
     <Show when={error() || config()?.error}>{message=><small role="alert">{message()}
-      <Show when={!config()}><button type="button" onClick={()=>load()}>{t("再試行")}</button></Show>
+      <Show when={!config()}><button type="button" onClick={()=>load()}>{translate("再試行")}</button></Show>
     </small>}</Show>
-    <small>{client==="mcp.json" ? t("信頼するクライアントの MCP 設定に追加してください。")
-      : t("ターミナルでコマンドを実行し、クライアントを再起動してください。")}</small>
+    <small>{client==="mcp.json" ? translate("信頼するクライアントの MCP 設定に追加してください。")
+      : translate("ターミナルでコマンドを実行し、クライアントを再起動してください。")}</small>
   </>;
 }

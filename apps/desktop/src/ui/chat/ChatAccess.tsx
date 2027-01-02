@@ -6,7 +6,7 @@ import type { RequestClient } from "../../contract/request";
 import { allowsMeetingTool, allowsUnboundServices, availableMeetingTools, chatToolPolicy } from "../../contract/agent-tools";
 import { meetingAccessDescription } from "../meeting-access";
 import { createServiceAccess, ServicePicker } from "./ServicePicker";
-import { createTranslator } from "../language";
+import { translate as t } from "../language-core";
 
 export type AccessAPI=Pick<ChatClient,"gateways"> & Pick<RequestClient<DetachedRequests>,"openGatewaySettings">;
 type Options={
@@ -44,7 +44,6 @@ export function createChatAccess({api,changes,entry,worker,enabled}:Options) {
 
 type Access=ReturnType<typeof createChatAccess>;
 export function AccessOptions(props:{access:Access;disabled:boolean}) {
-  const t=createTranslator();
   const {tools,allows,grant,canFollow,listen,permissions,entry,services}=props.access;
   return <div class="composer-access">
     <Show when={canFollow()}><label class="transcript-permission">
@@ -73,7 +72,6 @@ export function AccessOptions(props:{access:Access;disabled:boolean}) {
 }
 
 export function Grants(props:{access:Access;disabled:boolean;focus:()=>void}) {
-  const t=createTranslator();
   const {selection,permissions,choose,listen,grant}=props.access;
   return <>
     <Show when={permissions().followTranscript}><button type="button" class="composer-grant follow-transcript" disabled={props.disabled}

@@ -7,9 +7,10 @@ import type { ModelOption } from "../../contract/model-visibility";
 import type { ModelChoice } from "../../contract/provider";
 import { ChatModel } from "../chat/ChatModel";
 import { chatModelChoice, reasoningSteps } from "../chat/chat-model-options";
-import { createTranslator } from "../language";
+import { translate as t } from "../language-core";
 import { availableDestination, destinationLabel, intensity, resolveDestination } from "../reasoning";
-import { latestRequest, observeWorkspace } from "../workspace-changes";
+import { createLatestRequest } from "../latest-request";
+import { observeWorkspace } from "../workspace-changes";
 import { savedModelState } from "./automation-model";
 import "./automation-model.css";
 
@@ -19,7 +20,7 @@ export function createBotModel(api:Pick<Client,"models"|"agentModels">,changes:E
   const [failed,fail]=createSignal(false);
   const [edit,update]=createSignal<AgentModelEdit>();
   const [greeting,greet]=createSignal<ChatDestination>();
-  const request=latestRequest();
+  const request=createLatestRequest();
   function load() {
     void request.run(()=>Promise.all([api.agentModels({id}),api.models({})]),([value,options])=>{
       const previous=greeting();
@@ -50,7 +51,6 @@ export function createBotModel(api:Pick<Client,"models"|"agentModels">,changes:E
 
 export function BotModel(props:{model:ReturnType<typeof createBotModel>;creating:boolean}) {
   const {state,catalog,failed,load,choice,select,conflict,reset,greeting,greet}=props.model;
-  const t=createTranslator();
   const selected=createMemo(()=>catalog().find(item=>sameModel(item,choice() ?? undefined)));
   const steps=createMemo(()=>reasoningSteps(selected()));
   return <div class="automation-model" data-setting="agent.unattendedModel">

@@ -1,12 +1,11 @@
 import { Bell, PanelBottomOpen } from "@lucide/solid";
 import type { MeetingNotificationSettings } from "../../contract/meeting-notification";
-import { createTranslator } from "../language";
+import { translate as t } from "../language-core";
 import { SettingRow, SettingsSection } from "./SettingRow";
 
 type Props = {settings:MeetingNotificationSettings; update:(change:Partial<MeetingNotificationSettings>)=>void};
 
 export function MeetingNotifications(props:Props) {
-  const t=createTranslator();
   const {update}=props;
   return <SettingsSection title={t("会議の通知")}>
     <SettingRow title={t("会議の開始を通知")} setting="meetings.meetingDetection">
@@ -28,7 +27,6 @@ export function MeetingNotifications(props:Props) {
 }
 
 function NotificationStyle(props:Props) {
-  const t=createTranslator();
   const {update}=props;
   const popup = ()=>props.settings.notificationPresentation === "prominentPopup";
   return <div class="notice-style" data-setting="meetings.notificationPresentation">

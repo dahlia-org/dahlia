@@ -3,7 +3,7 @@ import type { JSX } from "@solidjs/web";
 import { ArrowLeft, ArrowRight, AudioLines, CalendarDays, Check, ChevronRight, KeyRound, ListChecks, Sparkles, X } from "@lucide/solid";
 import type { Preferences } from "../../contract/preferences";
 import { calendarName } from "../calendar/coverage";
-import { createLanguage, createTranslator } from "../language";
+import { language, translate as t } from "../language-core";
 import { steps, setupSteps, setupStep, type Marker, type SetupStep } from "./setup-steps";
 import "./setup-guide.css";
 
@@ -35,7 +35,6 @@ type Props={
 };
 
 export function SetupGuide(props:Props) {
-  const t=createTranslator(),language=createLanguage();
   const index=()=>setupSteps.indexOf(props.step);
   const next=()=>setupSteps[index()+1];
   const previous=()=>setupSteps[index()-1];

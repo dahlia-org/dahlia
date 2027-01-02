@@ -3,7 +3,7 @@ import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack }
 import { backupProjectConflict, type BackupFile, type BackupLocation, type BackupPreview, type BackupRequests, type RemoteLocation } from "../../contract/backups";
 import type { RequestClient } from "../../contract/request";
 import { Confirm } from "../ConfirmButton";
-import { createTranslator } from "../language";
+import { translate as t } from "../language-core";
 import { backupActions, type BackupState } from "./backup-actions";
 import { backupDate, destinations, type Destination } from "./backup-destinations";
 import { createStorageDirectory } from "./StorageSettings";
@@ -17,7 +17,6 @@ type Props={
 type Actions=ReturnType<typeof backupActions>;
 
 function BackupReview({preview,actions}:{preview:BackupPreview;actions:Actions}) {
-  const t=createTranslator();
   let dialog!:HTMLDialogElement;
   createEffect(()=>true,()=>{dialog.showModal();return ()=>dialog.close();});
   const keep=preview.canKeep;
@@ -43,7 +42,6 @@ function BackupReview({preview,actions}:{preview:BackupPreview;actions:Actions})
 }
 
 function SendBackup(props:{choices:Destination[];title:string;send:(location:RemoteLocation)=>void}) {
-  const t=createTranslator();
   const [key,select]=createSignal("");
   const selected=()=>props.choices.find(item=>item.location===key());
   return <Show when={props.choices.length}><div class="backup-send">
@@ -58,7 +56,6 @@ function SendBackup(props:{choices:Destination[];title:string;send:(location:Rem
 
 function BackupRow(props:{file:BackupFile;selected?:Destination;choices:Destination[];actions:Actions}) {
   const {file,selected,actions}=props;
-  const t=createTranslator();
   const [expanded,toggle]=createSignal(false);
   const {id}=file;
   const title=backupDate(file.name);
@@ -98,7 +95,6 @@ export function BackupSettings(props:Props) {
 }
 
 function BackupHistory(props:Props & {directory:ReturnType<typeof createStorageDirectory>;choices:Destination[];selected?:Destination}) {
-  const t=createTranslator();
   const {api,directory,manage}=props;
   const {location,selected}=untrack(()=>({location:props.location,selected:props.selected}));
   const unavailable=location!=="mac" && !selected;

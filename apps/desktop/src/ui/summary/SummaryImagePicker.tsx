@@ -4,21 +4,19 @@ import type { Client } from "../../contract/api";
 import type { GenerationPlan } from "../../contract/generation-models";
 import type { ModelChoice } from "../../contract/provider";
 import type { SummaryImageReview, SummaryImageSelection } from "../../contract/summary-images";
-import { createTranslator } from "../language";
+import { translate as t } from "../language-core";
 import { clock, date, elapsed } from "../time";
 
 type Props={api:Pick<Client,"previewSummaryImage">;id:string;review:SummaryImageReview;model?:ModelChoice;
   stale:string;disabled:boolean;cancel:()=>void;confirm:(selection:SummaryImageSelection)=>void};
 
 function Destination(props:{label:string;plan:GenerationPlan}) {
-  const t=createTranslator();
   return <div><dt>{props.label}</dt><dd>{props.plan.primary.provider} / {props.plan.primary.model}
     <Show when={props.plan.fallback}>{item=><span>{t("失敗時のみ：{0} / {1}",item().provider,item().model)}</span>}</Show>
   </dd></div>;
 }
 
 export function SummaryImagePicker(props:Props) {
-  const t=createTranslator();
   const {api,id,review,model}=untrack(()=>({api:props.api,id:props.id,review:props.review,model:props.model}));
   const {candidates,revision,eligible,captions}=review;
   const [index,select]=createSignal(0);

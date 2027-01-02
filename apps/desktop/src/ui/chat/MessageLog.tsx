@@ -13,8 +13,7 @@ import type { Agent, Conversation, DisplayMessage } from "../../contract/assista
 import type { ChatClient } from "../../contract/chat-window";
 import type { ChatAddress } from "../../contract/chat-queue";
 import { CopyButton } from "../CopyButton";
-import { createTranslator } from "../language";
-import { language } from "../language-core";
+import { language, translate as t } from "../language-core";
 import { earlierPage, laterPage, latest, type HistoryPage } from "./history";
 import { isOwnMessage, threadOriginLabel } from "./thread-origin";
 import { observeReply } from "./observe-reply";
@@ -26,7 +25,6 @@ type Props = {
 };
 
 function Message(props:{api:API;address:ChatAddress;message:DisplayMessage;open:(item:DelegationCard)=>void;matched:boolean;unread?:string}) {
-  const t = createTranslator();
   const own = ()=>isOwnMessage(props.message);
   const body = createMemo(()=>props.message.body);
   const answer=createMemo(()=>props.message.role==="assistant" && props.message.threadOrigin!=="notice"
@@ -98,7 +96,6 @@ function Streaming(props:{api:API;address:ChatAddress;runId:string;follow:()=>vo
 }
 
 export function MessageLog(props:Props) {
-  const t=createTranslator();
   const [reading,read]=createSignal<DelegationCard>();
   const history=createMemo(()=>{
     const page=props.data.delegations;

@@ -4,7 +4,7 @@ import type { AgentIdentity } from "../../contract/assistant";
 import type { Client } from "../../contract/api";
 import { itemLimits, type InboxItem, type ItemDecision } from "../../contract/inbox-items";
 import { Confirm } from "../ConfirmButton";
-import { createLanguage, createRequestError, createTranslator } from "../language";
+import { createRequestError, language, translate as t } from "../language-core";
 import type { AgentPlace } from "../navigation";
 import { date } from "../time";
 import { AgentAvatar } from "./AgentAvatar";
@@ -37,7 +37,6 @@ export function createReply(key:string) {
 
 export function ReplyEditor(props:{question:boolean;disabled:boolean;send:(prompt:string)=>void;cancel?:()=>void;
   prompt:string;edit:(prompt:string)=>void;maxLength?:number}) {
-  const t=createTranslator();
   let field!:HTMLTextAreaElement;
   const label=()=>t(props.question ? "回答を送信":"追加で依頼");
   return <form data-unsaved={!!props.prompt || undefined} onSubmit={event=>{
@@ -61,7 +60,6 @@ export function ReplyEditor(props:{question:boolean;disabled:boolean;send:(promp
 }
 
 export function Dismiss(props:{prompt:string;disabled:boolean;run:()=>void}) {
-  const t=createTranslator();
   return <Show when={props.prompt} fallback={<button disabled={props.disabled} onClick={props.run}>{t("見送る")}</button>}>
     <Confirm label={t("見送る")} disabled={props.disabled} run={props.run} message={t("入力中の回答を破棄して見送りますか？")}/>
   </Show>;
@@ -70,7 +68,6 @@ export function Dismiss(props:{prompt:string;disabled:boolean;run:()=>void}) {
 export function ItemRow(props:{api:Pick<Client,"decideItem">;item:InboxItem;sender?:AgentIdentity;visit:(place:AgentPlace)=>void;openAgent:(id:string)=>void}) {
   const item=untrack(()=>props.item);
   const {id,agent,revision,kind}=item;
-  const t=createTranslator(),language=createLanguage();
   const {prompt,edit,busy,error,run}=createReply(`item-reply:${agent}:${id}:${revision}`);
   const open=item.status==="open";
   const target={id,agent,revision};

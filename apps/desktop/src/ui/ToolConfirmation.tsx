@@ -5,11 +5,10 @@ import type { ScheduleDraft } from "../contract/tasks";
 import type { Model, ModelChoice } from "../contract/provider";
 import { ReviewDestination, useDestinationLabel } from "./chat/review-destination";
 import { destinationLabel } from "./reasoning";
-import { createTranslator } from "./language";
+import { language, translate } from "./language-core";
 import { fallbackNotice, unresolvedReview } from "./chat/review-policy";
 import { runsInHome } from "../contract/tasks";
 import { scheduleLabel, sharingScope, usesClock } from "./agents/schedule-options";
-import { language, translate } from "./language-core";
 import { ProjectDetails } from "./chat/ProjectReview";
 import { WorkerDetails } from "./agents/WorkerActivity";
 import { DelegationDetails } from "./chat/DelegationReview";
@@ -89,11 +88,10 @@ type Props={
 };
 
 function Countdown(props:{deadline:number}) {
-  const t=createTranslator();
   const [now,setNow]=createSignal(Date.now());
   const timer=setInterval(()=>setNow(Date.now()),1000);
   onCleanup(()=>clearInterval(timer));
-  return <span role="timer">{t("残り {0} 秒",Math.max(0,Math.ceil((props.deadline-now())/1000)))}</span>;
+  return <span role="timer">{translate("残り {0} 秒",Math.max(0,Math.ceil((props.deadline-now())/1000)))}</span>;
 }
 
 function ReviewPanel(props:Props) {

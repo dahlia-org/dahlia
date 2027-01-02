@@ -4,8 +4,7 @@ import { thinkingStep, type ChatOperation, type ChatWork, type OperationPage } f
 import type { ChatAddress } from "../../contract/chat-queue";
 import type { ChatClient } from "../../contract/chat-window";
 import type { DisplayMessage } from "../../contract/assistant";
-import { language, requestError } from "../language-core";
-import { createTranslator } from "../language";
+import { language, requestError, translate as t } from "../language-core";
 import { date, elapsed } from "../time";
 import { clocks } from "../visible-clock";
 import { operationFields, operationName, operationStatus } from "./operation-labels";
@@ -25,7 +24,6 @@ export function Elapsed(props:{start:number}) {
 }
 
 export function RunStatus(props:RunState) {
-  const t=createTranslator();
   const label=createMemo(()=>runStatus(props));
   return <div class="chat-running">
     <Show when={props.agent}><bdi>{props.agent}</bdi></Show>
@@ -35,7 +33,6 @@ export function RunStatus(props:RunState) {
 }
 
 function Operation(props:{item:ChatOperation;live:boolean;answer?:DisplayMessage}) {
-  const t=createTranslator();
   const item=()=>props.item;
   const thinking=()=>item().name===thinkingStep;
   const time=()=>item().started ?? props.answer?.created;
@@ -65,7 +62,6 @@ function Operation(props:{item:ChatOperation;live:boolean;answer?:DisplayMessage
 }
 
 function OperationList(props:Props) {
-  const t=createTranslator();
   const [before,move]=createSignal<number>();
   const [page,display]=createSignal<OperationPage>();
   const [error,fail]=createSignal("");
@@ -97,7 +93,6 @@ function OperationList(props:Props) {
 const unfinished={cancelled:"生成を中止",interrupted:"実行を中断",failed:"回答に失敗"} as const;
 
 export function WorkLog(props:Props) {
-  const t=createTranslator();
   const [open,expand]=createSignal(untrack(()=>!props.answer && props.noticeStarted===undefined));
   const region=crypto.randomUUID();
   const duration=()=>props.work?.status==="answered" ? props.work.duration : undefined;

@@ -2,8 +2,7 @@ import { X } from "@lucide/solid";
 import type { JSX } from "@solidjs/web";
 import { createEffect, createSignal, Show } from "solid-js";
 import { clickedBackdrop } from "./dialog-backdrop";
-import { requestError } from "./language-core";
-import { createTranslator } from "./language";
+import { requestError, translate as t } from "./language-core";
 import "./editor-dialog.css";
 
 type Props={
@@ -12,7 +11,6 @@ type Props={
 };
 
 export function EditorDialog(props:Props) {
-  const t=createTranslator();
   const [saving,busy]=createSignal(false);
   const [discard,confirm]=createSignal(false);
   const [failure,fail]=createSignal("");

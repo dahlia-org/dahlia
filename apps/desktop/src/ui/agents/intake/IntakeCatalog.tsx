@@ -5,7 +5,7 @@ import { intakeConnections, type Catalog } from "./intake-selection";
 import { requestError, translate } from "../../language-core";
 import { requestSetting } from "../../setting-request";
 
-export function useIntakeCatalog(api:AutomationAPI,agent:string,mode:()=>"all"|"connections"|"offline") {
+export function createIntakeCatalog(api:AutomationAPI,agent:string,mode:()=>"all"|"connections"|"offline") {
   const [catalog,receive]=createSignal<Catalog>();
   const [attempt,retry]=createSignal(0);
   const [failure,fail]=createSignal("");

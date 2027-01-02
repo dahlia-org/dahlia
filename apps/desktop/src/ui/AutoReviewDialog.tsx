@@ -3,13 +3,11 @@ import { Info, X } from "@lucide/solid";
 import { ChatModel } from "./chat/ChatModel";
 import type { AutoReviewConfig } from "../contract/gateway";
 import { readReviewConfig, reviewChanged, type ReviewAPI } from "./auto-review-config";
-import { requestError } from "./language-core";
-import { createTranslator } from "./language";
+import { requestError, translate as t } from "./language-core";
 import "./auto-review.css";
 import "./editor-dialog.css";
 
 export function AutoReviewDialog(props:{api:ReviewAPI;close:()=>void}) {
-  const t=createTranslator();
   let dialog!:HTMLDialogElement,committing=false;
   const [snapshot,display]=createSignal<Awaited<ReturnType<typeof readReviewConfig>>>();
   const [draft,edit]=createSignal<AutoReviewConfig>();

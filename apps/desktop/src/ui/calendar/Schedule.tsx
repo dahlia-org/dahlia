@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight, RefreshCw } from "@lucide/solid";
 import { createEffect, createMemo, For, Show, untrack } from "solid-js";
 import { sameOccurrence, type AgendaItem, type Occurrence } from "../../contract/calendar";
-import { createLanguage, createTranslator } from "../language";
+import { language, translate as t } from "../language-core";
 import type { SchedulePlace } from "../navigation";
 import { clock } from "../time";
 import { EventStatus } from "./Agenda";
@@ -17,7 +17,6 @@ type Props=Pick<Parameters<typeof EventDetails>[0],"api"|"agenda"|"plan"|"join"|
 
 export function Schedule(props:Props) {
   const {agenda}=props;
-  const t=createTranslator(),language=createLanguage();
   const day=createMemo(()=>scheduleDay(props.place.day,agenda.page()?.events ?? []));
   const current=createMemo(()=>{
     const {occurrence}=props.place;
@@ -63,7 +62,6 @@ export function Schedule(props:Props) {
 }
 
 function Timeline(props:{start:number;day:ReturnType<typeof scheduleDay>;date:string;gaps:Parameters<typeof dayBands>[3];current:AgendaItem;choose:(item:AgendaItem)=>void}) {
-  const t=createTranslator(),language=createLanguage();
   const start=untrack(()=>props.start),next=untrack(()=>props.day.next);
   const time=(value:number)=>{language();return clock(value);};
   const bands=createMemo(()=>dayBands(props.day.items,start,next,props.gaps));

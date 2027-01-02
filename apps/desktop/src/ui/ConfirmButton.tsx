@@ -1,8 +1,7 @@
 import { clickedBackdrop } from "./dialog-backdrop";
-import { createTranslator } from "./language";
+import { translate as t } from "./language-core";
 
 export function Confirm(props:{label:string;message:string;disabled:boolean;run:()=>void}) {
-  const t=createTranslator();
   let dialog!:HTMLDialogElement;
   return <>
     <button type="button" disabled={props.disabled} onClick={()=>dialog.showModal()}>{props.label}</button>

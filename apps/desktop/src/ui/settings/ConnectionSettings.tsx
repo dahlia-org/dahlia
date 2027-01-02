@@ -3,8 +3,7 @@ import { LogIn, Pencil, Plus, Trash2 } from "@lucide/solid";
 import type { Connection, ConnectionAction, ConnectionRequests } from "../../contract/connections";
 import { clickedBackdrop } from "../dialog-backdrop";
 import type { RequestClient } from "../../contract/request";
-import { createTranslator } from "../language";
-import { requestError } from "../language-core";
+import { requestError, translate as t } from "../language-core";
 import { SettingsSection } from "./SettingRow";
 import type { SavedMcp } from "./mcp-choices";
 import { McpImportDialog } from "./McpImportDialog";
@@ -16,7 +15,6 @@ function serverLabel(row:Connection) {
 }
 
 export function ConnectionSettings(props:{openAccounts:()=>void;disabled:boolean;lock:(active:boolean)=>void;api:RequestClient<ConnectionRequests>;reload:()=>void}) {
-  const t=createTranslator();
   const {api,reload,lock,openAccounts}=untrack(()=>props);
   const [state,setState]=createSignal<ConnectionRequests["connections"]["response"]>();
   const [editing,setEditing]=createSignal<SavedMcp|"new">();

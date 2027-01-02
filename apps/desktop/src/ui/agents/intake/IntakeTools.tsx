@@ -7,7 +7,7 @@ import { requestError, translate } from "../../language-core";
 
 type Props={api:AutomationAPI;agent:string;id:string;run:IntakeHistory};
 
-function useLogRequest<Value>(load:()=>Promise<Value>) {
+function createLogRequest<Value>(load:()=>Promise<Value>) {
   const [value,setValue]=createSignal<Value>();
   const [failure,fail]=createSignal("");
   const [revision,retry]=createSignal(0);
@@ -24,7 +24,7 @@ function useLogRequest<Value>(load:()=>Promise<Value>) {
 
 function ToolDetails({api,agent,id,run,ordinal}:{api:AutomationAPI;ordinal:number} & IntakeRunTarget) {
   const load=()=>api.intakeToolDetails({agent,id,run,ordinal});
-  const {value,status}=useLogRequest(load);
+  const {value,status}=createLogRequest(load);
 
   const truncated=()=>translate("先頭 64 KiB まで表示しています。続きは保存していません。");
   return <Show when={value()} fallback={status()}><div class="intake-tool-details">
@@ -40,7 +40,7 @@ function ToolPage(props:Props & {after:number;cleared:boolean}) {
   const {api,agent,id,run,after,cleared}=untrack(()=>({...props}));
   const [selected,select]=createSignal<number>();
   const load=()=>api.intakeToolCalls({agent,id,run:run.id,after});
-  const {value,status}=useLogRequest(load);
+  const {value,status}=createLogRequest(load);
 
   return <Show when={value()} fallback={status()}><ol start={after+1}>{value()!.map(call=>{
     const Icon=call.failed ? CircleAlert : CheckCircle2;

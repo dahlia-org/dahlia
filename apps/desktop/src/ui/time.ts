@@ -1,5 +1,5 @@
 import { language, translate } from "./language-core";
-import { localDate } from "./search/search-dates";
+import { localDate } from "./local-date";
 
 export const phases = { starting: "録音準備中", recording: "録音中", stopping: "保存中", transcribing: "文字起こし中" } as const;
 export const date = (ms: number) => new Date(ms).toLocaleString(language(), { dateStyle: "medium", timeStyle: "short" });

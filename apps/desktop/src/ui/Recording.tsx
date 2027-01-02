@@ -2,9 +2,8 @@ import { createSignal, For, onCleanup, Show, untrack } from "solid-js";
 import { AudioLines, Captions, ChevronDown, ChevronUp, Languages, LayoutDashboard, Mic, Monitor, RotateCcw, Square } from "@lucide/solid";
 import type { Client } from "../contract/api";
 import type { AudioInput, RecordingJob } from "../contract/media";
-import { createLanguage, createTranslator } from "./language";
+import { language, requestError, translate as t } from "./language-core";
 import { requestSetting } from "./setting-request";
-import { requestError } from "./language-core";
 import { elapsed, phases } from "./time";
 import { LiveInputs, CaptureTarget } from "./RecordingControls";
 import { clocks } from "./visible-clock";
@@ -32,13 +31,11 @@ export function recordingPreview<T>(read:()=>Promise<T>,interval:number) {
 }
 
 export function CheckAccess(props:{changes:EventTarget}) {
-  const t=createTranslator();
   return <button onClick={event=>void requestSetting(props.changes,{page:"permissions"},event.currentTarget)}>{t("アクセス権を確認")}</button>;
 }
 
 export type Controls={job?:RecordingJob;busy:boolean;stop:()=>void;open:(id:string)=>void};
 export function RecordButton(props:Controls & {id:string;start:()=>void}) {
-  const t=createTranslator();
   return <Show when={props.job} fallback={
     <button class="record" id="action" aria-keyshortcuts="Meta+Shift+R" disabled={props.busy} onClick={props.start}>
       <Mic/>{t("録音を開始")}
@@ -66,7 +63,6 @@ type DockProps=Controls & {api:Parameters<typeof LiveInputs>[0]["api"] & Pick<Cl
 function Meters(props:DockProps) {
   const {api}=props;
   const levels=recordingPreview(()=>api.inputLevels({recording:props.job.recording}),100);
-  const t=createTranslator();
   function meter(source:AudioInput) {
     const mic=source==="mic",label=()=>t(mic ? "マイクの入力レベル" : "Mac の音声レベル");
     const level=()=>levels()?.[source];
@@ -84,7 +80,6 @@ function Meters(props:DockProps) {
 }
 
 function LiveCanvasControl(props:{job:RecordingJob;busy:boolean;change:(enabled:boolean)=>void}) {
-  const t=createTranslator();
   const [confirm,ask]=createSignal(false);
   const enabled=()=>!!props.job.canvasThread;
   return <Show when={confirm() && !enabled()} fallback={
@@ -110,7 +105,6 @@ function LiveCanvasControl(props:{job:RecordingJob;busy:boolean;change:(enabled:
 }
 
 export function RecordingDock(props:DockProps) {
-  const t=createTranslator(),language=createLanguage();
   const [expanded,expand]=createSignal(untrack(()=>!props.floating));
   const [busy,lock]=createSignal(false);
   const [error,fail]=createSignal("");

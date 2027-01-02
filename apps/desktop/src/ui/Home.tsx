@@ -1,21 +1,21 @@
 import { createSignal, For, onCleanup, Show } from "solid-js";
 import { Compass, Inbox, ArrowRight, CalendarDays, ChevronRight, Database, SlidersHorizontal, SquarePen } from "@lucide/solid";
-import { inboxQuery, type Directory } from "./agents/inbox-query";
+import { createWorkspaceQuery } from "./workspace-query";
+import type { AgentDirectory } from "./agents/agent-queries";
 import type { Client, StorageBytes } from "../contract/api";
 import type { PendingRecording } from "../contract/media";
 import { failureMessage } from "./transcription";
 import type { Project } from "../contract/library";
-import { projectLabel } from "./language-core";
-import { createLanguage, createTranslator } from "./language";
+import { language, projectLabel, translate as t } from "./language-core";
 import { Upcoming } from "./calendar/Agenda";
 import { ProjectMark } from "./projects/ProjectMark";
-import { libraryQuery } from "./projects/library-query";
+import { createLibraryQuery } from "./library-query";
 import { ArchivedEdits } from "./recovery/ArchivedEdits";
 import { CheckAccess } from "./Recording";
 import { requestSetting } from "./setting-request";
 import { formatBytes, storageParts } from "./storage-size";
 import { date } from "./time";
-import { latestRequest } from "./workspace-changes";
+import { createLatestRequest } from "./latest-request";
 
 type Calendar=Parameters<typeof Upcoming>[0];
 type Links={
@@ -25,13 +25,12 @@ type Links={
   changes:EventTarget;create:()=>void;open:(id:string)=>void;projects:(id?:string)=>void;
 };
 
-function DashboardSummary(props:{api:Links["api"];counts:Directory["counts"];openInbox:()=>void}) {
-  const t=createTranslator(),language=createLanguage();
+function DashboardSummary(props:{api:Links["api"];counts:AgentDirectory["counts"];openInbox:()=>void}) {
   const {counts}=props;
   counts.watch();
   const [bytes,show]=createSignal<StorageBytes|null>();
   const [expanded,toggle]=createSignal(false);
-  const request=latestRequest();
+  const request=createLatestRequest();
   onCleanup(()=>request.cancel());
   void request.run(()=>props.api.storageBytes({}),show,()=>show(null));
   const total=()=>{
@@ -68,7 +67,7 @@ function ProjectRows(props:{items:Project[];open:Links["projects"]}) {
 }
 
 function recentMeetings(props:Pick<Links,"api"|"changes">) {
-  return libraryQuery(props.changes,()=>props.api.recents({}));
+  return createLibraryQuery(props.changes,()=>props.api.recents({}));
 }
 
 type PendingProps={
@@ -77,9 +76,8 @@ type PendingProps={
 };
 
 function PendingRecordings(props:PendingProps) {
-  const t=createTranslator(),language=createLanguage();
   let offset=0;
-  const page=inboxQuery(props.changes,async current=>{
+  const page=createWorkspaceQuery(props.changes,async current=>{
     const result=await props.api.pendingRecordings({offset});
     if (offset && !result.items.length && current()) {
       offset=0;
@@ -113,8 +111,7 @@ function PendingRecordings(props:PendingProps) {
   </Show>;
 }
 
-export function Home(props:Links & PendingProps & {workspace:string;counts:Directory["counts"];openInbox:()=>void}) {
-  const t=createTranslator();
+export function Home(props:Links & PendingProps & {workspace:string;counts:AgentDirectory["counts"];openInbox:()=>void}) {
   const recent=recentMeetings(props);
   const empty=()=>!recent.data()?.meetings.length && !recent.data()?.projects.length;
   return <section class="panel details library home" aria-label={t("ダッシュボード")}>
@@ -143,7 +140,6 @@ export function Home(props:Links & PendingProps & {workspace:string;counts:Direc
 type LibraryLinks=Pick<Links,"open"|"projects"> & {items:Project[]};
 
 export function WorkspaceOverview(props:LibraryLinks & Pick<Links,"api"|"changes">) {
-  const t=createTranslator();
   const recent=recentMeetings(props);
   return <section class="panel details library workspace-overview" aria-label={t("ワークスペース")}>
     <header><h2>{t("ワークスペース")}</h2></header>
@@ -152,7 +148,6 @@ export function WorkspaceOverview(props:LibraryLinks & Pick<Links,"api"|"changes
 }
 
 function LibraryRows(props:LibraryLinks & {recent:ReturnType<typeof recentMeetings>;workspace?:boolean}) {
-  const t=createTranslator();
   const projects=()=><section><div class="actions"><h3>{t("プロジェクト")}</h3>
       <button class="quiet" onClick={()=>props.projects()}>{t("すべてのプロジェクト")}<ArrowRight/></button>
     </div>

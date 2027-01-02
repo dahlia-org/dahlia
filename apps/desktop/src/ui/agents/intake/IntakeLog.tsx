@@ -3,7 +3,7 @@ import { Square, X } from "@lucide/solid";
 import type { AutomationAPI, DestinationLabel } from "../automation-api";
 import type { IntakeHistory, IntakeSource } from "../../../contract/intake";
 import { translate } from "../../language-core";
-import { botQuery } from "../inbox-query";
+import { watchAgentQuery } from "../agent-queries";
 import { resultLabel, runTime } from "./labels";
 import { IntakeIcon } from "./IntakeIcon";
 import { IntakeTools } from "./IntakeTools";
@@ -31,7 +31,7 @@ export function IntakeLog(props:Props) {
   let dialog!:HTMLDialogElement;
   const [before,setBefore]=createSignal<string>();
   const {agent,id}=untrack(()=>props.source);
-  const {data:page,error,refresh:retry}=botQuery(changes,agent,()=>api.intakeHistory({agent,id,before:before()}));
+  const {data:page,error,refresh:retry}=watchAgentQuery(changes,agent,()=>api.intakeHistory({agent,id,before:before()}));
   createEffect(before,retry);
   const title=()=>translate("取り込み: {0}",props.source.rule.name);
   createEffect(()=>true,()=>{

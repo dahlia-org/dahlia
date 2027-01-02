@@ -1,13 +1,12 @@
 import { createMemo } from "solid-js";
 import { intakeChoice, type AIPreferences } from "../../contract/ai-preferences";
 import { harnessName } from "../../contract/provider";
-import { createTranslator } from "../language";
+import { translate as t } from "../language-core";
 import { modelDisplayName } from "../model-name";
 import { ModelField, type ModelProps } from "./GenerationSettings";
 import { SettingRow, SettingsSection } from "./SettingRow";
 
 export function ChatSettings(props:ModelProps & {openReview:()=>void}) {
-  const t=createTranslator();
   const {update}=props;
   const reviewer=createMemo(()=>props.catalog.find(item=>item.provider===props.settings.reviewProvider && item.model===props.settings.reviewModel));
   return <fieldset disabled={props.disabled} class="details">

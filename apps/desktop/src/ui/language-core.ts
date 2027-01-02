@@ -31,3 +31,8 @@ export function requestError(reason: unknown) {
   const key=message.replace(/^\d+ /,"{0} ");
   return count && Object.hasOwn(english,key) ? translate(key as Message,count) : message;
 }
+
+export function createRequestError() {
+  const [reason,setReason]=createSignal("");
+  return [()=>requestError(reason()),(error:unknown)=>setReason(String(error))] as const;
+}

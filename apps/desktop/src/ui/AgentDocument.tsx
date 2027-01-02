@@ -1,15 +1,13 @@
 import { createEffect, createSignal, onCleanup, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { relativeDocument } from "../contract/agent-views";
-import { latestRequest } from "./workspace-changes";
+import { createLatestRequest } from "./latest-request";
 import { CopyButton } from "./CopyButton";
 import { ChatMarkdown } from "../../lib/screens/ChatMarkdown";
 import { display, shell, watchDocument, type DocumentAPI, type DocumentSource, type Link } from "./agent-document";
-import { requestError } from "./language-core";
-import { createTranslator } from "./language";
+import { requestError, translate as t } from "./language-core";
 
 function StaticDocument(props:{source:DocumentSource;follow:(href:string)=>void}) {
-  const t = createTranslator();
   const [links,setLinks] = createSignal<Link[]>([]);
   return <>
     <iframe aria-label={props.source.path} sandbox="allow-same-origin" srcdoc={shell}
@@ -21,12 +19,11 @@ function StaticDocument(props:{source:DocumentSource;follow:(href:string)=>void}
 }
 
 export function AgentDocument(props:{api:DocumentAPI;id:string;path:string;standalone?:boolean;actions?:(path:string)=>JSX.Element}) {
-  const t = createTranslator();
   const [history,setHistory] = createSignal([props.path]);
   const path = ()=>history().at(-1)!;
   const [source,setSource] = createSignal<DocumentSource>();
   const [error,setError] = createSignal("");
-  const opening=latestRequest();
+  const opening=createLatestRequest();
   onCleanup(opening.cancel);
   function report(message:string) {
     opening.cancel();

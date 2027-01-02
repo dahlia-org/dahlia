@@ -1,9 +1,8 @@
 import { createSignal, onCleanup } from "solid-js";
 import { Check, Copy, Link2, RefreshCw } from "@lucide/solid";
-import { createTranslator } from "./language";
+import { translate as t } from "./language-core";
 
 export function CopyButton(props:{label:string;link?:boolean;write:()=>Promise<void>}) {
-  const t = createTranslator();
   const [status,setStatus] = createSignal<"ready"|"writing"|"copied"|"failed">("ready");
   let timer:ReturnType<typeof setTimeout>;
   let closed = false, writing = false;

@@ -2,8 +2,7 @@ import { Braces, ChevronRight, Server } from "@lucide/solid";
 import { createSignal, createEffect, Show, untrack } from "solid-js";
 import type { PiLaunchChange, PiLaunchRequests, PiLaunchSettings } from "../../contract/pi-launch";
 import type { RequestClient } from "../../contract/request";
-import { createTranslator } from "../language";
-import { requestError } from "../language-core";
+import { requestError, translate } from "../language-core";
 import { PiVariables } from "./PiVariables";
 import "./pi-launch.css";
 
@@ -14,7 +13,6 @@ type DialogProps = Pick<Props, "api"> & {
 };
 
 function LaunchValue({initial, save, close}: {initial: string; save: (value: string) => void; close: () => void}) {
-  const translate=createTranslator();
   const [value, setValue] = createSignal(initial);
   return <>
     <p id="pi-launch-help">{translate("プラグインと Web ツールの取得先です。")}</p>
@@ -33,7 +31,6 @@ function LaunchValue({initial, save, close}: {initial: string; save: (value: str
 
 function LaunchDialog(props:DialogProps) {
   const {api,page,saved,close}=props;
-  const translate=createTranslator();
   let dialog!:HTMLDialogElement;
   const [pending, setPending] = createSignal(false);
   const [error, setError] = createSignal("");
@@ -77,7 +74,6 @@ function LaunchDialog(props:DialogProps) {
 
 export function PiLaunchControls(props:Props) {
   const {api,changed}=props;
-  const translate=createTranslator();
   const [settings, setSettings] = createSignal<PiLaunchSettings>();
   const [page, setPage] = createSignal<Page>();
   const [error, setError] = createSignal("");

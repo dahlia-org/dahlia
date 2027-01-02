@@ -2,8 +2,7 @@ import { createEffect, createMemo, createSignal, Show, untrack } from "solid-js"
 import { Crop, Maximize, Undo2 } from "@lucide/solid";
 import type { Client } from "../../contract/api";
 import type { Shot } from "../../contract/media";
-import { requestError } from "../language-core";
-import { createTranslator } from "../language";
+import { requestError, translate as t } from "../language-core";
 import { adjustFrame, cropRegion, drawFrame, pixelFrame, sameFrame, validFrame, type Handle, type PixelFrame, type Point, type Size } from "./crop-geometry";
 
 const edges={left:"左",top:"上",right:"右",bottom:"下"} as const;
@@ -13,7 +12,6 @@ type Drag={pointer:number;handle:Handle|"draw";start:Point;frame:PixelFrame};
 type Pointer=PointerEvent & {currentTarget:HTMLDivElement};
 
 export function CropDialog(props:{api:Pick<Client,"image"|"editImage">;id:string;shot:Shot;readOnly:boolean;close:()=>void}) {
-  const t=createTranslator();
   const {api,id,shot}=untrack(()=>({api:props.api,id:props.id,shot:props.shot}));
   const target={id,shot:shot.id,version:shot.version};
   const [original,show]=createSignal<string>();

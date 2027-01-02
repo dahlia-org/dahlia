@@ -2,12 +2,11 @@ import { createMemo, createSignal, For, Show } from "solid-js";
 import { ArrowDown, ArrowUp, FolderPlus, Pencil, Pin, PinOff, Search, SquarePen } from "@lucide/solid";
 import type { Client } from "../../contract/api";
 import { unassigned, type Project } from "../../contract/library";
-import { projectLabel, requestError } from "../language-core";
-import { createLanguage, createTranslator } from "../language";
+import { language as locale, projectLabel, requestError, translate as t } from "../language-core";
 import type { ProjectPlace } from "../navigation";
 import { date } from "../time";
 import { catalogItems } from "./catalog";
-import { libraryQuery } from "./library-query";
+import { createLibraryQuery } from "../library-query";
 import { ProjectBrowser } from "./ProjectBrowser";
 import { ProjectEditor } from "./ProjectEditor";
 import { ProjectMark } from "./ProjectMark";
@@ -19,7 +18,6 @@ type Props={
 };
 
 export function Projects(props:Props) {
-  const t=createTranslator();
   const [editor,edit]=createSignal<{project?:Project}>();
   const project=createMemo(()=>props.items.find(row=>row.id===props.place.id));
   const title=()=>props.place.id===unassigned ? t("未分類") : project() ? projectLabel(project()!.name) : t("プロジェクト");
@@ -49,7 +47,6 @@ export function Projects(props:Props) {
 }
 
 function ProjectActions(props:{api:Props["api"];project:Project;create:Props["create"];expanded?:boolean;edit:()=>void}) {
-  const t=createTranslator();
   const [error,fail]=createSignal("");
   const [busy,lock]=createSignal(false);
   async function pin() {
@@ -74,9 +71,8 @@ function ProjectActions(props:{api:Props["api"];project:Project;create:Props["cr
 }
 
 function Catalog(props:Props & {edit:(project:Project)=>void}) {
-  const t=createTranslator(),locale=createLanguage();
   const short=createMemo(()=>new Intl.DateTimeFormat(locale(),{dateStyle:"medium"}));
-  const activity=libraryQuery(props.changes,()=>props.api.projectActivity({}));
+  const activity=createLibraryQuery(props.changes,()=>props.api.projectActivity({}));
   const items=createMemo(()=>catalogItems(props.items,activity.data() ?? [],props.place,locale()));
   function order(field:"name"|"latest") {
     const selected=()=>(props.place.sort ?? "latest")===field;

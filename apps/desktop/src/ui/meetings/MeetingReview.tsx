@@ -7,8 +7,7 @@ import type { Client } from "../../contract/api";
 import { unassigned, type Project } from "../../contract/library";
 import type { SelectedMeeting } from "../../contract/meeting-selection";
 import { clickedBackdrop } from "../dialog-backdrop";
-import { projectLabel, requestError } from "../language-core";
-import { createTranslator } from "../language";
+import { projectLabel, requestError, translate as t } from "../language-core";
 import { openAISettings } from "../setting-request";
 import { date } from "../time";
 import { previewChanges, reviewSelection, type Review as SelectionReview } from "./review";
@@ -24,7 +23,6 @@ type Props={
 const modes=[["projects","プロジェクト",FolderInput],["favorites","お気に入り",Star],["summary","要約",Sparkles],["trash","ゴミ箱",Trash2]] as const;
 
 export function MeetingReview(props:Props) {
-  const t=createTranslator();
   const {ids,mode:initial}=untrack(()=>props.review);
   const restoring=initial==="restore";
   const [mode,choose]=createSignal(initial);

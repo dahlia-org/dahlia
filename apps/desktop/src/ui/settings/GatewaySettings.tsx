@@ -1,6 +1,5 @@
-import { createTranslator } from "../language";
-import { requestError } from "../language-core";
-import { latestRequest } from "../workspace-changes";
+import { requestError, translate } from "../language-core";
+import { createLatestRequest } from "../latest-request";
 import { createSignal, createEffect, For, untrack } from "solid-js";
 import "./gateway.css";
 import type { RequestClient } from "../../contract/request";
@@ -15,14 +14,13 @@ type Props = {
 
 export function GatewaySettings(props:Props) {
   const {api,lock,reload,disconnected}=untrack(()=>props);
-  const translate=createTranslator();
   const [accounts,setAccounts]=createSignal<Gateway[]>([]);
   const [listed,setListed]=createSignal<Record<string,GatewayService[]>>({});
   const [loaded,setLoaded]=createSignal(false);
   const [names,setNames]=createSignal<Record<string,string>>({});
   const [pending,setPending]=createSignal("");
   const [error,setError]=createSignal("");
-  const accountList=latestRequest();
+  const accountList=createLatestRequest();
   const [signingIn,login]=createSignal(false);
   let active=false;
   function readAccounts() {

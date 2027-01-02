@@ -4,7 +4,8 @@ import { workspaceRequests } from "../src/main/workspace";
 import { libraryRequests } from "../src/main/library";
 import { Media } from "../src/platform/media";
 import { Store } from "../src/storage/store";
-import { affectedMeeting, affectsConversation, latestRequest, observeWorkspace } from "../src/ui/workspace-changes";
+import { createLatestRequest } from "../src/ui/latest-request";
+import { affectedMeeting, affectsConversation, observeWorkspace } from "../src/ui/workspace-changes";
 import type { WorkspaceChange } from "../src/contract/workspace";
 import { createMeeting, temporaryDirectories } from "./fixtures/meetings";
 
@@ -60,7 +61,7 @@ test("changes identify only the owning meeting, agent or conversation, including
 });
 
 test("stale successes and errors cannot overwrite another selection or a newer read", async () => {
-  const request = latestRequest();
+  const request = createLatestRequest();
   const slow = Promise.withResolvers<string>();
   const failed = Promise.withResolvers<string>();
   const results: unknown[] = [];

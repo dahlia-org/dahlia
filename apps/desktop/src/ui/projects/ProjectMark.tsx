@@ -1,11 +1,10 @@
 import { Show } from "solid-js";
-import { createTranslator } from "../language";
+import { translate as t, type Message } from "../language-core";
 import { Award, BookOpen, BriefcaseBusiness, Building2, ChartNoAxesCombined, Clapperboard, CodeXml,
   Dumbbell, Earth, FlaskConical, Folder, Globe, GraduationCap, HeartPulse, Lightbulb, Music, NotebookText,
   Paintbrush, Palette, PawPrint, PenLine, Plane, Scale, Sparkles, Sprout, Stethoscope, Tag, Terminal, Wallet,
   Wrench, Check } from "@lucide/solid";
 import { defaultProjectAppearance, type ProjectAppearance, type ProjectIcon, projectColors, projectIcons, type ProjectColor } from "../../contract/project-appearance";
-import type { Message } from "../language-core";
 
 export const symbols = {
   folder: [Folder, "フォルダ"], work: [BriefcaseBusiness, "仕事"], workspace: [Building2, "オフィス"],
@@ -31,7 +30,6 @@ export function ProjectMark(props:{appearance?:ProjectAppearance}) {
 }
 
 export function AppearancePicker(props:{value:ProjectAppearance;change:(value:ProjectAppearance)=>void}) {
-  const t=createTranslator();
   return <div class="project-picker" data-color={props.value.color}>
     <div class="project-picker-label">{t("アイコンと色")}
       <button class="quiet" type="button" disabled={props.value.icon===defaultProjectAppearance.icon && props.value.color===defaultProjectAppearance.color}

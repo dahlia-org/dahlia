@@ -4,7 +4,7 @@ import { ChatMarkdown } from "../../../lib/screens/ChatMarkdown";
 import type { AutomationAPI } from "./automation-api";
 import { reviewPath, type ReviewDocument } from "../../contract/agent-views";
 import { language, translate } from "../language-core";
-import { inboxQuery } from "./inbox-query";
+import { createWorkspaceQuery } from "../workspace-query";
 import { EditorDialog } from "../EditorDialog";
 
 type Props = {api:AutomationAPI; changes:EventTarget; id:string; name:string; scheduled?:boolean};
@@ -35,7 +35,7 @@ export function ReviewList(props:Props) {
   const {api,changes,id}=props;
   const [draft,setDraft] = createSignal<ReviewDocument>();
   const [editing,setEditing] = createSignal(false);
-  const query=inboxQuery(changes,()=>api.reviewDocument({id}),event=>event.kind==="tasks" && !!event.result && event.agent===id);
+  const query=createWorkspaceQuery(changes,()=>api.reviewDocument({id}),event=>event.kind==="tasks" && !!event.result && event.agent===id);
   query.watch();
   const {data:source,error,refresh}=query;
   const open = ()=>source()!.body.split("\n").filter(line=>line.startsWith("- [ ] ")).length;

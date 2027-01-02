@@ -2,7 +2,7 @@ import { createEffect, createMemo, createSignal } from "solid-js";
 import type { ChatTarget } from "../../contract/assistant";
 import { isDraftAddress, type DraftText } from "../../contract/chat-draft";
 import type { ChatClient } from "../../contract/chat-window";
-import { inboxQuery } from "../agents/inbox-query";
+import { createWorkspaceQuery } from "../workspace-query";
 import { draftDirectory, draftFromKey, draftPreview, readDraftPreviews } from "./draft-directory";
 
 export type DraftEditor=DraftText & {attached:boolean;temporary:boolean};
@@ -10,7 +10,7 @@ export type DraftEditor=DraftText & {attached:boolean;temporary:boolean};
 export function createDraftDirectory(api:Pick<ChatClient,"chatDraftMarkers">,changes:EventTarget,target:ChatTarget,prefix:string,address?:string) {
   const [previews,display]=createSignal(new Map<string,string>());
   const [editor,edit]=createSignal<DraftEditor>();
-  const markers=inboxQuery(changes,()=>api.chatDraftMarkers(target),event=>event.kind==="chatDraft" &&
+  const markers=createWorkspaceQuery(changes,()=>api.chatDraftMarkers(target),event=>event.kind==="chatDraft" &&
     isDraftAddress(event.thread) && event.target.id===target.id && event.target.scope===target.scope);
   markers.watch(()=>target.scope!=="agent");
   createEffect(()=>target.scope!=="agent",enabled=>{

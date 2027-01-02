@@ -1,6 +1,6 @@
 import { ArrowUpLeft, CalendarClock, CalendarDays, FileText, FolderTree, ListChecks, MessagesSquare, Speech, SquarePen, X } from "@lucide/solid";
 import { starterPrompts } from "./starter-prompts";
-import { createTranslator } from "../language";
+import { translate } from "../language-core";
 
 type Props={
   personal:boolean; calendar?:boolean; available:boolean; setup:boolean;
@@ -8,7 +8,6 @@ type Props={
 };
 
 export function NewChat(props:Props) {
-  const translate=createTranslator();
   const review=()=>translate(starterPrompts.review);
   const organize=()=>translate(starterPrompts.organize);
   return <div class="chat-scroll"><div class="history"><div class="empty new-chat">
@@ -37,7 +36,6 @@ export function NewChat(props:Props) {
 }
 
 export function ProjectScope(props:{cancel:()=>void;disabled:boolean}) {
-  const translate=createTranslator();
   return <div class="project-scope" role="status">
     <FolderTree/><span><strong>{translate("直近30日の会議を整理")}</strong>
       {translate("今回だけ会議名・日時・所属・要約と全プロジェクトの名前・指示を共有します。変更は1件ずつ確認できます。")}</span>

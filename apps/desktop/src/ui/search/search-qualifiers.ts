@@ -1,7 +1,7 @@
 import type { Filter, Project } from "../../contract/library";
 import { tagKey } from "../../contract/meeting-labels";
 import { normalizeSearch, searchFacetLimit } from "../../contract/search";
-import { dayBoundary } from "./search-dates";
+import { dayBoundary } from "../local-date";
 
 type Qualifier = {name: string; value: string; start: number; end: number; syntax: "id" | "quoted" | "plain"};
 type ProjectName = Pick<Project, "id" | "name">;

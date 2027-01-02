@@ -2,7 +2,7 @@ import { BookOpen, Check, CircleAlert, Download, FolderOpen, RefreshCw, Upload, 
 import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import type { RequestClient } from "../../contract/request";
 import type { DictionaryRequests, DictionaryStatus } from "../../contract/search-dictionary";
-import { createLanguage, createTranslator } from "../language";
+import { language, translate } from "../language-core";
 import { activeName, compatible, indexStatus, megabytes } from "./dictionary-status";
 import { dictionaryControls, type DictionaryState } from "./dictionary-controls";
 import "./dictionaries.css";
@@ -12,7 +12,6 @@ type Props = {api: RequestClient<DictionaryRequests>; disabled: boolean};
 type SectionProps = {status: DictionaryStatus; controls: Controls; busy:boolean; refreshing:boolean};
 
 function DictionaryEditor(props:SectionProps) {
-  const translate=createTranslator(),language=createLanguage();
   const {controls}=props;
   const [draft,setChoice]=createSignal<string>();
   const chosen=()=>props.status.selected.system ?? "";
@@ -51,7 +50,6 @@ function DictionaryEditor(props:SectionProps) {
 }
 
 function UserDictionary(props: SectionProps) {
-  const translate=createTranslator();
   const {controls}=props;
   const [clearing, setClearing] = createSignal(false);
   let dialog!:HTMLDialogElement;
@@ -90,7 +88,6 @@ function UserDictionary(props: SectionProps) {
 }
 
 function IndexStatus(props: SectionProps & {choosing: boolean}) {
-  const translate=createTranslator(),language=createLanguage();
   const {controls}=props;
   const info=createMemo(()=>{language();return indexStatus(props.status,props.choosing);});
   return <div class="dictionary-index" data-pending={info().pending || undefined}>
@@ -109,7 +106,6 @@ function IndexStatus(props: SectionProps & {choosing: boolean}) {
 }
 
 export function SearchDictionaries(props:Props) {
-  const translate=createTranslator();
   const [state,display]=createSignal<DictionaryState>({});
   const controls=dictionaryControls(props.api,display);
   createEffect(()=>true,()=>{void controls.refresh();});

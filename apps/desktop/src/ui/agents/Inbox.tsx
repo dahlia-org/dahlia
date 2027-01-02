@@ -4,9 +4,10 @@ import type { Client } from "../../contract/api";
 import type { InboxItem } from "../../contract/inbox-items";
 import type { WorkspaceChange } from "../../contract/workspace";
 import { resolveDestination } from "../reasoning";
-import { createTranslator } from "../language";
+import { translate as t } from "../language-core";
 import { inboxPlace, type AgentPlace } from "../navigation";
-import { inboxQuery, type Directory } from "./inbox-query";
+import { createWorkspaceQuery } from "../workspace-query";
+import { affectsAgentWork, type AgentDirectory } from "./agent-queries";
 import { TaskEditor } from "./TaskEditor";
 import { TaskRow } from "./TaskRow";
 import { ItemRow } from "./InboxReply";
@@ -15,7 +16,7 @@ import "./inbox-items.css";
 
 type Props={
   api:Pick<Client,"inbox"|"inboxItems"|"decideItem"|"models"> & Parameters<typeof TaskRow>[0]["api"] & Parameters<typeof TaskEditor>[0]["api"];
-  changes:EventTarget;roster:Directory["roster"];place:Extract<AgentPlace,{section:"inbox"}>;
+  changes:EventTarget;roster:AgentDirectory["roster"];place:Extract<AgentPlace,{section:"inbox"}>;
   visit:(place:AgentPlace)=>void;openAgent:(id:string)=>void;settings:(id:string)=>void;
 };
 const filters=[["all","すべて"],["unread","未読"],["active","進行中"],["resolved","完了・見送り"]] as const;
@@ -24,7 +25,7 @@ function itemPages({api,place,changes}:Props,matches:(event:WorkspaceChange)=>bo
   const {agent,filter}=place;
   type Page={items:InboxItem[];next?:string};
   let pages=1,previous:Page|undefined;
-  const query=inboxQuery(changes,async current=>{
+  const query=createWorkspaceQuery(changes,async current=>{
     const feed:Page=previous ? {...previous,items:[...previous.items]} : {items:[]};
     const first=previous ? pages-1 : 0;
     previous=undefined;
@@ -52,14 +53,12 @@ function itemPages({api,place,changes}:Props,matches:(event:WorkspaceChange)=>bo
 export function Inbox(props:Props) {
   const {api,place,changes,roster,visit}=props;
   const {agent,filter="all",before}=place;
-  const t=createTranslator();
   const [assigning,assign]=createSignal(false);
   let mounted=true;
   onCleanup(()=>{mounted=false;});
-  const catalog=inboxQuery(changes,()=>api.models({}),event=>event.kind==="preferences");
-  const matches=(event:WorkspaceChange)=>event.kind==="tasks" && (!agent || !event.agent || event.agent===agent) ||
-    event.kind==="agents" && (!agent || !event.id || event.id===agent);
-  const page=inboxQuery(changes,()=>api.inbox({agent,filter,before}),event=>matches(event) ||
+  const catalog=createWorkspaceQuery(changes,()=>api.models({}),event=>event.kind==="preferences");
+  const matches=(event:WorkspaceChange)=>affectsAgentWork(event,agent || undefined);
+  const page=createWorkspaceQuery(changes,()=>api.inbox({agent,filter,before}),event=>matches(event) ||
     event.kind==="recordingStatus" || event.kind==="recordings" || event.kind==="preferences");
   const items=itemPages(props,matches);
   roster.watch();page.watch();

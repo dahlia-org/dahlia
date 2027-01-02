@@ -5,9 +5,8 @@ import type { ReferencePreview } from "../../contract/assistant";
 import { googleDriveService } from "../../contract/gateway";
 import type { DrivePreview, SummaryDriveResult, SummaryDriveState, SummaryTarget } from "../../contract/library";
 import { createServiceAccess, ServicePicker } from "../chat/ServicePicker";
-import { requestError } from "../language-core";
+import { requestError, translate as t } from "../language-core";
 import { requestSetting } from "../setting-request";
-import { createTranslator } from "../language";
 
 const driveSettings={page:"generation",focus:"summary.autoDrive"} as const;
 
@@ -18,7 +17,6 @@ type Props={
 };
 
 export function SummaryDelivery(props:Props) {
-  const t=createTranslator();
   const {api,changes,target,viaChat}=untrack(()=>({api:props.api,changes:props.changes,target:props.target,viaChat:props.viaChat}));
   const [drive,preview]=createSignal<DrivePreview>();
   const [original,display]=createSignal<ReferencePreview>();
@@ -89,7 +87,6 @@ export function SummaryDelivery(props:Props) {
 }
 
 export function DriveStatus(props:{changes:EventTarget;drive:SummaryDriveState;disabled:boolean;open:(href:string)=>void}) {
-  const t=createTranslator();
   function warning({verified,transcriptVerified}:SummaryDriveResult) {
     if (transcriptVerified===false) return t(verified
       ? "要約を保存しましたが、文字起こし全文を確認できませんでした。Google ドキュメントを開いて確認してください。"

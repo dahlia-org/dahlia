@@ -5,8 +5,7 @@ import type { Project } from "../contract/library";
 import type { MeetingSnapshot } from "../contract/workspace";
 import { checkedLabels, tagKey, type SavedLabels } from "../contract/meeting-labels";
 import { EditorDialog } from "./EditorDialog";
-import { projectLabel, requestError } from "./language-core";
-import { createTranslator } from "./language";
+import { projectLabel, requestError, translate as t } from "./language-core";
 import { ProjectEditor } from "./projects/ProjectEditor";
 import { ProjectMark } from "./projects/ProjectMark";
 import { Participants } from "./calendar/EventBody";
@@ -17,7 +16,6 @@ type Fields=Omit<Parameters<Client["organize"]>[0],"id">;
 type Editor={save:(fields:Fields)=>Promise<void>;close:()=>void;notify:(message:string)=>void};
 
 function TagList(props:{tags:string[];remove?:(tag:string)=>void}) {
-  const t=createTranslator();
   return <Show when={props.tags.length}><ul class="meeting-tags" aria-label={t("タグ")}>
     <For each={props.tags}>{tag=><li><span>{tag}</span>{props.remove &&
       <button type="button" aria-label={t("タグ「{0}」を削除",tag)} onClick={()=>props.remove?.(tag)}><X/></button>}
@@ -26,7 +24,6 @@ function TagList(props:{tags:string[];remove?:(tag:string)=>void}) {
 }
 
 function LabelEditor(props:Editor & {labels?:SavedLabels}) {
-  const t=createTranslator();
   const initial=untrack(()=>props.labels);
   const [description,describe]=createSignal(initial?.description ?? "");
   const [tags,setTags]=createSignal(initial?.tags ?? []);
@@ -76,7 +73,6 @@ function LabelEditor(props:Editor & {labels?:SavedLabels}) {
 const names=(value:string)=>value.split(/\r?\n|、/).map(name=>name.trim()).filter(Boolean);
 
 function ParticipantEditor(props:Editor & {value:string}) {
-  const t=createTranslator();
   const initial=untrack(()=>props.value);
   const people=names(initial);
   const [rows,update]=createSignal((people.length ? people : [""]).map((name,key)=>({key,name})));
@@ -126,7 +122,6 @@ type Props={
 };
 
 export function MeetingInfo(props:Props) {
-  const t=createTranslator();
   const metadata=()=>props.detail.metadata;
   const labels=()=>metadata()?.labels;
   const empty=()=>!labels()?.description && !labels()?.tags.length;

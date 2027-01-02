@@ -4,7 +4,7 @@ import type { Client } from "../../contract/api";
 import type { Model } from "../../contract/provider";
 import { taskDestinationChanged, workerActive, type InboxTask, type TaskReply, type TaskRequests } from "../../contract/tasks";
 import { Confirm } from "../ConfirmButton";
-import { createLanguage, createTranslator } from "../language";
+import { language, translate as t } from "../language-core";
 import type { AgentPlace } from "../navigation";
 import { destinationLabel, resolveDestination } from "../reasoning";
 import { date } from "../time";
@@ -23,7 +23,6 @@ type Props={
 };
 
 export function TaskRow(props:Props) {
-  const t=createTranslator(),language=createLanguage();
   const {api}=props;
   const task=()=>props.task;
   const {id,agent,revision}=untrack(task);

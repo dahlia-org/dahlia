@@ -4,8 +4,7 @@ import { DocumentCore, type DocumentBlock } from "../../lib/documents/core";
 import { mountDocumentEditor } from "../../lib/documents/editor";
 import "../../lib/documents/editor.css";
 import type { MeetingPage } from "../contract/library";
-import { createTranslator } from "./language";
-import type { Message } from "./language-core";
+import { translate as t, type Message } from "./language-core";
 
 type Editor=ReturnType<typeof mountDocumentEditor>;
 const newID=()=>crypto.randomUUID();
@@ -20,7 +19,6 @@ const commands:[Message,typeof Bold,(editor:Editor)=>void,string?][]=[
 ];
 
 export function Notes(props:{page:MeetingPage;autoFocus:boolean;readOnly:boolean;save:(page:MeetingPage)=>void}) {
-  const t=createTranslator();
   let host!:HTMLDivElement;
   const [active,setActive]=createSignal<{core:DocumentCore;editor:Editor}>();
   const [error,fail]=createSignal("");

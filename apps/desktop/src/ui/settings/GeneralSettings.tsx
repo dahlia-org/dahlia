@@ -1,4 +1,4 @@
-import { createTranslator } from "../language";
+import { translate as t } from "../language-core";
 import { DisplayLanguage } from "./AppearanceSettings";
 import type { Preferences } from "../../contract/preferences";
 import { MeetingNotifications } from "./MeetingNotifications";
@@ -7,7 +7,6 @@ import { SettingRow, SettingsSection } from "./SettingRow";
 type Props = {settings:Preferences; update:(patch:Partial<Preferences>)=>void; disabled:boolean};
 
 export function GeneralSettings(props:Props) {
-  const t=createTranslator();
   const {update}=props;
   return <fieldset class="details" disabled={props.disabled}>
     <legend>{t("一般")}</legend>

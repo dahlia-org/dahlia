@@ -1,12 +1,11 @@
 import { createSignal, untrack } from "solid-js";
 import { Archive, FileClock, RotateCw } from "@lucide/solid";
-import { createTranslator } from "../language";
+import { translate as t } from "../language-core";
 import { clearSavedEdit, updatePendingEdit, type EditSnapshot } from "./edit-journal";
 
 type Props = {workspace:string;saved:EditSnapshot;failure:string;committed?:boolean;reopen:()=>Promise<void>};
 
 export function StartupRecovery(props:Props) {
-  const t=createTranslator();
   const saved=untrack(()=>props.saved);
   const {page}=saved;
   const [title,setTitle]=createSignal(page?.title ?? "");

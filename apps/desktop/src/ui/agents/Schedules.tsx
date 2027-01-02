@@ -1,5 +1,6 @@
 import { createSignal } from "solid-js";
-import { botQuery, inboxQuery } from "./inbox-query";
+import { createWorkspaceQuery } from "../workspace-query";
+import { createAgentProfileQuery, watchAgentQuery } from "./agent-queries";
 import { destinationLabel } from "../reasoning";
 import { date } from "../time";
 import { Bell, CalendarClock, CalendarOff, Plus } from "@lucide/solid";
@@ -21,13 +22,13 @@ type Props = {api: AutomationAPI; changes: EventTarget; roster:(AgentIdentity & 
 export function Schedules(props:Props) {
   const {api,changes,id,settings,visit}=props;
   const agent=()=>props.roster.find(item=>item.id===id);
-  const profile=inboxQuery(changes,()=>api.agentProfile({id}),event=>event.kind==="agents" && (!event.id || event.id===id));
+  const profile=createAgentProfileQuery(api,changes,id);
   profile.watch();
-  const sources=botQuery(changes,id,()=>api.intakeSources({agent:id}));
-  const {data:page,error,refresh:retry}=botQuery(changes,id,()=>api.inbox({agent:id}));
-  const model=inboxQuery(changes,()=>api.agentModels({id}),event=>event.kind==="preferences" || event.kind==="agents" && (!event.id || event.id===id));
+  const sources=watchAgentQuery(changes,id,()=>api.intakeSources({agent:id}));
+  const {data:page,error,refresh:retry}=watchAgentQuery(changes,id,()=>api.inbox({agent:id}));
+  const model=createWorkspaceQuery(changes,()=>api.agentModels({id}),event=>event.kind==="preferences" || event.kind==="agents" && (!event.id || event.id===id));
   model.watch();
-  const catalog=inboxQuery(changes,()=>api.models({piOnly:true}),event=>event.kind==="preferences");
+  const catalog=createWorkspaceQuery(changes,()=>api.models({piOnly:true}),event=>event.kind==="preferences");
   catalog.watch();
   const label:DestinationLabel=choice=>destinationLabel(choice,catalog.error() ? [] : catalog.data());
   const destination=()=>model.error() ? translate("自動実行の設定を読み込めませんでした。") :

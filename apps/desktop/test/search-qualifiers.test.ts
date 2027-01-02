@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import type { Filter } from "../src/contract/library";
-import { currentPreset, dayBoundary, localDate, recentDays } from "../src/ui/search/search-dates";
+import { dayBoundary, localDate } from "../src/ui/local-date";
+import { currentPreset, recentDays } from "../src/ui/search/search-dates";
 import { hasFilters, qualifiers, resolveQualifiers } from "../src/ui/search/search-qualifiers";
 
 const projects = [{id: "dev", name: "開発"}, {id: "new", name: "新規 事業"}, {id: "one", name: "ＡＢＣ"}, {id: "two", name: "abc"}];

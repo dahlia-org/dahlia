@@ -4,8 +4,7 @@ import type { Client } from "../../contract/api";
 import type { Project } from "../../contract/library";
 import { defaultProjectAppearance } from "../../contract/project-appearance";
 import { clickedBackdrop } from "../dialog-backdrop";
-import { requestError } from "../language-core";
-import { createTranslator } from "../language";
+import { requestError, translate as t } from "../language-core";
 import { AppearancePicker, ProjectMark } from "./ProjectMark";
 import "../editor-dialog.css";
 
@@ -15,7 +14,6 @@ type Props={
 };
 
 export function ProjectEditor(props:Props) {
-  const t=createTranslator();
   const expected=untrack(()=>props.project);
   const initial=expected?.appearance ?? defaultProjectAppearance;
   const [appearance,change]=createSignal(initial);

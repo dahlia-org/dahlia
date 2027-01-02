@@ -1,6 +1,7 @@
 import { Electroview } from "electrobun/view";
 import { viewRequestTimeoutMs } from "../contract/request";
-import type { API, Client } from "../contract/api";
+import type { API } from "../contract/api";
+import { gatewayDestination } from "../contract/setting-navigation";
 import { requestSetting } from "../ui/setting-request";
 import { appearanceChanged, loadAppearance } from "../ui/appearance";
 import { focusClickedControls } from "../ui/control-focus";
@@ -11,7 +12,7 @@ import { renderCanvas } from "./canvas-image";
 
 focusClickedControls();
 
-export const changes = new EventTarget();
+const changes = new EventTarget();
 const files=fileOperations(request=>rpc.request.startFileOperation(request));
 const rpc = Electroview.defineRPC<API>({
   maxRequestTime: viewRequestTimeoutMs,
@@ -34,10 +35,15 @@ const rpc = Electroview.defineRPC<API>({
   } },
 });
 new Electroview({ rpc });
-export const client:Client=Object.assign(Object.create(rpc.request),files.requests);
 void loadAppearance(rpc.request);
 
-export async function openWorkspace() {
+const api=Object.assign(Object.create(rpc.request) as typeof rpc.request,files.requests,{
+  openGatewaySettings:()=>requestSetting(changes,gatewayDestination),
+});
+
+async function openWorkspace() {
   const workspace = await rpc.request.workspaceId({});
-  return recoverPendingEdit(client,workspace);
+  return recoverPendingEdit(api,workspace);
 }
+
+export const mainWindowProps={api,changes,open:openWorkspace};

@@ -2,7 +2,7 @@ import { ChartNoAxesColumnIncreasing, RefreshCw, X } from "@lucide/solid";
 import type { RequestClient } from "../../contract/request";
 import { searchFields, type SearchWeights } from "../../contract/search";
 import type { RankingComparison, RankingRequests, RankingScore } from "../../contract/search-benchmark";
-import { createLanguage, createTranslator } from "../language";
+import { language, translate } from "../language-core";
 import { createEffect, createSignal, onCleanup, Show } from "solid-js";
 import { searchFields as fields } from "../search-fields";
 import { rankingControls, weightKey, type RankingState } from "./ranking-controls";
@@ -24,7 +24,6 @@ function ScoreRow(props: {label: string; score: RankingScore}) {
 }
 
 function RankingResult({comparison, apply}: {comparison: RankingComparison; apply: Props["apply"]}) {
-  const translate=createTranslator();
   const {current, standard, recommended} = comparison;
   const changed = searchFields.filter(field => current.weights[field] !== recommended.weights[field]);
   const custom = searchFields.some(field => current.weights[field] !== standard.weights[field]);
@@ -48,7 +47,6 @@ function RankingResult({comparison, apply}: {comparison: RankingComparison; appl
 }
 
 export function RankingBenchmark(props:Props) {
-  const translate=createTranslator(),language=createLanguage();
   const [state,display]=createSignal<RankingState>({phase:"loading"});
   const controls=rankingControls(props.api,display);
   const {cancel,clear}=controls;

@@ -3,11 +3,11 @@ import { CalendarDays, Check, Folder, List, ListX, Repeat2, Search, SlidersHoriz
 import type { Client } from "../../contract/api";
 import type { Filter, Project, SearchPage } from "../../contract/library";
 import { searchFacetLimit } from "../../contract/search";
-import { projectLabel, requestError } from "../language-core";
-import { createLanguage, createTranslator } from "../language";
+import { language, projectLabel, requestError, translate as t } from "../language-core";
 import { observeWorkspace } from "../workspace-changes";
 import { chips, facetOptions, navigateFacets, positionFilters } from "./filter-controls";
-import { currentPreset, datePresets, dayBoundary, localDate, presetNames, recentDays } from "./search-dates";
+import { dayBoundary, localDate } from "../local-date";
+import { currentPreset, datePresets, presetNames, recentDays } from "./search-dates";
 import { hasFilters, selectedProjects } from "./search-qualifiers";
 import "./filters.css";
 
@@ -18,7 +18,6 @@ type Props={
 const icons={trash:Trash2,favorite:Star,series:Repeat2,date:CalendarDays,project:Folder,tag:Tag};
 
 export function FilterChips(props:Pick<Props,"filter"|"projects"|"update"|"focus">) {
-  const t=createTranslator(),language=createLanguage();
   const items=createMemo(()=>{language();return chips(props.filter,props.projects);});
   return <Show when={items().length}><div class="active-filters" role="group" aria-label={t("適用中の条件")}>
     <div class="filter-chips">
@@ -35,7 +34,6 @@ export function FilterChips(props:Pick<Props,"filter"|"projects"|"update"|"focus
 }
 
 export function SearchFilters(props:Props) {
-  const t=createTranslator();
   const [open,setOpen]=createSignal(false);
   let trigger!:HTMLButtonElement,panel!:HTMLDivElement;
   createEffect(open,visible=>{if (visible) return positionFilters(trigger,panel);});
@@ -86,7 +84,6 @@ export function SearchFilters(props:Props) {
 }
 
 function FacetPicker(props:Props) {
-  const t=createTranslator();
   const [byTag,choose]=createSignal(untrack(()=>!!props.filter.tags?.length && !selectedProjects(props.filter).length));
   const [query,search]=createSignal("");
   const [page,display]=createSignal<SearchPage<string>>();

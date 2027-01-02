@@ -5,7 +5,7 @@ import type { MicrophoneRequests } from "../../contract/media";
 import { speechStallMinutes, type RecordingPreferences } from "../../contract/recording-preferences";
 import { screenshotFormatNames, screenshotFormats, screenshotQualities, type ScreenshotFormat } from "../../contract/screenshot-format";
 import { createMicrophones, Volume } from "../RecordingControls";
-import { createTranslator } from "../language";
+import { translate as t } from "../language-core";
 import { MicrophoneOptions } from "./MicrophoneOptions";
 import { MicrophoneTest } from "./MicrophoneTest";
 import { RecognitionLanguage } from "./RecognitionLanguage";
@@ -20,7 +20,6 @@ type Props<Settings = RecordingPreferences> = {
 type Inputs=Props & {api:RequestClient<MicrophoneRequests>};
 
 function MicrophoneField(props:Inputs) {
-  const t=createTranslator();
   const {devices,failed,refresh}=createMicrophones(props.api);
   const selected=()=>props.settings.microphone;
   const device=createMemo(()=>devices()?.find(item=>selected() ? item.id===selected() : item.isDefault));
@@ -39,7 +38,6 @@ function MicrophoneField(props:Inputs) {
 }
 
 export function SourceOptions(props:{value:RecordingPreferences["source"]}) {
-  const t=createTranslator();
   return <>
     <option value="both" selected={props.value==="both"}>{t("マイクと Mac の音声")}</option>
     <option value="mic" selected={props.value==="mic"}>{t("マイクのみ")}</option>
@@ -48,7 +46,6 @@ export function SourceOptions(props:{value:RecordingPreferences["source"]}) {
 }
 
 export function RecordingInputs(props:Inputs) {
-  const t=createTranslator();
   return <>
     <label data-setting="meetings.source">{t("録音元")}<select name="source" onChange={event=>props.update({source:event.currentTarget.value as RecordingPreferences["source"]})}>
       <SourceOptions value={props.settings.source}/>
@@ -62,7 +59,6 @@ export function RecordingInputs(props:Inputs) {
 
 export function RecordingSettings(props:Inputs & {blocked:boolean;api:Parameters<typeof MicrophoneTest>[0]["api"] & RequestClient<Pick<PreferenceRequests,"speechCatalog">>}) {
   const {update}=props;
-  const t=createTranslator();
   return <fieldset disabled={props.disabled} class="details">
     <legend>{t("文字起こし")}</legend>
     <small data-setting="workspace.processingLocation" tabindex={-1}>{t("録音と文字起こしはこの Mac で処理します。要約などの AI 機能では、選択したプロバイダーに内容を送信します。")}</small>
@@ -94,7 +90,6 @@ export function RecordingSettings(props:Inputs & {blocked:boolean;api:Parameters
 
 export function ScreenshotSettings(props:Props<RecordingPreferences & {analyzeCaptures:boolean}>) {
   const {update}=props;
-  const t=createTranslator();
   return <fieldset disabled={props.disabled} class="details">
     <legend>{t("スクリーンショット")}</legend>
     {props.settings.analyzeCaptures && <small>{t("撮影画像を AI に送信")} · {t("撮影後に画像を自動解析")}</small>}

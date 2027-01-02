@@ -1,5 +1,6 @@
 import { Electroview } from "electrobun/view";
 import type { ChatWindowAPI } from "../contract/api";
+import { viewRequestTimeoutMs } from "../contract/request";
 import { appearanceChanged, loadAppearance } from "../ui/appearance";
 import { blocksReload, focusClickedControls } from "../ui/control-focus";
 import "../ui/style.css";
@@ -8,7 +9,7 @@ focusClickedControls();
 
 const changes=new EventTarget();
 const rpc=Electroview.defineRPC<ChatWindowAPI>({
-  maxRequestTime:300_000,
+  maxRequestTime:viewRequestTimeoutMs,
   handlers:{
     requests:{
       canReload:()=>!!document.querySelector(".chat-window .chat") && !blocksReload(),

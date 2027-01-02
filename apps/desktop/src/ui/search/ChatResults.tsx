@@ -3,10 +3,10 @@ import { Archive, Bot, MessagesSquare, NotebookText } from "@lucide/solid";
 import { chatSearchPageSize, chatSearchRefreshLimit, type ChatHit, type ChatSearch } from "../../contract/assistant";
 import type { ChatClient } from "../../contract/chat-window";
 import { ChatLabel, chatHits } from "../chat/ChatHits";
-import { createLanguage, createTranslator } from "../language";
-import { requestError, translate } from "../language-core";
+import { language, requestError, translate as t } from "../language-core";
 import { date } from "../time";
-import { latestRequest, observeWorkspace } from "../workspace-changes";
+import { createLatestRequest } from "../latest-request";
+import { observeWorkspace } from "../workspace-changes";
 
 type Page=Awaited<ReturnType<typeof chatHits>>;
 type Result={filter:ChatSearch;page?:Page;through:number;action?:"refresh"|"more"|"refreshMore";error?:string};
@@ -18,7 +18,7 @@ function loadingMore(state:Result|undefined) {
 export function createChatResults(api:Pick<ChatClient,"searchChats">,changes:EventTarget,filter:()=>ChatSearch|undefined) {
   const [result,display]=createSignal<Result>();
   const [revision,refresh]=createSignal(0);
-  const request=latestRequest();
+  const request=createLatestRequest();
   const current=()=>result()?.filter===filter() ? result() : undefined;
   const pending=()=>{
     const state=current();
@@ -35,7 +35,7 @@ export function createChatResults(api:Pick<ChatClient,"searchChats">,changes:Eve
           if (page.more && offset+limit<through) read(page);
           else display({filter,page,through:Math.max(1,Math.ceil(page.offset/chatSearchPageSize))*chatSearchPageSize});
         },
-        reason=>display({...state,error:requestError(reason) || translate("検索に失敗しました。")}));
+        reason=>display({...state,error:requestError(reason) || t("検索に失敗しました。")}));
     }
     read(state.action==="more" ? state.page : undefined);
   }
@@ -89,7 +89,6 @@ export function createChatResults(api:Pick<ChatClient,"searchChats">,changes:Eve
 
 export function ChatResults(props:{results:ReturnType<typeof createChatResults>;selected?:string;open:(hit:ChatHit)=>void;more:(event:MouseEvent)=>void}) {
   const {results}=props;
-  const t=createTranslator(),language=createLanguage();
   const when=createMemo(()=>new Intl.DateTimeFormat(language(),{month:"short",day:"numeric"}));
   return <div class="chat-results">
     <For each={results.items()} keyed={hit=>hit.thread}>{hit=>{

@@ -8979,6 +8979,31 @@ test("Solid receives a Bot link at launch and on notification without replacing 
 const pendingAudio={id:"a",title:"Visit",recording:"first",created:1,
   failure:{status:"failed",attempt:"failed-run",locale:"ja-JP",languageDetection:"off",stallMinutes:2}} as const;
 
+test("Solid activity refreshes only for tracked meetings and ignores late replies",async()=>{
+  const late=Promise.withResolvers<Awaited<ReturnType<MainAPI["activity"]>>>();
+  let reads=0;
+  const view=mainHarness({activity:async()=>++reads===2 ? late.promise : {
+    titles:{b:"Background"},summaries:[],transcriptionNotice:{...pendingAudio,title:"Visit "+reads},
+  }});
+  const {changes,document,settle}=view;
+  const change=(detail:unknown)=>changes.dispatchEvent(new CustomEvent("changed",{detail}));
+  try {
+    await settle();
+    change({kind:"meeting",id:"other"});
+    change({kind:"canvas",id:"b"});
+    await settle();
+    expect(reads).toBe(1);
+    change({kind:"meetings",ids:["other","b"]});
+    await settle();
+    expect(reads).toBe(2);
+    change({kind:"meeting",id:"a"});
+    await settle();
+    late.resolve({titles:{},summaries:[]});
+    await settle();
+    expect(document.querySelector(".active-job .return")?.textContent).toContain("Visit 3");
+  } finally {view.dispose();}
+});
+
 test("Solid transcription notice and dashboard open the failed session, dismissal preserves the manual retry",async()=>{
   const dismissed:string[]=[],requests:unknown[]=[];
   const launch=Promise.withResolvers<void>();

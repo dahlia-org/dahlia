@@ -4,8 +4,7 @@ import type { AgentPackageReview, UnsupportedPart } from "../../contract/agent-p
 import type { Client } from "../../contract/api";
 import type { ScheduleDraft } from "../../contract/tasks";
 import { EditorDialog } from "../EditorDialog";
-import { requestError } from "../language-core";
-import { createLanguage, createTranslator } from "../language";
+import { language, requestError, translate as t } from "../language-core";
 import { AgentAvatar } from "./AgentAvatar";
 import { sharingScope } from "./schedule-options";
 import { packageScheduleLabel } from "./trigger-labels";
@@ -15,7 +14,6 @@ import "./package-review.css";
 export type PackageAPI=Pick<Client,"reviewAgentPackage"|"discardAgentPackage"|"previewAgentFile"|"importAgentPackage"|"exportAgentPackage">;
 
 export function createPackageReview(api:PackageAPI,agent?:string) {
-  const language=createLanguage();
   const [review,show]=createSignal<AgentPackageReview>();
   const [loading,busy]=createSignal<"url"|"local">();
   const [error,fail]=createSignal("");
@@ -52,7 +50,6 @@ export function createPackageReview(api:PackageAPI,agent?:string) {
 }
 
 function FilePreview(props:{api:PackageAPI;review:AgentPackageReview}) {
-  const t=createTranslator();
   const {api,review}=props;
   const [path,select]=createSignal(review.files.find(item=>item.path==="SOUL.md")?.path ?? review.files[0]?.path);
   const [pages,turn]=createSignal([0]);
@@ -85,7 +82,6 @@ function FilePreview(props:{api:PackageAPI;review:AgentPackageReview}) {
 }
 
 export function TemplateSchedules(props:{options:ScheduleDraft[];selected:ScheduleDraft[];change:(items:ScheduleDraft[])=>void}) {
-  const t=createTranslator(),language=createLanguage();
   return <section class="template-schedules">
     <small>{t("選んだオートメーションだけを追加します。Bot の自動実行を有効にするまで動きません。")}</small>
     {props.options.map(item=><label>
@@ -99,7 +95,6 @@ export function TemplateSchedules(props:{options:ScheduleDraft[];selected:Schedu
 }
 
 export function PackagePolicy({skills, tools}: Pick<AgentPackageReview,"skills"|"tools">) {
-  const t=createTranslator();
   return <details class="package-policy">
     <summary><ShieldCheck/>{t("同梱スキルとツール制限")}</summary>
     <dl>
@@ -113,7 +108,6 @@ export function PackagePolicy({skills, tools}: Pick<AgentPackageReview,"skills"|
 }
 
 function Unsupported({parts}: {parts:UnsupportedPart[]}) {
-  const t=createTranslator();
   const groups = Map.groupBy(parts, item => item.part);
   return <details class="package-policy">
     <summary><CircleAlert/>{t("追加しない内容 · {0}", parts.length)}</summary>
@@ -129,7 +123,6 @@ type Props={api:PackageAPI;review:AgentPackageReview;close:(consumed?:boolean)=>
 export function PackageReview(props:Props) {
   const {api,review,close,saved}=props;
   const exporting=!saved;
-  const t=createTranslator(),language=createLanguage();
   const [name,setName]=createSignal(review.name);
   const [selected,setSelected]=createSignal<ScheduleDraft[]>([]);
   const {token,skills,tools,commands,connectors,schedules}=review;

@@ -1,6 +1,6 @@
 import { createEffect, Show } from "solid-js";
 import { FolderInput, Sparkles, Trash2, Undo2, X } from "@lucide/solid";
-import { createTranslator } from "../language";
+import { translate as t } from "../language-core";
 import type { Selection } from "../list-selection";
 import type { Review } from "./MeetingReview";
 
@@ -10,7 +10,6 @@ type Props={
 };
 
 export function SelectionBar(props:Props) {
-  const t=createTranslator();
   const all=()=>!!props.page.length && props.ids.length===props.page.length;
   let check!:HTMLInputElement;
   createEffect(()=>!all() && !!props.ids.length,partial=>{check.indeterminate=partial;});

@@ -3,14 +3,12 @@ import { Check, ChevronRight, Globe2, KeyRound, LoaderCircle } from "@lucide/sol
 import type { RequestClient } from "../../contract/request";
 import { webKeys, webPackage, webProviders, type WebChange, type WebKey, type WebRequests, type WebSettings } from "../../contract/web-access";
 import { Confirm } from "../ConfirmButton";
-import { createTranslator } from "../language";
-import { requestError } from "../language-core";
+import { requestError, translate } from "../language-core";
 import "./web-access.css";
 
 type Change = (change:WebChange)=>Promise<boolean>;
 
 function ProviderKeys(props:{state:WebSettings; change:Change; busy:boolean}) {
-  const translate=createTranslator();
   const [key,setKey] = createSignal<WebKey>(untrack(()=>props.state.configured[0] ?? webKeys[0]));
   let input!:HTMLInputElement;
   const [filled,setFilled] = createSignal(false);
@@ -45,7 +43,6 @@ function ProviderKeys(props:{state:WebSettings; change:Change; busy:boolean}) {
 }
 
 export function WebAccessSettings({api}:{api:RequestClient<WebRequests>}) {
-  const translate=createTranslator();
   const [state,setState] = createSignal<WebSettings>();
   const [pending,setPending] = createSignal<WebChange["action"]>();
   const [expanded,setExpanded] = createSignal(false);

@@ -5,8 +5,7 @@ import { popoverKeys } from "../../../lib/components/ui/popover-behavior";
 import type { Client } from "../../contract/api";
 import type { Shot, ShotRevision } from "../../contract/media";
 import { summaryImageLink } from "../../contract/summary-image-link";
-import { requestError } from "../language-core";
-import { createTranslator } from "../language";
+import { requestError, translate as t } from "../language-core";
 import { date,elapsed } from "../time";
 import { stageLabel } from "./image-stage";
 import { thumbnailWidth,widthKey } from "./thumbnail-width";
@@ -20,7 +19,6 @@ type API=Pick<Client,"deleteShots"|"image"|"imageText"|"annotate"|"editImage"|"c
 type Props={api:API;id:string;shots:Shot[];locked:boolean;selected?:string;readOnly:boolean;shortcut:boolean};
 
 export function Screenshots(props:Props) {
-  const t=createTranslator();
   const [viewer,view]=createSignal<string>();
   const [width,resize]=createSignal(thumbnailWidth());
   const [selection,pick]=createSignal<Selection>();
@@ -96,7 +94,6 @@ type PictureProps={api:API;id:string;shot:Shot;readOnly:boolean;selected:boolean
   view:(id?:string)=>void;move:(delta:number)=>void};
 
 function Picture(props:PictureProps) {
-  const t=createTranslator();
   const {api,id}=untrack(()=>({api:props.api,id:props.id}));
   const [cropping,crop]=createSignal(false);
   const [editing,edit]=createSignal(false);
@@ -214,7 +211,6 @@ function Picture(props:PictureProps) {
 }
 
 function Description(props:{api:API;id:string;shot:Shot;readOnly:boolean;close:()=>void}) {
-  const t=createTranslator();
   const [error,fail]=createSignal("");
   const [busy,lock]=createSignal(false);
   let dialog!:HTMLDialogElement,field!:HTMLTextAreaElement,hidden!:HTMLInputElement,saving=false;
@@ -251,7 +247,6 @@ function Description(props:{api:API;id:string;shot:Shot;readOnly:boolean;close:(
 function ImageActions(props:Pick<PictureProps,"api"|"shot"|"readOnly"> & {
   target:()=>ShotRevision;crop:()=>void;disabled:boolean;run:(task:()=>Promise<string>)=>void;closeMenu?:()=>void;recognized?:()=>void;
 }) {
-  const t=createTranslator();
   function Action(action:{label:string;disabled?:boolean;click:()=>void;children:JSX.Element}) {
     return <button role={props.closeMenu ? "menuitem" : undefined} aria-label={action.label} disabled={props.disabled || action.disabled}
       onClick={()=>{props.closeMenu?.();action.click();}}>{action.children}{props.closeMenu && action.label}</button>;
@@ -279,7 +274,6 @@ function ImageActions(props:Pick<PictureProps,"api"|"shot"|"readOnly"> & {
 }
 
 function Viewer(props:PictureProps & {crop:()=>void;src?:string;failure:string;target:()=>ShotRevision;close:()=>void}) {
-  const t=createTranslator();
   const [zoom,scale]=createSignal(100);
   const [info,toggle]=createSignal(false);
   const [ratio,measure]=createSignal<number>();

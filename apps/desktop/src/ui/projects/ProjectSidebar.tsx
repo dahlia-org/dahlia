@@ -1,15 +1,13 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { FolderPlus } from "@lucide/solid";
 import { type Project, unassigned } from "../../contract/library";
-import { projectLabel } from "../language-core";
-import { createTranslator } from "../language";
+import { projectLabel, translate as t } from "../language-core";
 import { ProjectEditor } from "./ProjectEditor";
 import { ProjectMark } from "./ProjectMark";
 
 type Props={api:Parameters<typeof ProjectEditor>[0]["api"];projects:Project[];selected?:string;open:(id:string)=>void;pinnedOnly:boolean};
 
 export function ProjectSidebar(props:Props) {
-  const t=createTranslator();
   const [creating,create]=createSignal(false);
   const pinned=createMemo(()=>props.projects.filter(project=>project.pinned));
   const others=createMemo(()=>props.pinnedOnly ? [] : props.projects.filter(project=>!project.pinned));

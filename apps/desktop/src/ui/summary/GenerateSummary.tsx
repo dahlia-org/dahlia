@@ -12,8 +12,7 @@ import type { MeetingSnapshot, WorkspaceOverview } from "../../contract/workspac
 import { ChatModel } from "../chat/ChatModel";
 import { chatModelChoice, reasoningSteps } from "../chat/chat-model-options";
 import { openAISettings } from "../setting-request";
-import { requestError } from "../language-core";
-import { createTranslator } from "../language";
+import { requestError, translate as t } from "../language-core";
 import { intensity } from "../reasoning";
 import { SummaryImagePicker } from "./SummaryImagePicker";
 
@@ -21,7 +20,6 @@ type Props={api:Pick<Client,"generate"|"reviewSummaryImages"|"previewSummaryImag
   changes:EventTarget;generation?:WorkspaceOverview["generation"];detail:MeetingSnapshot;current?:string|null;flush:()=>Promise<boolean>};
 
 export function GenerateSummary(props:Props) {
-  const t=createTranslator();
   const [composer,open]=createSignal(false);
   const [review,check]=createSignal<{images:SummaryImageReview;request:Generation}>();
   const [prompt,type]=createSignal("");

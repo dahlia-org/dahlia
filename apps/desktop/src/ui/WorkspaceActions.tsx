@@ -3,10 +3,9 @@ import { Bot, ChevronRight, CircleArrowUp, MessageCircle, Mic, RotateCw, ShieldQ
 import type { Client } from "../contract/api";
 import type { ChatHit } from "../contract/assistant";
 import type { UpdateStatus } from "../contract/updates";
-import { inboxQuery } from "./agents/inbox-query";
-import { requestError } from "./language-core";
-import { createTranslator } from "./language";
-import { latestRequest } from "./workspace-changes";
+import { createWorkspaceQuery } from "./workspace-query";
+import { requestError, translate as t } from "./language-core";
+import { createLatestRequest } from "./latest-request";
 import "./chat/review-shortcuts.css";
 
 type Props={
@@ -17,9 +16,8 @@ type Props={
 };
 
 export function WorkspaceActions(props:Props) {
-  const t=createTranslator();
   const {api,changes}=props;
-  const reviews=inboxQuery(changes,()=>api.pendingChatReviews({}),event=>event.kind==="conversation");
+  const reviews=createWorkspaceQuery(changes,()=>api.pendingChatReviews({}),event=>event.kind==="conversation");
   reviews.watch();
   createEffect(reviews.error,message=>{if (message) props.report(message);});
   const count=()=>reviews.data()?.length ?? 0;
@@ -34,7 +32,7 @@ export function WorkspaceActions(props:Props) {
   }
 
   const [status,show]=createSignal<UpdateStatus>();
-  const request=latestRequest();
+  const request=createLatestRequest();
   const refresh=()=>request.run(()=>api.updateStatus({}),show,()=>show(undefined));
   changes.addEventListener("updateChanged",refresh);
   onCleanup(()=>{changes.removeEventListener("updateChanged",refresh);request.cancel();});

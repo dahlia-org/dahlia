@@ -1,16 +1,15 @@
 import { CalendarClock, ChevronDown, Ellipsis, Inbox, Pencil, Plus, Settings2, Trash2 } from "@lucide/solid";
 import { createSignal, For, Show } from "solid-js";
-import type { Directory } from "./inbox-query";
-import { createTranslator } from "../language";
+import type { AgentDirectory } from "./agent-queries";
+import { translate as t } from "../language-core";
 import { Popover } from "../../../lib/components/ui/popover";
 import type { AgentEditorTarget } from "./AgentDialog";
 import { AgentAvatar } from "./AgentAvatar";
 import "./agent-sidebar.css";
 
-type Props={directory:Directory;inbox:boolean;showAutomations:()=>void;showInbox:()=>void;selected?:string;edit:(target:AgentEditorTarget)=>void;open:(id:string)=>void};
+type Props={directory:AgentDirectory;inbox:boolean;showAutomations:()=>void;showInbox:()=>void;selected?:string;edit:(target:AgentEditorTarget)=>void;open:(id:string)=>void};
 
 export function AgentSidebar(props:Props) {
-  const t=createTranslator();
   const {roster,counts}=props.directory;
   roster.watch();counts.watch();
   const error=()=>roster.error() || counts.error();

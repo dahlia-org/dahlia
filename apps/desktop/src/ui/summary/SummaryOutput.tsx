@@ -3,8 +3,7 @@ import { ChevronDown, CloudUpload, Copy, Send, Download, FileOutput, FileText, F
 import { Popover } from "../../../lib/components/ui/popover";
 import type { Client } from "../../contract/api";
 import type { DocumentPage, SummaryDriveState, SummaryFile } from "../../contract/library";
-import { requestError } from "../language-core";
-import { createTranslator } from "../language";
+import { requestError, translate as t } from "../language-core";
 import { richText } from "./rich-text";
 import { DriveStatus, SummaryDelivery } from "./SummaryDelivery";
 import "./output.css";
@@ -17,7 +16,6 @@ type Props={
 };
 
 export function SummaryOutput(props:Props) {
-  const t=createTranslator();
   const {api,id,changes,notify}=untrack(()=>({api:props.api,id:props.id,changes:props.changes,notify:props.notify}));
   const [file,show]=createSignal<SummaryFile|null>();
   const [error,fail]=createSignal("");

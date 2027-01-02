@@ -3,8 +3,8 @@ import { SquarePen } from "@lucide/solid";
 import type { Client } from "../../contract/api";
 import type { ChatLocation } from "../../contract/chat-window";
 import { newDraftAddress } from "../../contract/chat-draft";
-import { inboxQuery } from "../agents/inbox-query";
-import { createTranslator } from "../language";
+import { createWorkspaceQuery } from "../workspace-query";
+import { translate as t } from "../language-core";
 import { ConversationReader } from "./conversation-reader";
 import { createDraftDirectory } from "./create-draft-directory";
 import { chatPrefix } from "./draft-text";
@@ -17,7 +17,6 @@ type Props={
 };
 
 export function SidebarThreads(props:Props) {
-  const t=createTranslator();
   const personalList=()=>!props.active || props.active.scope==="agent";
   const list=()=>props.threads?.target.scope==="agent" ? undefined : props.threads;
   const botDraft=()=>props.threads?.target.scope==="agent" && props.threads.drafts[0];
@@ -41,10 +40,9 @@ export function SidebarThreads(props:Props) {
 }
 
 function PersonalThreads(props:Props) {
-  const t=createTranslator();
   const {api,changes}=props;
   const reader=new ConversationReader(api,personal);
-  const threads=inboxQuery(changes,async()=>(await reader.read(""))?.threads,
+  const threads=createWorkspaceQuery(changes,async()=>(await reader.read(""))?.threads,
     change=>change.kind!=="preferences" && reader.invalidate(change));
   const drafts=createDraftDirectory(api,changes,personal,chatPrefix(personal,props.workspace));
   threads.watch();

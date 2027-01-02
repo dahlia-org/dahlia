@@ -6,15 +6,15 @@ import { sameRegistration, type IntakeConnector } from "../../../contract/intake
 import { Confirm } from "../../ConfirmButton";
 import { language, requestError, translate } from "../../language-core";
 import { EditorDialog } from "../../EditorDialog";
-import { botQuery } from "../inbox-query";
-import { IntakeSetup, useIntakeCatalog } from "./IntakeCatalog";
+import { watchAgentQuery } from "../agent-queries";
+import { IntakeSetup, createIntakeCatalog } from "./IntakeCatalog";
 import { connectionLabel, frequency } from "./labels";
 
 type Props={api:AutomationAPI;changes:EventTarget;agent:string};
 const purpose=({purpose}:IntakeConnector)=>purpose[language()] ?? purpose.en;
 
 function AssignmentEditor({api,changes,agent,item,close}:Props & {item:IntakeConnector;close:()=>void}) {
-  const {catalog,failure,retry}=useIntakeCatalog(api,agent,()=>"connections");
+  const {catalog,failure,retry}=createIntakeCatalog(api,agent,()=>"connections");
   const [selection,select]=createSignal<IntakeConnection>();
   const connections=()=>catalog()?.connections.filter(candidate=>intakeKind(candidate.service)===item.kind &&
     (!item.connection || !sameRegistration(item.connection,candidate))) ?? [];
@@ -46,7 +46,7 @@ function AssignmentEditor({api,changes,agent,item,close}:Props & {item:IntakeCon
 
 export function IntakeConnectors(props:Props & {restricted:boolean}) {
   const {api,changes,agent}=props;
-  const {data:page,error,refresh:retry}=botQuery(changes,agent,()=>api.intakeConnectors({agent}));
+  const {data:page,error,refresh:retry}=watchAgentQuery(changes,agent,()=>api.intakeConnectors({agent}));
   const [editing,edit]=createSignal<IntakeConnector>();
   const [busy,setBusy]=createSignal(false);
   const [failure,fail]=createSignal("");

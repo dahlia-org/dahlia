@@ -3,7 +3,7 @@ import { createEffect, createMemo, createSignal, For, Show, untrack } from "soli
 import type { DiagnosticRequests, DiagnosticSnapshot } from "../../contract/diagnostics";
 import type { RequestClient } from "../../contract/request";
 import { Confirm } from "../ConfirmButton";
-import { createLanguage, createTranslator } from "../language";
+import { language, translate as t } from "../language-core";
 import { diagnosticRows, filterLog } from "./diagnostic-entries";
 import { AudioUsageView } from "./AudioUsageView";
 import "./diagnostics.css";
@@ -11,7 +11,6 @@ import "./diagnostics.css";
 type Props={api:RequestClient<DiagnosticRequests>};
 
 export function DiagnosticSettings({api}:Props) {
-  const t=createTranslator();
   const [audio,selectAudio]=createSignal(false);
   return <div class="diagnostic-center">
     <h2>{t("診断")}</h2>
@@ -24,7 +23,6 @@ export function DiagnosticSettings({api}:Props) {
 }
 
 function DiagnosticLog({api}:Props) {
-  const t=createTranslator(),language=createLanguage();
   const [snapshot,show]=createSignal<DiagnosticSnapshot>();
   const [failed,report]=createSignal<"read"|"clear">();
   const [clearing,setClearing]=createSignal(false);

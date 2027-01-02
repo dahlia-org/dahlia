@@ -11,7 +11,7 @@ import { intakeKind } from "../../../contract/gateway";
 import { AutomationTrigger, type TriggerKind } from "../AutomationPicker";
 import { RuleFields, RuleOptions, type RuleDraft } from "./RuleFields";
 import { intakeSelection, intakeTrigger } from "./intake-selection";
-import { IntakeSetup, useIntakeCatalog } from "./IntakeCatalog";
+import { IntakeSetup, createIntakeCatalog } from "./IntakeCatalog";
 import { bindingReason, connectionLabel, frequency } from "./labels";
 
 export type TriggerDraft={agent:string;connection?:IntakeSource["connection"];rules:Partial<Record<NonNullable<ReturnType<typeof intakeKind>>,RuleDraft>>};
@@ -26,7 +26,7 @@ function preview(service:string,rule:IntakeRule) {
 export function IntakeEditor(props:Props) {
   const {api,changes,agent,create,initial,resume,close}=props;
   const offline=()=>!agent || props.restricted || initial && !canResume(initial);
-  const {catalog,failure,retry}=useIntakeCatalog(api,agent,()=>offline() ? "offline" : "all");
+  const {catalog,failure,retry}=createIntakeCatalog(api,agent,()=>offline() ? "offline" : "all");
   const [draft,edit]=createSignal<RuleDraft|undefined>(initial?.rule);
   const savedConnection=()=>initial?.connection ?? (create?.draft()?.agent===agent ? create.draft()?.connection : undefined);
   const kind=create?.kind ?? (initial && intakeTrigger(initial.connection.service));

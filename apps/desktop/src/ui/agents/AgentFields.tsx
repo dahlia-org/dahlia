@@ -6,18 +6,16 @@ import { allMeetingTools, allowsAgentTool, allowsMeetingTool, availableMeetingTo
 import type { SkillEntry } from "../../contract/agents";
 import type { Client } from "../../contract/api";
 import { defaultDreamTime, type Agent } from "../../contract/assistant";
-import { requestError } from "../language-core";
-import { createLanguage, createTranslator } from "../language";
+import { requestError, translate as t } from "../language-core";
 import { lockLabels, meetingAccessLabels, parseToolPatterns } from "../meeting-access";
 import { skillChoices } from "../skill-choices";
-import { memoryStatus } from "../useMemoryStatus";
-import { latestRequest, observeWorkspace } from "../workspace-changes";
+import { createLatestRequest } from "../latest-request";
+import { observeWorkspace } from "../workspace-changes";
 import "./worker-tools.css";
 import { PackagePolicy } from "./PackageReview";
 import "./agents.css";
 
 export function Instructions(props:{memory?:boolean;text:string;update:(text:string)=>void}) {
-  const t=createTranslator();
   const [editing,edit]=createSignal(untrack(()=>!props.text));
   const label=()=>t(props.memory ? "メモリー（8,000 文字以内）" : "役割と指示（SOUL.md）");
   const length=createMemo(()=>Array.from(props.text).length);
@@ -40,7 +38,6 @@ export function Instructions(props:{memory?:boolean;text:string;update:(text:str
 type Props={agent:Agent;edit:(value:Partial<Agent>)=>void;api:Pick<Client,"mySkills">;changes:EventTarget;hasModel:boolean};
 
 export function WorkerTools(props:Pick<Props,"agent"|"edit">) {
-  const t=createTranslator();
   const [patterns,setPatterns]=createSignal<string>();
   const denied=createMemo(()=>props.agent.workerDenied ?? []);
   const blocked=()=>denied().includes(allMeetingTools);
@@ -84,10 +81,9 @@ export function WorkerTools(props:Pick<Props,"agent"|"edit">) {
 
 function SharedSkills(props:Props) {
   const {api,changes,edit}=props;
-  const t=createTranslator();
   const [skills,receive]=createSignal<SkillEntry[]>([]);
   const [error,fail]=createSignal("");
-  const request=latestRequest();
+  const request=createLatestRequest();
   function load() {void request.run(()=>api.mySkills({}),items=>{receive(items);fail("");},reason=>fail(requestError(reason)));}
   onCleanup(request.cancel);
   onCleanup(observeWorkspace(changes,event=>{if (event.kind==="skills") load();}));
@@ -110,7 +106,6 @@ function SharedSkills(props:Props) {
 
 export function Routing(props:Pick<Props,"agent"|"edit">) {
   const {edit}=props;
-  const t=createTranslator();
   const canRoute=()=>allowsAgentTool(chatToolPolicy(props.agent),"thread_launch");
   return <div class="worker-routing" data-setting="agent.smartRouting">
     <label><input type="checkbox" disabled={!canRoute()} checked={props.agent.smartRouting!==false}
@@ -123,7 +118,6 @@ export function Routing(props:Pick<Props,"agent"|"edit">) {
 
 export function Automation(props:Pick<Props,"agent"|"edit">) {
   const {edit}=props;
-  const t=createTranslator();
   return <>
     <label data-setting="agent.automation"><input type="checkbox" checked={!props.agent.paused}
       onChange={event=>edit({paused:!event.currentTarget.checked})}/>{t("自動実行を有効にする（待機中のタスクも再開）")}</label>
@@ -131,9 +125,14 @@ export function Automation(props:Pick<Props,"agent"|"edit">) {
   </>;
 }
 
+function memoryStatus(agent:Agent,hasModel:boolean) {
+  if (agent.paused) return t("自動実行が停止中のため、メモリーの整理も停止しています。");
+  if (!hasModel) return t("Bot のモデルを選ぶとメモリーを整理できます。");
+  return t("毎日、指定時刻以降の待機中に、この Bot のモデルで新しい対話とメモリーを整理します。参照・添付・会議検索を使った会話とタスクは除きます。");
+}
+
 export function Dreaming(props:Pick<Props,"agent"|"edit"|"hasModel">) {
   const {edit}=props;
-  const t=createTranslator(),language=createLanguage();
   return <>
     <label class="agent-dreaming"><input type="checkbox" checked={props.agent.dreaming} onChange={event=>edit({dreaming:event.currentTarget.checked})}/>
       {t("メモリーの自動整理（Dreaming）")}</label>
@@ -141,7 +140,7 @@ export function Dreaming(props:Pick<Props,"agent"|"edit"|"hasModel">) {
       <label class="agent-dream-time">{t("毎日の整理時刻")}
         <input type="time" required value={props.agent.dreamTime ?? defaultDreamTime} onChange={event=>edit({dreamTime:event.currentTarget.value})}/>
       </label>
-      <small>{(language(),memoryStatus(props.agent,props.hasModel))}</small>
+      <small>{memoryStatus(props.agent,props.hasModel)}</small>
     </Show>
     <small>{t("チャットのたびに、先頭200行を参照情報としてモデルに送ります。")}</small>
   </>;

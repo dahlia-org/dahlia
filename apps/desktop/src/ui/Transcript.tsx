@@ -3,8 +3,7 @@ import { AudioLines, ChevronLeft, ChevronRight, Mic, Monitor, RefreshCw } from "
 import type { Client } from "../contract/api";
 import { linePageCharacters } from "../contract/media";
 import type { LineHit, AudioInput, ConfirmedCursor, ConfirmedPage, LineCursor, LinePage, Recording, RecordingJob } from "../contract/media";
-import { requestError } from "./language-core";
-import { createLanguage, createTranslator } from "./language";
+import { language, requestError, translate as t } from "./language-core";
 import { recordingPreview } from "./Recording";
 import { speechFollow } from "./speech-follow";
 import { date, elapsed, phases } from "./time";
@@ -15,14 +14,12 @@ type Correction=Parameters<API["correctLine"]>[0];
 type Props={api:API;initialRecording?:string;hit?:LineHit;id:string;recordings:Recording[];job?:RecordingJob;canRecord:boolean;readOnly:boolean};
 
 function Source(props:{source:AudioInput}) {
-  const t=createTranslator();
   return <Show when={props.source==="mic"} fallback={<Monitor class="speech-source" role="img" aria-label="Mac"/>}>
     <Mic class="speech-source" role="img" aria-label={t("マイク")}/>
   </Show>;
 }
 
 function Captions(props:{api:API;recording:string;source:RecordingJob["live"]}) {
-  const t=createTranslator();
   const preview=recordingPreview(()=>props.api.captions({recording:props.recording}),300);
   return <section aria-label={t("ライブ字幕")} class="details live-captions">
     <b>{t("ライブ字幕（未確定）")}</b>
@@ -33,7 +30,6 @@ function Captions(props:{api:API;recording:string;source:RecordingJob["live"]}) 
 }
 
 function Confirmed(props:{api:API;recording:string}) {
-  const t=createTranslator();
   const head=recordingPreview(()=>props.api.confirmedHead({recording:props.recording}).catch(()=>null),1000);
   const [target,move]=createSignal<"latest"|"hold"|ConfirmedCursor>("latest");
   const [page,show]=createSignal<ConfirmedPage>();
@@ -89,7 +85,6 @@ function Confirmed(props:{api:API;recording:string}) {
 }
 
 function Lines(props:{api:API;hit?:LineHit;id:string;revision:string;recording:string;editable:boolean;edit:(input:Correction)=>void}) {
-  const t=createTranslator();
   const hit=untrack(()=>props.hit);
   const [history,move]=createSignal<LineCursor[]>([hit ? {ordinal:hit.ordinal,offset:Math.max(0,hit.offset-80)} : {ordinal:0,offset:0}]);
   const jumped=()=>!!(history()[0].ordinal || history()[0].offset);
@@ -140,7 +135,6 @@ function Lines(props:{api:API;hit?:LineHit;id:string;revision:string;recording:s
 }
 
 function CorrectionDialog(props:{api:API;input:Correction;disabled:boolean;close:()=>void}) {
-  const t=createTranslator();
   const [error,fail]=createSignal("");
   const [saving,lock]=createSignal(false);
   let dialog!:HTMLDialogElement,field!:HTMLTextAreaElement,writing=false;
@@ -169,7 +163,6 @@ function CorrectionDialog(props:{api:API;input:Correction;disabled:boolean;close
 }
 
 export function Transcript(props:Omit<Props,"hit"> & {query?:string}) {
-  const t=createTranslator();
   const [result,show]=createSignal<{hit:LineHit|null}>();
   const [error,fail]=createSignal("");
   const [retry,reload]=createSignal(0);
@@ -189,7 +182,6 @@ export function Transcript(props:Omit<Props,"hit"> & {query?:string}) {
 }
 
 function Sessions(props:Props) {
-  const t=createTranslator(),language=createLanguage();
   const [selected,select]=createSignal(untrack(()=>props.hit?.recording ?? props.initialRecording ?? ""));
   const [correction,edit]=createSignal<Correction>();
   const recording=()=>props.recordings.find(item=>item.id===selected()) ?? props.recordings.at(-1);
@@ -212,7 +204,6 @@ function Sessions(props:Props) {
 }
 
 function Session(props:Props & {recording:string;data:Recording;edit:(input:Correction)=>void}) {
-  const t=createTranslator();
   const [version,select]=createSignal("");
   const [options,open]=createSignal(false);
   const [error,fail]=createSignal("");
@@ -268,7 +259,6 @@ function Session(props:Props & {recording:string;data:Recording;edit:(input:Corr
 
 function Options(props:{api:API;data:Recording;label:string;disabled:boolean;close:()=>void;
   start:(input:Pick<Parameters<Client["transcribe"]>[0],"locale"|"summarize"|"retryAttempt">)=>void}) {
-  const t=createTranslator(),language=createLanguage();
   const [choices,show]=createSignal<string[]>([]);
   let dialog!:HTMLDialogElement;
   createEffect(()=>true,()=>{

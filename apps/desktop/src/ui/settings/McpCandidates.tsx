@@ -3,7 +3,7 @@ import { ChevronDown, CirclePause, Globe, Plus, RefreshCw, Terminal } from "@luc
 import { mcpSources, type Candidate, type Connection, type ConnectionRequests } from "../../contract/connections";
 import type { RequestClient } from "../../contract/request";
 import { McpImportDialog } from "./McpImportDialog";
-import { createTranslator } from "../language";
+import { translate as t } from "../language-core";
 import { mcpChoices, type McpChoice } from "./mcp-choices";
 import { Popover } from "../../../lib/components/ui/popover";
 import { SettingsSection } from "./SettingRow";
@@ -19,7 +19,6 @@ function SourceIcon(props:{source:Source}) {
 export function ServerInfo(props:{
   name:string;endpoint:string;stdio:boolean;sources?:Source[];disabled?:boolean;
 }) {
-  const t=createTranslator();
   const label=()=>props.sources?.map(key=>sourceLabel[key]).join(", ");
   return <>
     <strong>{props.stdio ? <Terminal aria-hidden="true"/> : <Globe aria-hidden="true"/>}<bdi>{props.name}</bdi>
@@ -38,7 +37,6 @@ type Props={
 
 export function McpCandidates(props:Props) {
   const {api,host,saved}=untrack(()=>({...props}));
-  const t=createTranslator();
   const [items,setItems]=createSignal<Candidate[]>([]);
   const [catalog,setCatalog]=createSignal<string[]>();
   const [filter,setFilter]=createSignal<Source|"">("");

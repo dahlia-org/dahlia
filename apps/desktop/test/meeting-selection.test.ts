@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { WorkspaceChange } from "../src/contract/workspace";
 import { libraryRequests } from "../src/main/library";
-import { refreshMeeting } from "../src/ui/workspace-changes";
+import { affectsMeeting } from "../src/ui/workspace-changes";
 import { selectItem as selectMeeting } from "../src/ui/list-selection";
 import { meetingSections } from "../src/ui/meetings/sections";
 import { LibraryFixture } from "./fixtures/library";
@@ -91,8 +91,8 @@ test("favorites, trash and restore publish one scoped change after commit and su
     const change = changes.pop()!;
     expect(changes).toHaveLength(0);
     expect(change).toEqual({kind:"meetings", ids});
-    expect(refreshMeeting(change,other)).toBeTrue();
-    expect(refreshMeeting(change,"unrelated")).toBeFalse();
+    expect(affectsMeeting(change,other)).toBeTrue();
+    expect(affectsMeeting(change,"unrelated")).toBeFalse();
     expect(store.library.search({favorite:true}).items.length).toBe(kind === "favorite" ? 2 : 0);
   }
   expect(fixture.reopen().library.search({}).items).toHaveLength(2);

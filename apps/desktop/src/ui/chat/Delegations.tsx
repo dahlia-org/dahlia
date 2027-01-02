@@ -5,8 +5,7 @@ import type { ChatClient } from "../../contract/chat-window";
 import type { Thread } from "../../contract/assistant";
 import { delegationActive, notificationActive, type Delegation, type DelegationCard, type DelegationPage } from "../../contract/delegations";
 import { CopyButton } from "../CopyButton";
-import { requestError } from "../language-core";
-import { createTranslator } from "../language";
+import { requestError, translate as t } from "../language-core";
 import { modelLabel } from "../reasoning";
 import { date } from "../time";
 import { delegationState } from "./DelegationReview";
@@ -22,7 +21,6 @@ type Task=Context & {item:DelegationCard};
 const active=(item:DelegationCard)=>delegationActive(item) || notificationActive(item);
 
 function Stop(props:Task) {
-  const t=createTranslator();
   const [pending,lock]=createSignal(false);
   const [error,fail]=createSignal("");
   const sharing=()=>notificationActive(props.item);
@@ -47,7 +45,6 @@ function State(props:{item:DelegationCard}) {
 }
 
 function Answer(props:Context & {item:Delegation}) {
-  const t=createTranslator();
   const [result,display]=createSignal({page:0,text:untrack(()=>props.item.excerpt!)});
   const [pending,lock]=createSignal(false);
   const [error,fail]=createSignal<{page:number;message:string}>();
@@ -79,7 +76,6 @@ function Answer(props:Context & {item:Delegation}) {
 }
 
 export function DelegationReader(props:Task & {parent?:Thread;openParent?:()=>void;close:()=>void}) {
-  const t=createTranslator();
   const [detail,display]=createSignal<Delegation>();
   const [error,fail]=createSignal("");
   const [revision,retry]=createSignal(0);
@@ -124,7 +120,6 @@ export function DelegationReader(props:Task & {parent?:Thread;openParent?:()=>vo
 }
 
 export function Delegations(props:Context & {latest?:DelegationPage;history?:boolean;open:(item:DelegationCard)=>void}) {
-  const t=createTranslator();
   return <RequestGroup className={props.latest ? "helper-activity" : "helper-branch"} title={t(props.history ? "ヘルパーの履歴" : "ヘルパーへの依頼")}
     direction={props.history || !props.latest ? "history" : "outgoing"} icon={props.history ? <History/> : <GitBranch/>}
     initial={props.latest ? undefined : ()=>props.api.delegationPage(props.address)} latest={props.latest} active={delegationActive} address={props.address} read={props.api.delegationPage} keyFor={item=>item.id}>

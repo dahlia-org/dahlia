@@ -1,6 +1,6 @@
 import { createEffect, createMemo, createSignal, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import { createTranslator } from "../language";
+import { translate as t } from "../language-core";
 import { clampDockWidth, dockLayout, dockWidth, readDockWidth, storeDockWidth, type DockKind } from "./layout";
 import "./side-dock.css";
 
@@ -34,7 +34,6 @@ export function SideDock(props:{kind:DockKind;label:string;children:JSX.Element;
 }
 
 function Divider(props:{kind:DockKind;width:number;maximum:number;resize:(width:number)=>void}) {
-  const t=createTranslator();
   let drag:{pointer:number;left:number;width:number}|undefined;
   function commit(width:number) {
     props.resize(width);
