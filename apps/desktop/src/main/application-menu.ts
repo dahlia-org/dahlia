@@ -3,7 +3,7 @@ import type { ShellLanguage } from "./shell-language";
 
 type Actions = {
   show: () => void;
-  meeting: () => void;
+  meeting: () => void | Promise<void>;
   chat: () => void;
   settings: (page: "general" | "diagnostics") => Promise<boolean>;
   update: () => Promise<void>;
@@ -74,7 +74,7 @@ export function applicationMenu(shell: ShellLanguage, updates: {status: UpdateSt
       if (updates.status === "restarting") return;
       switch (action) {
         case "show": return actions.show();
-        case "meeting": return actions.meeting();
+        case "meeting": return await actions.meeting();
         case "chat": return actions.chat();
         case "settings":
         case "diagnostics":

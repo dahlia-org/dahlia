@@ -24,6 +24,7 @@ type ChatClipboardRequests={copyChatText:Request<{text:string}>};
 export type ChatClient=RequestClient<ChatServices & ChatClipboardRequests>;
 
 export type ChatWindowRequests=ChatClipboardRequests & {
+  mainChat:Request<ChatLocation,ChatWindowEntry & {detached:boolean}>;
   chatWindows:Request<{},ChatLocation[]>;
   openChatWindow:Request<ChatLocation>;
   reclaimChat:Request<ChatAddress>;

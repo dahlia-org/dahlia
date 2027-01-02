@@ -1,109 +1,126 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { ArrowLeft, Check, MessagesSquare, NotebookText, Search, X } from "lucide-react";
-import type { ChatClient } from "../../contract/chat-window";
-import type { ReferencePreview, ReferenceSource } from "../../contract/assistant";
-import type { Meeting } from "../../contract/library";
-import { language, translate } from "../language";
-import { ChatResults } from "./ChatResults";
-import { useChatSearch } from "./useChatSearch";
-
+import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
+import { ChatLabel, chatHits } from "./ChatHits";
+import { Archive, ArrowLeft, Bot, Check, MessagesSquare, NotebookText, Search, X } from "@lucide/solid";
+import type { ChatHit, ReferencePreview, ReferenceSource } from "../../contract/assistant";
 import type { Attachment } from "../../contract/chat-draft";
-type Options={api:ChatClient; thread?:string; items:Attachment[]; meetings:boolean; disabled:boolean};
-type Props=Options & {attach:(item:Attachment)=>void; close:()=>void};
-type Results=Pick<Options,"api"|"thread"|"items"> & {query:string; select:(source:ReferenceSource)=>void};
+import type { ChatClient } from "../../contract/chat-window";
+import type { Meeting } from "../../contract/library";
+import { language, requestError } from "../language-core";
+import { createTranslator } from "../language";
+import { date } from "../time";
+import { availableChats, navigateReferences, referenceLabel } from "./reference-selection";
 
-function Conversations({api,thread,items,query,select}:Results) {
-  const result=useChatSearch(api,{surface:"references",query});
-  const hidden=new Set(items.filter(item=>item.source.kind==="thread").map(item=>item.source.id));
-  const visible=result.items.filter(hit=>hit.thread!==thread && !hidden.has(hit.thread));
-  return <ChatResults results={{...result,items:visible}} open={hit=>select({kind:"thread",id:hit.thread,position:hit.position})}/>;
-}
+type Props={
+  api:Pick<ChatClient,"search"|"searchChats"|"previewReference">;thread:string;meetings:boolean;
+  items:Attachment[];disabled:boolean;attach:(item:Attachment)=>void;close:()=>void;
+};
 
-function Meetings({api,items,query,select}:Results) {
-  const [rows,display]=useState<Meeting[]>();
-  const [error,fail]=useState("");
-  useEffect(()=>{
-    let active=true;
-    const timer=setTimeout(()=>{
-      api.search({query,surface:"references"}).then(page=>{if (active) display(page.items);},reason=>{if (active) fail(String(reason));});
-    },query ? 180 : 0);
-    return ()=>{active=false;clearTimeout(timer);};
-  },[api,query]);
-  if (error) return <p role="alert">{error}</p>;
-  if (!rows?.length) return <p role="status">{rows ? translate("条件に合う会議がありません") : translate("検索中…")}</p>;
-  return rows.map(meeting=><div className="reference-meeting" key={meeting.id}>
-    <span><bdi>{meeting.title}</bdi><time>{new Date(meeting.created).toLocaleDateString(language())}</time></span>
-    {(["summary","transcript"] as const).map(kind=><button className="quiet" type="button" key={kind}
-      disabled={items.some(item=>item.source.id===meeting.id && item.source.kind===kind)} onClick={()=>select({id:meeting.id,kind})}>
-      {kind==="summary" ? translate("要約") : translate("文字起こし")}</button>)}
-  </div>);
-}
-
-export function referenceLabel(kind:ReferenceSource["kind"]) {
-  return kind==="thread" ? translate("チャット") : kind==="summary" ? translate("要約") : translate("文字起こし");
-}
-
-function Review({api,source,attach,disabled}:{api:ChatClient; source:ReferenceSource; attach:Props["attach"]; disabled:boolean}) {
-  const [preview,display]=useState<ReferencePreview>();
-  const [error,fail]=useState("");
-  useEffect(()=>{
-    let active=true;
-    api.previewReference(source).then(item=>{if (active) display(item);},reason=>{if (active) fail(String(reason));});
-    return ()=>{active=false;};
-  },[api,source]);
-  if (error) return <p role="alert">{error}</p>;
-  if (!preview) return <p role="status">{translate("読み込み中…")}</p>;
-  return <div className="reference-review">
-    <bdi>{preview.title}</bdi>
-    <small>{referenceLabel(source.kind)} · {new Date(preview.date).toLocaleString(language())}</small>
-    {preview.count && <p>{source.position ? translate("一致した発言までの {0} 件。画像は含みません。",preview.count)
-      : translate("最新の発言までの {0} 件。画像は含みません。",preview.count)}
-      {preview.limited && translate(" 長いため一部だけを表示・送信します。")}</p>}
-    <pre className="reference-preview" tabIndex={0}>{preview.body}</pre>
-    <div className="actions"><span>{translate("質問を送信するまで共有されません。")}</span>
-      <button className="primary" type="button" disabled={disabled} onClick={()=>attach({source,preview})}><Check/>{translate("参照に追加")}</button>
-    </div>
+function Results(props:Props & {query:string;chat:boolean;select:(source:ReferenceSource)=>void}) {
+  const t=createTranslator();
+  const [rows,meetings]=createSignal<Meeting[]>([]);
+  const [hits,chats]=createSignal<ChatHit[]>([]);
+  const [more,page]=createSignal(false);
+  const [pending,loading]=createSignal(true);
+  const [error,fail]=createSignal("");
+  const visible=createMemo(()=>availableChats(hits(),props.thread,props.items));
+  let active=true,offset=0;
+  const {api,query,chat}=untrack(()=>({api:props.api,query:props.query,chat:props.chat}));
+  async function load(previous:ChatHit[]=[]) {
+    loading(true);
+    try {
+      if (chat) {
+        const result=await chatHits(api,{query,surface:"references"},previous,offset);
+        if (!active) return;
+        offset=result.offset;
+        chats(result.items);
+        page(result.more);
+      } else {
+        const result=await api.search({query,surface:"references"});
+        if (active) meetings(result.items);
+      }
+    } catch (reason) {if (active) fail(requestError(reason));}
+    finally {if (active) loading(false);}
+  }
+  const timer=setTimeout(()=>void load(),!query ? 0 : chat ? 150 : 180);
+  onCleanup(()=>{active=false;clearTimeout(timer);});
+  return <div class="reference-results">
+    <For each={rows()}>{row=><div class="reference-meeting">
+      <span><bdi>{row.title}</bdi><time>{new Date(row.created).toLocaleDateString(language())}</time></span>
+      <For each={["summary","transcript"] as const}>{kind=>
+        <button type="button" class="quiet" disabled={props.items.some(item=>item.source.id===row.id && item.source.kind===kind)}
+          onClick={()=>props.select({id:row.id,kind})}>{referenceLabel(kind)}</button>}
+      </For>
+    </div>}</For>
+    <Show when={chat}><div class="chat-results">
+      <For each={visible()}>{hit=>{
+        const Icon=hit.target.scope==="personal" ? MessagesSquare : hit.target.scope==="agent" ? Bot : NotebookText;
+        const owner=()=>hit.label ?? t("個人チャット");
+        return <button type="button" class="row" aria-description={owner()+" · "+hit.title+"　"+date(hit.updated)}
+          onClick={()=>props.select({kind:"thread",id:hit.thread,position:hit.position})}>
+          <span class="chat-result-owner"><Icon/><bdi class="truncate">{owner()}</bdi>
+            {hit.archived && <Archive aria-label={t("保管済み")}/>}
+            <time datetime={new Date(hit.updated).toISOString()}>{new Date(hit.updated).toLocaleDateString(language(),{month:"short",day:"numeric"})}</time>
+          </span>
+          <ChatLabel title={hit.title} hit={hit}/>
+        </button>;
+      }}</For>
+      <Show when={more() && !pending() && !error()}><button type="button" class="quiet row" onClick={()=>load(hits())}>{t("さらに表示")}</button></Show>
+    </div></Show>
+    <Show when={error()}><p role="alert">{error()}</p></Show>
+    <Show when={pending()}><p role="status">{t("検索中…")}</p></Show>
+    <Show when={!pending() && !error() && !more() && !visible().length && !rows().length}>
+      <p role="status">{chat ? t("一致する会話はありません。") : t("条件に合う会議がありません")}</p>
+    </Show>
   </div>;
 }
 
-export function ReferencePicker({api,items,thread,meetings,disabled,attach,close}:Props) {
-  const dialog=useRef<HTMLDialogElement>(null);
-  const [chat,switchTab]=useState(!meetings);
-  const [query,search]=useState("");
-  const [source,select]=useState<ReferenceSource>();
-  const title=source ? translate("送信する内容を確認") : translate("参照を追加");
-  const placeholder=chat ? translate("会話名・発言を検索") : translate("参照する会議を検索");
-  useEffect(()=>{
-    const current=dialog.current!;
-    current.showModal();
-    return ()=>current.close();
-  },[]);
-  useEffect(()=>{dialog.current?.querySelector<HTMLElement>(source ? ".reference-back" : "input")?.focus();},[chat,source]);
-  function navigate(event:KeyboardEvent<HTMLDialogElement>) {
-    if (event.nativeEvent.isComposing || source) return;
-    const controls=Array.from(event.currentTarget.querySelectorAll<HTMLElement>("input,.reference-results button:enabled"));
-    const index=controls.indexOf(event.target as HTMLElement);
-    if (index<0) return;
-    if (index===0 && event.key==="Enter") {event.preventDefault();controls[1]?.click();}
-    if (event.key==="ArrowUp" || event.key==="ArrowDown") {
-      event.preventDefault();controls[index+(event.key==="ArrowDown" ? 1 : -1)]?.focus();
-    }
-  }
-  return <dialog ref={dialog} className="reference-picker" aria-label={title} onKeyDown={navigate}
-    onCancel={event=>{event.preventDefault();if (source) select(undefined);else close();}}>
-    <header>{source && <button className="quiet reference-back" type="button" onClick={()=>select(undefined)} aria-label={translate("戻る")}><ArrowLeft/></button>}
-      <strong>{title}</strong><button className="quiet" type="button" aria-label={translate("閉じる")} onClick={close}><X/></button></header>
-    {source ? <Review api={api} source={source} attach={attach} disabled={disabled}/> : <>
-      {meetings && <div className="search-scopes" role="group" aria-label={translate("検索対象")}>
-        <button type="button" aria-pressed={!chat} onClick={()=>switchTab(false)}><NotebookText/>{translate("ミーティング")}</button>
-        <button type="button" aria-pressed={chat} onClick={()=>switchTab(true)}><MessagesSquare/>{translate("チャット")}</button>
-      </div>}
-      <label className="reference-query"><Search/><input type="search" autoFocus maxLength={256} placeholder={placeholder} aria-label={placeholder}
-        value={query} onChange={event=>search(event.target.value)}/></label>
-      <div className="reference-results">
-        {chat ? <Conversations api={api} thread={thread} items={items} query={query} select={select}/>
-          : <Meetings key={query} api={api} query={query} items={items} select={select}/>}
+function Review(props:Props & {source:ReferenceSource}) {
+  const t=createTranslator();
+  const [preview,display]=createSignal<ReferencePreview>();
+  const [error,fail]=createSignal("");
+  const source=untrack(()=>props.source);
+  let active=true;
+  onCleanup(()=>{active=false;});
+  void props.api.previewReference(source).then(value=>{if (active) display(value);},reason=>{if (active) fail(requestError(reason));});
+  return <Show when={preview()} fallback={error() ? <p role="alert">{error()}</p> : <p role="status">{t("読み込み中…")}</p>} keyed>{item=>
+    <div class="reference-review">
+      <bdi>{item.title}</bdi>
+      <small>{referenceLabel(source.kind)} · {new Date(item.date).toLocaleString(language())}</small>
+      {item.count && <p>{source.position ? t("一致した発言までの {0} 件。画像は含みません。",item.count)
+        : t("最新の発言までの {0} 件。画像は含みません。",item.count)}
+        {item.limited && t(" 長いため一部だけを表示・送信します。")}</p>}
+      <pre class="reference-preview" tabindex={0}>{item.body}</pre>
+      <div class="actions"><span>{t("質問を送信するまで共有されません。")}</span>
+        <button class="primary" type="button" disabled={props.disabled} onClick={()=>props.attach({source,preview:item})}><Check/>{t("参照に追加")}</button>
       </div>
-    </>}
+    </div>
+  }</Show>;
+}
+
+export function ReferencePicker(props:Props) {
+  const t=createTranslator();
+  let dialog!:HTMLDialogElement;
+  const [chat,switchTab]=createSignal(!untrack(()=>props.meetings));
+  const [query,search]=createSignal("");
+  const [source,select]=createSignal<ReferenceSource>();
+  const filter=createMemo(()=>({chat:chat(),query:chat() ? query().trim() : query()}));
+  const title=()=>source() ? t("送信する内容を確認") : t("参照を追加");
+  const placeholder=()=>chat() ? t("会話名・発言を検索") : t("参照する会議を検索");
+  createEffect(()=>true,()=>{dialog.showModal();return ()=>dialog.close();});
+  createEffect(()=>[chat(),source()] as const,([,selected])=>dialog.querySelector<HTMLElement>(selected ? ".reference-back" : "input")?.focus());
+  return <dialog ref={dialog} class="reference-picker" aria-label={title()}
+    onKeyDown={event=>{if (!source()) navigateReferences(dialog,event);}}
+    onCancel={event=>{event.preventDefault();if (source()) select(undefined);else props.close();}}>
+    <header><Show when={source()}><button class="quiet reference-back" type="button" onClick={()=>select(undefined)} aria-label={t("戻る")}><ArrowLeft/></button></Show>
+      <strong>{title()}</strong><button class="quiet" type="button" aria-label={t("閉じる")} onClick={props.close}><X/></button></header>
+    <Show when={source()} keyed fallback={<>
+      <Show when={props.meetings}><div class="search-scopes" role="group" aria-label={t("検索対象")}>
+        <button type="button" aria-pressed={!chat() ? "true" : "false"} onClick={()=>switchTab(false)}><NotebookText/>{t("ミーティング")}</button>
+        <button type="button" aria-pressed={chat() ? "true" : "false"} onClick={()=>switchTab(true)}><MessagesSquare/>{t("チャット")}</button>
+      </div></Show>
+      <label class="reference-query"><Search/><input type="search" maxlength={256} placeholder={placeholder()} aria-label={placeholder()}
+        value={query()} onInput={event=>search(event.currentTarget.value)}/></label>
+      <Show when={filter()} keyed>{value=><Results {...props} {...value} select={select}/>}</Show>
+    </>}>{value=><Review {...props} source={value}/>}</Show>
   </dialog>;
 }

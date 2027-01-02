@@ -97,11 +97,18 @@ test("opening a calendar occurrence stays transient until edited and reopens the
     const meetings = new Meetings(store,new Media("unused"),()=>{});
     const occurrence = {event:"weekly",start:Date.now()+60000};
     const item = {...occurrence,series:"series",end:occurrence.start+3600000,title:"定例",participants:"A、B",url:""};
+    const first=Promise.withResolvers<typeof item>();
+    let delayed=true;
     const api = workspaceRequests(store,meetings,{
       canvasDestination:undefined,
       state:()=>({generating:undefined,generationRunId:undefined,creatingCanvasThread:undefined}),
       summaryActivity:()=>({summaries:[],batch:undefined}),
-    },{state:()=>({})},{resolve:async()=>item});
+    },{state:()=>({})},{resolve:async()=>delayed ? first.promise : item});
+    const obsolete=api.draft({occurrence});
+    const local=await api.draft({});
+    delayed=false;first.resolve(item);
+    await expect(Promise.resolve(obsolete)).rejects.toThrow();
+    expect(meetings.detail(local.meeting!.id).meeting?.id).toBe(local.meeting!.id);
     const draft = await api.draft({occurrence});
     expect(draft.draftEvent).toEqual({...occurrence,participants:"A\nB"});
     expect(draft.meeting).toMatchObject({title:"定例",created:occurrence.start,note:""});

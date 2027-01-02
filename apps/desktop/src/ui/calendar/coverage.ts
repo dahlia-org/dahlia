@@ -1,5 +1,5 @@
 import type { CalendarProvider, CalendarSource } from "../../contract/calendar-selection";
-import { translate } from "../language";
+import { translate } from "../language-core";
 
 const labels = {mac:"Mac のカレンダー",google:"Google カレンダー",both:"Mac と Google の両方"} as const;
 

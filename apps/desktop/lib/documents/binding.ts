@@ -99,6 +99,7 @@ export class DocumentBinding {
   private selection?: Bookmark;
   private undoSelection?: Bookmark;
   private draft?: Y.Doc;
+  private marked?: HTMLElement;
   private applying = false;
   private timer?: ReturnType<typeof setTimeout>;
   private size: number;
@@ -156,8 +157,17 @@ export class DocumentBinding {
     if (transaction.origin === this || transaction.changed.size === 0) return;
     if (!this.composing()) this.receive();
   };
-  private composing(): boolean { try { return this.editor.view.composing; } catch { return false; } }
+  private composing(): boolean { try { return !!this.marked || this.editor.view.composing; } catch { return false; } }
+  beginComposition(element: HTMLElement) {
+    this.marked = element;
+    element.dataset.composing = "true";
+  }
   flush = () => {
+    if (this.marked) {
+      delete this.marked.dataset.composing;
+      this.marked = undefined;
+      this.commit();
+    }
     clearTimeout(this.timer);
     this.timer = setTimeout(() => { if (!this.composing()) { this.draft?.destroy(); this.draft = undefined; this.receive(); } }, 50);
   };
@@ -180,10 +190,18 @@ export class DocumentBinding {
   }
   private onTransaction = ({ transaction }: { transaction: Transaction }) => {
     if (transaction.getMeta(remote) || this.applying) { this.rendered = this.editor.state.doc; return; }
-    if (!this.editor.isEditable || this.rendered.eq(this.editor.state.doc)) return;
-    const target = this.draft ?? this.document, change = changes(this.rendered, this.editor.state.doc, target);
+    // Keep marked text in ProseMirror until confirmation so Yjs history and recovery see one edit.
+    if (!this.marked) this.commit(transaction.getMeta("dahliaMove"));
+  };
+  private commit(move = false) {
+    const current = this.editor.state.doc;
+    if (!this.editor.isEditable || this.rendered.eq(current)) return;
+    // Cancelling the first composition can leave only a generated ID on the empty placeholder.
+    if (!nodeID(this.rendered.firstChild) && current.childCount === 1 &&
+        current.firstChild?.type.name === "paragraph" && !current.firstChild.content.size) return;
+    const target = this.draft ?? this.document, change = changes(this.rendered, current, target);
     try {
-      if (transaction.getMeta("dahliaMove")) this.undoManager.stopCapturing();
+      if (move) this.undoManager.stopCapturing();
       if (this.draft) {
         const vector = Y.encodeStateVector(target); writeBlocks(target, change, this);
         const before = projectDocument(target, false);
@@ -195,13 +213,13 @@ export class DocumentBinding {
         if (lost.length) this.onRecovery(lost);
       } else writeBlocks(target, change, this);
       this.rendered = this.editor.state.doc;
-      if (transaction.getMeta("dahliaMove")) this.undoManager.stopCapturing();
+      if (move) this.undoManager.stopCapturing();
     } catch (error) { this.onError(error instanceof Error ? error.message : "invalid_document_update"); this.receive(); }
-  };
+  }
   filter(tr: Transaction): boolean {
     if (tr.getMeta(remote) || !tr.docChanged) return true;
     if (!this.editor.isEditable) return false;
-    this.selection = bookmark(this.editor.state, this.draft ?? this.document);
+    if (!this.marked || this.rendered.eq(this.editor.state.doc)) this.selection = bookmark(this.editor.state, this.draft ?? this.document);
     const next = measure(tr.doc), previous = measure(this.editor.state.doc);
     const single = changedTextBlock(this.editor.state.doc, tr.doc), existing = blockMap(this.document);
     let added = 0;
@@ -227,7 +245,7 @@ export class DocumentBinding {
     return true;
   }
   history(redo: boolean): boolean {
-    if (!this.editor.isEditable) return false;
+    if (this.marked || !this.editor.isEditable) return false;
     if (!(redo ? this.undoManager.redoStack : this.undoManager.undoStack).length) return false;
     // History can restore content over the limit after concurrent remote additions.
     // Preview only these infrequent operations; never allocate clocks in the live doc on rejection.
@@ -331,7 +349,11 @@ export const DocumentAdapter = Extension.create<{ document: Y.Doc; onError: (mes
   addProseMirrorPlugins() {
     return [new Plugin({ filterTransaction: (tr) => this.storage.binding.filter(tr),
       appendTransaction: (transactions, oldState, newState) => normalizeIDs(transactions, oldState, newState, this.options.document),
-      props: { handleDOMEvents: { compositionend: () => { this.storage.binding.flush(); return false; }, blur: () => { this.storage.binding.flush(); return false; } } },
+      props: { handleDOMEvents: {
+        compositionstart: view => { this.storage.binding.beginComposition(view.dom); return false; },
+        compositionend: () => { this.storage.binding.flush(); return false; },
+        blur: () => { this.storage.binding.flush(); return false; },
+      } },
     })];
   },
   addCommands() { return { undo: () => ({ tr, dispatch }) => { tr.setMeta("preventDispatch", true); return dispatch ? this.storage.binding.history(false) : true; }, redo: () => ({ tr, dispatch }) => { tr.setMeta("preventDispatch", true); return dispatch ? this.storage.binding.history(true) : true; } }; },

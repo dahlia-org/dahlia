@@ -2,6 +2,7 @@ export async function exerciseRecovery(
   find: (selector: string, text?: string) => Promise<HTMLElement>,
   waitFor: (check: () => boolean) => Promise<void>,
   phase: "startup" | "home",
+  note=".dahlia-document",
 ) {
   if (phase === "startup") {
     const archive = await find(".recovery-start button", "編集を退避");
@@ -40,7 +41,7 @@ export async function exerciseRecovery(
   await review("書式が壊れた退避");
   (await find(modal + " button.primary", "別の会議として保存")).click();
   (await find(modal + " button.primary:enabled", "テキストとして保存")).click();
-  await find(".dahlia-document", "書式のない復旧結果");
+  await find(note, "書式のない復旧結果");
   window.dispatchEvent(new KeyboardEvent('keydown',{key:'0',ctrlKey:true,cancelable:true}));
   await review("書式が壊れた退避");
   const discard = await find(modal + " .recovery-actions > button", "退避分を破棄");
@@ -55,7 +56,7 @@ export async function exerciseRecovery(
   await waitFor(() => !document.querySelector(modal));
   await review("旧形式の退避");
   (await find(modal + " button.primary", "別の会議として保存")).click();
-  await find(".dahlia-document", "元の会議とは別のメモ");
+  await find(note, "元の会議とは別のメモ");
   window.dispatchEvent(new KeyboardEvent('keydown',{key:'0',ctrlKey:true,cancelable:true}));
   await find(".home");
 }

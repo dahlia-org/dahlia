@@ -31,6 +31,7 @@ export async function exerciseStorage(
   type:(selector:string,value:string)=>Promise<void>,
   waitFor:(check:()=>boolean)=>Promise<void>,
   connected:boolean,
+  expectedMeetings="2",
 ) {
   const page=".settings-pages section:not([hidden])";
   const location=`${page} .storage-settings`;
@@ -86,7 +87,7 @@ export async function exerciseStorage(
   await find(`${page} .backup-path`,path);
   await click(`${row} button:enabled`,"復元内容を確認");
   const contents=await find(`${dialog} dl`);
-  if (contents.querySelector("dd")?.textContent!=="2" || contents.closest("dialog")?.textContent?.includes("保管のみ")) throw new Error("Invalid remote generation");
+  if (contents.querySelector("dd")?.textContent!==expectedMeetings || contents.closest("dialog")?.textContent?.includes("保管のみ")) throw new Error("Invalid remote generation");
   await click(`${dialog} button`,"キャンセル");
   await click(`${row} .backup-name:enabled`);
   await click(`${page} .backup-options > .actions > button:enabled`,"完全に削除");

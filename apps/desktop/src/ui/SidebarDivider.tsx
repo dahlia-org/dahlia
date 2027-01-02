@@ -1,22 +1,20 @@
-import { useRef, type KeyboardEvent, type PointerEvent } from "react";
-import { translate } from "./language";
+import { createTranslator } from "./language";
 
-// Window navigation buttons sit over the sidebar up to x=222, so the minimum keeps them inside it.
 const minimum=240, maximum=420, key="sidebar-width";
 
 const clamp=(width:number)=>Math.max(minimum,Math.min(maximum,Math.round(width)));
 const shell=(element:Element)=>element.closest<HTMLElement>(".shell");
 
-export function restoreSidebarWidth(element:HTMLElement | null) {
-  let stored:string | null=null;
-  try {stored=localStorage.getItem(key);} catch {}
-  if (!element) return;
-  if (stored && Number.isFinite(Number(stored))) shell(element)?.style.setProperty("--sidebar-width",clamp(Number(stored))+"px");
-  element.querySelector(".sidebar-divider")?.setAttribute("aria-valuenow",String(Math.round(element.getBoundingClientRect().width)));
-}
-
 export function SidebarDivider() {
-  const drag=useRef<{pointer:number;left:number;width:number}>(undefined);
+  const t=createTranslator();
+  let drag:{pointer:number;left:number;width:number}|undefined;
+  const restore=(divider:HTMLDivElement)=>queueMicrotask(()=>{
+    if (!divider.isConnected) return;
+    let stored:string|null=null;
+    try {stored=localStorage.getItem(key);} catch {}
+    if (stored && Number.isFinite(Number(stored))) apply(divider,Number(stored));
+    else divider.setAttribute("aria-valuenow",String(Math.round(width(divider))));
+  });
   const width=(element:Element)=>element.parentElement!.getBoundingClientRect().width;
   function apply(element:Element,next:number,store=false) {
     const value=clamp(next);
@@ -29,13 +27,13 @@ export function SidebarDivider() {
     element.setAttribute("aria-valuenow",String(Math.round(width(element))));
     try {localStorage.removeItem(key);} catch {}
   }
-  function move(event:PointerEvent<HTMLDivElement>,end=false) {
-    const start=drag.current;
+  function move(event:PointerEvent & {currentTarget:HTMLDivElement},end=false) {
+    const start=drag;
     if (!start || event.pointerId!==start.pointer) return;
-    if (end) drag.current=undefined;
+    if (end) drag=undefined;
     apply(event.currentTarget,start.width+event.clientX-start.left,end);
   }
-  function keyDown(event:KeyboardEvent<HTMLDivElement>) {
+  function keyDown(event:KeyboardEvent & {currentTarget:HTMLDivElement}) {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     const element=event.currentTarget, step=event.shiftKey ? 40 : 10, current=width(element);
     switch (event.key) {
@@ -48,17 +46,17 @@ export function SidebarDivider() {
     }
     event.preventDefault();
   }
-  return <div role="separator" className="sidebar-divider" aria-label={translate("サイドバーの幅")} aria-orientation="vertical"
-    aria-valuemin={minimum} aria-valuemax={maximum} tabIndex={0}
-    aria-description={translate("ドラッグで幅を変更、ダブルクリックで標準に戻す")} onKeyDown={keyDown} onDoubleClick={event=>reset(event.currentTarget)}
+  return <div ref={restore} role="separator" class="sidebar-divider" aria-label={t("サイドバーの幅")} aria-orientation="vertical"
+    aria-valuemin={minimum} aria-valuemax={maximum} tabindex={0}
+    aria-description={t("ドラッグで幅を変更、ダブルクリックで標準に戻す")} onKeyDown={keyDown} onDblClick={event=>reset(event.currentTarget)}
     onPointerDown={event=>{
-      if (drag.current || event.button!==0 || !event.isPrimary) return;
+      if (drag || event.button!==0 || !event.isPrimary) return;
       event.currentTarget.setPointerCapture(event.pointerId);
-      drag.current={pointer:event.pointerId,left:event.clientX,width:width(event.currentTarget)};
+      drag={pointer:event.pointerId,left:event.clientX,width:width(event.currentTarget)};
     }} onPointerMove={event=>move(event)} onPointerUp={event=>move(event,true)}
     onLostPointerCapture={event=>{
-      if (drag.current?.pointer!==event.pointerId) return;
-      apply(event.currentTarget,drag.current.width);
-      drag.current=undefined;
+      if (drag?.pointer!==event.pointerId) return;
+      apply(event.currentTarget,drag.width);
+      drag=undefined;
     }}/>;
 }

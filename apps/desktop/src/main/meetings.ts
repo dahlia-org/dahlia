@@ -64,7 +64,7 @@ export class Meetings {
       errors: this.services.errors.list(meeting?.id) };
   }
 
-  edit(edit:MeetingEdit) { this.drafts.edit(edit); }
+  edit(edit:MeetingEdit) { return this.drafts.edit(edit); }
 
   capture(id:string) { return this.screenshots.capture(id,this.jobs.isClosing); }
 

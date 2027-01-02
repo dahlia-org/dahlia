@@ -1,3 +1,4 @@
+import solid from "@solidjs/vite-plugin";
 import { defineConfig } from "vite";
 import tailwindcss from "@tailwindcss/vite";
 import { readFileSync, readdirSync } from "node:fs";
@@ -9,10 +10,13 @@ const kumu = dirname(createRequire(import.meta.url).resolve("@mats16/kumu/packag
 const mermaid = dirname(createRequire(import.meta.url).resolve("mermaid/package.json"));
 const assets = join(import.meta.dirname, "assets/Documents");
 
+// Lucide's "solid" export ships JSX source alongside the application's Solid entries.
+export const solidViews = () => solid({include:[/\.tsx$/, /\/@lucide\/solid\/dist\/source\/.*\.jsx$/]});
+
 export default defineConfig({
   root: "src/renderer",
   base: "./",
-  plugins: [tailwindcss(), {
+  plugins: [solidViews(), tailwindcss(), {
     name: "dahlia-mermaid-notices",
     generateBundle() {
       for (const file of ["LICENSE","THIRD_PARTY_NOTICES"]) {
@@ -47,16 +51,12 @@ export default defineConfig({
       }
     },
   }],
-  resolve: { dedupe: ["react", "react-dom", "radix-ui", "class-variance-authority", "clsx", "tailwind-merge"] },
+  resolve: { dedupe: ["solid-js", "@solidjs/web"] },
   build: {
     outDir: "../../.view", emptyOutDir: true,
+    license: {fileName:"THIRD-PARTY-LICENSES.md"},
     rolldownOptions: {
       input: ["index.html", "canvas.html", "agent.html", "chat.html"].map(file => join(import.meta.dirname,"src/renderer",file)),
-      onLog(level, log, report) {
-        // Every Radix component runs in the local WebView.
-        if (log.code === "MODULE_LEVEL_DIRECTIVE" && log.message.includes("use client")) return;
-        report(level, log);
-      },
     },
   },
 });

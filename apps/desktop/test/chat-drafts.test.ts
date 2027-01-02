@@ -98,6 +98,14 @@ function setup(prepare=async ({data}:{data:string})=>data) {
   return {drafts,read,change};
 }
 
+test("Bot markers identify attachments under the actual Home independently of the blank editor",async()=>{
+  const {drafts}=setup();
+  const address={scope:"agent",id:"bot",thread:"home"} as const;
+  await drafts.requests.changeChatDraft({...address,change:{action:"prepare",batch:"home",count:1}});
+  await drafts.requests.changeChatDraft({...address,change:{action:"append",batch:"home",data:"YWJj"}});
+  expect(await drafts.requests.chatDraftMarkers(address)).toMatchObject([{thread:"home",attached:true}]);
+});
+
 test("an image batch is atomic and follows its chat, not the current window",async ()=>{
   const {drafts,change,read}=setup();
   await change({action:"prepare",batch:"first",count:2});
@@ -183,4 +191,16 @@ test("the directory exposes only owner-scoped draft markers, not recovered text,
   await drafts.requests.changeChatDraft({...target,thread:second,change:{action:"recovery",text:null}});
   expect(await drafts.requests.chatDraftMarkers(target)).toEqual([{thread:first,attached:true,temporary:true}]);
   expect((await drafts.requests.chatDraft({...target,thread:first})).references).toHaveLength(1);
+});
+
+test("empty protected recovery releases the draft, while a failed local clear only suppresses stale text",async()=>{
+  const {drafts}=setup();
+  const address={...target,thread:newDraftAddress()};
+  for (const text of [{prompt:"temporary",fresh:false,protectOriginal:true},{prompt:"",fresh:false,protectOriginal:true}] as const)
+    await drafts.requests.changeChatDraft({...address,change:{action:"recovery",text}});
+  expect(drafts.pending).toBe(false);
+  expect(await drafts.requests.chatDraftMarkers(target)).toBeEmpty();
+  await drafts.requests.changeChatDraft({...address,change:{action:"recovery",text:{prompt:"",fresh:false}}});
+  expect(drafts.pending).toBe(false);
+  expect(await drafts.requests.chatDraftMarkers(target)).toEqual([{thread:address.thread,attached:false,temporary:false}]);
 });

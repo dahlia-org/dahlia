@@ -24,7 +24,7 @@
 @import "./images/gallery.css";
 @import "./images/crop.css";
 @import "./canvas/board.css";
-@source "../../lib/components/ui/tabs.tsx";
+@source "../../lib/components/ui/tab-styles.ts";
 
 @theme {
   --color-background: var(--theme-background);
@@ -74,8 +74,10 @@ aside { background:var(--color-muted); border-right:1px solid var(--line); width
 /* Center the workspace controls on the native unified toolbar. */
 .shell > aside > .toolbar, .shell > main > .toolbar { height:var(--workspace-bar-height) }
 .window-navigation { position:absolute; top:12px; left:90px; height:28px; z-index:3; display:flex; gap:4px }
-.window-navigation button, main > .dock-toggle { width:28px; height:28px; padding:0 }
+.window-navigation > button, main > .dock-toggle { width:28px; height:28px; padding:0 }
 .window-navigation + main > .toolbar { margin-left:220px }
+.shell[data-renderer=solid] > main > .toolbar { padding-left:max(12px,calc(322px - var(--sidebar-width))) }
+.shell[data-renderer=solid]:not(:has(> aside)) > main > .toolbar { margin-left:310px; padding-left:12px }
 .toolbar b { font-weight:500; color:var(--color-foreground) }
 .agent-views,.agent-document,.agent-window { display:flex; flex:1; flex-direction:column; min-width:0; min-height:280px; gap:10px }
 .agent-window { height:100vh; min-height:0; padding:0 16px 16px }
@@ -137,8 +139,8 @@ header .actions button:not(.record,.icon) { padding:5px 9px; border:1px solid va
 .stop:enabled:hover { background:color-mix(in srgb,var(--red) 18%,transparent); filter:none }
 .stop svg { width:10px }
 .record-elsewhere { height:31px; gap:6px; color:var(--red) }
-.tabs [role=tablist] { width:100%; height:40px; overflow-x:auto; scrollbar-width:none; justify-content:flex-start; flex:none; box-shadow:inset 0 -1px var(--line); gap:clamp(9px,2.45cqw,24px); padding:0; border-radius:0; background:none }
-.tabs [role=tab] { position:relative; flex:none; height:40px; padding:0 2px; gap:5px; font-size:var(--control); font-weight:550; background:none; border-radius:0; box-shadow:none }
+.tabs [role=tablist] { width:100%; height:40px; overflow-x:auto; scrollbar-width:none; justify-content:flex-start; flex:none; box-shadow:inset 0 -1px var(--line); gap:clamp(2px,2.45cqw - 8px,16px); padding:0; border-radius:0; background:none }
+.tabs [role=tab] { position:relative; flex:none; height:40px; padding:0 6px; gap:5px; font-size:var(--control); font-weight:550; background:none; border-radius:0; box-shadow:none }
 .tabs [role=tab]:focus-visible { outline-offset:-3px }
 .tabs [role=tab][aria-selected=true] { color:var(--color-primary) }
 .tabs [role=tab][aria-selected=true]::after { content:""; position:absolute; inset:auto 0 0; height:3px; border-radius:3px 3px 0 0; background:currentColor }
@@ -151,8 +153,8 @@ header .actions button:not(.record,.icon) { padding:5px 9px; border:1px solid va
   .meeting-header .meeting-title { font-size:1.35rem }
   .meeting-header .meta { row-gap:4px }
   .meeting-header .actions { margin:0 0 0 auto }
-  .panel .tabs [role=tablist] { gap:2px; justify-content:space-between }
-  .panel .tabs [role=tab] { padding-inline:6px; flex:1 0 auto; font-size:var(--control) }
+  .panel.tabs > [role=tablist] { gap:2px; justify-content:space-between }
+  .panel.tabs > [role=tablist] [role=tab] { padding-inline:6px; flex:1 0 auto; font-size:var(--control) }
   .tabs [role=tab] svg { display:block }
   .tabs [role=tab][aria-selected=false] :is(span,small) { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
 }
@@ -183,13 +185,13 @@ select { padding:4px; border-radius:5px; background:var(--color-muted); max-widt
 .empty kbd { font:inherit; font-size:var(--secondary); border:1px solid var(--line); padding:3px 8px; border-radius:6px; margin-top:6px }
 .library .empty,.empty.document-start { min-height:max-content }
 .filters,.details,.details form,.editor { display:flex; flex-direction:column; gap:10px; padding:12px 0; min-width:0 }
-.filters input,.filters select,.details input:not([type=checkbox],[type=range]),.details textarea,.details select { padding:6px 9px; background:var(--color-background); border:1px solid var(--line); border-radius:7px; width:100%; font-size:var(--control) }
+.filters input,.filters select,.details input:not([type=checkbox],[type=range],:where(.meeting-title)),.details textarea,.details select { padding:6px 9px; background:var(--color-background); border:1px solid var(--line); border-radius:7px; width:100%; font-size:var(--control) }
 .generate select { padding:6px 9px; background:var(--surface); border:1px solid var(--line); border-radius:7px }
 :is(.filters,.details,.generate) select { appearance:none; min-height:32px; padding-right:28px; text-overflow:ellipsis; background-image:linear-gradient(45deg,transparent 47%,var(--sub) 49% 67%,transparent 69%),linear-gradient(-45deg,transparent 47%,var(--sub) 49% 67%,transparent 69%); background-size:5px 6px; background-position:right 14px center,right 9px center; background-repeat:no-repeat }
 :is(.filters,.details,.generate) select:enabled:hover { border-color:var(--color-ring) }
 .details textarea { display:block; min-height:68px; resize:vertical }
 .filters input[type=checkbox],.details input[type=checkbox]:not([role=switch]) { width:auto; margin-right:7px }
-.details button { padding:6px 10px; border:1px solid var(--line); align-self:flex-start; font-size:var(--control) }
+.details button:not(:where([role=tab],.meeting-header .record,.meeting-header .icon,.notes .actions button)) { padding:6px 10px; border:1px solid var(--line); align-self:flex-start; font-size:var(--control) }
 .details .actions,.session { flex-wrap:wrap }
 .editor { height:100% }
 .generate { width:100%; min-width:0; font-size:var(--control); color:var(--color-foreground) }

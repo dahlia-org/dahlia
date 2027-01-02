@@ -1,7 +1,7 @@
 import { afterEach, expect, setSystemTime, test } from "bun:test";
-import { setLanguage } from "../src/ui/language";
+import { setLanguage } from "../src/ui/language-core";
 import { clock, elapsed, relativeTime, replyTime } from "../src/ui/time";
-import { visibleClock } from "../src/ui/useClock";
+import { visibleClock } from "../src/ui/visible-clock";
 
 test("transcript timestamps keep hours while short timers stay compact", () => {
   expect(elapsed(0,"full")).toBe("00:00:00");

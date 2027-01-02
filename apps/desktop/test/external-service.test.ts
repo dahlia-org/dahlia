@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { googleDriveService } from "../src/contract/gateway";
-import { serviceCatalog } from "../src/ui/useExternalService";
+import { serviceCatalog } from "../src/ui/service-catalog";
 
 const calendar = "system.ai.google_calendar";
 const first = {host:"first.cloud.databricks.com", services:[calendar,googleDriveService]};

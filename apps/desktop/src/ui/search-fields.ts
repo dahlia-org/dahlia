@@ -1,5 +1,5 @@
 import type { SearchField } from "../contract/search";
-import type { Message } from "./language";
+import type { Message } from "./language-core";
 
 export const searchFields = {
   title: {label: "タイトル", tab: "text"}, event: {label: "予定", tab: "info"},

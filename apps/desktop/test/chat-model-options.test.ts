@@ -3,7 +3,7 @@ import { modelCatalog, type ModelOption } from "../src/contract/model-visibility
 import { chatModelChoice, chatModelOptions, modelAccounts, modelAccountLabel, modelPageSize, reasoningSteps } from "../src/ui/chat/chat-model-options";
 import { modelDisplayName } from "../src/ui/model-name";
 import { destinationLabel, modelDetail, resolveDestination } from "../src/ui/reasoning";
-import { favoriteModels } from "../src/ui/HarnessTabs";
+import { favoriteModels } from "../src/ui/model-stars";
 import { searchModels } from "../src/ui/model-search";
 
 const option:ModelOption = {provider:"primary", model:"opus", name:"Claude Opus 5.5", levels:["max","off","low","low"]};

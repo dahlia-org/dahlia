@@ -8,7 +8,7 @@ export async function exerciseNavigation(
   const search=await find('button[aria-label="検索"]');
   const back=await find('button[aria-label="戻る"]');
   const forward=await find('button[aria-label="進む"]');
-  const trace=(window as Window & {smokeTrace?:(input:{step:string;saveFailure?:number;newMeeting?:boolean;newChat?:boolean;})=>Promise<void>}).smokeTrace!;
+  const trace=(window as Window & {smokeTrace?:(input:{step:string;saveFailure?:number;menuAction?:"meeting"|"chat";})=>Promise<void>}).smokeTrace!;
   function navigationPositions() {
     let edge=80;
     return [toggle,search,back,forward].map(button=>{
@@ -128,11 +128,11 @@ export async function exerciseNavigation(
   (await find('.dashboard-setup button', 'アクセス権を確認')).click();
   await find('.access-guide[aria-busy="false"] [data-permission="systemAudio"] [data-state]');
   await find('.access-guide [data-permission="screen"]', '音声の録音には不要');
-  await trace({step:'new chat during settings',newChat:true});
+  await trace({step:'new chat during settings',menuAction:'chat'});
   (await find('.settings-dialog button', '閉じる')).click();
   await waitFor(() => !document.querySelector('.settings-dialog'));
   if (!document.querySelector(".home")) throw new Error('New chat bypassed the settings dialog');
-  await trace({step:'new personal chat from File',newChat:true});
+  await trace({step:'new personal chat from File',menuAction:'chat'});
   await find('.agent-location','チャット');
   await waitFor(()=>!!document.activeElement?.matches('.composer textarea:enabled'));
   back.click();
@@ -190,7 +190,7 @@ export async function exerciseNavigation(
   (await find('.library button', '新規プロジェクト')).click();
   await type(".library input[name=name]", "   ");
   await find('.editor-dialog button.primary:disabled', 'プロジェクトを作成');
-  await trace({step: 'new meeting during modal edit', newMeeting: true});
+  await trace({step: 'new meeting during modal edit', menuAction: 'meeting'});
   await find(banners, "ダイアログを閉じて");
   (await find('.editor-dialog button', 'キャンセル')).click();
   (await find('.editor-dialog button', '破棄')).click();

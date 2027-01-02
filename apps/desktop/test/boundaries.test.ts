@@ -10,8 +10,8 @@ const allowed: Record<string, string[]> = {
   storage: ["contract", "bun:sqlite", "node:fs", "node:path", "document-core", "hermes-guard"],
   platform: ["contract", "node:fs/promises", "node:os", "node:path", "node:net", "canvas-check"],
   main: ["contract", "platform", "storage", "electrobun/bun", "node:os", "node:path"],
-  renderer: ["contract", "ui", "electrobun/view", "react-dom/client"],
-  ui: ["contract", "react", "lucide-react", "shared-ui", "document-core"],
+  renderer: ["contract", "ui", "electrobun/view", "solid-js", "@solidjs/web"],
+  ui: ["contract", "solid-js", "@solidjs/web", "@lucide/solid", "shared-ui", "document-core"],
 };
 
 test("desktop controls do not opt into native hover help", async () => {
@@ -84,7 +84,9 @@ test("desktop imports respect the dependency graph, including type imports", asy
         const dependency = relative(src, path).replace(/\.tsx?$/, "");
         dependencies.push(dependency);
         if (file.startsWith("ui/settings/") && dependency === "contract/api") expect(file).toBe("ui/settings/Settings.tsx");
-        if (dependency.startsWith("ui/settings/") && !file.startsWith("ui/settings/")) expect(dependency).toBe("ui/settings/Settings");
+        if (dependency.startsWith("ui/settings/") && !file.startsWith("ui/settings/")) {
+          expect(dependency).toBe("ui/settings/Settings");
+        }
         if (dependency === "contract/api" && layer !== "ui" && layer !== "renderer") expect(windows).toContain(file);
         if (dependency === "platform/pi" && layer !== "platform") expect(file).toBe("main/index.ts");
         target = path === resolve(shared,"../../content-surface/canvas-check") && file==="platform/canvas-worker.ts" ? "canvas-check"

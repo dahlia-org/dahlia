@@ -1,15 +1,15 @@
-import { useState } from "react";
-import { avatarFor, type AgentAvatar as Appearance } from "../../contract/agent-avatar";
+import { createMemo, createSignal, Show } from "solid-js";
+import type { AgentIdentity } from "../../contract/assistant";
+import { avatarFor } from "../../contract/agent-avatar";
 import "./avatar.css";
 
-type Profile = Partial<Appearance> & {name:string; id?:string};
-
-export function AgentAvatar({profile}: {profile:Profile}) {
-  const {avatar,color} = avatarFor({...profile,id:profile.id ?? ""});
-  const mascot = avatar.slice("mascot:".length);
-  const [failed,setFailed] = useState<string>();
-  return <span aria-hidden className="agent-avatar" data-mascot={mascot} style={{backgroundColor:color}}>
-    {failed===mascot ? Array.from(profile.name)[0] || mascot :
-      <img src={`./mascots/AgentMascot${mascot}.webp`} alt="" draggable={false} onError={()=>setFailed(mascot)}/>}
+export function AgentAvatar(props:{agent:AgentIdentity}) {
+  const profile=createMemo(()=>avatarFor(props.agent));
+  const mascot=()=>profile().avatar.slice("mascot:".length);
+  const [failed,fail]=createSignal<string>();
+  return <span aria-hidden="true" class="agent-avatar" data-mascot={mascot()} style={{"background-color":profile().color}}>
+    <Show when={failed()!==mascot() && mascot()} keyed fallback={Array.from(props.agent.name)[0] || mascot()}>
+      {name=><img src={"./mascots/AgentMascot"+name+".webp"} alt="" draggable="false" onError={()=>queueMicrotask(()=>fail(name))}/>}
+    </Show>
   </span>;
 }

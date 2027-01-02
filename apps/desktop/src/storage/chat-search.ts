@@ -1,6 +1,6 @@
 import type { InputId } from "../contract/ids";
 import type { Database } from "bun:sqlite";
-import type { ChatHit, ChatSearch } from "../contract/assistant";
+import { chatSearchPageSize, chatSearchRefreshLimit, type ChatHit, type ChatSearch } from "../contract/assistant";
 import { normalizeSearch, searchTerms } from "../contract/search";
 import { ChatIndex } from "./chat-index";
 import { matchPreview } from "./search-ranking";
@@ -9,7 +9,6 @@ import { projectSelection } from "./search-facets";
 type Match = {mask:number; position:number; term:string};
 type Owner = {thread:string; title:string; updated:number; archived:number; meeting:string|null; agent:string|null; label:string|null};
 type Scope = [string,string|null,string|null];
-const limit=40;
 export const visibleThreads=`SELECT t.id thread,t.title,t.updated,t.archived,t.meeting,t.agent,coalesce(m.title,a.name) label
   FROM threads t LEFT JOIN meetings m ON m.id=t.meeting AND m.workspace=t.workspace
   LEFT JOIN meeting_info i ON i.meeting=m.id LEFT JOIN agents a ON a.id=t.agent AND a.workspace=t.workspace
@@ -38,9 +37,10 @@ export class ConversationSearch {
   }
 
   private *query(input:ChatSearch,scope?:Scope,otherThan?:string) {
-    const {query,surface,from=Number.MIN_SAFE_INTEGER,until=Number.MAX_SAFE_INTEGER,offset=0}=input;
+    const {query,surface,from=Number.MIN_SAFE_INTEGER,until=Number.MAX_SAFE_INTEGER,offset=0,limit=chatSearchPageSize}=input;
     const projects=projectSelection(input);
-    if (typeof query!=="string" || query.length>256 || query.includes("\0") || ![from,until,offset].every(Number.isSafeInteger) ||
+    if (typeof query!=="string" || query.length>256 || query.includes("\0") || ![from,until,offset,limit].every(Number.isSafeInteger) ||
+        limit<1 || limit>chatSearchRefreshLimit || (input.limit!==undefined && surface!=="sidebar") ||
         from>until || offset<0) throw new Error("検索条件を確認してください。");
     const terms=searchTerms(query);
     if (!terms.length && surface==="references" && !scope && !projects && from===Number.MIN_SAFE_INTEGER && until===Number.MAX_SAFE_INTEGER) {

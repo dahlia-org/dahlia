@@ -81,7 +81,11 @@ export type ChatUpdate=ChatDirectory & {atCapacity:boolean;page?:Omit<Conversati
 export function preferredThread({agentThread,activeThread,threads}: ChatDirectory & Pick<Conversation,"activeThread">) {
   return agentThread ?? activeThread ?? threads.find(item=>!item.archived && !item.settled)?.id ?? "";
 }
+export const chatSearchPageSize=40;
+// Keep a refresh within the same row budget as a meeting search.
+export const chatSearchRefreshLimit=100;
 export type ChatSearch = ProjectFilter & {
+  limit?:number;
   query:string; target?:ChatTarget; from?:number; until?:number; offset?:number;
   surface?:"sidebar"|"history"|"references";
 };
@@ -155,7 +159,7 @@ export type AssistantRequests = {
   updateThread: Request<ChatTarget & {thread:InputId<"thread">; title?:string; archived?:boolean}>;
   placeThreads: Request<ChatTarget & {threads:ThreadMark[]; settled:boolean},string[]>;
   agents: Request<{},Agent[]>;
-  agentRoster: Request<{},AgentIdentity[]>;
+  agentRoster: Request<{},(AgentIdentity & Pick<Agent,"paused">)[]>;
   currentAgentThread: Request<{id:string},string>;
   agentProfile: Request<{id:string},Agent>;
   agentModels: Request<{id?:string},AgentModelState>;

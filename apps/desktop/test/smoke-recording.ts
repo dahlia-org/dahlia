@@ -4,7 +4,7 @@ import type { Store } from "../src/storage/store";
 export async function exerciseVolume(
   find: (selector:string,text?:string) => Promise<HTMLElement>,
   waitFor: (check:()=>boolean,timeoutMs?:number) => Promise<void>,
-  page:string,
+  page:string,live=false,
 ) {
   async function change(select:HTMLSelectElement,value:string) {
     select.value=value;
@@ -12,23 +12,25 @@ export async function exerciseVolume(
     await new Promise(resolve=>setTimeout(resolve,0));
     await waitFor(()=>select.matches(":enabled") && select.value===value);
   }
-  const microphone=`${page} select[name="microphone"]`;
-  const device=await find(microphone) as HTMLSelectElement;
   const trigger=`${page} .volume-trigger:enabled`;
   const volume='.microphone-volume:popover-open';
   const close=async()=>{
     (await find(`${volume} .volume-title button`)).click();
     await waitFor(()=>!document.querySelector(volume));
   };
-  await find(trigger);
-  await change(device,"external");
-  if (document.querySelector(trigger)) throw new Error("External microphone offered input volume");
-  await change(device,"fixed");
-  (await find(trigger)).click();
-  await find(`${volume} p`,"変更できません");
-  if (document.querySelector(`${volume} input`)) throw new Error("Missing volume shown as an adjustable value");
-  await close();
-  await change(device,"");
+  if (!live) {
+    const microphone=`${page} select[name="microphone"]`;
+    const device=await find(microphone) as HTMLSelectElement;
+    await find(trigger);
+    await change(device,"external");
+    if (document.querySelector(trigger)) throw new Error("External microphone offered input volume");
+    await change(device,"fixed");
+    (await find(trigger)).click();
+    await find(`${volume} p`,"変更できません");
+    if (document.querySelector(`${volume} input`)) throw new Error("Missing volume shown as an adjustable value");
+    await close();
+    await change(device,"");
+  }
   (await find(trigger)).click();
   await find(`${volume} output`,"64%");
   async function adjust() {
@@ -243,12 +245,15 @@ export async function exerciseCapture(
   find: (selector:string,text?:string) => Promise<HTMLElement>,
   waitFor: (check:()=>boolean,timeoutMs?:number) => Promise<void>,
 ) {
-  const target = ".capture-choice";
+  const solid=!!document.querySelector('.shell[data-renderer="solid"]');
+  const menu=solid ? ".capture-menu:popover-open" : ".capture-menu";
+  const errors=solid ? ".meeting-preview [role=alert]" : ".window-errors [role=alert]";
+  const target = ".capture-choice:enabled";
   const captions = 'section[aria-label="ライブ字幕"] p';
   async function choose(name:string) {
     (await find(target)).click();
-    (await find('.capture-menu [role=menuitemradio]',name)).click();
-    await waitFor(()=>!document.querySelector('.capture-menu'));
+    (await find(menu+' [role=menuitemradio]',name)).click();
+    await waitFor(()=>!document.querySelector(menu));
   }
   function checkStop() {
     const stop = document.querySelector(".recording-dock #action.stop")!.getBoundingClientRect();
@@ -258,12 +263,12 @@ export async function exerciseCapture(
   }
   await find(target,"未設定");
   await choose("Mock meeting");
-  await find(".window-errors [role=alert]","自動撮影を停止しました");
+  await find(errors,"自動撮影を停止しました");
   if (document.querySelector(captions)) throw Error('Duplicate captions while floating');
   await choose("未設定");
   checkStop();
   await choose("Mock meeting");
-  await waitFor(()=>!document.querySelector(".window-errors"));
+  await waitFor(()=>!document.querySelector(solid ? errors : ".window-errors"));
   await find(target,"Mock meeting");
   await choose("未設定");
   await find("#action.stop","停止");

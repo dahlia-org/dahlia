@@ -1,59 +1,59 @@
-import { useState } from "react";
-import { ArrowDownLeft, ArrowUpRight, CircleStop, MessagesSquare } from "lucide-react";
-import type { ChatClient, ChatLocation } from "../../contract/chat-window";
+import { createSignal, Show } from "solid-js";
+import { ArrowDownLeft, ArrowUpRight, CircleStop, MessagesSquare } from "@lucide/solid";
+import type { ChatAddress } from "../../contract/chat-queue";
+import type { ChatClient } from "../../contract/chat-window";
 import { threadRunActive, type ThreadRun, type ThreadRunPage } from "../../contract/thread-runs";
 import { helperLabel } from "../agents/task-label";
-import { requestError, translate } from "../language";
+import { requestError } from "../language-core";
+import { createTranslator } from "../language";
 import { modelLabel } from "../reasoning";
-import { RequestGroup } from "./RequestGroup";
-import { RequestTime } from "./RequestTime";
+import { RequestGroup, RequestTime } from "./RequestGroup";
 
-type Props={api:ChatClient;address:ChatLocation;latest:ThreadRunPage};
-type RowProps=Omit<Props,"latest"> & {item:ThreadRun};
+type Context={api:Pick<ChatClient,"openRelated"|"stopThreadRun"|"incomingRunPage">;address:ChatAddress;outgoing?:boolean};
 
-function ThreadRow({api,address,item}:RowProps) {
-  const [pending,setPending]=useState(false);
-  const [error,fail]=useState("");
-  const {destination,parent,status,delivery}=item;
-  const outgoing=parent===address.thread;
-  const input={id:address.id,scope:address.scope,thread:address.thread,parent,destination,run:item.id};
-  const active=threadRunActive(item);
-  const sharing=outgoing && !active && (delivery==="pending" || delivery==="relaying");
-  const state=sharing ? translate(delivery==="pending" ? "結果の共有待ち" : "結果を整理中") : helperLabel(status);
-  const Direction=outgoing ? ArrowUpRight : ArrowDownLeft;
-  const label=translate(outgoing ? "依頼先の会話を開く" : "依頼元の会話を開く");
+function ThreadRow(props:Context & {item:ThreadRun}) {
+  const t=createTranslator();
+  const [pending,lock]=createSignal(false);
+  const [error,fail]=createSignal("");
+  const active=()=>threadRunActive(props.item);
+  const sharing=()=>!!props.outgoing && !active() && (props.item.delivery==="pending" || props.item.delivery==="relaying");
+  const label=()=>t(props.outgoing ? "依頼先の会話を開く" : "依頼元の会話を開く");
   async function act(action:"open"|"stop") {
-    setPending(true);fail("");
+    if (pending() || action==="stop" && !active() && !sharing()) return;
+    lock(true);fail("");
+    const {parent,destination,id:run}=props.item;
+    const input={...props.address,parent,destination,run};
     try {
-      if (action==="open") await api.openRelated(input);
-      else await api.stopThreadRun({...input,notification:sharing});
-    } catch (reason) { fail(requestError(reason)); }
-    finally { setPending(false); }
+      if (action==="open") await props.api.openRelated(input);
+      else await props.api.stopThreadRun({...input,notification:sharing()});
+    } catch (reason) {fail(requestError(reason));}
+    finally {lock(false);}
   }
-  return <div className="related-row" data-state={sharing ? "running" : status}>
-    <div className="related-line">
-      <button className="quiet related-open" disabled={pending} onClick={()=>act("open")} aria-description={`${label} · ${modelLabel(item.model)}`}>
-        <span className="related-direction"><Direction/></span>
-        <span className="related-info"><bdi aria-label={`${label}: ${item.title}`}>{item.title}</bdi><bdi dir="auto">{item.prompt}</bdi></span>
-        <span className="related-state"><span role="status">{state}</span>
-          <RequestTime item={item}/>
+  return <div class="related-row" data-state={sharing() ? "running" : props.item.status}>
+    <div class="related-line">
+      <button class="quiet related-open" disabled={pending()} onClick={()=>act("open")} aria-description={label()+" · "+modelLabel(props.item.model)}>
+        <span class="related-direction">{props.outgoing ? <ArrowUpRight/> : <ArrowDownLeft/>}</span>
+        <span class="related-info"><bdi aria-label={label()+": "+props.item.title}>{props.item.title}</bdi><bdi dir="auto">{props.item.prompt}</bdi></span>
+        <span class="related-state">
+          <span role="status">{sharing() ? t(props.item.delivery==="pending" ? "結果の共有待ち" : "結果を整理中") : helperLabel(props.item.status)}</span>
+          <RequestTime item={props.item}/>
         </span>
       </button>
-      {(active || sharing) && <button className="quiet related-stop" onClick={()=>act("stop")} disabled={pending}
-        aria-description={translate(sharing ? "共有を停止" : "依頼を中止")} aria-label={translate(sharing ? "{0} の自動共有を停止" : "{0} の依頼を中止",item.title)}>
-        <CircleStop/></button>}
+      <Show when={active() || sharing()}><button class="quiet related-stop" disabled={pending()} onClick={()=>act("stop")}
+        aria-description={t(sharing() ? "共有を停止" : "依頼を中止")} aria-label={t(sharing() ? "{0} の自動共有を停止" : "{0} の依頼を中止",props.item.title)}>
+        <CircleStop/></button></Show>
     </div>
-    {outgoing && status==="completed" && delivery==="held" && <small>{translate("結果は共有されていません。")}</small>}
-    {status==="interrupted" && <small>{translate("自動で再送していません。必要なら新たに依頼してください。")}</small>}
-    {error && <p role="alert">{error}</p>}
+    <Show when={props.outgoing && props.item.status==="completed" && props.item.delivery==="held"}><small>{t("結果は共有されていません。")}</small></Show>
+    <Show when={props.item.status==="interrupted"}><small>{t("自動で再送していません。必要なら新たに依頼してください。")}</small></Show>
+    <Show when={error()}><p role="alert">{error()}</p></Show>
   </div>;
 }
 
-export function ThreadActivity({api,address,latest}:Props) {
-  const outgoing=latest.items[0]?.parent===address.thread;
-  return <RequestGroup title={translate(outgoing ? "依頼した会話" : "受け取った依頼")} icon={MessagesSquare}
-    direction={outgoing ? "outgoing" : "incoming"} address={address} latest={latest} active={threadRunActive}
-    read={outgoing ? undefined : api.incomingRunPage}>
-    {item=><ThreadRow key={item.id} api={api} address={address} item={item}/>}
+export function ThreadActivity(props:Context & {latest:ThreadRunPage}) {
+  const t=createTranslator();
+  return <RequestGroup title={t(props.outgoing ? "依頼した会話" : "受け取った依頼")} icon={<MessagesSquare/>}
+    direction={props.outgoing ? "outgoing" : "incoming"} address={props.address} latest={props.latest} active={threadRunActive}
+    read={props.outgoing ? undefined : props.api.incomingRunPage} keyFor={item=>item.id}>
+    {item=><ThreadRow api={props.api} address={props.address} outgoing={props.outgoing} item={item()}/>}
   </RequestGroup>;
 }

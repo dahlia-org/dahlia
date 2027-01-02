@@ -11,7 +11,7 @@ import { withTokenLock } from "../src/storage/connections";
 import { changesModelCredential, connections } from "../src/main/connections";
 import { connectedTools } from "../src/main/connected-tools";
 import { bundleCli } from "../bundle-cli";
-import { mcpChoices } from "../src/ui/settings/McpCandidates";
+import { mcpChoices } from "../src/ui/settings/mcp-choices";
 import { destinations } from "../src/contract/connections";
 import { connectMcp, importedTransport, mcpPath, unityTransport } from "../src/platform/mcp-client";
 import { LibraryFixture } from "./fixtures/library";

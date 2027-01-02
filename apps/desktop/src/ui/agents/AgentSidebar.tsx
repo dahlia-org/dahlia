@@ -1,52 +1,62 @@
-import { useState } from "react";
-import { CalendarClock, ChevronDown, Clock3, Inbox, LayoutGrid, Plus } from "lucide-react";
-import type { Thread } from "../../contract/assistant";
-import { translate } from "../language";
-import { inboxPlace, type AgentPlace } from "../navigation";
+import { CalendarClock, ChevronDown, Ellipsis, Inbox, Pencil, Plus, Settings2, Trash2 } from "@lucide/solid";
+import { createSignal, For, Show } from "solid-js";
+import type { Directory } from "./inbox-query";
+import { createTranslator } from "../language";
+import { Popover } from "../../../lib/components/ui/popover";
+import type { AgentEditorTarget } from "./AgentDialog";
 import { AgentAvatar } from "./AgentAvatar";
-import { useAgentDirectory } from "./AgentDirectory";
-import { AgentRowActions } from "./AgentRowActions";
-import { Unread } from "./Unread";
 import "./agent-sidebar.css";
 
-type Props = {showAutomations:()=>void; place?:AgentPlace; visit:(place:AgentPlace)=>void; dialogue?:Thread; otherSelected?:boolean};
+type Props={directory:Directory;inbox:boolean;showAutomations:()=>void;showInbox:()=>void;selected?:string;edit:(target:AgentEditorTarget)=>void;open:(id:string)=>void};
 
-export function AgentSidebar({showAutomations,place,visit,dialogue,otherSelected}:Props) {
-  const {roster,counts,error,retry,edit}=useAgentDirectory();
-  const [expanded,setExpanded]=useState(true);
-  function create(start:"blank"|"templates") {
-    setExpanded(true);
-    edit({create:start});
+export function AgentSidebar(props:Props) {
+  const t=createTranslator();
+  const {roster,counts}=props.directory;
+  roster.watch();counts.watch();
+  const error=()=>roster.error() || counts.error();
+  const [expanded,expand]=createSignal(true);
+  function unread(count=0) {
+    return count>0 && <span class="agent-count" aria-label={t("未読 {0} 件",count)}>{count}</span>;
   }
-  const inboxButton = <button type="button" className="sidebar-inbox" aria-current={place?.section==="inbox" && !place.agent}
-      onClick={()=>visit(inboxPlace(place))}>
-      <Inbox/>{translate("受信箱")}<Unread count={counts.total}/>
-    </button>;
-  return <section className="agent-sidebar" aria-label={translate("すべての Bot")}>
-    {inboxButton}
-    <button type="button" className="sidebar-automations" onClick={showAutomations}><CalendarClock/>{translate("オートメーション")}</button>
-    <div className="agent-sidebar-heading">
-      <button type="button" aria-expanded={expanded} aria-controls="sidebar-agents" onClick={()=>setExpanded(!expanded)}>
-        {translate("Bots")}<ChevronDown/>
+  function load() {
+    if (roster.error()) roster.refresh();
+    if (counts.error()) counts.refresh();
+  }
+  return (
+    <section class="agent-sidebar" aria-label={t("すべての Bot")}>
+      <button type="button" class="sidebar-inbox" aria-current={props.inbox && !props.selected ? "true":"false"} onClick={props.showInbox}>
+        <Inbox/>{t("受信箱")}{unread(counts.data()?.total)}
       </button>
-      {!!roster?.length && <button type="button" className="icon" aria-label={translate("Bot を作成")}
-        onClick={()=>create("blank")}><Plus/></button>}
-    </div>
-    <div id="sidebar-agents" hidden={!expanded}>
-      {error && !place && <button className="agent-retry" onClick={retry} aria-description={error}>{translate("再試行")}</button>}
-      {roster?.map(agent=><AgentRowActions agent={agent} key={agent.id}>
-        <button type="button" aria-current={!otherSelected && agent.id===place?.agent} aria-description={agent.name}
-          onClick={()=>visit(place?.section==="inbox" ? inboxPlace(place,agent.id) : {page:"ai",agent:agent.id})}>
-          <AgentAvatar profile={agent}/><bdi className="truncate">{agent.name}</bdi>
-          {agent.id===place?.agent && dialogue?.activity && <Clock3 aria-label={translate(dialogue.activity==="running" ? "実行中" : "待機中")}/>}
-          {agent.id===place?.agent && dialogue?.unreadReply && <i className="reply-dot" role="img" aria-label={translate("未読")}/>}
-          <Unread count={counts.byAgent[agent.id]}/>
+      <button type="button" class="sidebar-automations" onClick={props.showAutomations}><CalendarClock/>{t("オートメーション")}</button>
+      <div class="agent-sidebar-heading">
+        <button aria-expanded={expanded() ? "true":"false"} aria-controls="sidebar-agents" onClick={()=>expand(!expanded())}>
+          {t("Bots")}<ChevronDown/>
         </button>
-      </AgentRowActions>)}
-      {roster?.length===0 && <div className="agent-sidebar-start">
-        <button type="button" onClick={()=>create("blank")}><Plus/>{translate("新規作成")}</button>
-        <button type="button" onClick={()=>create("templates")}><LayoutGrid/>{translate("テンプレート")}</button>
-      </div>}
-    </div>
-  </section>;
+        <button type="button" class="icon" aria-label={t("Bot を作成")} onClick={()=>{expand(true);props.edit("new");}}><Plus/></button>
+      </div>
+      <div id="sidebar-agents" hidden={!expanded()}>
+        <Show when={error()}><p role="alert">{error()} <button onClick={load}>{t("再試行")}</button></p></Show>
+        <For each={roster.data() ?? []} keyed={agent=>agent.id}>{agent=>
+          <div class="agent-sidebar-row" onContextMenu={event=>{
+            event.preventDefault();event.currentTarget.querySelector<HTMLButtonElement>(".icon")?.click();
+          }} onKeyDown={event=>{
+            if (event.key==="ContextMenu" || event.shiftKey && event.key==="F10") {
+              event.preventDefault();event.currentTarget.querySelector<HTMLButtonElement>(".icon")?.click();
+            }
+          }}>
+            <button aria-current={props.selected===agent().id ? "true":"false"} onClick={()=>props.open(agent().id)}>
+              <AgentAvatar agent={agent()}/><bdi class="truncate">{agent().name}</bdi>{unread(counts.data()?.byAgent[agent().id])}
+            </button>
+            <Popover menu label={t("{0} の操作",agent().name)} triggerClass="icon" trigger={<Ellipsis/>} class="agent-row-menu">
+              {close=><>
+                <button role="menuitem" tabindex={-1} onClick={()=>{close();props.edit({id:agent().id,action:"identity"});}}><Pencil/>{t("名前とアイコンを変更")}</button>
+                <button role="menuitem" tabindex={-1} onClick={()=>{close();props.edit({id:agent().id,action:"settings"});}}><Settings2/>{t("Bot の設定")}</button>
+                <button role="menuitem" tabindex={-1} onClick={()=>{close();props.edit({id:agent().id,action:"remove"});}}><Trash2/>{t("Bot を削除…")}</button>
+              </>}
+            </Popover>
+          </div>}
+        </For>
+      </div>
+    </section>
+  );
 }

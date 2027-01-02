@@ -1,48 +1,57 @@
 import { expect, test } from "bun:test";
-import { renderToStaticMarkup } from "react-dom/server";
-import type { Client } from "../src/contract/api";
-import { TaskRow } from "../src/ui/agents/TaskRow";
+import { automationDefaults } from "./fixtures/automations";
 import type { InboxTask, Schedule } from "../src/contract/tasks";
-import { AutomationEditor } from "../src/ui/agents/AutomationEditor";
-import { IntakeIcon } from "../src/ui/agents/intake/IntakeIcon";
 import { connectionLabel } from "../src/ui/agents/intake/labels";
-import { intakeSelection } from "../src/ui/agents/intake/IntakeCatalog";
-import { TaskEditor } from "../src/ui/agents/TaskEditor";
-import { packageScheduleLabel } from "../src/ui/agents/TemplateSchedules";
+import { intakeSelection } from "../src/ui/agents/intake/intake-selection";
+import { packageScheduleLabel } from "../src/ui/agents/trigger-labels";
 import { scheduleLabel } from "../src/ui/agents/schedule-options";
 import { initial } from "./fixtures/agent-conversation";
 
-const api = {} as Client;
+import { solidDOM } from "./fixtures/solid-dom";
+import type { HTMLElement, HTMLInputElement, HTMLSelectElement } from "happy-dom";
+import type * as Fixture from "./fixtures/windows";
+
+const mount=solidDOM();
+const unexpected=async()=>{throw Error("Unexpected action");};
+const api={
+  ...automationDefaults,agentModels:async()=>({unattended:null,intake:null}),agentProfile:async()=>({...initial,id:"bot"}),
+  models:async()=>[],inbox:unexpected,assignTask:unexpected,changeTask:unexpected,replyTask:unexpected,resolveTask:unexpected,
+  openIntakeItem:unexpected,openCalendarPage:unexpected,cancelQueuedRequest:unexpected,
+};
 const props={api,changes:new EventTarget(),owner:"bot",roster:[{id:"other",name:"Other"},{id:"bot",name:"Briefing"}],close:()=>{},saved:()=>{}};
 const schedule:Schedule={agent:"bot",id:"s1",trigger:"daily",minutes:540,prompt:"Brief me",due:null,enabled:true};
 
-const editorOptions = (markup:string,label:string) =>
-  [...markup.slice(markup.lastIndexOf(`aria-label="${label}"`)).split("</div>")[0]!.matchAll(/<button[^>]*value="([^"]+)"/g)].map(match=>match[1]);
+function editor(input:Partial<Parameters<typeof Fixture.mountAutomationEditor>[0]>={}) {
+  return mount(app=>app.mountAutomationEditor({...props,...input}));
+}
+const editorOptions=(panel:HTMLElement,label:string)=>
+  Array.from(panel.querySelectorAll(`.automation-menu[aria-label="${label}"] button[value]`),button=>button.getAttribute("value"));
 
 test("automations preselect the originating Bot and run in its home chat without model, thread or consent prompts",()=>{
-  const markup=renderToStaticMarkup(<AutomationEditor {...props}/>);
-  expect(markup).toContain("オートメーションを作成");
-  expect(markup).toMatch(/<option value="bot" selected="">Briefing/);
-  expect(markup).toContain("Other");
-  expect(editorOptions(markup,"トリガー")).toEqual(["schedule","calendar","slack","gmail","other"]);
-  expect(markup).toContain(">Gmail</bdi>");
-  expect(markup).not.toContain(">Mail</bdi>");
-  expect(editorOptions(markup,"タイミング")).toEqual(["once","hourly","daily","weekday","weekly","cron","event"]);
-  expect(markup).toContain("Bot のホームチャットで実行");
-  expect(markup).not.toContain("chat-model");
-  expect(markup).not.toContain('value="new"');
-  expect(markup).not.toContain("checkbox");
-  expect(markup).not.toContain("MEMORY.md");
+  const panel=editor();
+  expect(panel.querySelector("dialog")?.getAttribute("aria-label")).toBe("オートメーションを作成");
+  expect(panel.querySelector<HTMLSelectElement>('select[aria-label="Bot"]')?.value).toBe("bot");
+  expect(panel.textContent).toContain("Briefing");
+  expect(panel.textContent).toContain("Other");
+  expect(editorOptions(panel,"トリガー")).toEqual(["schedule","calendar","slack","gmail","other"]);
+  expect(panel.textContent).toContain("Gmail");
+  expect(Array.from(panel.querySelectorAll("bdi"),node=>node.textContent)).not.toContain("Mail");
+  expect(editorOptions(panel,"タイミング")).toEqual(["once","hourly","daily","weekday","weekly","cron","event"]);
+  expect(panel.textContent).toContain("Bot のホームチャットで実行");
+  expect(panel.querySelector(".chat-model")).toBeNull();
+  expect(panel.querySelector('[value="new"]')).toBeNull();
+  expect(panel.querySelector("input[type=checkbox]")).toBeNull();
+  expect(panel.textContent).not.toContain("MEMORY.md");
 });
 
 test("trigger logos match the service and leave non-Gmail mail connectors unbranded",()=>{
-  const menu=renderToStaticMarkup(<AutomationEditor {...props}/>);
+  const menu=editor();
   for (const service of ["slack","gmail"]) {
-    const logo=renderToStaticMarkup(<IntakeIcon service={`system.ai.${service}`}/>);
-    expect(logo).toContain(`data-source="${service}"`);
-    expect(menu).toContain(logo);
+    const logo=mount(app=>app.mountIntakeIcon({service:`system.ai.${service}`})).querySelector(`[data-source="${service}"]`);
+    expect(logo).not.toBeNull();
+    expect(menu.querySelector(`[data-source="${service}"]`)?.outerHTML).toBe(logo!.outerHTML);
   }
-  expect(renderToStaticMarkup(<IntakeIcon service="outlook"/>)).not.toContain("intake-logo");
+  expect(mount(app=>app.mountIntakeIcon({service:"outlook"})).querySelector(".intake-logo")).toBeNull();
 });
 
 test("trigger selection only defaults to an unambiguous matching registration",()=>{
@@ -66,68 +75,72 @@ test("trigger selection only defaults to an unambiguous matching registration",(
   expect(intakeSelection(choices,"other")).toMatchObject({choices:[outlook,jira],picker:true});
 });
 
-test("saved schedules remain editable without additional destination controls",()=>{
-  const markup=renderToStaticMarkup(<AutomationEditor {...props} schedule={schedule}/>);
-  expect(editorOptions(markup,"タイミング")).not.toContain("once");
-  expect(markup).not.toContain("待機中のタスクは中止されます");
-  const migrated=renderToStaticMarkup(<AutomationEditor {...props} schedule={{...schedule,homeContext:0}}/>);
-  expect(migrated).toContain("履歴やメモリーを使いません");
-  expect(migrated).not.toContain("ホームチャットで実行します");
-  const signal=renderToStaticMarkup(<AutomationEditor {...props} schedule={{...schedule,trigger:"meetingStarted"}}/>);
-  expect(signal).not.toContain("会話で実行");
-  expect(renderToStaticMarkup(<TaskEditor api={api} agent={{...initial,id:"bot"}} close={()=>{}} saved={()=>{}}/>)).not.toContain("実行先");
+test("saved schedules remain editable without additional destination controls",async()=>{
+  const panel=editor({schedule});
+  expect(editorOptions(panel,"タイミング")).not.toContain("once");
+  expect(panel.textContent).not.toContain("待機中のタスクは中止されます");
+  const migrated=editor({schedule:{...schedule,homeContext:0}});
+  expect(migrated.textContent).toContain("履歴やメモリーを使いません");
+  expect(migrated.textContent).not.toContain("ホームチャットで実行します");
+  const signal=editor({schedule:{...schedule,trigger:"meetingStarted"}});
+  expect(signal.textContent).not.toContain("会話で実行");
+  let flush:()=>void;
+  const task=mount(app=>{flush=app.flush;return app.mountTaskEditor({...props,agent:"bot"});});
+  await Bun.sleep(0);flush!();
+  expect(task.textContent).toContain("Tracker");
+  expect(task.textContent).not.toContain("実行先");
 });
 
 test("a pending one-time personal run can be edited after its due date",()=>{
   const at=Date.now()-60000;
   const personal={...schedule,revision:1,status:"ready" as const,thread:null,at,due:at};
-  const render=(due:number|null)=>renderToStaticMarkup(<AutomationEditor {...props} owner="" personal={{...personal,due}}/>);
-  expect(render(at)).not.toContain("これからの日時を指定してください。");
-  expect(render(null)).toContain("これからの日時を指定してください。");
+  const render=(due:number|null)=>editor({owner:"",personal:{...personal,due}});
+  expect(render(at).textContent).not.toContain("これからの日時を指定してください。");
+  expect(render(null).textContent).toContain("これからの日時を指定してください。");
 });
 
 test("a reminder is edited as a one-time automation for its Bot",()=>{
   const reminder={id:"r1",at:Date.now()+86400000,note:"Check the deck"};
-  const markup=renderToStaticMarkup(<AutomationEditor {...props} reminder={reminder}/>);
-  expect(markup).toContain("オートメーションを編集");
-  expect(editorOptions(markup,"タイミング")).toEqual([]);
-  expect(markup).toMatch(/<select aria-label="Bot" disabled=""/);
-  expect(markup).toContain("Check the deck");
-  const migrated=renderToStaticMarkup(<AutomationEditor {...props} reminder={{...reminder,homeContext:0}}/>);
-  expect(migrated).toContain("履歴やメモリーを使いません");
-  expect(migrated).not.toContain("ホームチャットで実行します");
-  expect(markup).toContain('type="datetime-local"');
-  expect(markup).toContain("14 / 500");
-  expect(markup).not.toContain("automation-name");
-  expect(markup).not.toContain("会話で実行");
-  expect(markup.match(/<button[^>]*>保存/)![0]).toContain("disabled");
+  const panel=editor({reminder});
+  expect(panel.textContent).toContain("オートメーションを編集");
+  expect(editorOptions(panel,"タイミング")).toEqual([]);
+  expect(panel.querySelector<HTMLSelectElement>('select[aria-label="Bot"]')?.disabled).toBe(true);
+  expect(panel.querySelector("textarea")?.value).toBe("Check the deck");
+  const migrated=editor({reminder:{...reminder,homeContext:0}});
+  expect(migrated.textContent).toContain("履歴やメモリーを使いません");
+  expect(migrated.textContent).not.toContain("ホームチャットで実行します");
+  expect(panel.querySelector('[type="datetime-local"]')).not.toBeNull();
+  expect(panel.textContent).toContain("14 / 500");
+  expect(panel.querySelector(".automation-name")).toBeNull();
+  expect(panel.textContent).not.toContain("会話で実行");
+  expect(panel.querySelector('button[type=submit]')?.hasAttribute("disabled")).toBe(true);
 });
 
 test("recording metadata is disclosed without a checkbox",()=>{
   for (const trigger of ["started","finished"] as const) {
-    const markup=renderToStaticMarkup(<AutomationEditor {...props} schedule={{...schedule,trigger,minutes:0}}/>);
-    expect(markup).not.toContain("送信先：");
-    expect(markup).toContain(trigger==="started" ? "会議名、録音開始時刻" : "会議名、録音の開始・停止時刻");
-    expect(markup).toContain("要約と文字起こしは、必要なときだけ");
-    expect(markup).not.toContain('type="checkbox"');
+    const panel=editor({schedule:{...schedule,trigger,minutes:0}});
+    expect(panel.textContent).not.toContain("送信先：");
+    expect(panel.textContent).toContain(trigger==="started" ? "会議名、録音開始時刻" : "会議名、録音の開始・停止時刻");
+    expect(panel.textContent).toContain("要約と文字起こしは、必要なときだけ");
+    expect(panel.querySelector('[type="checkbox"]')).toBeNull();
   }
 });
 
 test("a calendar event automation keeps its Bot, event timing and disclosure without legacy controls",()=>{
   const event={...schedule,trigger:"calendar" as const,minutes:0,calendar:{eventAt:"invitation" as const,acceptedOnly:false}};
-  const markup=renderToStaticMarkup(<AutomationEditor {...props} schedule={event}/>);
-  expect(markup).toContain('data-source="calendar"');
-  expect(editorOptions(markup,"タイミング")).toEqual(["start","before","end","invitation"]);
-  expect(markup).toMatch(/<button[^>]*value="invitation"[^>]*aria-pressed="true"/);
-  expect(markup).toContain("初回の同期が完了した後");
-  expect(markup).toContain("今後7日間にかかる予定");
-  expect(markup).toMatch(/<select aria-label="Bot" required=""/);
-  expect(markup).not.toContain("Bot なし");
-  expect(markup).not.toContain("個人チャット");
-  expect(markup).not.toContain('type="checkbox"');
-  expect(markup).not.toContain('type="time"');
-  const start=renderToStaticMarkup(<AutomationEditor {...props} schedule={{...event,calendar:{eventAt:"start",acceptedOnly:false}}}/>);
-  expect(start).toContain("終日・不在・辞退した予定は除き");
+  const panel=editor({schedule:event});
+  expect(panel.querySelector('[data-source="calendar"]')).not.toBeNull();
+  expect(editorOptions(panel,"タイミング")).toEqual(["start","before","end","invitation"]);
+  expect(panel.querySelector('button[value="invitation"]')?.getAttribute("aria-pressed")).toBe("true");
+  expect(panel.textContent).toContain("初回の同期が完了した後");
+  expect(panel.textContent).toContain("今後7日間にかかる予定");
+  expect(panel.querySelector<HTMLSelectElement>('select[aria-label="Bot"]')?.required).toBe(true);
+  expect(panel.textContent).not.toContain("Bot なし");
+  expect(panel.textContent).not.toContain("個人チャット");
+  expect(panel.querySelector('[type="checkbox"]')).toBeNull();
+  expect(panel.querySelector('[type="time"]')).toBeNull();
+  const start=editor({schedule:{...event,calendar:{eventAt:"start",acceptedOnly:false}}});
+  expect(start.textContent).toContain("終日・不在・辞退した予定は除き");
   expect(scheduleLabel(event)).toBe("未回答の招待を新たに検出した時");
   expect(scheduleLabel({...event,name:"Prep",calendar:{eventAt:"end",acceptedOnly:false}})).toBe("Prep · 予定の終了時");
 });
@@ -137,40 +150,41 @@ test("calendar package previews and editing retain the acceptance filter",()=>{
     conditions:[{field:"participant",operator:"contains",value:"@example.com"}]}};
   expect(packageScheduleLabel(item)).toBe('予定の開始時 · 承諾した予定だけ · 参加者 含む "@example.com"');
   expect(scheduleLabel(item)).not.toContain("@example.com");
-  const markup=renderToStaticMarkup(<AutomationEditor {...props} schedule={item}/>);
-  expect(markup).toContain('type="checkbox" checked=""/>承諾した予定だけ');
+  const panel=editor({schedule:item});
+  const accepted=panel.querySelector<HTMLInputElement>('input[type=checkbox]');
+  expect(accepted?.checked).toBe(true);
+  expect(accepted?.closest("label")?.textContent).toContain("承諾した予定だけ");
 });
 
 test("calendar filters show the persisted title and participant choices without a free-text intake mode",()=>{
-  const markup=renderToStaticMarkup(<AutomationEditor {...props} schedule={{...schedule,trigger:"calendar",minutes:0,
+  const panel=editor({schedule:{...schedule,trigger:"calendar",minutes:0,
     calendar:{eventAt:"end",acceptedOnly:false,conditions:[{field:"title",operator:"contains",value:"定例"},
-      {field:"participant",operator:"excludes",value:"@example.com"}]}}}/>);
-  expect(markup).toContain('value="title" selected=""');
-  expect(markup).toContain('value="participant" selected=""');
-  expect(markup).toContain('value="excludes" selected=""');
-  expect(markup).toContain('value="@example.com"');
-  expect(markup).toContain("すべての条件に合う予定");
-  expect(markup).not.toContain("自由記述");
+      {field:"participant",operator:"excludes",value:"@example.com"}]}}});
+  const selections=Array.from(panel.querySelectorAll("select"),field=>field.value);
+  for (const value of ["title","participant","excludes"]) expect(selections).toContain(value);
+  expect(Array.from(panel.querySelectorAll("input"),field=>field.value)).toContain("@example.com");
+  expect(panel.textContent).toContain("すべての条件に合う予定");
+  expect(panel.textContent).not.toContain("自由記述");
 });
 
 test("advance timing shows minutes or hours on edit and in the list",()=>{
   for (const [leadHours,amount,unit,label] of [[17/60,17,"minutes","予定の開始17分前"],[2,2,"hours","予定の開始2時間前"]] as const) {
     const event={...schedule,name:"準備",trigger:"calendar" as const,minutes:0,calendar:{eventAt:"before" as const,leadHours,acceptedOnly:false}};
-    const markup=renderToStaticMarkup(<AutomationEditor {...props} schedule={event}/>);
-    expect(markup).toContain(label);
-    expect(markup).toContain(`value="${amount}"`);
-    expect(markup).toContain(`value="${unit}" selected=""`);
+    const panel=editor({schedule:event});
+    expect(panel.textContent).toContain(label);
+    expect(Array.from(panel.querySelectorAll("input"),field=>field.value)).toContain(String(amount));
+    expect(Array.from(panel.querySelectorAll("select"),field=>field.value)).toContain(unit);
     expect(scheduleLabel(event)).toBe(`準備 · ${label}`);
   }
 });
 
 test("a legacy calendar rule keeps its schedule trigger and rule editor",()=>{
   const legacy={...schedule,trigger:"calendar" as const,minutes:0,calendar:{dailyAt:"08:00",acceptedOnly:false}};
-  const markup=renderToStaticMarkup(<AutomationEditor {...props} calendarEnabled={false} schedule={legacy}/>);
-  expect(markup).toContain('data-source="schedule"');
-  expect(markup).toContain("今日の残りの予定");
-  expect(markup).toContain('type="checkbox"');
-  expect(markup).toContain("設定でカレンダーを有効にすると");
+  const panel=editor({calendarEnabled:false,schedule:legacy});
+  expect(panel.querySelector('[data-source="schedule"]')).not.toBeNull();
+  expect(panel.textContent).toContain("今日の残りの予定");
+  expect(panel.querySelector('[type="checkbox"]')).not.toBeNull();
+  expect(panel.textContent).toContain("設定でカレンダーを有効にすると");
   expect(scheduleLabel(legacy)).toBe("カレンダーの通知 · 毎日 08:00");
 });
 
@@ -179,7 +193,7 @@ test("missing retry models point to the settings that control each task",()=>{
     const task:InboxTask={agent:"bot",id:"t",created:0,thread:null,meeting:null,prompt:"Review",placement:"active",
       resolution:null,searchGrant:null,origin:runMode,runMode,revision:1,notice:"report",seen:true,status:"failed",error:"",
       retryDestination:{provider:"",model:"",connection:""}};
-    return renderToStaticMarkup(<TaskRow compact api={api} task={task} visit={()=>{}}/>);
+    return mount(app=>app.mountTaskRow({task,api,visit:()=>{},openAgent:()=>{}})).textContent;
   };
   expect(retry("automatic")).toContain("Bot の設定でモデル");
   expect(retry("manual")).toContain("手動タスクのモデル");

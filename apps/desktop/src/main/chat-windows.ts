@@ -6,7 +6,7 @@ import type { ChatLocation, ChatServices, ChatWindowRequests, MainDestination } 
 import type { Handlers } from "../contract/request";
 import type { WorkspaceChange } from "../contract/workspace";
 import type { Store } from "../storage/store";
-import { ChatWindowIndex } from "./chat-window-index";
+import { ChatWindowIndex, type ChatWindowHandle } from "./chat-window-index";
 import { revealWindow } from "./reveal-window";
 
 type ChatWindowsStore = Pick<Store,"assistant"|"library"|"meetingTitle"|"preferences"|"workspace">;
@@ -16,7 +16,7 @@ type Services={
   changed:(change:WorkspaceChange)=>void;showMain:(destination:MainDestination)=>void;
   openGatewaySettings:()=>Promise<boolean>;
 };
-type WindowHandle={show:(revealMatch:boolean)=>void;close:()=>void;notify:(change:WorkspaceChange)=>void;canReload:()=>Promise<boolean>};
+type WindowHandle=ChatWindowHandle & {notify:(change:WorkspaceChange)=>void;canReload:()=>Promise<boolean>};
 
 function chatServices(services:Handlers<ChatServices>):Handlers<ChatServices> {
   const {incomingRunPage,openRelated,stopThreadRun,delegationDetails,chatOperations,noticeWorkPage,chatDraft,changeChatDraft,chatDraftMarkers,chatOutbox,outboxImage,changeOutbox,mySkills,saveSkill,skillVersion,learn,previewReference,chatImage,
@@ -28,8 +28,8 @@ function chatServices(services:Handlers<ChatServices>):Handlers<ChatServices> {
 }
 
 export function chatWindows({store,appearance,services,changed,showMain,openGatewaySettings}:Services) {
-  const windows=new ChatWindowIndex<WindowHandle>(()=>changed({kind:"chatWindows"}));
-  let focused: {newChat:()=>void} | undefined;
+  const windows=new ChatWindowIndex<WindowHandle>(()=>changed({kind:"chatWindows"}),id=>store.assistant.turns.currentThread(id));
+  let focused: {newChat:()=>void;canOpenMeeting:()=>Promise<boolean>} | undefined;
   const copyChatText:Handlers<ChatWindowRequests>["copyChatText"]=({text})=>Utils.clipboardWriteText(text);
 
   function entry(location:ChatLocation) {
@@ -69,6 +69,7 @@ export function chatWindows({store,appearance,services,changed,showMain,openGate
         revealWindow(view);
         if (revealMatch) rpc.send.changed({kind:"chatWindows"});
       },close:()=>view.close(),
+      prepareReclaim:key=>rpc.request.prepareReclaim({key}),cancelReclaim:()=>rpc.send.cancelReclaim({}),
       canReload:()=>rpc.request.canReload({}),notify:change=>{
         rpc.send.changed(change);
         if (change.kind==="agents" && scope==="agent" && change.id===id) {
@@ -81,14 +82,20 @@ export function chatWindows({store,appearance,services,changed,showMain,openGate
       },
     };
     windows.select(handle,initial);
-    const commands={newChat:()=>rpc.send.newChat({})};
+    const commands={newChat:()=>rpc.send.newChat({}),canOpenMeeting:()=>rpc.request.canOpenMeeting({})};
     const clearFocus=()=>{if (focused===commands) focused=undefined;};
     view.on("focus",()=>{focused=commands;});
     view.on("blur",clearFocus);
     view.on("close",()=>{clearFocus();windows.closed(handle);});
   }
 
-  const requests:Handlers<ChatWindowRequests>={chatWindows:()=>windows.list(),openChatWindow,copyChatText,reclaimChat:address=>windows.reclaim(address)};
+  const requests:Handlers<ChatWindowRequests>={
+    mainChat:location=>{
+      store.assistant.requireChat(storedAddress(location));
+      return {...entry(location),detached:windows.has(location)};
+    },
+    chatWindows:()=>windows.list(),openChatWindow,copyChatText,reclaimChat:address=>windows.reclaim(address),
+  };
   function notify(change:WorkspaceChange) {
     if (change.kind==="chatWindows" || change.kind==="recordingStatus" || change.kind==="recordings") return;
     for (const [handle,location] of windows.entries()) {
@@ -97,10 +104,15 @@ export function chatWindows({store,appearance,services,changed,showMain,openGate
       if (change.kind==="agents" && (location.scope!=="agent" || change.id && change.id!==location.id)) continue;
       if (change.kind==="meeting" && !location.scope && change.id===location.id &&
           (store.meetingTitle(change.id)===undefined || store.library.metadata(change.id).trashed)) {handle.close();continue;}
+      if (change.kind==="conversation" && !location.thread && location.scope==="agent") windows.resolve(location);
       try {handle.notify(change);} catch {console.warn("Chat window update unavailable");}
     }
   }
   return {requests,notify,
+    canOpenMeeting:async()=>{
+      const source=focused;
+      return !source || await source.canOpenMeeting() && source===focused;
+    },
     newChatInFocusedWindow:()=>{
       if (!focused) return false;
       focused.newChat();

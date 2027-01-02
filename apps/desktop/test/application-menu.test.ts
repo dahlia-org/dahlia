@@ -63,6 +63,13 @@ test("menu routes only recognized actions and keeps quit available while restart
   expect(calls).toEqual(["update", "quit"]);
 });
 
+test("an unavailable chat window reports a failed meeting command without exposing the RPC error",async()=>{
+  const {select,actions,calls}=fixture();
+  actions.meeting=async()=>{throw Error("private detail");};
+  await select("meeting");
+  expect(calls).toEqual(["操作できませんでした。もう一度お試しください。"]);
+});
+
 test("blocked settings and update failures have distinct localized guidance without raw errors", async () => {
   const {select, updates, calls, shell, actions} = fixture();
   actions.settings = async () => false;

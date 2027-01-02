@@ -12,6 +12,7 @@ import type { Meetings } from "./meetings";
 export function workspaceRequests(store: Pick<Store,"workspace"|"preferences"|"library"|"meetingTitle">, meetings: Meetings, assistant: Pick<Assistant, "state" | "summaryActivity" | "canvasDestination">,
   canvas: Pick<LiveCanvas, "state">, calendar: Pick<Calendar,"resolve">,
   driveState?:(id:string)=>Record<string,SummaryDriveState>|undefined): Handlers<WorkspaceRequests> {
+  let draftVersion=0;
   function meeting({id}:{id:string}) {
     if (!id) throw new Error("会議が見つかりません。");
     const {generating,generationRunId,creatingCanvasThread}=assistant.state(id);
@@ -43,8 +44,11 @@ export function workspaceRequests(store: Pick<Store,"workspace"|"preferences"|"l
     },
     meeting,
     draft: async ({project,occurrence}) => {
+      const version=++draftVersion;
       if (!occurrence) return meetings.newDraft(project);
       const item = await calendar.resolve(occurrence);
+      // MeetingDrafts holds a single draft. A late calendar read must not replace a newer one.
+      if (version!==draftVersion) throw new Error("会議を読み込めませんでした。");
       const id = store.library.linkedMeeting(item);
       return id ? meeting({id}) : meetings.newDraft(undefined,item);
     },

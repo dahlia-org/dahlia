@@ -1,127 +1,99 @@
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, AudioLines, CalendarDays, Check, ChevronRight, KeyRound, ListChecks, Sparkles, X } from "lucide-react";
+import { createEffect, createSignal, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { ArrowLeft, ArrowRight, AudioLines, CalendarDays, Check, ChevronRight, KeyRound, ListChecks, Sparkles, X } from "@lucide/solid";
 import type { Preferences } from "../../contract/preferences";
 import { calendarName } from "../calendar/coverage";
-import { language, translate } from "../language";
-import { SettingConflict, type Saving } from "./SettingsDialog";
-import { setupSteps, type SetupProgress, type SetupStep } from "./setup-progress";
+import { createLanguage, createTranslator } from "../language";
+import { steps, setupSteps, setupStep, type Marker, type SetupStep } from "./setup-steps";
 import "./setup-guide.css";
 
-const steps = {
-  recording: { icon: AudioLines, label: "録音と言語", title: "どんな会話を録音しますか？", detail: "対面ならマイクだけ、オンライン会議なら Mac の音声も選びます。文字起こしはこの Mac で行います。" },
-  permissions: { icon: KeyRound, label: "アクセス権", title: "録音に必要なアクセス権", detail: "使う機能だけ許可してください。メモは許可なしで始められます。" },
-  providers: { icon: Sparkles, label: "AI と接続", title: "要約やチャットを使う", detail: "任意です。AI を使うと、必要な会議の内容を選んだモデルに送信します。録音や文字起こしに AI の接続は不要です。" },
-  calendar: { icon: CalendarDays, label: "カレンダー", title: "予定から会議を始める", detail: "任意です。使う予定表を選ぶとダッシュボードに予定が並びます。予定を表示するだけでは録音は始まりません。" },
-  review: { icon: ListChecks, label: "設定の確認", title: "設定を確認しましょう", detail: "項目を選ぶと見直せます。あとから「設定」でも変更できます。" },
-} as const;
+const icons={recording:AudioLines,permissions:KeyRound,providers:Sparkles,calendar:CalendarDays,review:ListChecks};
 
-type Props = {
-  progress: SetupProgress;
-  settings?: Preferences;
-  children: ReactNode;
-  pending: string;
-  status: string;
-  error: string;
-  resolve?: (keepEdits: boolean) => void;
-  close: () => void;
-  saving: Saving;
-};
-
-function Review({settings, select}: {settings: Preferences; select: (step: SetupStep) => void}) {
-  const sources = { both: "マイクと Mac の音声", mic: "マイクのみ", system: "Mac の音声のみ" } as const;
-  const locale = new Intl.DisplayNames(language(), {type: "language"}).of(settings.locale.split("-")[0]!) ?? settings.locale;
-  const values = {
-    recording: `${translate(sources[settings.source])} · ${settings.recognition.automatic ? translate("自動判定") : locale}`,
-    permissions: translate("アクセス権を確認"),
-    providers: translate("AI アカウントを確認"),
-    calendar: settings.calendar ? calendarName(settings.calendarSource) : translate("オフ"),
-  };
-  return <div className="setup-review">{setupSteps.map(step => {
-    if (step === "review") return null;
-    const {icon: Icon, label} = steps[step];
-    return <button type="button" key={step} onClick={() => select(step)}>
-      <Icon/><strong>{translate(label)}</strong><bdi>{values[step]}</bdi><ChevronRight/>
-    </button>;
-  })}</div>;
+export function createSetup(workspace:string) {
+  const key="setup-guide:"+workspace;
+  let initial:Marker|undefined;
+  try {initial=setupStep(localStorage.getItem(key));} catch {}
+  const [marker,mark]=createSignal(initial);
+  const [failed,fail]=createSignal(false);
+  const [opened,show]=createSignal(false);
+  const resume=()=>{const step=marker();return step==="done" ? undefined : step;};
+  function remember(target:Marker) {
+    mark(target);
+    try {localStorage.setItem(key,target);fail(false);} catch {fail(true);}
+  }
+  function open() {
+    if (!resume()) remember("recording");
+    show(true);
+  }
+  return {marker,failed,resume,opened,open,remember,close:()=>show(false)};
 }
 
-export function SetupGuide({progress, settings, children, pending, status, error, resolve, close, saving}: Props) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const heading = useRef<HTMLHeadingElement>(null);
-  const confirmation = useRef<HTMLDialogElement>(null);
-  const step = progress.resume ?? setupSteps[0];
-  const index = setupSteps.indexOf(step);
-  const previous = setupSteps[index - 1];
-  const next = setupSteps[index + 1];
-  const {title, detail} = steps[step];
-  const optional = step === "calendar" && !settings?.calendar;
+type Props={
+  step:SetupStep;settings?:Preferences;pending:boolean;conflict:boolean;failed:boolean;
+  move:(target:Marker|"pause")=>void;
+  children:(target:Exclude<SetupStep,"review">)=>JSX.Element;
+};
 
-  useLayoutEffect(() => { dialog.current?.showModal(); }, []);
-  useLayoutEffect(() => { heading.current?.focus({preventScroll:true}); }, [step]);
-  useEffect(() => { if (!progress.resume) progress.remember(step); }, [progress.resume, progress.remember, step]);
-  useEffect(() => {
-    if (saving.blocked) confirmation.current?.showModal();
-    else confirmation.current?.close();
-  }, [saving.blocked]);
-
-  function move(target: SetupStep | "pause" | "done") {
-    if (target !== "pause") progress.remember(target);
-    if (target === "pause" || target === "done") close();
+export function SetupGuide(props:Props) {
+  const t=createTranslator(),language=createLanguage();
+  const index=()=>setupSteps.indexOf(props.step);
+  const next=()=>setupSteps[index()+1];
+  const previous=()=>setupSteps[index()-1];
+  const optional=()=>props.step==="calendar" && !props.settings?.calendar;
+  let heading!:HTMLHeadingElement;
+  createEffect(()=>props.step,()=>heading.focus({preventScroll:true}));
+  function summary(step:Exclude<SetupStep,"review">,settings:Preferences) {
+    switch (step) {
+      case "recording": {
+        const sources={both:"マイクと Mac の音声",mic:"マイクのみ",system:"Mac の音声のみ"} as const;
+        const locale=new Intl.DisplayNames(language(),{type:"language"}).of(settings.locale.split("-")[0]!) ?? settings.locale;
+        return t(sources[settings.source])+" · "+(settings.recognition.automatic ? t("自動判定") : locale);
+      }
+      case "permissions": return t("アクセス権を確認");
+      case "providers": return t("AI アカウントを確認");
+      case "calendar": return settings.calendar ? calendarName(settings.calendarSource) : t("オフ");
+    }
   }
-
-  function leave(target: SetupStep | "pause" | "done") {
-    if (pending || target === step) return;
-    saving.leave(() => move(target));
-  }
-
-  return <dialog closedby={pending ? "none" : undefined} className="settings setup-guide" ref={dialog} aria-label={translate("初期設定ガイド")}
-    onCancel={event => {
-      if (event.target !== event.currentTarget) return;
-      event.preventDefault();
-      leave("pause");
-    }}>
-    <div className="setup-top">
-      <strong>{translate("初期設定ガイド")}</strong><span>{index + 1} / {setupSteps.length}</span>
-      <button type="button" onClick={()=>leave("pause")} disabled={!!pending} aria-label={translate("あとで続ける")}><X/></button>
+  return <>
+    <div class="setup-top">
+      <strong>{t("初期設定ガイド")}</strong><span>{index()+1} / {setupSteps.length}</span>
+      <button type="button" disabled={props.pending} onClick={()=>props.move("pause")} aria-label={t("あとで続ける")}><X/></button>
     </div>
-    <div className="setup-steps" role="group" aria-label={translate("初期設定の手順")}>
-      {setupSteps.map(item => {
-        const {icon: Icon, label} = steps[item];
-        return <button type="button" key={item} disabled={!!pending || !settings} onClick={()=>leave(item)}
-          aria-current={step === item ? "step" : undefined} aria-label={translate(label)}>
-          <Icon/><span>{translate(label)}</span>
+    <div class="setup-steps" role="group" aria-label={t("初期設定の手順")}>
+      {setupSteps.map(item=>{
+        const Icon=icons[item];
+        return <button type="button" disabled={props.pending || !props.settings} onClick={()=>props.move(item)}
+          aria-current={props.step===item ? "step" : undefined} aria-label={t(steps[item].label)}>
+          <Icon/><span>{t(steps[item].label)}</span>
         </button>;
       })}
     </div>
-    <form className="settings-pages setup-body" id="setup-step" onSubmit={event => {
+    <form class="settings-pages setup-body" id="setup-step" onSubmit={event=>{
       event.preventDefault();
-      if (settings && !resolve && !pending) leave(next ?? "done");
+      if (props.settings && !props.conflict && !props.pending) props.move(next() ?? "done");
     }}>
-      <section key={step} data-category={step} aria-labelledby="setup-title">
-        <h2 tabIndex={-1} ref={heading} id="setup-title">{translate(title)}</h2>
-        <p>{translate(detail)}</p>
-        {step === "review" && settings ? <Review settings={settings} select={leave}/> : children}
-      </section>
+      <Show when={props.step} keyed>{step=>
+        <section data-category={step} aria-labelledby="setup-title">
+          <h2 tabindex={-1} ref={heading} id="setup-title">{t(steps[step].title)}</h2>
+          <p>{t(steps[step].detail)}</p>
+          <Show when={props.settings}>{settings=>step==="review" ?
+            <div class="setup-review">{setupSteps.map(item=>{
+              if (item==="review") return null;
+              const Icon=icons[item];
+              return <button type="button" disabled={props.pending} onClick={()=>props.move(item)}>
+                <Icon/><strong>{t(steps[item].label)}</strong><bdi>{summary(item,settings())}</bdi><ChevronRight/>
+              </button>;
+            })}</div> : props.children(step)}</Show>
+        </section>}
+      </Show>
     </form>
-    {progress.failed && <small role="alert">{translate("ガイドの位置を記憶できません。保存した設定は残ります。")}</small>}
-    {error && <p role="alert">{error}</p>}
-    {saving.notice && <p role="alert">{saving.notice}</p>}
-    {status && <p role="status">{status}</p>}
-    {resolve && <SettingConflict resolve={resolve}/>}
-    <div className="setup-actions">
-      {previous && <button type="button" disabled={!!pending} onClick={()=>leave(previous)}><ArrowLeft/>{translate("戻る")}</button>}
-      {next && <button type="button" disabled={!!pending} onClick={()=>leave("done")}>{translate("ガイドを終了")}</button>}
-      <button className="setup-next" type="submit" form="setup-step" disabled={!settings || !!pending || !!resolve}>
-        {translate(!next ? "完了" : optional ? "あとで設定" : "次へ")}{next ? <ArrowRight/> : <Check/>}
+    {props.failed && <small role="alert">{t("ガイドの位置を記憶できません。保存した設定は残ります。")}</small>}
+    <div class="setup-actions">
+      {previous() && <button type="button" disabled={props.pending} onClick={()=>props.move(previous()!)}><ArrowLeft/>{t("戻る")}</button>}
+      {next() && <button type="button" disabled={props.pending} onClick={()=>props.move("done")}>{t("ガイドを終了")}</button>}
+      <button class="setup-next" type="submit" form="setup-step" disabled={!props.settings || props.pending || props.conflict}>
+        {t(!next() ? "完了" : optional() ? "あとで設定" : "次へ")}{next() ? <ArrowRight/> : <Check/>}
       </button>
     </div>
-    <dialog ref={confirmation} className="settings" aria-label={translate("未保存の変更")}
-      onCancel={event => { event.preventDefault(); saving.stay(); }}>
-      <p>{translate("保存できない変更があります。破棄して進みますか？ すでに保存した設定や接続は残ります。")}</p>
-      <div className="actions">
-        <button type="button" autoFocus onClick={saving.stay}>{translate("キャンセル")}</button>
-        <button type="button" onClick={saving.abandon}>{translate("変更を破棄")}</button>
-      </div>
-    </dialog>
-  </dialog>;
+  </>;
 }

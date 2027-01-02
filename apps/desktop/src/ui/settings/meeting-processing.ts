@@ -42,3 +42,31 @@ export function connector(from:Box,to:Box) {
   const line = Math.abs(y1-y2)<1 ? `M${x1} ${y1}H${x2}` : `M${x1} ${y1}H${round((x1+x2)/2)}V${y2}H${x2}`;
   return `${line}M${x2-5} ${y2-4}L${x2} ${y2}L${x2-5} ${y2+4}`;
 }
+
+export function observeProcessingFlow(element:HTMLDivElement,focus:boolean,setPaths:(value:string[])=>void) {
+  const selected = element.querySelector<HTMLElement>('[aria-pressed="true"]');
+  const flow = element.parentElement;
+  if (selected && flow) {
+    if (focus) selected.focus({preventScroll:true});
+    const bounds = flow.getBoundingClientRect();
+    const button = selected.getBoundingClientRect();
+    if (button.left < bounds.left) flow.scrollLeft += button.left - bounds.left;
+    else if (button.right > bounds.right) flow.scrollLeft += button.right - bounds.right;
+  }
+  function measure() {
+    const origin = element.getBoundingClientRect();
+    const box = (id:string) => {
+      const rect = element.querySelector(`[data-node="${id}"]`)?.getBoundingClientRect();
+      return rect && {left:rect.left-origin.left, top:rect.top-origin.top, right:rect.right-origin.left, bottom:rect.bottom-origin.top};
+    };
+    setPaths(processingEdges.flatMap(([from,to])=>{
+      const start = box(from), end = box(to);
+      return start && end ? [connector(start,end)] : [];
+    }));
+  }
+  measure();
+  const observer = new ResizeObserver(measure);
+  observer.observe(element);
+  for (const node of element.querySelectorAll("[data-node]")) observer.observe(node);
+  return ()=>observer.disconnect();
+}

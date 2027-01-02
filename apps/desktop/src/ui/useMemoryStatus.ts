@@ -1,5 +1,5 @@
 import type { Agent } from "../contract/assistant";
-import { translate } from "./language";
+import { translate } from "./language-core";
 
 export function memoryStatus(agent:Agent,hasModel:boolean) {
   if (agent.paused) return translate("自動実行が停止中のため、メモリーの整理も停止しています。");

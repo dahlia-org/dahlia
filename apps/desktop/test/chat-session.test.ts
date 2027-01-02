@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { matchingCommands } from "../src/ui/chat/QuestionField";
+import { matchingCommands } from "../src/ui/chat/commands";
 import { assistantRequests } from "./fixtures/assistant";
 import { LibraryFixture } from "./fixtures/library";
 

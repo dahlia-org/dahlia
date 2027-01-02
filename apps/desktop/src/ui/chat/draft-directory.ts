@@ -11,6 +11,14 @@ export function draftPreview({prompt,fresh}:DraftText) {
   return Array.from(prompt.trimStart().slice(0,160)).slice(0,80).join("").replace(/\s+/g," ").trimEnd();
 }
 
+// Unknown text must survive history cleanup, but cannot establish ownership of a Bot editor.
+export function draftPresence(prefix:string,thread:string,markers:DraftMarker[]) {
+  const marker=markers.find(row=>row.thread===thread);
+  if (marker) return marker.attached || !!marker.temporary || !!marker.model;
+  try {return draftPreview(readDraftText(localStorage,`${prefix}:${thread}`))!==undefined;}
+  catch {return undefined;}
+}
+
 export function retainedDraft(api:Pick<ChatClient,"chatDraftMarkers">,workspace:string,detached:(chat:ChatLocation)=>boolean) {
   const owners=new Map<string,DraftMarker[]>();
   return async (chat:ChatLocation)=>{
@@ -22,10 +30,7 @@ export function retainedDraft(api:Pick<ChatClient,"chatDraftMarkers">,workspace:
       markers=await api.chatDraftMarkers({id,scope});
       owners.set(prefix,markers);
     }
-    const marker=markers.find(row=>row.thread===thread);
-    if (marker) return marker.attached || !!marker.temporary || !!marker.model;
-    try {return draftPreview(readDraftText(localStorage,`${prefix}:${thread}`))!==undefined;}
-    catch {return true;}
+    return draftPresence(prefix,thread,markers) ?? true;
   };
 }
 

@@ -1,37 +1,36 @@
-import { FolderInput, Sparkles, Trash2, Undo2, X } from "lucide-react";
-import { translate } from "../language";
+import { createEffect, Show } from "solid-js";
+import { FolderInput, Sparkles, Trash2, Undo2, X } from "@lucide/solid";
+import { createTranslator } from "../language";
 import type { Selection } from "../list-selection";
-import "./selection.css";
+import type { Review } from "./MeetingReview";
 
-export type ReviewMode = "projects" | "favorites" | "summary" | "trash" | "restore";
-export type Review = {ids: string[]; mode: ReviewMode};
-type Props = {
-  page: string[];
-  ids: string[];
-  trash: boolean;
-  select: (selection?: Selection) => void;
-  review: (review: Review) => void;
+type Props={
+  page:string[];ids:string[];trash:boolean;
+  select:(selection?:Selection)=>void;review:(mode:Review["mode"])=>void;
 };
 
-export function SelectionBar({page, ids, trash, select, review}: Props) {
-  const all = page.length > 0 && page.length === ids.length;
-  return <section className="meeting-selection" aria-label={translate("会議を選択")}>
+export function SelectionBar(props:Props) {
+  const t=createTranslator();
+  const all=()=>!!props.page.length && props.ids.length===props.page.length;
+  let check!:HTMLInputElement;
+  createEffect(()=>!all() && !!props.ids.length,partial=>{check.indeterminate=partial;});
+  return <section class="meeting-selection" aria-label={t("会議を選択")}>
     <div>
-      <label aria-description={translate("このページをすべて選択")}>
-        <input type="checkbox" checked={all} aria-label={translate("このページをすべて選択")} disabled={!page.length}
-          ref={input => { if (input) input.indeterminate = !all && !!ids.length; }}
-          onChange={() => select({ids:all ? [] : page, anchor:page[0]})}/>
-        <span role="status">{translate("{0} 件を選択中", ids.length)}</span>
+      <label>
+        <input ref={check} type="checkbox" checked={all()} aria-label={t("このページをすべて選択")} disabled={!props.page.length}
+          onChange={()=>props.select({ids:all() ? [] : props.page,anchor:props.page[0]})}/>
+        <span role="status">{t("{0} 件を選択中",props.ids.length)}</span>
       </label>
-      <button className="icon" aria-label={translate("選択を解除")} aria-description={translate("選択を解除")+" (Esc)"} onClick={() => select()}><X/></button>
+      <button class="icon" aria-label={t("選択を解除")} aria-keyshortcuts="Escape" onClick={()=>props.select()}><X/></button>
     </div>
     <div>
-      {trash ? <button disabled={!ids.length} onClick={() => review({ids, mode:"restore"})}><Undo2/>{translate("ゴミ箱から戻す")}</button> : <>
-        <button disabled={!ids.length} onClick={() => review({ids, mode:"projects"})}><FolderInput/>{translate("整理…")}</button>
-        <button disabled={!ids.length} onClick={() => review({ids, mode:"summary"})} aria-label={translate("一括要約")}><Sparkles/>{translate("要約")}</button>
-        <button className="icon to-trash" disabled={!ids.length} onClick={() => review({ids, mode:"trash"})}
-          aria-label={translate("ゴミ箱に移動")}><Trash2/></button>
-      </>}
+      <Show when={props.trash} fallback={<>
+        <button disabled={!props.ids.length} onClick={()=>props.review("projects")}><FolderInput/>{t("整理…")}</button>
+        <button disabled={!props.ids.length} onClick={()=>props.review("summary")} aria-label={t("一括要約")}><Sparkles/>{t("要約")}</button>
+        <button class="icon to-trash" disabled={!props.ids.length} onClick={()=>props.review("trash")} aria-label={t("ゴミ箱に移動")}><Trash2/></button>
+      </>}>
+        <button disabled={!props.ids.length} onClick={()=>props.review("restore")}><Undo2/>{t("ゴミ箱から戻す")}</button>
+      </Show>
     </div>
   </section>;
 }

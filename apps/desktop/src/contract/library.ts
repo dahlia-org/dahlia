@@ -84,7 +84,7 @@ export type LibraryRequests = MeetingSelectionRequests & {
   restoreNoteCopy: Request<NoteCopy, NoteCopyResult>;
   recents: Request<{}, {meetings:Meeting[]; projects:Project[]}>;
   searchTags: Request<TagLookup, SearchPage<string>>;
-  search: Request<Filter & SidebarOffsets & {surface?: "sidebar" | "references"}, LibraryResults>;
+  search: Request<Filter & {surface:"references"}, LibraryResults>;
   project: Request<Omit<Project, "id" | "pinned"> & {id?: string; expected?: Project}, string>;
   pinProject: Request<{id: string; pinned: boolean}>;
   removeProject: Request<{id: string; expected?: Project}>;

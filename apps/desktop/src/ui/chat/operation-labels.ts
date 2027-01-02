@@ -1,5 +1,5 @@
 import type { OperationFields, OperationStatus } from "../../contract/chat-work";
-import { translate, type Message } from "../language";
+import { translate, type Message } from "../language-core";
 
 const operations:Record<string,Message>={
   list_mcp_resources:"MCP の資料を一覧表示",read_mcp_resource:"MCP の資料を参照",

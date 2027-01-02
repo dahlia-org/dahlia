@@ -1,6 +1,6 @@
 import { isMeetingSignal, weekdays, type ScheduleDraft, type Trigger } from "../../contract/tasks";
 import type { CalendarEvent, CalendarRule } from "../../contract/calendar-signals";
-import { translate } from "../language";
+import { translate } from "../language-core";
 
 export const calendarEventNames = {
   start:"予定の開始時", before:"予定の開始前", end:"予定の終了時", invitation:"未回答の招待を新たに検出した時",

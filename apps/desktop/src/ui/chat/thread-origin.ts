@@ -1,6 +1,6 @@
 import type { Message } from "../../contract/assistant";
 import type { ThreadOrigin } from "../../contract/thread-runs";
-import { translate } from "../language";
+import { translate } from "../language-core";
 
 export function isOwnMessage(message:Pick<Message,"role"|"threadOrigin"|"agentTurn">) {
   return message.role==="user" && !message.threadOrigin && !message.agentTurn;

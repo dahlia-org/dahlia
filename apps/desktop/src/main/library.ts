@@ -63,11 +63,10 @@ export function libraryRequests(store: Pick<Store,"details"|"documents"|"library
     projectActivity: () => library.projectActivity(),
     projectMeetings: input => library.projectMeetings(input),
     projectMonth: input => library.projectMonth(input),
-    search: async ({surface, imageOffset, projectOffset, ...filter}) => {
-      if (surface && surface !== "sidebar" && surface !== "references") throw new Error("検索条件を確認してください。");
+    search: async ({surface,...filter}) => {
+      if (surface !== "references") throw new Error("検索条件を確認してください。");
       const settings = filter.query && store.preferences.read();
-      const sidebar = surface === "sidebar" ? {imageOffset, projectOffset} : undefined;
-      return latest(surface, signal => library.searchInteractive(filter, settings && settings.customRanking ? settings.searchWeights : undefined, signal, sidebar));
+      return latest(surface, signal => library.searchInteractive(filter, settings && settings.customRanking ? settings.searchWeights : undefined, signal));
     },
     project: data => {
       const id = library.project(data);

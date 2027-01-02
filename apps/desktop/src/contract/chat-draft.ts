@@ -5,6 +5,7 @@ import type { Request } from "./request";
 
 export type Attachment={source:ReferenceSource;preview:ReferencePreview};
 export type DraftText={prompt:string;fresh:boolean};
+export type DraftRecovery=DraftText & {protectOriginal?:true};
 export type DraftMarker={thread:string;attached:boolean;temporary?:boolean;model?:boolean};
 
 export function isDraftAddress(thread?:string) {
@@ -16,9 +17,9 @@ export function newDraftAddress() {return `draft:${crypto.randomUUID()}`;}
 export function storedAddress<Address extends ChatAddress>(address:Address) {
   return isDraftAddress(address.thread) ? {...address,thread:""} : address;
 }
-export type ChatDraft={images:string[];references:Attachment[];choice?:ModelChoice|null;preparing?:string;error?:"size"|"read";recovery?:DraftText};
+export type ChatDraft={images:string[];references:Attachment[];choice?:ModelChoice|null;preparing?:string;error?:"size"|"read";recovery?:DraftRecovery};
 export type DraftChange=
-  | {action:"recovery";text:DraftText|null}
+  | {action:"recovery";text:DraftRecovery|null}
   | {action:"references";references:Attachment[]}
   | {action:"model";choice:ModelChoice|null}
   | {action:"prepare";batch:string;count:number}

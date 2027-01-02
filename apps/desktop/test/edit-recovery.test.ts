@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { DocumentCore, documentTextLimit } from "../lib/documents/core";
-import { archivedEdits, meetingEditKey, readEdit, removeEdit, setEditAside } from "../src/ui/recovery/edit-journal";
+import { archivedEdits, meetingEditKey, readEdit, removeEdit, setEditAside, updatePendingEdit } from "../src/ui/recovery/edit-journal";
 import { applyEdit, queueEdit, remainingEdit } from "../src/ui/recovery/meeting-changes";
 import { libraryRequests } from "../src/main/library";
 import { Meetings } from "../src/main/meetings";
@@ -35,6 +35,27 @@ test("archives list keys from this workspace only, newest first, without parsing
   expect(readEdit(storage, older.key)?.page).toBeUndefined();
   expect(archivedEdits(storage,"here")).toHaveLength(3);
 });
+
+for (const only of ["title","note"] as const) {
+  test(`retrying a ${only} recovery saves corrections to either field and preserves untouched SQLite data`,async()=>{
+    using fixture=new LibraryFixture();
+    const {store,id,other}=fixture;
+    const storage=new Journal();
+    const key=meetingEditKey(store.workspace);
+    for (const meeting of [id,other]) {
+      const page={id:meeting,created:1000,title:"退避時の会議",note:"退避時のメモ",only};
+      storage.setItem(key,JSON.stringify(page));
+      const title=only==="title" || meeting===id ? "修正した会議" : page.title;
+      const note=only==="note" || meeting===id ? "修正したメモ" : page.note;
+      updatePendingEdit(storage,store.workspace,readEdit(storage,key)!,title,note,false);
+      await store.recover(store.workspace,readEdit(storage,key)!.page!);
+    }
+    const reopened=fixture.reopen();
+    expect(reopened.details(id).meeting).toMatchObject({title:"修正した会議",note:"修正したメモ"});
+    expect(reopened.details(other).meeting).toMatchObject(only==="title"
+      ? {title:"修正した会議",note:""} : {title:"夕会",note:"修正したメモ"});
+  });
+}
 
 test("queued fields survive failed saves but do not replay a committed title or note", () => {
   const page = {id:"meeting", created:1, title:"Morning", note:"First"};

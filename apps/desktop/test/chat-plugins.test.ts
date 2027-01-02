@@ -5,7 +5,7 @@ import { pluginSource, pluginTextLimit, type PluginPackage } from "../src/contra
 import { chatPlugins } from "../src/main/chat-plugins";
 import { pluginDownloader } from "../src/platform/plugin-download";
 import { readPluginPackage } from "../src/platform/plugin-resources";
-import { matchingCommands } from "../src/ui/chat/QuestionField";
+import { matchingCommands } from "../src/ui/chat/commands";
 import { LibraryFixture } from "./fixtures/library";
 import { packageRegistry } from "./fixtures/package-registry";
 

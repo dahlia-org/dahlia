@@ -12,7 +12,7 @@
 .home .agenda-list .agenda-item + .agenda-item { border-top:1px solid var(--line); border-radius:0 }
 .home .agenda-caption time { font-variant-numeric:tabular-nums }
 .home .agenda-caption strong { padding-inline-start:10px; border-inline-start:3px solid var(--color-ring) }
-.home .agenda-more { border-top:1px solid var(--line); padding-top:6px }
+.home .agenda-more { flex-wrap:wrap; border-top:1px solid var(--line); padding-top:6px }
 @container (min-width:34rem) {
   .home .agenda-caption { display:grid; align-items:center; grid-template-columns:13em minmax(0,1fr); gap:10px }
   .home .agenda-caption strong { margin:0 }

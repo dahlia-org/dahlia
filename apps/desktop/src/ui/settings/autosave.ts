@@ -1,4 +1,4 @@
-import { translate } from "../language";
+import { translate } from "../language-core";
 import { checkedWeights } from "../../contract/search";
 import type { Preferences } from "../../contract/preferences";
 import { mergePreferences, preferenceGroups, resolvePreferences, type PreferenceDraft } from "./preference-draft";
