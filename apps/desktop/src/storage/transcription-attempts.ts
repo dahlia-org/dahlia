@@ -17,7 +17,10 @@ const visibleRecordings = `SELECT m.id,m.title,r.id recording,coalesce(r.started
   WHERE m.workspace=? AND coalesce(i.trashed,0)=0 AND EXISTS(SELECT 1 FROM audio_segments WHERE recording=r.id)`;
 
 function decodeFailure({attempt, status, locale, stallMinutes, detection}: FailureRow): TranscriptionFailure {
-  return {attempt, status, locale, stallMinutes, languageDetection: validateDetection(JSON.parse(detection))};
+  const saved = JSON.parse(detection);
+  // Earlier attempts wrapped the selected candidates when requesting fresh detection.
+  const languageDetection = validateDetection(saved?.redetect === true ? saved.candidates : saved);
+  return {attempt, status, locale, stallMinutes, languageDetection};
 }
 
 function pendingRecording(row: AttemptRow): PendingRecording {

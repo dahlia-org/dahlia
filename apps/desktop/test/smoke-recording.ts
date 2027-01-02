@@ -77,20 +77,20 @@ export async function exerciseLiveCaptions(
     choice.value=locale;
     choice.dispatchEvent(new Event('change',{bubbles:true}));
   }
-  await verify('ja-JP','日本語');
+  await verify('auto','自動判定');
   const toggle='input[name=liveCaptionEnabled]:enabled';
   if (document.querySelector('.caption-overlay,select[name=liveCaptions] option[value=off]')) throw Error('Redundant caption control');
   (await find(toggle+':checked')).click();
   await find(toggle+':not(:checked)');
-  await verify('ja-JP','日本語');
+  await verify('auto','自動判定');
   (await find(toggle+':not(:checked)')).click();
   await find(toggle+':checked');
-  await verify('ja-JP','日本語');
+  await verify('auto','自動判定');
   if (bilingual) {
     await select('en-US');
     await verify('en-US','英語');
-    await select('ja-JP');
   }
+  await select('ja-JP');
   await verify('ja-JP','日本語');
   if (document.querySelector('.live-captions')) throw Error('Duplicate captions after resume');
 }

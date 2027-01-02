@@ -14,7 +14,7 @@ function session({store,id}:LibraryFixture,live:boolean) {
   const changes:CaptionChange[]=[];
   const done=Promise.withResolvers<void>();
   let events!:CaptureEvents;
-  store.preferences.save({...store.preferences.read(),live,subtitleSource:"system",autoTranscribe:false});
+  store.preferences.save({...store.preferences.read(),live,subtitleLocale:"",autoTranscribe:false});
   media.record=async(directory,_settings,capture)=>{
     events=capture;
     capture.ready(done.resolve,{resume:async()=>{},changeCaptions:async selection=>{
@@ -71,7 +71,7 @@ test("changing preferences during capture does not change the available caption 
     await main.changeCaptions(choose("en-US"));
     acknowledge();
     expect(job.captionLocale).toBe("en-US");
-    expect(job.captionControl?.locales).toEqual(["ja-JP","en-US"]);
+    expect(job.captionControl?.locales).toEqual(["auto","ja-JP","en-US"]);
     await main.changeCaptions(choose(null));
     acknowledge();
     expect(job.captionLocale).toBeUndefined();
@@ -116,18 +116,18 @@ test("enable captions mid-recording, keep the selected source and reject delayed
     expect(job.live).toBe("system");
     expect(job.captionLocale).toBe("ja-JP");
     const previous=changes[0]!.revision;
-    events.caption("system","OK",undefined,previous);
+    events.caption("system", [{text:"OK", partial:true}], previous);
     expect(app.captions(job.recording)).toEqual({system:"OK"});
     await main.changeCaptions(choose("en-US"));
     expect(job.captionLocale).toBe("ja-JP");
     acknowledge();
     expect(app.captions(job.recording)).toEqual({});
     const current=changes[1]!.revision;
-    events.caption("system","OK",undefined,current);
-    events.caption("system","OK","old",previous);
-    events.caption("mic","ignored",undefined,current);
+    events.caption("system", [{text:"OK", partial:true}], current);
+    events.caption("system", [{text:"OK", partial:true, translation:"old"}], previous);
+    events.caption("mic", [{text:"ignored", partial:true}], current);
     expect(app.captions(job.recording)).toEqual({system:"OK"});
-    events.caption("system","OK","new",current);
+    events.caption("system", [{text:"OK", partial:true, translation:"new"}], current);
     expect(app.captions(job.recording)).toEqual({system:"OK\nnew"});
     events.trackFailed("system","lost");
     expect(job.live).toBeUndefined();
@@ -149,7 +149,7 @@ test("unavailable speech models and failed writes preserve the current captions,
   fixture.store.preferences.save({...settings,recognition:{...settings.recognition,scope:"all"}});
   const {app,job,events,choose,main,panel,acknowledge}=session(fixture,true);
   try {
-    events.caption("system","current");
+    events.caption("system", [{text:"current", partial:true}], "");
     await expect(Promise.resolve(main.changeCaptions(choose("fr-FR")))).rejects.toThrow("write failed");
     expect(job.captionControl?.pending).toBeFalse();
     await main.changeCaptions(choose("de-DE"));
@@ -167,5 +167,26 @@ test("unavailable speech models and failed writes preserve the current captions,
     acknowledge();
     expect(job.captionControl).toBeUndefined();
     expect(job.live).toBeUndefined();
+  } finally { await app.shutdown(); }
+});
+
+test("automatic captions survive hide, resume and switch back without changing the saved locale",async()=>{
+  using fixture=new LibraryFixture();
+  const {app,job,choose,main,changes,acknowledge}=session(fixture,true);
+  try {
+    const action=captionMenu(job,shellLanguage("en"))!.submenu.find(item=>item.label==="Auto-detect")!.action;
+    await main.changeCaptions(captionSelection(job,action)!);
+    expect(changes.at(-1)).toMatchObject({subtitleSource:"system",subtitleLocale:"auto"});
+    acknowledge();
+    expect(job.captionLocale).toBe("auto");
+    await main.changeCaptions(choose(null));
+    acknowledge();
+    expect(job.resumeCaptionLocale).toBe("auto");
+    await main.changeCaptions(choose(job.resumeCaptionLocale!));
+    acknowledge();
+    await main.changeCaptions(choose("ja-JP"));
+    acknowledge();
+    expect(job.captionLocale).toBe("ja-JP");
+    expect(fixture.store.preferences.read().subtitleLocale).toBe("");
   } finally { await app.shutdown(); }
 });

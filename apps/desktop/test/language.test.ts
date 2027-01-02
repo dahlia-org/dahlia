@@ -22,6 +22,7 @@ test("request failures translate known messages without rewriting details from a
   expect(requestError(failure)).toBe(failure.message);
   setLanguage("en");
   expect(requestError(new Error(String(failure)))).toBe("Could not open the event in Calendar.");
+  expect(requestError("12 区間の言語を判定できませんでした。文字起こしの結果をご確認ください。")).toContain("12 affected segments");
   expect(requestError("constructor")).toBe("constructor");
   expect(requestError(new Error("Calendar: 123"))).toBe("Calendar: 123");
 });

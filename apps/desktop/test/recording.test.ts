@@ -21,11 +21,12 @@ test.each(["meeting", "recordings", "recordingStatus", "delivery"])("a failed %s
   const root = temporaryDirectory();
   const store = new Store(root);
   try {
-    store.preferences.save({...store.preferences.read(),source:"mic",liveDraft:false,autoTranscribe:false});
+    store.preferences.save({...store.preferences.read(),source:"mic",autoTranscribe:false});
     const media = new Media("unused");
     let calls = 0, failures = 0;
     media.record = async (directory,_,events) => {
       calls++;
+      writeFileSync(join(directory,"speech.ndjson"),'{"count":0}\n');
       await new Promise<void>(resolve => events.ready(resolve));
       writeFileSync(join(directory,"mic.caf"),"audio");
       writeFileSync(join(directory,"mic.start"),"0");
@@ -141,9 +142,10 @@ test("recordings are independent and screenshot denial cannot stop recording or 
   writeFileSync(helper, `#!/bin/sh
 set -e
 if [ "$1" = record ]; then
+  echo '{"count":0}' > speech.ndjson
   echo ready
   printf %s "$2" > ../options.json
-  echo '{"source":"mic","text":"プレビュー"}'
+  echo '{"source":"mic","lines":[{"text":"プレビュー","partial":true}],"revision":""}'
   cat >/dev/null
   printf audio > mic.caf
   printf 0 > mic.start
@@ -153,7 +155,7 @@ else
 fi
 `, {mode:0o700});
   const store = new Store(root);
-  store.preferences.save({...store.preferences.read(),live:true});
+  store.preferences.save({...store.preferences.read(),live:true,subtitleSource:"both"});
   const media = new Media(helper);
   media.screenshot = async () => { throw new Error("denied"); };
   const events: string[] = [];

@@ -1,9 +1,10 @@
+import type { CaptionLine } from "./floating-captions";
 import type { AudioInput, InputSelection } from "../contract/media";
-import { captionInputs, type RecordingPreferences } from "../contract/recording-preferences";
+import type { RecordingPreferences } from "../contract/recording-preferences";
 
 export type CaptureSettings = Pick<RecordingPreferences,
-  "locale" | "source" | "microphone" | "externalEcho" | "live" | "subtitleLocale" | "subtitleSource" |
-  "subtitleSegments" | "translateCaptions" | "translateTo" | "liveDraft">;
+  "locale" | "recognition" | "source" | "microphone" | "externalEcho" | "live" | "subtitleLocale" | "subtitleSource" |
+  "subtitleSegments" | "translateCaptions" | "translateTo">;
 
 export type InputChange = InputSelection & {revision:string};
 export type CaptionChange = {revision:string; subtitleLocale:string; subtitleSource?:RecordingPreferences["subtitleSource"]};
@@ -21,16 +22,16 @@ export type CaptureEvents = {
   trackFailed: (source:AudioInput,message:string)=>void;
   speechWarning: (message:string)=>void;
   level: (source:AudioInput,level:number)=>void;
-  caption: (source:AudioInput,text:string,translation?:string,revision?:string)=>void;
+  caption: (source:AudioInput,lines:readonly CaptionLine[],revision:string)=>void;
 };
 
 function recordingOptions(settings:CaptureSettings) {
   const {source,microphone,externalEcho,locale,subtitleLocale,subtitleSegments,translateTo}=settings;
   return {
     source, microphone, externalEcho, subtitleSegments, translateTo: settings.translateCaptions ? translateTo : "",
+    captionDetection: {preferred:locale,candidates:settings.recognition.scope==="selected" ? settings.recognition.selected : undefined},
     subtitleLocale: subtitleLocale || locale,
-    subtitleSource: settings.live ? captionInputs(settings) : undefined,
-    draftLocale: settings.liveDraft ? locale : undefined,
+    subtitleSource: settings.live ? settings.subtitleSource : undefined,
   };
 }
 
@@ -62,8 +63,11 @@ function receiveNotice(line:string, events:CaptureEvents, capturing:boolean) {
     if (capturing) events.resumed(event.source);
     return;
   }
-  if (typeof event.text!=="string" || "startMs" in event || "endMs" in event) return invalidNotice(events);
-  if (capturing) events.caption(event.source,event.text,typeof event.translation==="string" ? event.translation : undefined,event.revision);
+  if (typeof event.revision!=="string" || !Array.isArray(event.lines) || event.lines.length>5 ||
+      !event.lines.every((line:CaptionLine)=>line && typeof line.text==="string" && typeof line.partial==="boolean" &&
+        (line.translation===undefined || typeof line.translation==="string") &&
+        (line.translationFailed===undefined || (line.translationFailed===true && line.translation===undefined)))) return invalidNotice(events);
+  if (capturing) events.caption(event.source,event.lines,event.revision);
 }
 
 export async function captureAudio(helper:string,cwd:string,settings:CaptureSettings,events:CaptureEvents) {

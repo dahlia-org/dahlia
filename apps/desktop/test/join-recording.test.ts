@@ -17,7 +17,8 @@ const meeting = {id:42,pid:26};
 function setup({store}: LibraryFixture, start?: Promise<void>) {
   const media = new Media("unused");
   const targets: {target:CaptureTarget; signal:AbortSignal; send:Parameters<Media["watch"]>[3]}[] = [];
-  media.record = async (_cwd,_settings,{ready})=>{
+  media.record = async (cwd,_settings,{ready})=>{
+    await Bun.write(cwd+"/speech.ndjson",'{"count":0}\n');
     if (start) await start;
     await new Promise<void>(resolve=>ready(resolve));
   };

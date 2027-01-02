@@ -5274,10 +5274,10 @@ test("Solid recording isolates captions, recovery and meter polling from library
   let meters=0,hidden=false;
   const view=mainHarness({
     activity:async()=>({summaries:[],titles:{},job:{meeting:"a",recording:"r",phase:"recording",source:"mic",live:"mic",
-      recovery:{source:"system",id:"interrupted",pending:false},captionLocale:"ja-JP",resumeCaptionLocale:"ja-JP",
-      captionControl:{revision:"expected",pending:false,locales:["ja-JP","en-US"]}}}),
+      recovery:{source:"system",id:"interrupted",pending:false},started:1,captionLocale:"auto",resumeCaptionLocale:"auto",
+      captionControl:{revision:"expected",pending:false,locales:["auto","ja-JP","en-US"]}}}),
     meeting:async({id})=>({...detail(id),recordings:[{id:"r",created:1,audio:false,interrupted:false,revisions:[]}]}),
-    captions:async()=>({mic:"未確定です",system:"表示しない"}),
+    captions:async()=>({mic:"未確定です",system:"表示しない",translationUnavailable:true}),
     inputLevels:async()=>++meters===1 ? first.promise : {mic:92},
     changeCaptions:async input=>{calls.push(input);},resumeInput:async input=>{resumes.push(input);},
   });
@@ -5290,6 +5290,9 @@ test("Solid recording isolates captions, recovery and meter polling from library
     button(".meeting-row .row").click();await settle();
     button('[aria-keyshortcuts="Meta+4"]').click();await settle();
     expect(document.querySelector(".live-captions")?.textContent).toContain("未確定です");
+    expect(document.querySelector(".live-captions")?.textContent).toContain("翻訳を利用できません");
+    expect(document.querySelector("[name=liveCaptions] option[value=auto]")?.textContent).toBe("自動判定");
+    expect(!!document.querySelector(".confirmed-speech")).toBe(true);
     expect(document.querySelector(".live-captions")?.textContent).not.toContain("表示しない");
     expect(document.querySelector(".line")).toBeNull();
     button(".input-recovery button").click();await settle();
@@ -5507,10 +5510,10 @@ test("Solid recording dock shows only the committed meeting title after navigati
 
 test("Solid live Canvas confirms sharing and can stop queued and active work independently",async()=>{
   const calls:unknown[]=[];
-  let liveDraft=false,enabled=false,running=true;
+  let enabled=false,running=true;
   const view=mainHarness({
     activity:async()=>({summaries:[],titles:{a:"meeting"},job:running ? {recording:"r",meeting:"a",phase:"recording",
-      liveDraft,canvasThread:enabled ? "thread" : undefined} : undefined}),
+      canvasThread:enabled ? "thread" : undefined} : undefined}),
     meeting:async({id})=>({...detail(id),canvasRecording:enabled ? "r" : undefined,canvasRunning:true}),
     liveCanvas:async request=>{calls.push(request);enabled=request.enabled;},
     interruptCanvas:async request=>{calls.push(request);},
@@ -5521,8 +5524,7 @@ test("Solid live Canvas confirms sharing and can stop queued and active work ind
   const refresh=async(kind:string)=>{changes.dispatchEvent(new CustomEvent("changed",{detail:{kind,id:"a"}}));await settle();};
   try {
     await settle(10);
-    expect(toggle().disabled).toBe(true);
-    liveDraft=true;await refresh("recordingStatus");
+    expect(toggle().disabled).toBe(false);
     toggle().click();await settle();
     await click(".canvas-confirm button:last-child");
     expect(calls).toEqual([]);
@@ -6869,7 +6871,7 @@ test("Solid recording settings keep disconnected inputs and fixed locales, retry
   try {
     await view.open("recording");
     expect(value("select[name=microphone]")).toBe("old");
-    expect(document.querySelector<HTMLInputElement>('[data-setting="workspace.liveTranscriptDraft"] input')?.disabled).toBe(true);
+    expect(document.querySelector('[data-setting="workspace.liveTranscriptDraft"]')).toBeNull();
     const timeout=document.querySelector('[data-setting="meetings.stallTimeout"] select')!;
     expect(document.getElementById(timeout.getAttribute("aria-describedby")!)?.textContent).toContain("「文字起こし」");
     await click(".recognition-warning button");
@@ -6890,7 +6892,7 @@ test("Solid recording settings keep disconnected inputs and fixed locales, retry
     input.dispatchEvent(new window.KeyboardEvent("keydown",{key:"Escape",cancelable:true,bubbles:true}));await settle();
     await click("[data-language=ja]");
     await click(".recognition-auto input");
-    expect(document.querySelector(".recognition-language [role=alert]")?.textContent).toContain("自動判定");
+    expect(document.querySelector(".recognition-language [role=alert]")?.textContent).toContain("候補の言語がこの Mac にありません");
     expect(saved()).toMatchObject({microphone:"new",source:"both",locale:"it-IT",recognition:{automatic:true,selected:["it-IT"]}});
     await click(".recognition-footer button");
     expect(saved().recognition.selected).toEqual(["ja-JP","en-US"]);
@@ -6950,6 +6952,23 @@ test("Solid subtitles discard late checks and preserve an independently selected
     await settle(240);
     expect(calls).toHaveLength(4);
     expect(saved()).toMatchObject({live:false,translateCaptions:false,translateTo:"fr-FR",subtitleSegments:2,locale:"ja-JP"});
+  } finally {view.dispose();}
+});
+
+test("Solid auto captions distinguish both installed Chinese scripts and switch audio sources",async()=>{
+  const locales=["zh-CN","zh-TW"];
+  const view=settingsHarness({speechCatalog:async()=>({locales,detectable:locales,verified:true,choices:[]}),
+    captionLanguages:async()=>({speech:"installed"})},
+    {subtitleLocale:"auto",subtitleSource:"system",recognition:{automatic:true,scope:"selected",selected:locales}});
+  try {
+    await view.open("subtitles");
+    const names=new Intl.DisplayNames("ja",{type:"language"});
+    const labels=[...view.document.querySelectorAll(".caption-readiness strong")].map(item=>item.textContent);
+    expect(labels).toEqual(["zh-Hans","zh-Hant"].map(code=>names.of(code)!));
+    await view.click('[data-setting="meetings.subtitleSource"] input');
+    expect(view.saved().subtitleSource).toBe("both");
+    await view.click('[name="includeMacAudio"]');
+    expect(view.saved().subtitleSource).toBe("mic");
   } finally {view.dispose();}
 });
 

@@ -57,11 +57,12 @@ test("switch only after native confirmation, preserve the other preview and reje
     capture.inputChanged("mic",changes[0]!.revision,true);
     expect(job.source).toBe("mic");
     acknowledge();
-    capture.caption?.("mic","first");
-    capture.caption?.("system","second");
+    capture.caption?.("mic", [{text:"first", partial:true}], "");
+    capture.caption?.("system", [{text:"second", partial:true}], "");
     capture.level("mic",42);
     capture.level("system",81);
-    expect(job.live).toBe("both");
+    expect(job.live).toBe("system");
+    expect(app.captions(job.recording)).toEqual({system:"second"});
     await main.changeInput(select({source:"mic",enabled:true,microphone:"USB"}));
     expect(job.inputs?.microphone).toBe("");
     acknowledge();
@@ -81,6 +82,49 @@ test("switch only after native confirmation, preserve the other preview and reje
   const store=fixture.reopen();
   expect(store.preferences.read()).toMatchObject({source:"mic",microphone:""});
   expect(store.details(fixture.id).recordings[0]).toMatchObject({interrupted:true,missingTrack:"Mac"});
+});
+
+for (const only of ["mic","system"] as const) test(`captions follow a deliberate switch to ${only} and back`,async()=>{
+  using fixture=new LibraryFixture();
+  const other=only==="mic" ? "system" : "mic";
+  const {store}=fixture;
+  store.preferences.save({...store.preferences.read(),subtitleSource:other});
+  const {app,job,capture,main,select,acknowledge}=session(fixture,"both");
+  try {
+    await main.changeInput(select({source:other,enabled:false}));
+    expect(job.live).toBe(other);
+    acknowledge(false);
+    expect(job.live).toBe(other);
+    await main.changeInput(select({source:other,enabled:false}));
+    acknowledge();
+    expect(job.live).toBe(only);
+    capture.caption(only,[{text:"solo",partial:true}],"");
+    expect(app.captions(job.recording)).toEqual({[only]:"solo"});
+    await main.changeInput(select({source:other,enabled:true,microphone:other==="mic" ? "" : undefined}));
+    acknowledge();
+    expect(job.live).toBe(other);
+    expect(app.captions(job.recording)).toEqual({});
+  } finally { await app.shutdown(); }
+});
+
+for (const initial of ["system","mic"] as const) test(`adding the other input while ${initial} drops preserves the dual-input preference`,async()=>{
+  using fixture=new LibraryFixture();
+  const added=initial==="system" ? "mic" : "system";
+  const {store}=fixture;
+  store.preferences.save({...store.preferences.read(),subtitleSource:initial});
+  const {app,job,capture,main,select,acknowledge}=session(fixture,initial);
+  try {
+    await main.changeInput(select({source:added,enabled:true,microphone:added==="mic" ? "" : undefined}));
+    capture.trackFailed(initial,"lost");
+    acknowledge();
+    expect(job.source).toBe(added);
+    expect(job.live).toBeUndefined();
+    capture.caption(added,[{text:"hidden",partial:true}],"");
+    expect(app.captions(job.recording)).toEqual({});
+    await main.resumeInput({recording:job.recording,interruption:job.recovery!.id});
+    capture.resumed(initial);
+    expect(job.live).toBe(initial);
+  } finally { await app.shutdown(); }
 });
 
 test("rejection and write failure keep the active device; a lost device can be replaced; stop beats late changes",async()=>{
@@ -120,6 +164,7 @@ test("native protocol accepts a single JSON line per change and retains all sele
   writeFileSync(helper,`#!${process.execPath}
 import {writeFileSync} from "node:fs";
 import {createInterface} from "node:readline";
+writeFileSync("speech.ndjson",'{"count":0}\\n');
 writeFileSync("system.start","1");
 writeFileSync("system.caf","first");
 console.log("ready");

@@ -43,9 +43,28 @@ export function detectionCandidates({scope,selected}:Recognition) {
   return scope==="all" ? "all" as const : [...selected];
 }
 
+export function captionLocales(locales:string[], {recognition,subtitleLocale,locale}:{recognition:Recognition;subtitleLocale:string;locale:string}) {
+  const current=subtitleLocale==="auto" ? undefined : subtitleLocale || locale;
+  return ["auto",...recognitionLocales(locales,recognition,current)];
+}
+
 export function recognitionLocales(locales:string[], {scope,selected}:Recognition, current?:string) {
   const enabled = new Set(selected.map(speechLanguage));
   const choices = locales.filter(locale=>scope==="all" || enabled.has(speechLanguage(locale)));
   if (current && !choices.includes(current)) choices.unshift(current);
   return choices;
+}
+
+// Match the native SpeechLocaleCatalog order when showing the two active caption languages.
+export function captionDetectionLocales(installed:string[], recognition:Recognition, preferred:string) {
+  const available=recognitionLocales(installed,recognition);
+  const order=[preferred,...(recognition.scope==="selected" ? recognition.selected : []),"en-US",...available];
+  const codes=new Set(order.map(speechLanguage));
+  const result:string[]=[];
+  for (const code of codes) {
+    const locale=order.find(id=>available.includes(id) && speechLanguage(id)===code);
+    if (locale) result.push(locale);
+    if (result.length===2) break;
+  }
+  return result;
 }

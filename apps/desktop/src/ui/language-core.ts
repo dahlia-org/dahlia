@@ -26,5 +26,8 @@ export function projectLabel(name: string | null) {
 
 export function requestError(reason: unknown) {
   const message = String(reason).replace(/^(?:Error: )+/, "");
-  return Object.hasOwn(english, message) ? translate(message as Message) : message;
+  if (Object.hasOwn(english,message)) return translate(message as Message);
+  const count=message.match(/^\d+(?= )/)?.[0];
+  const key=message.replace(/^\d+ /,"{0} ");
+  return count && Object.hasOwn(english,key) ? translate(key as Message,count) : message;
 }

@@ -44,11 +44,6 @@
   .dock-controls .microphone-field label { flex-wrap:wrap; gap:0 6px; padding-block:4px }
   .dock-controls .microphone-field select { width:100%; max-width:none; text-align-last:left; padding-left:21px }
 }
-.canvas-switch { position:relative }
-.canvas-switch:has(.canvas-help) label { color:var(--sub); padding-right:68px; white-space:normal; line-height:1.25 }
-.canvas-switch:has(.canvas-help) input { position:absolute; right:8px }
-.canvas-switch .canvas-help { position:absolute; top:3px; right:42px; width:26px; height:28px; color:var(--sub) }
 .dock-controls .canvas-switch,.dock-controls .canvas-confirm { margin-top:5px }
-.canvas-switch small { display:block; color:var(--sub); margin:5px 7px; line-height:1.45; font-size:var(--secondary) }
 .audio-dock .canvas-confirm { padding:9px; background:var(--tint); border-radius:9px; font-size:var(--secondary); overflow-wrap:anywhere }
 .audio-dock .canvas-confirm button { display:inline-flex; margin-top:6px; padding:5px; font-weight:600; color:var(--color-primary) }

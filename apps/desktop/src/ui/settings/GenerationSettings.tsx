@@ -162,7 +162,7 @@ export function VisionSettings(props:ModelProps) {
         value={props.settings.imageModel ? imagePlan(props.settings).primary : undefined}
         choose={item=>update({imageProvider:item?.provider ?? "",imageModel:item?.model ?? ""})}/>
       <SettingRow title={t("次回から録音開始時にライブ Canvas を開始")} setting="meetings.liveCanvas"
-        description={t("初版を保存し、確定発話・撮影画像・現在の Canvas を画像認識モデルに自動送信します。録音中でも送信を停止できます。")}>
+        description={t("確定発話・撮影画像・現在の Canvas を画像認識モデルに自動送信します。録音中でも送信を停止できます。")}>
         <input type="checkbox" role="switch" aria-describedby="meetings.liveCanvas" disabled={!props.settings.imageModel} checked={props.settings.liveCanvas} onChange={event => update({liveCanvas: event.currentTarget.checked})}/>
       </SettingRow>
     </SettingsSection>

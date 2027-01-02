@@ -160,7 +160,17 @@ export async function exerciseSettings(
     if (!display.checked || translate.checked || (await count(4)).getAttribute("aria-pressed")!=="true") throw new Error("Unexpected saved captions");
     display.click();
     await waitFor(()=>!display.checked);
-    await chooseCaption("subtitleSource","system");
+    const mic = await find(`${subtitle("subtitleSource")} input[role=switch]:enabled`) as HTMLInputElement;
+    if (mic.checked) throw new Error("Microphone captions should default to off");
+    mic.click();
+    const mac = await find(`${page} input[name=includeMacAudio]`) as HTMLInputElement;
+    if (!mic.checked || !mac.checked) throw new Error("Expected captions from both sources");
+    mac.click();
+    await waitFor(()=>!mac.checked);
+    mic.click();
+    await waitFor(()=>!mic.checked && !mac.isConnected);
+    await chooseCaption("liveSubtitleLanguage","auto");
+    await find(page+" .subtitle-settings small","最大2言語");
     await chooseCaption("liveSubtitleLanguage","en-US");
     const destinations=await find(`${subtitle("subtitleTranslationLanguage")} select`) as HTMLSelectElement;
     const sources=await find(`${subtitle("liveSubtitleLanguage")} select`) as HTMLSelectElement;
@@ -174,12 +184,19 @@ export async function exerciseSettings(
     await find(`${ready} strong`,"英語 → 日本語");
     await chooseCaption("liveSubtitleLanguage","");
     await find(`${ready} small`,"原文だけ");
-    (await find(`${ready} button`,"再確認")).click();
+    const recheck = await find(`${ready} button`,"再確認");
+    recheck.click();
+    await waitFor(()=>!recheck.isConnected);
     await find(`${ready} small`,"原文だけ");
-    await chooseCaption("subtitleSource","both");
+    mic.click();
+    await waitFor(()=>mic.checked);
     await chooseCaption("subtitleTranslationLanguage",translation ? "en-US" : "fr-FR");
     if (translation) await find(`${ready} small`,"この Mac で利用できます");
     else translate.click();
+    if (withModels) {
+      await find(subtitle("liveSubtitleLanguage"),"字幕とライブ初版の認識言語");
+      await chooseCaption("liveSubtitleLanguage","auto");
+    }
     if (display.checked) throw new Error("Editing caption options enabled live captions");
     display.click();
     (await count(2)).click();

@@ -81,7 +81,6 @@ export class LiveCanvas {
   enable(job:RecordingJob) {
     const {meeting:id,recording}=job;
     if (this.sessions.has(id)) return;
-    if (!job.liveDraft) throw new Error("初版を保存する設定にして次の録音からお使いください。");
     const {imageProvider:provider,imageModel:model}=this.store.preferences.read();
     if (!model || !provider) throw new Error("設定で画像認識モデルを選択してください。");
     this.requireAvailable(id);

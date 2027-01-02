@@ -1,5 +1,5 @@
 import { createSignal, For, onCleanup, Show, untrack } from "solid-js";
-import { AudioLines, Captions, ChevronDown, ChevronUp, Info, Languages, LayoutDashboard, Mic, Monitor, RotateCcw, Square } from "@lucide/solid";
+import { AudioLines, Captions, ChevronDown, ChevronUp, Languages, LayoutDashboard, Mic, Monitor, RotateCcw, Square } from "@lucide/solid";
 import type { Client } from "../contract/api";
 import type { AudioInput, RecordingJob } from "../contract/media";
 import { createLanguage, createTranslator } from "./language";
@@ -86,24 +86,17 @@ function Meters(props:DockProps) {
 function LiveCanvasControl(props:{job:RecordingJob;busy:boolean;change:(enabled:boolean)=>void}) {
   const t=createTranslator();
   const [confirm,ask]=createSignal(false);
-  const [help,explain]=createSignal(false);
   const enabled=()=>!!props.job.canvasThread;
-  const unavailable=()=>!enabled() && !props.job.liveDraft;
-  return <Show when={confirm() && !enabled() && props.job.liveDraft} fallback={
+  return <Show when={confirm() && !enabled()} fallback={
     <div class="canvas-switch">
       <label><LayoutDashboard/>{t("Canvas の更新")}
-        <input type="checkbox" role="switch" name="liveCanvas" checked={enabled()} disabled={props.busy || unavailable()}
+        <input type="checkbox" role="switch" name="liveCanvas" checked={enabled()} disabled={props.busy}
           onChange={event=>{
             event.currentTarget.checked=enabled();
             if (enabled()) props.change(false);
             else ask(true);
           }}/>
       </label>
-      <Show when={unavailable()}>
-        <button class="canvas-help" aria-label={t("Canvas を更新できない理由")} aria-expanded={help() ? "true" : "false"}
-          onClick={()=>explain(!help())}><Info/></button>
-        <Show when={help()}><small>{t("次の録音前に初版の保存を有効にしてください")}</small></Show>
-      </Show>
     </div>
   }>
     <div class="canvas-confirm" role="group" aria-label={t("ライブ Canvas の確認")}>
@@ -132,7 +125,7 @@ export function RecordingDock(props:DockProps) {
     finally {pending=false;lock(false);}
   }
   const locale=()=>props.job.captionLocale ?? props.job.resumeCaptionLocale;
-  const name=(code:string)=>new Intl.DisplayNames(language(),{type:"language"}).of(code);
+  const name=(code:string)=>code==="auto" ? t("自動判定") : new Intl.DisplayNames(language(),{type:"language"}).of(code);
   function change(locale:string|null,resumeOnly=false) {
     const {recording,captionControl}=props.job;
     if (captionControl && !captionControl.pending) void act(()=>props.api.changeCaptions({recording,expected:captionControl.revision,locale,resumeOnly}));

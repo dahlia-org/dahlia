@@ -16,6 +16,7 @@ test("levels without captions ignore malformed, unrequested, early, stale and po
   writeFileSync(helper,`#!/bin/sh
 set -e
 echo '{"source":"mic","level":99}'
+echo '{"count":0}' > speech.ndjson
 echo ready
 echo '{"source":"mic","level":48}'
 echo '{"source":"mic","level":-1}'

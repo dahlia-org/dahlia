@@ -21,19 +21,20 @@ printf 1 > ${source}.start
 printf other > ${other}.caf
 printf 0 > ${other}.start
 echo '{"source":"${source}","warning":"interrupted"}'
+echo '{"count":0}' > speech.ndjson
 echo ready
-echo '{"source":"${source}","text":"discard"}'
-echo '{"source":"${other}","text":"continuing"}'
+echo '{"source":"${source}","lines":[{"text":"discard","partial":true}],"revision":""}'
+echo '{"source":"${other}","lines":[{"text":"continuing","partial":true}],"revision":""}'
 test "$(dd bs=1 count=1 2>/dev/null)" = ${code}
 echo '{"source":"${source}","warning":"not connected"}'
 test "$(dd bs=1 count=1 2>/dev/null)" = ${code}
 echo '{"source":"${source}","status":"resumed"}'
 printf resumed > ${source}-1.caf
 printf 8 > ${source}-1.start
-echo '{"source":"${source}","text":"resumed"}'
+echo '{"source":"${source}","lines":[{"text":"resumed","partial":true}],"revision":""}'
 cat >/dev/null
 `,{mode:0o700});
-  store.preferences.save({...store.preferences.read(),live:true,autoTranscribe:false});
+  store.preferences.save({...store.preferences.read(),live:true,subtitleSource:"both",autoTranscribe:false});
   const app=new Meetings(store,new Media(helper),()=>{});
   const main=recordingRequests(app,store),panel=recordingControls(app);
   await main.record({id});
@@ -74,9 +75,10 @@ test("duplicate input recovery is rejected, stop wins and late acknowledgements 
   const attempts:AudioInput[]=[];
   store.preferences.save({...store.preferences.read(),live:true,autoTranscribe:false,subtitleSource:"mic"});
   const done=Promise.withResolvers<void>();
-  media.record=async(_dir,_settings,{ready,caption,trackFailed,resumed})=>{
+  media.record=async(directory,_settings,{ready,caption,trackFailed,resumed})=>{
+    writeFileSync(join(directory,"speech.ndjson"),'{"count":0}\n');
     ready(done.resolve,{resume:async input=>{ attempts.push(input); }});
-    caption?.("mic","initial");
+    caption?.("mic", [{text:"initial", partial:true}], "");
     trackFailed("mic","lost");
     resumed("mic");
     await done.promise;
@@ -109,6 +111,7 @@ test("all inputs ending stops capture controls before the transcript has drained
 set -e
 printf audio > mic.caf
 printf 0 > mic.start
+echo '{"count":0}' > speech.ndjson
 echo ready
 echo '{"source":"system","warning":"lost"}'
 echo '{"source":"mic","warning":"disconnected"}'
@@ -143,6 +146,7 @@ test("a notice for a disabled input cannot mark a single-source recording as int
   media.record=async(directory,_settings,{ready,trackFailed})=>{
     ready(()=>{});
     trackFailed("system","not requested");
+    writeFileSync(join(directory,"speech.ndjson"),'{"count":0}\n');
     writeFileSync(join(directory,"mic.caf"),"audio");
     writeFileSync(join(directory,"mic.start"),"0");
   };

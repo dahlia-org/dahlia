@@ -28,6 +28,7 @@ function Captions(props:{api:API;recording:string;source:RecordingJob["live"]}) 
     <b>{t("ライブ字幕（未確定）")}</b>
     <Show when={props.source!=="system"}><p data-waiting={!preview()?.mic}><Mic/> {preview()?.mic || t("マイクの発話を待っています")}</p></Show>
     <Show when={props.source!=="mic"}><p data-waiting={!preview()?.system}><Monitor/> {preview()?.system || t("Mac の音声を待っています")}</p></Show>
+    <Show when={preview()?.translationUnavailable}><small role="status">{t("翻訳を利用できません。Mac の翻訳言語を確認してください。")}</small></Show>
   </section>;
 }
 
@@ -219,7 +220,7 @@ function Session(props:Props & {recording:string;data:Recording;edit:(input:Corr
   const revisions=()=>props.data.revisions;
   const revision=()=>revisions().find(r=>r.id===version()) ?? revisions()[0];
   const running=()=>props.job?.recording===props.recording ? props.job : undefined;
-  const confirmed=()=>running()?.liveDraft && running()?.phase!=="transcribing";
+  const confirmed=()=>running()?.started!==undefined && running()?.phase!=="transcribing";
   const label=()=>t(props.data.failure ? "再試行" : revision() ? "再文字起こし" : "文字起こしを開始");
   async function act(task:()=>Promise<void>) {
     if (busy() || props.readOnly) return;
@@ -293,7 +294,7 @@ function Options(props:{api:API;data:Recording;label:string;disabled:boolean;clo
           <For each={choices()}>{locale=><option value={locale}>{new Intl.DisplayNames(language(),{type:"language"}).of(locale)}</option>}</For>
         </select>
       </label>
-      <Show when={props.data.audio}><small>{t("自動判定は初回のみモデルをダウンロードします。")}</small></Show>
+      <Show when={props.data.audio}><small>{t("自動判定では、録音音声を約20秒ごとに区切り、この Mac にある候補から区間ごとに1言語を選びます。")}</small></Show>
       <label><input type="checkbox" name="summarize"/>{t("完了後に AI で要約を再生成する")}</label>
       <div class="actions"><button type="button" onClick={()=>dialog.close()}>{t("キャンセル")}</button>
         <button disabled={props.disabled}>{t("開始")}</button></div>

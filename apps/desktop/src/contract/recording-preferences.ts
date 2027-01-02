@@ -17,7 +17,7 @@ export function screenshotEncoding({screenshotFormat, screenshotQuality}: Pick<S
 export type RecordingPreferences = ScreenshotPreferences & {
   locale:string; stallMinutes:number; recognition:Recognition;
   source: Source; microphone: string; externalEcho: boolean; autoTranscribe: boolean; retentionDays: number;
-  live: boolean; liveDraft: boolean; liveCanvas: boolean; subtitleLocale: string; subtitleSource: Source;
+  live: boolean; liveCanvas: boolean; subtitleLocale: string; subtitleSource: Source;
   subtitleSegments: number; translateCaptions: boolean; translateTo: string; notifyCall: boolean; autoStop: boolean;
 };
 
@@ -28,10 +28,6 @@ export type RecordingStart = boolean | RecordingSetup;
 
 export function recordingChoices({source,microphone,live,subtitleLocale}:RecordingChoices):RecordingChoices {
   return {source,microphone,live,subtitleLocale};
-}
-
-export function captionInputs({source,subtitleSource}:Pick<RecordingPreferences,"source"|"subtitleSource">):Source {
-  return source === "both" || source === subtitleSource ? subtitleSource : "both";
 }
 
 export function validMicrophone(value:unknown):value is string {
@@ -59,8 +55,8 @@ export function joinPlan({screenshotWindow, screenshotInterval, liveCanvas,analy
 export const defaultRecording: RecordingPreferences = {
   ...defaultScreenshots,
   source: "both", microphone: "", externalEcho: false, autoTranscribe: true, retentionDays: 3,
-  locale: "ja-JP", recognition: defaultRecognition, stallMinutes: 1, live: false, liveDraft: false, liveCanvas: false,
-  subtitleLocale: "", subtitleSource: "both", subtitleSegments: 4, translateCaptions: false, translateTo: "en-US",
+  locale: "ja-JP", recognition: defaultRecognition, stallMinutes: 1, live: false, liveCanvas: false,
+  subtitleLocale: "ja-JP", subtitleSource: "system", subtitleSegments: 4, translateCaptions: false, translateTo: "en-US",
   notifyCall: false, autoStop: false,
 };
 
@@ -73,7 +69,7 @@ export function validateRecording(input: RecordingPreferences) {
   if (![0, 1, 3, 7, 14].includes(input.retentionDays)) throw new Error("音声の保存期間を選択してください。");
   if (!speechStallMinutes.includes(input.stallMinutes)) throw new Error("音声解析の待機時間を確認してください。");
   if (!speechLocale(input.locale)) throw new Error("認識言語を選択してください。");
-  if ((input.subtitleLocale !== "" && !speechLocale(input.subtitleLocale)) || !speechLocale(input.translateTo) ||
+  if ((input.subtitleLocale !== "" && input.subtitleLocale !== "auto" && !speechLocale(input.subtitleLocale)) || !speechLocale(input.translateTo) ||
       ![1, 2, 3, 4, 5].includes(input.subtitleSegments) || !["mic", "system", "both"].includes(input.subtitleSource)) {
     throw new Error("字幕の設定を確認してください。");
   }

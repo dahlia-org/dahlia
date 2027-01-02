@@ -91,7 +91,7 @@ test("recording claims the device only after test shutdown, and rejects competin
     await closed.promise;
     steps.push("released");
   },()=>!!app.active);
-  store.preferences.save({...store.preferences.read(),source:"mic",autoTranscribe:false,liveDraft:false});
+  store.preferences.save({...store.preferences.read(),source:"mic",autoTranscribe:false});
   media.record=async(directory,_settings,events)=>{
     steps.push("record");
     events.ready(()=>{});

@@ -19,8 +19,8 @@ test("the recording panel edits only its four fields, preserving other changes a
   const {panel,notifications}=setup(fixture);
   const preferences=fixture.store.preferences;
   const expected=await panel.recordingSetup({});
-  expect(expected).toEqual({source:"both",microphone:"",live:false,subtitleLocale:"",locale:"ja-JP",captureDisplay:false,liveCanvas:false,analyzeCaptures:false,
-    captionLocales:["ja-JP","en-US"]});
+  expect(expected).toEqual({source:"both",microphone:"",live:false,subtitleLocale:"ja-JP",locale:"ja-JP",captureDisplay:false,liveCanvas:false,analyzeCaptures:false,
+    captionLocales:["auto","ja-JP","en-US"]});
   const updated={...preferences.read(),language:"English",retentionDays:7};
   preferences.save(updated);
   const choices={...recordingChoices(expected),source:"mic" as const,microphone:"offline",subtitleLocale:"en-US"};
@@ -80,7 +80,7 @@ test("a panel opened before narrowing the language scope cannot restore an exclu
   const choices={...recordingChoices(expected),subtitleLocale:"en-US"};
   expect(()=>panel.configureRecording({expected,choices})).toThrow("字幕");
   expect(notifications).toEqual([]);
-  expect(await panel.recordingSetup({})).toEqual({...expected,captionLocales:["ja-JP"]});
+  expect(await panel.recordingSetup({})).toEqual({...expected,captionLocales:["auto","ja-JP"]});
 });
 
 test("invalid recording choices and in-progress edits leave settings unchanged",async()=>{

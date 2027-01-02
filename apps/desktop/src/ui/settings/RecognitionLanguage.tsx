@@ -24,10 +24,10 @@ export function createSpeechCatalog(api:API) {
 }
 
 export function SpeechOptions(props:{locales:string[];value:string}) {
-  const language=createLanguage();
+  const language=createLanguage(),t=createTranslator();
   const names=createMemo(()=>new Intl.DisplayNames(language(),{type:"language"}));
   return <For each={props.locales}>{locale=>
-    <option value={locale} selected={props.value===locale}>{names().of(locale)}</option>}
+    <option value={locale} selected={props.value===locale}>{locale==="auto" ? t("自動判定") : names().of(locale)}</option>}
   </For>;
 }
 
@@ -47,11 +47,12 @@ export function RecognitionLanguage(props:Props) {
     return new Intl.ListFormat(language(),{type:"unit",style:"long"}).format(selected().map(region=>names.of(speechLanguage(region)) ?? region));
   });
   const locales=()=>catalog()?.locales ?? [];
+  const available=createMemo(()=>[...new Set(recognitionLocales(catalog()?.detectable ?? [],recognition()).map(speechLanguage))]);
   const options=createMemo(()=>open() && !all() && catalog() ? languageOptions(catalog()!,selected(),language(),query()) : []);
   function edit(patch:Partial<Recognition>) {props.update({recognition:{...recognition(),...patch}});}
   function close() {expand(false);search("");heading.focus();}
   return <div class="recognition-language">
-    <label data-setting="meetings.transcriptionLanguage">{t(recognition().automatic ? "ライブ初版・字幕の既定言語" : "文字起こしの言語")}
+    <label data-setting="meetings.transcriptionLanguage">{t(recognition().automatic ? "自動判定の優先言語" : "文字起こしの言語")}
       <select onChange={event=>props.update({locale:event.currentTarget.value})}>
         <SpeechOptions locales={recognitionLocales(locales(),recognition(),props.settings.locale)} value={props.settings.locale}/>
       </select>
@@ -60,7 +61,7 @@ export function RecognitionLanguage(props:Props) {
       <input type="checkbox" role="switch" checked={recognition().automatic} onChange={event=>edit({automatic:event.currentTarget.checked})}/>
       {t("録音停止後、区間ごとに言語を自動判定")}
     </label>
-    {recognition().automatic && <small>{t("初回のみモデルをダウンロードし、Mac 内で区間ごとに判定します。判定できない場合は候補内でライブの既定言語を優先します。")}</small>}
+    {recognition().automatic && <small>{t("この Mac にある Apple Speech の言語を使います。短い発話は直前の言語を優先します。")}</small>}
     <div data-setting="appearance.languageScope" class="recognition-scope">
       <div data-setting="appearance.enabledLanguages">
         <button ref={heading} type="button" class="quiet recognition-heading" aria-expanded={open() ? "true":"false"} onClick={()=>open() ? close() : expand(true)}>
@@ -90,7 +91,7 @@ export function RecognitionLanguage(props:Props) {
                 <button type="button" data-language={item().code} aria-pressed={item().enabled ? "true":"false"}
                   disabled={item().enabled && selected().length===1}
                   onClick={()=>edit({selected:item().enabled ? selected().filter(locale=>locale!==item().preferred) : [...selected(),item().preferred]})}>
-                  <span>{item().name}{!item().detectable && <small>{t("自動判定の対象外")}</small>}</span>
+                  <span>{item().name}{item().detectable===false && <small>{t("未インストール")}</small>}</span>
                   {item().enabled && <Check aria-hidden="true"/>}
                 </button>}
               </For>
@@ -109,7 +110,8 @@ export function RecognitionLanguage(props:Props) {
       </Show>
     </div>
     {catalog()?.verified && !recognitionLocales(locales(),recognition()).includes(props.settings.locale) && <small>{t("候補外の指定言語は、変更するまで維持されます。")}</small>}
-    {catalog()?.verified && recognition().automatic && !recognitionLocales(catalog()!.detectable,recognition()).length &&
-      <small role="alert">{t("自動判定に対応する言語を追加するか、自動判定をオフにしてください。")}</small>}
+    {catalog()?.verified && recognition().automatic &&
+      <small role={available().length ? undefined : "alert"}>{available().length ? t("自動判定で使う言語　{0}",new Intl.ListFormat(language(),{type:"unit"}).format(
+        available().map(code=>new Intl.DisplayNames(language(),{type:"language"}).of(code) ?? code))) : t("候補の言語がこの Mac にありません。言語を指定して文字起こしすると、Apple Speech の言語データを取得できます。")}</small>}
   </div>;
 }

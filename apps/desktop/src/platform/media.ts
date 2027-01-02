@@ -1,5 +1,5 @@
-import type { CaptionLanguages, CaptionLanguageStatus, CaptureTarget, CaptureWindow, Crop, InputVolumeChange, Microphone, PermissionStatus, RequestablePermission, Utterance } from "../contract/media";
-import { validLine } from "../contract/media";
+import type { CaptionLanguages, CaptionLanguageStatus, CaptureTarget, CaptureWindow, Crop, InputVolumeChange, Microphone, PermissionStatus, RequestablePermission } from "../contract/media";
+import { validLine, type Utterance } from "../contract/media";
 import { captionProcessSnapshot } from "./floating-captions";
 import { sampleHelper } from "./sampling";
 import { screenshotEncoding, type ScreenshotPreferences } from "../contract/recording-preferences";
@@ -13,6 +13,17 @@ import { join } from "node:path";
 type Sample = {excluded?:number[];created?:number;image?:string;crop?:Crop;cropped?:string};
 type Frame = {created:number;image:Uint8Array;edit?:{crop:Crop;image:Uint8Array}};
 export class SpeechStalled extends Error {}
+
+export function parseTranscript(result: {lines: Utterance[]; fallbackCount: number}) {
+  if (!Array.isArray(result?.lines) || !result.lines.every(validLine) ||
+      !Number.isSafeInteger(result.fallbackCount) || result.fallbackCount < 0) {
+    throw new Error("発話または時刻を読み取れません。");
+  }
+  if (!result.lines.length) throw new Error("認識できる発話がありませんでした。");
+  for (const line of result.lines) line.text = line.text.trim();
+  result.lines.sort((a,b)=>a.startMs!-b.startMs!);
+  return result;
+}
 
 export class Media {
   constructor(private helper: string) {}
@@ -50,17 +61,13 @@ export class Media {
   async transcribe(cwd: string, signal: AbortSignal, locale = "ja-JP", stallMinutes = 1,
     detection: LanguageDetection = "off", onFallback?: (count: number) => void) {
     const command = [this.helper, "transcribe", locale, String(stallMinutes)];
-    if (detection !== "off") command.push(JSON.stringify({
-      modelDirectory: join(cwd, "..", "Models", "WhisperKit"), candidates: detection === "all" ? undefined : detection,
-    }));
+    if (detection !== "off") command.push(JSON.stringify(detection === "all" ? {} : {candidates:detection}));
     const child = Bun.spawn(command, { cwd, signal, stderr: "pipe", stdout: "pipe" });
     const [code, output, errors] = await Promise.all([child.exited, new Response(child.stdout).text(), new Response(child.stderr).text()]);
     if (code === 2) throw new SpeechStalled(`音声解析が${stallMinutes}分間進まなかったため、文字起こしを停止しました。`);
     if (code) throw new Error(errors.trim() || "文字起こしに失敗しました。");
-    const {lines, fallbackCount}: {lines: Utterance[]; fallbackCount: number} = JSON.parse(output);
-    if (!Array.isArray(lines) || !lines.length || !lines.every(validLine) || !Number.isSafeInteger(fallbackCount) || fallbackCount < 0) {
-      throw new Error("発話または時刻を読み取れません。");
-    }
+    signal.throwIfAborted();
+    const {lines, fallbackCount} = parseTranscript(JSON.parse(output));
     if (fallbackCount) onFallback?.(fallbackCount);
     return lines;
   }

@@ -1,31 +1,44 @@
-import DahliaFoundation
 import Foundation
 import Speech
+
+struct LanguageDetectionOptions: Decodable {
+    let candidates: [String]?
+}
 
 struct SpeechLocaleCatalog: Encodable {
     let locales: [String]
     let detectable: [String]
 
-    init(supported: [Locale]) {
+    init(supported: [Locale], installed: [Locale]) {
+        let available = Set(installed.map { $0.identifier(.bcp47) })
         locales = Set(supported.map { $0.identifier(.bcp47) }).sorted()
-        detectable = locales.filter { WhisperLanguageIdentifier.supportedCanonicalIdentifier(from: $0) != nil }
+        detectable = locales.filter(available.contains)
     }
 
     static func load() async -> Self {
-        await Self(supported: Array(SpeechTranscriber.supportedLocales))
+        await Self(supported: Array(SpeechTranscriber.supportedLocales), installed: Array(SpeechTranscriber.installedLocales))
     }
 
-    static func eligible(_ supported: [Locale], candidates: [String]?) -> [Locale] {
-        guard let candidates else { return supported }
-        let scripts = Set(candidates.compactMap { chineseScript(Locale(identifier: $0)) })
-        return supported.filter { locale in
-            guard let script = chineseScript(locale) else { return true }
-            return scripts.contains(script)
+    func recognitionLocales(preferred: Locale, candidates: [String]?) throws -> [Locale] {
+        func language(_ id: String) -> String {
+            let language = Locale(identifier: id).language
+            let code = language.languageCode?.identifier ?? id
+            return code == "zh" ? "zh-\(language.script?.identifier ?? "")" : code
         }
-    }
 
-    private static func chineseScript(_ locale: Locale) -> String? {
-        guard locale.language.languageCode?.identifier == "zh" else { return nil }
-        return locale.language.script?.identifier
+        let allowed = candidates.map { Set($0.map(language)) }
+        let groups = Dictionary(grouping: detectable, by: language)
+        var seen = Set<String>()
+        let order = [preferred.identifier(.bcp47)] + (candidates ?? []) + ["en-US"] + detectable
+        let result = order.compactMap { id -> Locale? in
+            let key = language(id)
+            guard allowed?.contains(key) != false, let regions = groups[key], seen.insert(key).inserted else { return nil }
+            let region = order.first(where: regions.contains) ?? regions[0]
+            return Locale(identifier: region)
+        }
+        guard !result.isEmpty else {
+            throw NativeError("候補の言語がこの Mac にありません。言語を指定して文字起こしすると、Apple Speech の言語データを取得できます。")
+        }
+        return result
     }
 }

@@ -21,9 +21,9 @@ export class RecordingMonitor {
     display?: CaptionDisplay,
   ) {
     this.captions = new RecordingCaptions(job, display, changed, warn);
-    this.inputs = new RecordingInputs(job, restored => {
-      this.captions.syncSource();
-      changed(restored);
+    this.inputs = new RecordingInputs(job, applied => {
+      this.captions.syncSource(false, applied);
+      changed(applied?.source);
     }, (source,message) => {
       this.captions.syncSource();
       warn(source,message);
@@ -36,14 +36,12 @@ export class RecordingMonitor {
   ready(settings: RecordingPreferences, directory: string, commands:CaptureCommands = {}, locales?:string[]) {
     this.inputs.ready(settings.microphone,commands.resume,commands.changeInput);
     this.captions.ready(settings,commands.changeCaptions,locales);
-    if (settings.liveDraft) {
-      const read = this.transcript.follow(this.job.recording, directory);
-      this.timer = setInterval(() => {
-        try { if (read()) return; } catch {}
-        clearInterval(this.timer);
-        this.speechWarning("ライブ初版の取り込みが停止しました。録音停止時に保存を再試行します。");
-      }, 250);
-    }
+    const read = this.transcript.follow(this.job.recording, directory);
+    this.timer = setInterval(() => {
+      try { if (read()) return; } catch {}
+      clearInterval(this.timer);
+      this.speechWarning("ライブ初版の取り込みが停止しました。録音停止時に保存を再試行します。");
+    }, 250);
   }
 
   level = (track:AudioInput, value:number) => {
