@@ -177,13 +177,15 @@ test.each(["![](URL)","![][pic]\n\n[pic]: URL"])("URL-only image fallback is pre
   const {store,id,root}=fixture;
   const key={id,kind:"summary"} as const;
   const {api}=setup(fixture);
-  for (const url of ["https://example.invalid/chart.png?a=1&b=2","figures/chart.png","javascript:bad","data:image/png;base64,AA=="]) {
+  const safe=["https://example.invalid/chart.png?a=1&b=2","figures/chart.png","a/b:c","?a:b","#a:b",
+    "MAILTO:user@example.org","irc://example.org","ircs://example.org","xmpp:user@example.org"];
+  for (const url of [...safe,"javascript:bad","data:image/png;base64,AA==","FiLe:///tmp/example","custom:foo/bar"]) {
     const body=source.replace("URL",url);
     const page=store.documents.save({...key,body,base:store.documents.current(key)});
     const target={id,current:page.current!};
     const html=(await driveHtml(body,new Map())).html;
     expect(html).not.toContain("<img");
-    if (url.startsWith("https:") || url.startsWith("figures/")) {
+    if (safe.includes(url)) {
       expect(store.summaryDocuments.forDisplay(page).summaryOnlyImages).toBeUndefined();
       expect(html).toContain(url.replace("&","&amp;"));
       const file=await api.saveSummaryFile(target);

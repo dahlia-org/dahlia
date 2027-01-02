@@ -96,8 +96,8 @@ test("desktop imports respect the dependency graph, including type imports", asy
           ? "shared-ui" : relative(src, path).split("/")[0]!;
         if (target === layer) continue;
       }
-      if (file==="storage/summary-links.ts" && ["mdast-util-from-markdown","mdast-util-gfm","micromark-extension-gfm","react-markdown"].includes(target)) continue;
-      if (file==="platform/summary-drive.ts" && ["react","react-dom/server","react-markdown","remark-gfm"].includes(target)) continue;
+      if (file==="storage/summary-links.ts" && ["mdast-util-from-markdown","mdast-util-gfm","micromark-extension-gfm"].includes(target)) continue;
+      if (file==="platform/summary-drive.ts" && ["mdast-util-from-markdown","mdast-util-gfm","micromark-extension-gfm","mdast-util-to-hast"].includes(target)) continue;
       if (file==="platform/claude.ts" && ["@anthropic-ai/claude-agent-sdk","@modelcontextprotocol/sdk/types.js"].includes(target)) continue;
       if (file==="platform/mcp-client.ts" && /^@modelcontextprotocol\/sdk\/client\/(index|stdio|streamableHttp)\.js$/.test(target)) continue;
       if (file==="platform/dahlia.ts" && /^@modelcontextprotocol\/sdk\/(server\/(index|stdio)|types)\.js$/.test(target)) continue;

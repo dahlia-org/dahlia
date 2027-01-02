@@ -426,3 +426,28 @@ test("encoded Mermaid language is counted using the rendered block",async()=>{
   const {api,target}=setup(fixture,"\n\n~~~merm&#97;id\nflowchart LR\nA-->B\n~~~");
   expect((await api.previewSummaryDrive(target)).mermaidBlocks).toBe(1);
 });
+
+test("Drive keeps GFM formatting and escapes text without activating raw HTML or non-web links",async()=>{
+  const markdown=[
+    "|説明|状態|","|:---|---:|","|~~旧~~|**新**|","",
+    "- [x] www.example.org","- [ ] [連絡](mailto:a@example.org)","",
+    '[**内部**](#local) <b>本文</b> ![A & "B"](https://example.org/x)',
+    "",'<img src="https://example.org/raw">',"",
+    "~~~Mermaid","A-->B & C","~~~",
+  ].join("\n");
+  const diagrams:string[]=[];
+  const {html,images}=await driveHtml(markdown,new Map(),async source=>{
+    diagrams.push(source);
+    return null;
+  });
+  expect(diagrams).toEqual(["A-->B & C"]);
+  expect(images).toBe(0);
+  expect(html).toContain('<td style="text-align:left"><del>旧</del></td>');
+  expect(html).toContain('<td style="text-align:right"><strong>新</strong></td>');
+  expect(html.match(/<input [^>]*disabled[^>]*>/g)).toHaveLength(2);
+  expect(html.match(/<input [^>]*checked[^>]*>/g)).toHaveLength(1);
+  expect(html.match(/href="[^"]*"/g)).toEqual(['href="http://www.example.org"']);
+  expect(html).toContain("<strong>内部</strong> 本文 A &amp; &quot;B&quot;");
+  expect(html).not.toMatch(/<img|<b>|mailto:/);
+  expect(html).toContain("A--&gt;B &amp; C\n</span>");
+});

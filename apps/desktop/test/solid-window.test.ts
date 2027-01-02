@@ -213,6 +213,13 @@ test("Agent document errors follow the current language and ignore late links an
   } finally {dispose();await window.happyDOM.close();}
 });
 
+test("the Bun application bundle excludes React",async()=>{
+  const result=await Bun.build({entrypoints:[import.meta.dir+"/../src/main/index.ts"],target:"bun",metafile:true});
+  const modules=Object.keys(result.metafile!.inputs);
+  expect(modules.some(id=>id.endsWith("platform/summary-drive.ts"))).toBe(true);
+  expect(modules.filter(id=>reactModule.test(id))).toEqual([]);
+});
+
 for (const mode of ["production","watch"]) test("all WebViews and lazy chunks exclude React in "+mode, async()=>{
   const result = await build({mode,logLevel:"error",build:{write:false}});
   const output = (Array.isArray(result) ? result : [result]).flatMap(bundle=>"output" in bundle ? bundle.output : []);

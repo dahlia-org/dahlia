@@ -87,7 +87,6 @@ class BlockHandleView {
     this.indicator.className = "dahlia-block-drop-indicator";
   }
   update(view: EditorView, previous: { doc: Node }) {
-    // React's EditorContent reparents the view after Tiptap creates it.
     this.setHost(view.dom.parentElement!);
     // A stale position could move the wrong block after typing or a remote change.
     if (view.state.doc !== previous.doc) this.hide();

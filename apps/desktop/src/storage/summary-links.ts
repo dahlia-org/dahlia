@@ -1,11 +1,10 @@
 import { fromMarkdown, type Handle } from "mdast-util-from-markdown";
 import { gfmFromMarkdown } from "mdast-util-gfm";
 import { gfm } from "micromark-extension-gfm";
-import { defaultUrlTransform } from "react-markdown";
 import type { SummaryDocument } from "../contract/summary-document";
 import { summaryMarkdown } from "./summary-markdown";
 import type { Shot } from "../contract/media";
-import { summaryImageId } from "../contract/summary-image-link";
+import { summaryImageFallback, summaryImageId } from "../contract/summary-image-link";
 
 type Node=ReturnType<typeof fromMarkdown>["children"][number];
 type Range={from:number;to:number};
@@ -28,7 +27,7 @@ export function summaryOnlyImages(body:string,structure?:SummaryDocument) {
       const source=node.type==="image" ? node : definitions.get(node.identifier);
       const id=source && summaryImageId(source.url);
       if (id) ids.add(id);
-      else if (source && !node.alt && defaultUrlTransform(source.url)) return true;
+      else if (source && !node.alt && summaryImageFallback(source.url)) return true;
       return false;
     }
     if (node.type==="table") {

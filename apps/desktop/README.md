@@ -514,7 +514,7 @@ main → storage → contract
 ```
 
 - `contract` はランタイムに依存しません。機能ごとの型と RPC は `contract/library.ts`（会議）、`contract/media.ts`（録音・発話・画像）などに置きます。`contract/request.ts` から処理側と呼び出し側の型を導出し、`contract/api.ts` ではウィンドウごとに必要な契約だけを組み合わせます。Bun 側でこの集約を参照するのはウィンドウの組み立て部分だけです。
-- `renderer` は主窓、チャット別窓、Canvas、Agent 文書の全4窓に SolidJS 2 をマウントします。通常ビルドと開発時の再読み込みで同じ入口を使い、遅延読み込みを含む WebView に React が入らないことをテストします。Bun 側の要約書き出しでは引き続き React DOM のサーバー描画を使います。TypeScript は JSX を保持し、Vite はアプリの `.tsx` と `@lucide/solid` の JSX に Solid コンパイラを適用します。`ui` は型付きクライアントとイベントを受け取り、Bun や Electrobun を直接呼びません。
+- `renderer` は主窓、チャット別窓、Canvas、Agent 文書の全4窓に SolidJS 2 をマウントします。通常ビルドと開発時の再読み込みで同じ入口を使い、遅延読み込みを含む WebView に React が入らないことをテストします。Bun 側も React に依存しません。Google Drive への要約出力では、`mdast-util-to-hast` で GFM の表示内容を確定し、本文から参照される脚注を含めて HTML を生成します。TypeScript は JSX を保持し、Vite はアプリの `.tsx` と `@lucide/solid` の JSX に Solid コンパイラを適用します。`ui` は型付きクライアントとイベントを受け取り、Bun や Electrobun を直接呼びません。
 - 会議一覧と全文検索は主窓で別々に表示ページを購読します。Bun が現在の Workspace の SQLite から初回ページを読み、保存後に該当する購読に通知します。再検索で変わった会議・画像・プロジェクトの行と、必要なときだけ順序を返します。画像は撮影ごとに識別します。検索条件やページを変えると購読を作り直します。通知後に読み取りが始まらないページには、1秒後に一度だけ再通知します。フォーカス復帰時と表示中の30秒ごとにも版を照合し、版が一致しない場合はそのページを読み直します。差分は表示専用で、会議の保存や削除には使いません。
 - `main` は Bun の起動、RPC、録音の状態遷移を担当します。`storage` は SQLite と録音ディレクトリ、`platform` は OS プロセスを担当します。両者は相互に依存しません。
 - `main/index.ts` が `Store` を生成し、機能側は必要なストアと操作だけを型で指定します。会議の検索・読み取りは `MeetingSearchStore` をチャット、自動実行、Local MCP で共有します。権限の判定は各入口で行い、型の制限を認可の代わりにはしません。

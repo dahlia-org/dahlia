@@ -4,7 +4,7 @@ import { build } from "vite";
 import { solidViews } from "../../vite.config";
 import type * as Fixture from "./windows";
 
-export const reactModule=/\/node_modules\/(?:react|react-dom|react-markdown|lucide-react|radix-ui|@radix-ui\/react-[^/]+)\//;
+export const reactModule=/(?:^|\/)node_modules\/(?:react|react-dom|react-markdown|lucide-react|radix-ui|@radix-ui\/react-[^/]+)\//;
 
 // Bun's test loader would compile TSX as React. Exercise the browser transform instead.
 export let fixture:(window:Window,storage?:Window["localStorage"])=>typeof Fixture;

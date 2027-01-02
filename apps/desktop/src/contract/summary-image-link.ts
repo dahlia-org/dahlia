@@ -11,3 +11,7 @@ export function summaryImageId(url:string) {
 export function summaryImageLink(id:string) {
   return summaryImagePrefix+id;
 }
+
+export function summaryImageFallback(url:string) {
+  return /^[^:/?#]*:/.test(url) && !/^(?:https?|ircs?|mailto|xmpp):/i.test(url) ? "" : url;
+}
