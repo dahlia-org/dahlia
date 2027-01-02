@@ -1,10 +1,10 @@
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import Markdown, { defaultUrlTransform } from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { fromMarkdown } from "mdast-util-from-markdown";
+import { gfmFromMarkdown } from "mdast-util-gfm";
+import { toHast } from "mdast-util-to-hast";
+import { gfm } from "micromark-extension-gfm";
 import { join } from "node:path";
 import { homedir } from "node:os";
-import { summaryImageId } from "../contract/summary-image-link";
+import { summaryImageFallback, summaryImageId } from "../contract/summary-image-link";
 import { cliPath } from "./cli-path";
 
 const authError="gcloud の認証情報と Google Drive の書き込み権限を確認してください。";
@@ -169,38 +169,59 @@ export async function summaryDrive(access=gcloudAccess,send:Transport=fetch,sign
   }};
 }
 
-// Collect diagrams in rendered order, including GFM footnotes moved to the end.
-function driveMarkup(markdown:string,image?:(id:string)=>string|undefined) {
+function driveMarkup(markdown:string,image:(id:string)=>string|undefined) {
+  const tree=fromMarkdown(markdown,{extensions:[gfm()],mdastExtensions:[gfmFromMarkdown()]});
+  const parts:string[]=[];
   const blocks=new Map<number,string>();
-  let index=-1;
-  // Use the same GFM tree as ChatMarkdown, including the set of reachable footnotes.
-  const html=renderToStaticMarkup(createElement(Markdown,{
-    children:markdown,remarkPlugins:[remarkGfm],skipHtml:true,
-    urlTransform:(url,key)=>key==="src" || /^https?:\/\//i.test(url) ? url : "",
-    components:{
-      a:({href,children})=>href ? createElement("a",{href},children) : children,
-      img:({src,alt})=>{
-        const url=String(src ?? "");
-        const id=summaryImageId(url);
-        if (!id) return alt || defaultUrlTransform(url);
-        const source=image?.(id);
-        return source ? createElement("img",{alt,width:600,src:source}) : alt ?? "";
-      },
-      pre:({node,children})=>{
-        index++;
-        const code=node?.children[0];
-        if (code?.type==="element" && code.tagName==="code" && code.children[0]?.type==="text") {
-          const classes=code.properties.className;
-          const text=code.children[0].value;
-          if (Array.isArray(classes) && classes.some(name=>String(name).toLowerCase()==="language-mermaid") && text.trim()) {
-            blocks.set(index,text.replace(/\r?\n$/,""));
-          }
+  // Only the rendered tree excludes unused footnotes and excess table cells.
+  function render(node:ReturnType<typeof toHast>) {
+    if (node.type==="root") return node.children.forEach(render);
+    if (node.type==="text") { parts.push(Bun.escapeHTML(node.value)); return; }
+    if (node.type!=="element") return;
+    const {tagName:tag,properties,children}=node;
+    if (tag==="a") {
+      const href=String(properties.href ?? "");
+      if (!/^https?:\/\//i.test(href)) return children.forEach(render);
+      parts.push(`<a href="${Bun.escapeHTML(href)}">`);
+    } else if (tag==="img") {
+      const url=String(properties.src ?? "");
+      const alt=String(properties.alt ?? "");
+      const id=summaryImageId(url);
+      const source=id && image(id);
+      parts.push(source ? `<img alt="${Bun.escapeHTML(alt)}" width="600" src="${Bun.escapeHTML(source)}"/>`
+        : Bun.escapeHTML(alt || (id ? "" : summaryImageFallback(url))));
+      return;
+    } else if (tag==="input") {
+      parts.push(`<input type="checkbox" disabled=""${properties.checked ? ' checked=""' : ""}/>`);
+      return;
+    } else if (tag==="br" || tag==="hr") {
+      parts.push(`<${tag}/>`);
+      return;
+    } else {
+      const code=children[0];
+      if (tag==="pre" && code?.type==="element" && code.tagName==="code" &&
+          String(code.properties.className).toLowerCase()==="language-mermaid" && code.children[0]?.type==="text") {
+        const text=code.children[0].value;
+        if (text.trim()) {
+          blocks.set(parts.length,text.replace(/\r?\n$/,""));
+          // Docs imports font styles on the text span, not on the surrounding pre.
+          parts.push(`<pre><code class="language-mermaid"><span style="font-family:'Courier New';background-color:#f1f3f4">${Bun.escapeHTML(text)}</span></code></pre>`);
+          return;
         }
-        return createElement("pre",null,children);
-      },
-    },
-  }));
-  return {blocks,html};
+      }
+      const {className,align,id,start,dataFootnotes}=properties;
+      let attrs=dataFootnotes ? ' data-footnotes="true"' : "";
+      if (Array.isArray(className)) attrs+=` class="${Bun.escapeHTML(className.join(" "))}"`;
+      if (id) attrs+=` id="${Bun.escapeHTML(String(id))}"`;
+      if (typeof start==="number") attrs+=` start="${start}"`;
+      if (align) attrs+=` style="text-align:${align}"`;
+      parts.push(`<${tag}${attrs}>`);
+    }
+    children.forEach(render);
+    parts.push(`</${tag}>`);
+  }
+  render(toHast(tree));
+  return {blocks,parts};
 }
 
 export function summaryMedia(markdown:string) {
@@ -219,33 +240,23 @@ export async function driveHtml(markdown:string,sources:Map<string,string>,rende
     if (size>48*1024*1024) throw new Error("画像が多すぎます。画像を減らしてから書き出してください。");
     images++;
   }
-  const {blocks,html}=driveMarkup(markdown,id=>{
+  const {blocks,parts}=driveMarkup(markdown,id=>{
     const source=sources.get(id);
     if (source) count(source);
     return source;
   });
-  const diagrams=new Map<number,string|null>();
   for (const [index,source] of blocks) {
     signal?.throwIfAborted();
     const png=await renderMermaid?.(source).catch(()=>null);
     // Keep the Markdown parser's escaped <pre><code> for invalid diagrams.
-    if (png===null) { diagrams.set(index,null); continue; }
+    if (png===null) continue;
     if (!png || png.length>8_000_000 || !/^iVBORw0KGgo[A-Za-z0-9+/]+=*$/u.test(png)) {
       throw new Error("Mermaid の図を画像に変換できません。記法と図の大きさを確認してください。");
     }
     count(png);
-    diagrams.set(index,png);
+    parts[index]=`<p><img alt="Mermaid" width="600" src="data:image/png;base64,${png}"></p>`;
   }
-  let block=0;
-  const content=new HTMLRewriter().on("pre",{element(element) {
-    const png=diagrams.get(block++);
-    if (png) element.replace(`<p><img alt="Mermaid" width="600" src="data:image/png;base64,${png}"></p>`,{html:true});
-  }}).on("pre > code",{element(element) {
-    if (diagrams.get(block-1)!==null) return;
-    // Docs imports font styles on the text span, not on the surrounding pre.
-    element.prepend(`<span style="font-family:'Courier New';background-color:#f1f3f4">`,{html:true});
-    element.append("</span>",{html:true});
-  }}).transform(html);
+  const content=parts.join("");
   return {html:`<!doctype html><html><head><meta charset="utf-8"></head><body>${content}</body></html>`,images};
 }
 
