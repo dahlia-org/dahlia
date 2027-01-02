@@ -53,6 +53,43 @@ func rotatesAfterTimeLimitWithoutOverwritingPreviousClip() throws {
 }
 
 @Test
+func selectedMicrophoneSurvivesUnrelatedChangesButStopsOnLossOrReconfiguration() throws {
+    let poly = try #require(AVAudioFormat(standardFormatWithSampleRate: 16000, channels: 1))
+    let builtIn = try #require(AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 1))
+    let route = MicrophoneRoute(device: 7, stream: 9, format: poly)
+    let unchanged = try #require(AVAudioFormat(standardFormatWithSampleRate: 16000, channels: 1))
+    let invalid: [MicrophoneRoute?] = [
+        nil, MicrophoneRoute(device: 8, stream: 9, format: poly),
+        MicrophoneRoute(device: 7, stream: 10, format: poly),
+        MicrophoneRoute(device: 7, stream: 9, format: builtIn),
+    ]
+    for current in invalid {
+        let stop = CaptureStop()
+        route.check(MicrophoneRoute(device: 7, stream: 9, format: unchanged), stop: stop)
+        #expect(!stop.stopped)
+        route.check(current, stop: stop)
+        #expect(stop.stopped)
+        #expect(throws: NativeError.self) { try stop.check() }
+    }
+}
+
+@Test
+func onlyAcceptsOneMatchingMicrophoneSwitchBeforeAudioArrives() throws {
+    let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 1))
+    let newRate = try #require(AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 1))
+    func switching() -> MicrophoneSwitch { MicrophoneSwitch(device: 7, format: format) }
+    let startup = switching()
+    #expect(startup.acceptsChange(running: true, input: { (7, format) }))
+    #expect(!startup.acceptsChange(running: true, input: { (7, format) }))
+    let active = switching()
+    active.receivedAudio()
+    #expect(!active.acceptsChange(running: true, input: { (7, format) }))
+    #expect(!switching().acceptsChange(running: false, input: { (7, format) }))
+    #expect(!switching().acceptsChange(running: true, input: { (8, format) }))
+    #expect(!switching().acceptsChange(running: true, input: { (7, newRate) }))
+}
+
+@Test
 func engineChangeSignalsInterruption() async {
     let stop = CaptureStop()
     let engine = AVAudioEngine()

@@ -20,6 +20,10 @@ export function qualifiers(query: string, submit: boolean) {
   return tokens;
 }
 
+export function exactTags(tokens: Qualifier[]) {
+  return tokens.filter(token => token.name === "tag").map(token => token.value).slice(0, searchFacetLimit);
+}
+
 function projectId({value, syntax}: Qualifier, projects: ProjectName[]) {
   if (syntax !== "quoted") {
     const id = projects.find(project => project.id.toLowerCase() === value.toLowerCase())?.id;

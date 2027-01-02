@@ -21,6 +21,16 @@ export function currentScope(scopes: Scope[], preferred: Scope | undefined, resu
   return hasChats && scopes.includes("chats") ? "chats" : "meetings";
 }
 
+// Reset every exhausted scope together. A bulk removal can invalidate several pages at once.
+export function recoverPages(filter:SearchFilter, results:LibraryResults) {
+  let next=filter;
+  for (const scope of ["meetings","images","projects"] as const) {
+    const {key,offset,page}=pageFor(scope,filter,results)!;
+    if (offset && page && !page.items.length && !page.more) next={...next,[key]:0};
+  }
+  return next;
+}
+
 export function pageFor(scope: Scope, filter: SearchFilter, result?: LibraryResults) {
   if (scope === "chats") return;
   const key = scope === "images" ? "imageOffset" : scope === "projects" ? "projectOffset" : "offset";

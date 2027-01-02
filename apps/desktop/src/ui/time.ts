@@ -1,4 +1,4 @@
-import { language, translate } from "./language";
+import { language, translate } from "./language-core";
 import { localDate } from "./search/search-dates";
 
 export const phases = { starting: "録音準備中", recording: "録音中", stopping: "保存中", transcribing: "文字起こし中" } as const;
@@ -32,13 +32,19 @@ export function elapsed(ms: number, format: "compact" | "full" = "compact") {
   return parts.map(n => String(n).padStart(2, "0")).join(":");
 }
 
-export function group(ms: number, today: Date) {
+export function groupKey(ms: number, today: Date) {
   const day = new Date(ms);
   const midnight = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  if (day >= midnight) return translate("今日");
+  if (day >= midnight) return "今日" as const;
   midnight.setDate(midnight.getDate() - 1);
-  if (day >= midnight) return translate("昨日");
+  if (day >= midnight) return "昨日" as const;
   midnight.setDate(midnight.getDate() - 5);
-  if (day >= midnight) return translate("過去7日間");
-  return day.toLocaleDateString(language(), {year:"numeric",month:"long"});
+  if (day >= midnight) return "過去7日間" as const;
+  return new Date(day.getFullYear(),day.getMonth(),1).getTime();
+}
+
+export type GroupKey = ReturnType<typeof groupKey>;
+
+export function groupLabel(key: GroupKey) {
+  return typeof key === "number" ? new Date(key).toLocaleDateString(language(), {year:"numeric",month:"long"}) : translate(key);
 }

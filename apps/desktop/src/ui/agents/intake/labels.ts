@@ -1,7 +1,7 @@
 import { settingPages } from "../../../contract/setting-navigation";
 import type { ServiceRegistration } from "../../../contract/gateway";
 import { isDahliaConnector, type IntakeResult, type IntakeRun, type IntakeSource } from "../../../contract/intake";
-import { language, translate, type Message } from "../../language";
+import { language, translate, type Message } from "../../language-core";
 
 const results={running:"取り込み中…",success:"取り込み完了",limit:"上限に到達",incomplete:"取得が未完了",failed:"取り込み失敗",
   stopped:"取り込みを中断",disconnected:"接続解除済み"} as const satisfies Record<IntakeResult,Message>;

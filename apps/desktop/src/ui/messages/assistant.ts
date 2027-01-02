@@ -796,6 +796,8 @@ export const assistant = {
   "テンプレートから作成": "From a template",
   "チャットのたびに、先頭200行を参照情報としてモデルに送ります。": "Each chat request sends the first 200 lines to the model as reference material.",
   "下書きを保存できません。画面を切り替える前にコピーしてください。": "Couldn’t save your draft. Copy it before leaving this screen.",
+  "保存した下書きを置き換える": "Replace saved draft",
+  "読み込めなかった下書きを現在の入力内容で置き換えますか？": "Replace the unreadable draft with the current input?",
   "下書きを読み込めません。送信前に内容とセッションを確認してください。": "Couldn’t load your draft. Check the message and session before sending.",
   "保存領域に書き込めません。下書きはアプリ終了まで保持します。": "Local storage is unavailable. This draft will be kept until you quit Dahlia.",
   "選択した会話を記憶できません。": "Couldn’t remember the selected chat.",

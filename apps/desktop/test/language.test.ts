@@ -1,9 +1,7 @@
-import { renderToStaticMarkup } from "react-dom/server";
-import { ProjectResults } from "../src/ui/search/SidebarResults";
 import { afterEach, expect, test } from "bun:test";
 import { displayLanguage } from "../src/contract/appearance";
-import { projectLabel, english, requestError, setLanguage, translate } from "../src/ui/language";
-import { group } from "../src/ui/time";
+import { projectLabel, english, requestError, setLanguage, translate } from "../src/ui/language-core";
+import { groupLabel, groupKey } from "../src/ui/time";
 import { prototypeDatabaseRecovery, shellLanguage } from "../src/main/shell-language";
 
 afterEach(() => setLanguage("ja"));
@@ -72,14 +70,8 @@ test("localized messages keep placeholders and do not reinterpret user text", ()
   const now = new Date();
   setLanguage("en");
   expect(translate("「{0}」に保存しました", title)).toBe(`Saved to “${title}”`);
-  expect(group(now.getTime(), now)).toBe("Today");
+  expect(groupLabel(groupKey(now.getTime(), now))).toBe("Today");
   setLanguage("ja");
   expect(translate("「{0}」に保存しました", title)).toBe(`「${title}」に保存しました`);
-  expect(group(now.getTime(), now)).toBe("今日");
-});
-
-test("project search results distinguish a real Unassigned project from the virtual list", () => {
-  setLanguage("en");
-  const view = ProjectResults({items:[{id:"one",name:"Unassigned",matchText:"assigned"}],open:()=>{}});
-  expect(renderToStaticMarkup(view)).toContain('aria-description="&quot;Unassigned&quot;"');
+  expect(groupLabel(groupKey(now.getTime(), now))).toBe("今日");
 });

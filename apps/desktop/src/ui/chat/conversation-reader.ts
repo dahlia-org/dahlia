@@ -36,7 +36,8 @@ export class ConversationReader {
     if (!change || change.kind==="preferences") this.pageDirty=true;
     else if ((change.kind==="conversation" || change.kind==="outbox" || change.kind==="chatRead") && change.thread!==undefined) {
       if (!isDraftAddress(change.thread) && this.previous) this.dirty.add(change.thread);
-      if (change.kind==="conversation" && this.previous?.thread===change.thread) this.pageDirty=true;
+      if (change.kind==="conversation" && (this.previous?.thread===change.thread ||
+        change.thread==="" && isDraftAddress(this.previous?.thread))) this.pageDirty=true;
       if (this.dirty.size>chatUpdateLimit) this.previous=undefined;
     } else this.previous=undefined;
     if (!this.previous) this.dirty.clear();

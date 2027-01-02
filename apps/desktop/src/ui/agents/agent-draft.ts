@@ -2,7 +2,7 @@ import { defaultAvatar } from "../../contract/agent-avatar";
 import type { BuiltinSkill, templates } from "../../contract/agents";
 import { emptyMemory, type Agent } from "../../contract/assistant";
 import type { ScheduleDraft } from "../../contract/tasks";
-import { translate } from "../language";
+import { translate } from "../language-core";
 
 export type Template = typeof templates[number];
 export type AgentDraft = {

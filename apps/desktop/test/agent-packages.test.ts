@@ -140,7 +140,7 @@ test("reopening restores package appearance, preserves old clients and rejects m
   const {assistant} = fixture.store;
   const previous = assistant.agent(id);
   expect(previous).toMatchObject({avatar:"mascot:M1",color:"#b8d9e8"});
-  expect(assistant.agentRoster()).toEqual([{id,name:"Minutes",avatar:"mascot:M1",color:"#b8d9e8"}]);
+  expect(assistant.agentRoster()).toEqual([{id,paused:true,name:"Minutes",avatar:"mascot:M1",color:"#b8d9e8"}]);
   for (const invalid of [{avatar:"../other"},{color:"url(example)"},{color:undefined},{avatar:undefined}]) {
     expect(()=>assistant.saveAgent({...previous,...invalid,name:"Should roll back"} as typeof previous)).toThrow("アイコン");
   }
@@ -150,7 +150,7 @@ test("reopening restores package appearance, preserves old clients and rejects m
   expect(()=>assistant.saveAgent(previous)).toThrow("開き直し");
   assistant.saveAgent({...assistant.agent(id),avatar:undefined,color:undefined,name:"Renamed"});
   expect(fixture.reopen().assistant.agent(id)).toMatchObject({avatar:"mascot:H2",color:"#ffffff",name:"Renamed"});
-  expect(fixture.store.assistant.agentRoster()).toEqual([{id,name:"Renamed",avatar:"mascot:H2",color:"#ffffff"}]);
+  expect(fixture.store.assistant.agentRoster()).toEqual([{id,paused:true,name:"Renamed",avatar:"mascot:H2",color:"#ffffff"}]);
 });
 
 test("unknown package images and colors never reach the renderer as paths or styles", async () => {

@@ -44,6 +44,10 @@ export class MeetingDrafts {
   edit(edit:MeetingEdit) {
     const draft = this.find(edit.id);
     this.store.edit(edit,draft);
-    if (draft && (edit.title.trim() || edit.note.trim())) this.saved(draft);
+    if (draft) {
+      if (!edit.title.trim() && !edit.note.trim()) return;
+      this.saved(draft);
+    }
+    return !draft && edit.only==="note" ? "content" : "meeting";
   }
 }

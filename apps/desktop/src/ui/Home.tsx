@@ -1,123 +1,177 @@
-import { language, projectLabel, translate } from "./language";
-import { useEffect, useState } from "react";
-import { ArrowRight, CalendarDays, ChevronRight, Compass, Database, FolderPlus, Inbox, KeyRound, SquarePen, SlidersHorizontal } from "lucide-react";
-import { useAgentDirectory } from "./agents/AgentDirectory";
-import type { Client, State, StorageBytes } from "../contract/api";
+import { createSignal, For, onCleanup, Show } from "solid-js";
+import { Compass, Inbox, ArrowRight, CalendarDays, ChevronRight, Database, SlidersHorizontal, SquarePen } from "@lucide/solid";
+import { inboxQuery, type Directory } from "./agents/inbox-query";
+import type { Client, StorageBytes } from "../contract/api";
 import type { PendingRecording } from "../contract/media";
-import { PendingRecordings } from "./PendingRecordings";
-import { ArchivedEdits } from "./recovery/ArchivedEdits";
-import type { Meeting } from "../contract/library";
-import { ProjectQuery } from "./projects/ProjectQuery";
+import { failureMessage } from "./transcription";
+import type { Project } from "../contract/library";
+import { projectLabel } from "./language-core";
+import { createLanguage, createTranslator } from "./language";
+import { Upcoming } from "./calendar/Agenda";
 import { ProjectMark } from "./projects/ProjectMark";
-import { Upcoming } from "./calendar/Upcoming";
+import { libraryQuery } from "./projects/library-query";
+import { ArchivedEdits } from "./recovery/ArchivedEdits";
+import { CheckAccess } from "./Recording";
+import { requestSetting } from "./setting-request";
+import { formatBytes, storageParts } from "./storage-size";
 import { date } from "./time";
+import { latestRequest } from "./workspace-changes";
 
-type Actions = {api:Client; act:(request:Promise<void>)=>Promise<void>};
-type Links = {api:Client; state:State; select:(id:string)=>void; projects:(id?:string)=>void};
+type Calendar=Parameters<typeof Upcoming>[0];
+type Links={
+  guide?:()=>void;resume:boolean;
+  schedule:()=>void;agenda:Calendar["agenda"];source?:Calendar["source"];event:Calendar["open"];
+  api:Calendar["api"] & Pick<Client,"recents"|"storageBytes"|"restoreNoteCopy">;
+  changes:EventTarget;create:()=>void;open:(id:string)=>void;projects:(id?:string)=>void;
+};
 
-function Meetings({items,select}:{items:Meeting[];select:Links["select"]}) {
-  return items.length ? items.map(item=><button key={item.id} className="row recent-meeting" onClick={()=>select(item.id)}>
-    <CalendarDays/><bdi className="truncate">{item.title}</bdi><small>{date(item.created)}</small><ChevronRight/>
-  </button>) : <p className="notice">{translate("まだ会議はありません。")}</p>;
+function DashboardSummary(props:{api:Links["api"];counts:Directory["counts"];openInbox:()=>void}) {
+  const t=createTranslator(),language=createLanguage();
+  const {counts}=props;
+  counts.watch();
+  const [bytes,show]=createSignal<StorageBytes|null>();
+  const [expanded,toggle]=createSignal(false);
+  const request=latestRequest();
+  onCleanup(()=>request.cancel());
+  void request.run(()=>props.api.storageBytes({}),show,()=>show(null));
+  const total=()=>{
+    const parts=bytes();
+    return parts ? formatBytes(Object.values(parts).reduce((sum,value)=>sum+value,0),language()) :
+      t(parts===null ? "取得できません" : "読み込み中…");
+  };
+  return <div class="dashboard-summary">
+    <button class="home-inbox" onClick={props.openInbox}><Inbox/><span>{t("Bot の受信箱")}
+      <strong>{counts.error() ? t("取得できません") : !counts.data() ? t("読み込み中…") :
+        counts.data()!.total ? t("未読 {0} 件",counts.data()!.total) : t("未読はありません")}</strong></span><ChevronRight/>
+    </button>
+    <button class="storage-summary" disabled={!bytes()} aria-expanded={expanded() ? "true" : "false"} onClick={()=>toggle(!expanded())}>
+      <Database/><span>{t("ローカルストレージ使用量")}<strong>{total()}</strong>
+        <Show when={bytes()}>{parts=><span class="storage-bar" aria-hidden="true">
+          {storageParts.map(([key])=><i data-part={key} style={{"flex-grow":parts()[key]}}/>)}
+        </span>}</Show>
+      </span><ChevronRight/>
+    </button>
+    <Show when={expanded() && bytes()}>{parts=><dl class="storage-breakdown" aria-label={t("ストレージの内訳")}>
+      {storageParts.map(([key,label])=><div>
+        <dt><i data-part={key}/>{t(label)}</dt><dd>{formatBytes(parts()[key],language())}</dd>
+      </div>)}
+    </dl>}</Show>
+  </div>;
 }
 
-function ProjectList({items,projects}:{items:State["projects"];projects:Links["projects"]}) {
-  return <section><div className="actions"><h3>{translate("プロジェクト")}</h3><button className="quiet" onClick={()=>projects()}>{translate("すべてのプロジェクト")}<ArrowRight/></button></div>
-        {items.length ? items.map(item=><button key={item.id} className="row" onClick={()=>projects(item.id)}>
-          <ProjectMark appearance={item.appearance}/><bdi className="truncate">{projectLabel(item.name)}</bdi><ChevronRight/></button>) :
-          <button className="quiet" onClick={()=>projects()}><FolderPlus/>{translate("プロジェクトを作成")}</button>}</section>;
+function ProjectRows(props:{items:Project[];open:Links["projects"]}) {
+  return <For each={props.items} keyed={row=>row.id}>{row=>
+    <button class="row" onClick={()=>props.open(row().id)}>
+      <ProjectMark appearance={row().appearance}/><bdi class="truncate">{projectLabel(row().name)}</bdi><ChevronRight/>
+    </button>}
+  </For>;
 }
 
-export function Workspace({api,state,projects,select}:Links) {
-  return <section className="panel details library workspace-overview" aria-label={translate("ワークスペース")}>
-    <header><h2>{translate("ワークスペース")}</h2></header>
-    <ProjectList items={state.projects} projects={projects}/>
-    <section>
-      <h3>{translate("最近更新したミーティング")}</h3>
-      <ProjectQuery revision={state.libraryRevision} load={()=>api.recents({})}>
-        {recent=><Meetings items={recent.meetings} select={select}/>}
-      </ProjectQuery>
-    </section>
+function recentMeetings(props:Pick<Links,"api"|"changes">) {
+  return libraryQuery(props.changes,()=>props.api.recents({}));
+}
+
+type PendingProps={
+  api:Pick<Client,"pendingRecordings">;changes:EventTarget;busy:boolean;
+  openRecording:(item:PendingRecording)=>void;transcribe:(item:PendingRecording)=>void;
+};
+
+function PendingRecordings(props:PendingProps) {
+  const t=createTranslator(),language=createLanguage();
+  let offset=0;
+  const page=inboxQuery(props.changes,async current=>{
+    const result=await props.api.pendingRecordings({offset});
+    if (offset && !result.items.length && current()) {
+      offset=0;
+      return props.api.pendingRecordings({offset});
+    }
+    return result;
+  },event=>event.kind==="pending" || event.kind==="recordings" || event.kind==="meeting" || event.kind==="meetings");
+  page.watch();
+  function move(next:number) {offset=next;page.refresh();}
+  return <Show when={!page.error()} fallback={<p role="alert">{page.error()} <button onClick={page.refresh}>{t("再試行")}</button></p>}>
+    <Show when={page.data()?.items.length}>
+      <section aria-label={t("未処理の録音")}>
+        <h3>{t("未処理の録音")}</h3>
+        <For each={page.data()?.items} keyed={item=>item.recording}>{item=>
+          <div class="pending-recording">
+            <button class="row" onClick={()=>props.openRecording(item())}>
+              <bdi class="truncate">{item().title}</bdi>
+              <small>{(language(),date(item().created))} · {item().failure ? (language(),failureMessage(item().failure!)) : t("未処理")}</small>
+            </button>
+            <button disabled={props.busy || page.loading()} onClick={()=>props.transcribe(item())}>
+              {t(item().failure ? "再試行":"文字起こし")}
+            </button>
+          </div>}
+        </For>
+        <Show when={page.data()?.more || offset>0}><div class="paging">
+          <button disabled={page.loading() || !offset} onClick={()=>move(Math.max(0,offset-10))}>{t("前へ")}</button>
+          <button disabled={page.loading() || !page.data()?.more} onClick={()=>move(offset+10)}>{t("次へ")}</button>
+        </div></Show>
+      </section>
+    </Show>
+  </Show>;
+}
+
+export function Home(props:Links & PendingProps & {workspace:string;counts:Directory["counts"];openInbox:()=>void}) {
+  const t=createTranslator();
+  const recent=recentMeetings(props);
+  const empty=()=>!recent.data()?.meetings.length && !recent.data()?.projects.length;
+  return <section class="panel details library home" aria-label={t("ダッシュボード")}>
+    <header><h2>{t("ダッシュボード")}</h2>
+      <button class="primary" onClick={()=>props.create()}><SquarePen/>{t("新しいミーティング")}</button>
+    </header>
+    <Show when={!props.busy && recent.data() && (empty() || props.resume)}>
+      <div class="actions dashboard-setup">
+        <Show when={props.guide} fallback={
+          <button class="quiet" onClick={event=>void requestSetting(props.changes,{page:"recording"},event.currentTarget)}>
+            <SlidersHorizontal/>{t("録音と文字起こしの設定")}
+          </button>}>
+          <button class="quiet setup-entry" onClick={()=>props.guide?.()}><Compass/>{t(props.resume ? "初期設定を再開" : "初期設定ガイド")}</button>
+        </Show>
+        <Show when={empty()}><CheckAccess changes={props.changes}/></Show>
+      </div>
+    </Show>
+    <PendingRecordings {...props}/>
+    <ArchivedEdits api={props.api} workspace={props.workspace} openNote={props.open}/>
+    <DashboardSummary api={props.api} counts={props.counts} openInbox={props.openInbox}/>
+    <Show when={props.source}>{source=><Upcoming schedule={props.schedule} api={props.api} agenda={props.agenda} source={source()} open={props.event}/>}</Show>
+    <LibraryRows recent={recent} items={recent.data()?.projects ?? []} open={props.open} projects={props.projects}/>
   </section>;
 }
 
-function formatBytes(bytes:number) {
-  const index = bytes>=1e9 ? 3 : bytes>=1e6 ? 2 : bytes>=1e3 ? 1 : 0;
-  const unit = ["byte","kilobyte","megabyte","gigabyte"][index];
-  return new Intl.NumberFormat(language(),{style:"unit",unit,maximumFractionDigits:1}).format(bytes/1000**index);
+type LibraryLinks=Pick<Links,"open"|"projects"> & {items:Project[]};
+
+export function WorkspaceOverview(props:LibraryLinks & Pick<Links,"api"|"changes">) {
+  const t=createTranslator();
+  const recent=recentMeetings(props);
+  return <section class="panel details library workspace-overview" aria-label={t("ワークスペース")}>
+    <header><h2>{t("ワークスペース")}</h2></header>
+    <LibraryRows {...props} recent={recent} workspace/>
+  </section>;
 }
 
-function StorageSummary({api}:{api:Client}) {
-  const [bytes,setBytes] = useState<StorageBytes|null>();
-  const [expanded,setExpanded] = useState(false);
-  useEffect(()=>{
-    let active=true;
-    api.storageBytes({}).catch(()=>null).then(value=>{if (active) setBytes(value);});
-    return ()=>{active=false;};
-  },[api]);
-  const parts = [
-    ["recordings",translate("録音")],["database",translate("データベース（画像を含む）")],
-    ["backups",translate("バックアップ")],["ai",translate("AI 関連")],["other",translate("その他")],
-  ] as const;
-  const total = bytes && Object.values(bytes).reduce((sum,value)=>sum+value,0);
+function LibraryRows(props:LibraryLinks & {recent:ReturnType<typeof recentMeetings>;workspace?:boolean}) {
+  const t=createTranslator();
+  const projects=()=><section><div class="actions"><h3>{t("プロジェクト")}</h3>
+      <button class="quiet" onClick={()=>props.projects()}>{t("すべてのプロジェクト")}<ArrowRight/></button>
+    </div>
+      <Show when={props.items.length || !props.workspace} fallback={<button class="quiet" onClick={()=>props.projects()}>{t("プロジェクトを作成")}</button>}>
+        <ProjectRows items={props.items} open={props.projects}/>
+      </Show>
+    </section>;
   return <>
-    <button className="storage-summary" disabled={!bytes} aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>
-      <Database aria-hidden/><span>{translate("ローカルストレージ使用量")}
-        <strong>{total===undefined ? translate("読み込み中…") : total===null ? translate("取得できません") : formatBytes(total)}</strong>
-        {bytes && <span className="storage-bar" aria-hidden>
-          {parts.map(([key])=><i key={key} data-part={key} style={{flexGrow:bytes[key]}}/>)}
-        </span>}
-      </span><ChevronRight aria-hidden/>
-    </button>
-    {expanded && bytes && <dl className="storage-breakdown" aria-label={translate("ストレージの内訳")}>
-      {parts.map(([key,label])=><div key={key}>
-        <dt><i data-part={key}/>{label}</dt><dd>{formatBytes(bytes[key])}</dd>
-      </div>)}
-    </dl>}
+    {props.workspace && projects()}
+    <Show when={props.recent.error()}><p role="alert">{props.recent.error()} <button onClick={props.recent.refresh}>{t("再試行")}</button></p></Show>
+    <section><h3>{t("最近更新したミーティング")}</h3>
+      <Show when={props.recent.data()}>{rows=>
+        <For each={rows().meetings} keyed={row=>row.id} fallback={<p class="notice">{t("まだ会議はありません。")}</p>}>{row=>
+          <button class="row recent-meeting" onClick={()=>props.open(row().id)}>
+            <CalendarDays/><bdi class="truncate">{row().title}</bdi><small>{date(row().created)}</small><ChevronRight/>
+          </button>}
+        </For>}
+      </Show>
+    </section>
+    {!props.workspace && projects()}
   </>;
 }
-
-export function Home({api,state,select,projects,openInbox,openNote,openSettings,checkAccess,guide,resume,act,openRecording}:Links & Actions & {
-  openInbox:()=>void;
-  openNote:(id?:string)=>void; openSettings:()=>void; checkAccess:()=>void; openRecording:(target:PendingRecording)=>void;
-  guide?:()=>void; resume:boolean;
-}) {
-  const {counts,error:inboxError} = useAgentDirectory();
-  const [recent,setRecent] = useState<Awaited<ReturnType<Client["recents"]>>>();
-  const [error,setError] = useState("");
-  useEffect(()=>{
-    let active=true;
-    api.recents({}).then(data=>{if (active) {setRecent(data); setError("");}})
-      .catch(reason=>{if (active) setError(String(reason));});
-    return ()=>{active=false;};
-  },[api,state.libraryRevision]);
-  const empty = recent && !recent.meetings.length && !recent.projects.length && !state.job;
-  const setup = guide && <button className="quiet setup-entry" onClick={guide}><Compass/>{translate(resume ? "初期設定を再開" : "初期設定ガイド")}</button>;
-  return <section className="panel details library home" aria-label={translate("ダッシュボード")}>
-    <header>
-      <h2>{translate("ダッシュボード")}</h2>
-      <button className="primary" onClick={()=>openNote()}><SquarePen/>{translate("新しいミーティング")}</button>
-    </header>
-    {recent && !empty && resume && !state.job && setup}
-    <PendingRecordings api={api} state={state} act={act} openRecording={openRecording}/>
-    <ArchivedEdits api={api} workspace={state.workspace} openNote={openNote}/>
-    {state.calendarEnabled && <Upcoming today api={api} source={state.calendarSource}/>}
-    <div className="dashboard-summary">
-      <button onClick={openInbox}>
-        <Inbox aria-hidden/><span>{translate("Bot の受信箱")}
-          <strong>{inboxError ? translate("取得できません") : counts.total ? translate("未読 {0} 件",counts.total) : translate("未読はありません")}</strong>
-        </span><ChevronRight aria-hidden/>
-      </button>
-      <StorageSummary api={api}/>
-    </div>
-    {error && <p role="alert">{error}</p>}
-    {recent && <>
-      <section><h3>{translate("最近更新したミーティング")}</h3><Meetings items={recent.meetings} select={select}/></section>
-      {empty ? <div className="actions dashboard-setup">
-        {setup || <button className="quiet" onClick={openSettings}><SlidersHorizontal/>{translate("録音と文字起こしの設定")}</button>}
-        <button className="quiet" onClick={checkAccess}><KeyRound/>{translate("アクセス権を確認")}</button>
-      </div> : <ProjectList items={recent.projects} projects={projects}/>}
-    </>}
-  </section>;
-}
-

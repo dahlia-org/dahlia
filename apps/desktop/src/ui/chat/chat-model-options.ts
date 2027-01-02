@@ -1,3 +1,4 @@
+import type { Conversation } from "../../contract/assistant";
 import { sameModel } from "../../contract/generation-models";
 import { duplicateWorkspaceLabels, type ModelOption } from "../../contract/model-visibility";
 import { thinkingLevels, type ModelChoice, type Thinking } from "../../contract/provider";
@@ -63,4 +64,14 @@ export function modelAccountLabel(item:ModelOption,accounts:ReturnType<typeof mo
   const name=modelDisplayName(item);
   return models.some(other=>!sameModel(other,item) && modelDisplayName(other)===name)
     ? `${source} · ${item.service ?? item.model}` : source;
+}
+
+export function chatSelection(data:Conversation,thread:string|undefined,override:ModelChoice|null|undefined,catalog?:ModelOption[]) {
+  const recent=thread==="" ? data.recentModel : undefined;
+  const available=recent && catalog?.find(item=>!item.hidden && sameModel(item,recent));
+  const initialModel=available && recent ? {...recent,thinking:recent.thinking && available.levels?.includes(recent.thinking) ? recent.thinking : undefined}
+    : recent && !catalog ? undefined : data.defaultModel;
+  const choice = override===undefined ? data.choice : override;
+  const selectedModel=choice ?? initialModel;
+  return {initialModel,choice,selectedModel};
 }

@@ -1,304 +1,256 @@
-import { useEffect, useRef, useState } from "react";
-import { Boxes, KeyRound, ChevronDown, ChevronRight, Ellipsis, LogIn, LogOut, Pencil, Plus, RefreshCw, X } from "lucide-react";
-import type { ConnectionRequests } from "../../contract/connections";
+import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
+import { Boxes, ChevronDown, ChevronRight, Ellipsis, KeyRound, LogIn, LogOut, Pencil, Plus, RefreshCw, X } from "@lucide/solid";
+import { Popover } from "../../../lib/components/ui/popover";
 import { subscriptions, type ModelKeyProvider, type Subscription, type SubscriptionRequests } from "../../contract/assistant";
-import { checkedWorkspaceName, defaultWorkspaceName, type Gateway, workspaceAddressHost } from "../../contract/gateway";
-import type { RequestClient } from "../../contract/request";
-import { requestError, translate as t } from "../language";
-import { clickedBackdrop } from "../dialog-backdrop";
-import { useComposerPopover } from "../chat/useComposerPopover";
+import type { ConnectionRequests } from "../../contract/connections";
+import { checkedWorkspaceName, defaultWorkspaceName, workspaceAddressHost, type Gateway, type GatewayRequests } from "../../contract/gateway";
 import { duplicateWorkspaceLabels } from "../../contract/model-visibility";
+import type { RequestClient } from "../../contract/request";
 import { accountID } from "../chat/chat-model-options";
-import { ModelVisibilitySettings, type ModelSettings } from "./ModelVisibilitySettings";
+import { clickedBackdrop } from "../dialog-backdrop";
+import { requestError } from "../language-core";
+import { createTranslator } from "../language";
+import { latestRequest } from "../workspace-changes";
 import { ModelKeys } from "./ModelKeys";
+import { ModelVisibilitySettings, type ModelSettings } from "./ModelVisibilitySettings";
+import { providerAccounts, type Account } from "./provider-accounts";
 import "./ai-accounts.css";
 
-type Props={
-  api:RequestClient<ConnectionRequests & SubscriptionRequests>;
-  models:ModelSettings;
-  gateways:Gateway[];
-  gatewayLoading:boolean;
-  keys:ModelKeyProvider[];
-  keysDisabled:boolean;
-  keyChanged:(provider:string,saved:boolean)=>void;
-  accountError:string;
-  disabled:boolean;
-  lock:(busy:boolean)=>void;
-  saveKey:(task:()=>Promise<void>)=>Promise<void>;
-  reload:()=>void;
+type Props=ModelSettings & {
+  api:RequestClient<SubscriptionRequests & Pick<ConnectionRequests,"connections"> & Pick<GatewayRequests,"gateways">>;
+  keys:ModelKeyProvider[];keysDisabled:boolean;disabled:boolean;
+  lock:(value:boolean)=>void;changed:()=>void;
 };
-type Account=Subscription|"Databricks";
-type Run=(account:Account,host?:string,action?:"login"|"sync"|"logout")=>void;
+type Action="login"|"logout"|"sync";
+type Login={account:Account;host?:string;action:Action;workspaceName?:string};
 
-function AccountDetails({account,host,run,workspaceName,rename}:{account:Account;host?:string;run:Run;workspaceName?:string;rename?:()=>void}) {
-  const {button,popup,close}=useComposerPopover(undefined,"end");
-  const confirm=useRef<HTMLDialogElement>(null);
-  const name=account==="Databricks" ? account : subscriptions[account];
-  const label=host ?? name;
-  return <div className="ai-row">
-    <div className="ai-identity"><strong>{name}{host && <> · <bdi>{workspaceName ?? defaultWorkspaceName(host)}</bdi></>}</strong>{host && <bdi>{host}</bdi>}</div>
-    <button type="button" className="quiet ai-more" {...button} aria-label={t("{0} のアカウント操作",label)}>
-      <Ellipsis aria-hidden/>
-    </button>
-    <div {...popup} className="ai-menu" aria-label={t("{0} のアカウント操作",label)}>
-      {rename && <button type="button" onClick={()=>{close();rename();}}><Pencil aria-hidden/>{t("ワークスペース名を変更")}</button>}
-      {host && <button type="button" onClick={()=>{close();run(account,host,"sync");}}><RefreshCw aria-hidden/>{t("モデルを更新")}</button>}
-      <button type="button" onClick={()=>{close();run(account,host);}}><LogIn aria-hidden/>{t("再ログイン")}</button>
-      <button type="button" className="disconnect" onClick={()=>{close();confirm.current?.showModal();}}><LogOut aria-hidden/>{t("接続を解除")}</button>
-    </div>
-    <DisconnectDialog dialog={confirm} label={label} workspace={!!host} disconnect={()=>run(account,host,"logout")}/>
-  </div>;
-}
-
-function DisconnectDialog({dialog:confirm,label,workspace,disconnect}:{
-  dialog:React.RefObject<HTMLDialogElement|null>;label:string;workspace?:boolean;disconnect:()=>void;
-}) {
-  return <dialog className="settings ai-confirm" ref={confirm} aria-label={t("接続を解除")} onClick={event=>{if (clickedBackdrop(event)) confirm.current?.close();}}>
-      <h2>{t("{0} の接続を解除しますか？",label)}</h2>
-      <p>{t(workspace ?
+function AccountDetails(props:{account:Account;host?:string;name:string;rename:()=>void;run:(input:Login)=>void}) {
+  const t=createTranslator();
+  let confirm!:HTMLDialogElement;
+  const label=()=>props.host ?? props.name;
+  const run=(action:Action)=>props.run({account:props.account,host:props.host,action});
+  return <div class="ai-row">
+    <div class="ai-identity"><strong>{props.host && "Databricks · "}<bdi>{props.name}</bdi></strong>
+      <Show when={props.host}><bdi>{props.host}</bdi></Show></div>
+    <Popover menu triggerClass="quiet ai-more" trigger={<Ellipsis/>} align="end" class="ai-menu" label={t("{0} のアカウント操作",label())}>
+      {close=><>
+        <Show when={props.host}>
+          <button type="button" role="menuitem" onClick={()=>{close();props.rename();}}><Pencil/>{t("ワークスペース名を変更")}</button>
+          <button type="button" role="menuitem" onClick={()=>{close();run("sync");}}><RefreshCw/>{t("モデルを更新")}</button>
+        </Show>
+        <button type="button" role="menuitem" onClick={()=>{close();run("login");}}><LogIn/>{t("再ログイン")}</button>
+        <button type="button" role="menuitem" class="disconnect" onClick={()=>{close();confirm.showModal();}}><LogOut/>{t("接続を解除")}</button>
+      </>}
+    </Popover>
+    <dialog class="settings ai-confirm" ref={confirm} aria-label={t("接続を解除")} onClick={event=>{if (clickedBackdrop(event)) confirm.close();}}>
+      <h2>{t("{0} の接続を解除しますか？",label())}</h2>
+      <p>{t(props.host ?
         "この接続のモデル、MCP サーバー、コネクタ、事前審査、保存場所の設定を解除します。会話履歴と保存済みのファイルは残ります。" :
         "このアカウントのモデルは利用できなくなります。会話履歴は残ります。")}</p>
-      <div className="actions">
-        <button type="button" onClick={()=>confirm.current?.close()}>{t("キャンセル")}</button>
-        <button type="button" className="disconnect" onClick={()=>{confirm.current?.close();disconnect();}}>{t("接続を解除")}</button>
+      <div class="actions">
+        <button type="button" onClick={()=>confirm.close()}>{t("キャンセル")}</button>
+        <button type="button" class="disconnect" onClick={()=>{confirm.close();run("logout");}}>{t("接続を解除")}</button>
       </div>
-    </dialog>;
-}
-
-function RenameWorkspace({host,initial,save}:{host:string;initial:string;save:(value:string)=>Promise<void>}) {
-  const [name,setName]=useState(initial);
-  const [error,fail]=useState("");
-  async function submit() {
-    try { await save(name); }
-    catch (reason) { fail(requestError(reason)); }
-  }
-  return <div className="ai-address">
-    <bdi>{host}</bdi>
-    <label>{t("ワークスペース名")}
-      <input autoFocus value={name} maxLength={64} placeholder={defaultWorkspaceName(host)} spellCheck={false}
-        onChange={event=>{setName(event.target.value);fail("");}} onKeyDown={event=>{
-          if (event.key==="Enter" && !event.nativeEvent.isComposing) {event.preventDefault();void submit();}
-        }}/>
-    </label>
-    <button type="button" className="primary" onClick={()=>void submit()}>{t("保存")}</button>
-    {error && <small role="alert">{error}</small>}
+    </dialog>
   </div>;
 }
 
-export function AIAccounts({api,disabled,lock,saveKey,reload,models,gateways,gatewayLoading,keys,keysDisabled,keyChanged,accountError}:Props) {
-  const dialog=useRef<HTMLDialogElement>(null);
-  const [selected,select]=useState("");
-  const [connected,setConnected]=useState<Subscription[]>([]);
-  const [hosts,setHosts]=useState<string[]>([]);
-  const [names,setNames]=useState<Record<string,string>>({});
-  const [picking,setPicking]=useState(false);
-  const [editing,edit]=useState<string>();
-  const [name,setName]=useState("");
-  const [reading,setReading]=useState(true);
-  const [loading,setLoading]=useState(true);
-  useEffect(()=>{
-    if (!reading && !models.loading && !gatewayLoading) setLoading(false);
-  },[reading,models.loading,gatewayLoading]);
-  const [address,setAddress]=useState("");
-  const [addressError,setAddressError]=useState("");
-  const [adding,add]=useState(false);
-  const [phase,setPhase]=useState("");
-  const [failure,setFailure]=useState<{message:string;retry:()=>void}>();
-  const [readError,setReadError]=useState("");
-  const [revision,refresh]=useState(0);
-  useEffect(()=>{
-    let active=true;
-    void Promise.allSettled([api.signedIn({}),api.connections({action:"read"})]).then(([plans,workspaces])=>{
-      if (!active) return;
-      setConnected(plans.status==="fulfilled" ? plans.value : []);
-      setHosts(workspaces.status==="fulfilled" ? workspaces.value.accounts : []);
-      setNames(workspaces.status==="fulfilled" ? workspaces.value.workspaceNames ?? {} : {});
+export function AIAccounts(props:Props) {
+  const t=createTranslator();
+  const {api,lock}=props;
+  const [selected,select]=createSignal("");
+  const [plans,setPlans]=createSignal<Subscription[]>([]);
+  const [hosts,setHosts]=createSignal<string[]>([]);
+  const [names,setNames]=createSignal<Record<string,string>>({});
+  const [gateways,setGateways]=createSignal<Gateway[]>([]);
+  const [reading,setReading]=createSignal(true);
+  const [readError,readFailed]=createSignal("");
+  const [phase,setPhase]=createSignal("");
+  const [failure,fail]=createSignal<{message:string;retry:Login}>();
+  const [picking,pick]=createSignal(false);
+  const [editing,edit]=createSignal("");
+  const [adding,add]=createSignal(false);
+  const [address,setAddress]=createSignal("");
+  const [name,setName]=createSignal("");
+  const [error,setError]=createSignal("");
+  const [pending,authorize]=createSignal<AbortController>();
+  let active=true,working=false,dialog!:HTMLDialogElement;
+  const request=latestRequest();
+  const accounts=createMemo(()=>providerAccounts(plans(),hosts(),names(),props.keys,gateways()));
+  const duplicates=createMemo(()=>duplicateWorkspaceLabels(new Map([...accounts()].map(([id,item])=>[id,item.label]))));
+  const current=createMemo(()=>accounts().has(selected()) ? selected() : accounts().keys().next().value);
+  const loading=()=>reading() || props.loading && !accounts().size;
+  function read() {
+    setReading(true);readFailed("");
+    void request.run(()=>Promise.allSettled([api.signedIn({}),api.connections({action:"read"}),api.gateways({})]),results=>{
+      const [signed,connections,legacy]=results;
+      if (signed.status==="fulfilled") setPlans(signed.value);
+      if (connections.status==="fulfilled") {setHosts(connections.value.accounts);setNames(connections.value.workspaceNames ?? {});}
+      if (legacy.status==="fulfilled") setGateways(legacy.value);
+      const error=results.find(result=>result.status==="rejected");
+      if (error) readFailed(requestError(error.reason));
       setReading(false);
-      const error=[plans,workspaces].find(result=>result.status==="rejected");
-      setReadError(error ? requestError(error.reason) : "");
-    });
-    return ()=>{active=false;};
-  },[api,revision]);
-
-  function reloadAccounts() {
-    setReading(true);
-    setLoading(true);
-    setReadError("");
-    refresh(n=>n+1);
-    reload();
+    },reason=>{readFailed(requestError(reason));setReading(false);});
   }
-
-  const pending=useRef<AbortController|null>(null);
-  useEffect(()=>()=>pending.current?.abort(),[]);
-  async function run(account:Account,host?:string,action:"login"|"sync"|"logout"="login",workspaceName?:string) {
-    if (phase) return;
+  createEffect(()=>true,read);
+  onCleanup(()=>{active=false;request.cancel();pending()?.abort();});
+  function reload() {read();props.changed();}
+  async function run(input:Login) {
+    if (working || props.disabled) return;
+    const {account,host,action,workspaceName}=input;
     const controller=new AbortController();
-    pending.current=action==="logout" ? null : controller;
-    lock(true);
-    setFailure(undefined);
-    let retry=()=>void run(account,host,action,workspaceName);
-    let started=false;
+    working=true;lock(true);fail(undefined);dialog?.close();
+    if (action!=="logout") {
+      authorize(controller);
+      controller.signal.onabort=()=>void (account==="Databricks" ? api.connections({action:"cancel"}) : api.cancelSignIn({})).catch(()=>{});
+    }
+    let retry=input;
     try {
-      let workspace=host ?? "";
-      if (!host && account==="Databricks") {
-        try {
-          workspace=workspaceAddressHost(address);
-          workspaceName=checkedWorkspaceName(name);
-          if (hosts.includes(workspace)) throw new Error("登録済みです。接続を更新するには再ログインしてください。");
-        } catch (error) { setAddressError(requestError(error)); return; }
-        retry=()=>void run(account,workspace,"login",workspaceName);
-      }
-      dialog.current?.close();
-      started=true;
-      if (action!=="logout") {
-        controller.signal.onabort=()=>void (account==="Databricks" ? api.connections({action:"cancel"}) : api.cancelSignIn({})).catch(()=>{});
-      }
-      if (action==="login") setPhase(t("ブラウザで認証してください。"));
       if (action==="logout") {
         setPhase(t("接続を処理中…"));
-        if (account==="Databricks") await api.connections({action:"logout",host:workspace});
+        if (account==="Databricks") await api.connections({action:"logout",host:host!});
         else await api.signOut({provider:account});
       } else if (account==="Databricks") {
-        if (action==="login") await api.connections({action:"login",host:workspace,workspaceName});
+        if (action==="login") {
+          setPhase(t("ブラウザで認証してください。"));
+          await api.connections({action:"login",host:host!,workspaceName});
+        }
         controller.signal.throwIfAborted();
-        retry=()=>void run(account,workspace,"sync");
+        retry={account,host,action:"sync"};
         setPhase(t("モデルを取得中…"));
-        await api.connections({action:"syncModels",host:workspace});
-        select("unity:"+workspace);
-        add(false);
-        setAddress("");
-        setName("");
+        await api.connections({action:"syncModels",host:host!});
+        select("unity:"+host);
+        add(false);setAddress("");setName("");
       } else {
+        setPhase(t("ブラウザで認証してください。"));
         await api.signIn({provider:account});
         select("provider:"+account);
       }
-    } catch (error) {
-      if (!controller.signal.aborted) setFailure({message:requestError(error),retry});
+    } catch (reason) {
+      if (active && !controller.signal.aborted) fail({message:requestError(reason),retry});
     } finally {
-      pending.current=null;
-      setPhase("");
-      lock(false);
-      if (started) reloadAccounts();
+      working=false;
+      if (active) {authorize(undefined);setPhase("");lock(false);reload();}
     }
   }
-
-  function show(host?:string) {
-    setPicking(true);
-    edit(host);
-    add(false);
-    setAddress("");
-    setName("");
-    setAddressError("");
-    dialog.current?.showModal();
+  function show(host="") {
+    edit(host);setName(names()[host] ?? "");add(false);setAddress("");setError("");pick(true);
+    dialog.showModal();
   }
-  let placeholder="";
-  try { placeholder=defaultWorkspaceName(workspaceAddressHost(address)); }
-  catch { /* Show the URL error on login. */ }
-  const nameField=<label>{t("ワークスペース名")}
-    <input value={name} maxLength={64} placeholder={placeholder} spellCheck={false}
-      onChange={event=>{setName(event.target.value);setAddressError("");}} onKeyDown={event=>{
-        if (event.key!=="Enter" || event.nativeEvent.isComposing) return;
-        event.preventDefault();
-        if (address.trim()) void run("Databricks");
-      }}/>
-  </label>;
-  const title=t(editing ? "ワークスペース名を変更" : "AI アカウントを追加");
-  const accounts=new Map<string,{label:string;account?:Account;host?:string;keyProvider?:string}>();
-  for (const account of connected) accounts.set("provider:"+account,{label:subscriptions[account],account});
-  for (const host of hosts) accounts.set("unity:"+host,{label:names[host] ?? defaultWorkspaceName(host),host,account:"Databricks"});
-  for (const {provider,saved} of keys) {
-    if (!saved) continue;
-    const id="provider:"+provider;
-    accounts.set(id,{label:provider,...accounts.get(id),keyProvider:provider});
+  async function saveKey(provider:string,key:string|null) {
+    lock(true);
+    try {
+      await api.changeModelKey({provider,key});
+      if (active) {dialog?.close();select("provider:"+provider);reload();}
+    } finally {if (active) lock(false);}
   }
-  for (const {host,managed} of gateways) {
-    if (!managed) accounts.set("provider:"+host,{label:host});
+  async function submit() {
+    if (working || props.disabled) return;
+    setError("");
+    try {
+      const workspaceName=checkedWorkspaceName(name());
+      if (!editing()) {
+        const host=workspaceAddressHost(address());
+        if (hosts().includes(host)) throw Error("登録済みです。接続を更新するには再ログインしてください。");
+        return void run({account:"Databricks",action:"login",host,workspaceName});
+      }
+      working=true;lock(true);
+      try {
+        const result=await api.connections({action:"rename",host:editing(),workspaceName});
+        if (active) {setNames(result.workspaceNames ?? {});dialog.close();props.changed();}
+      } finally {working=false;if (active) lock(false);}
+    } catch (reason) {if (active) setError(requestError(reason));}
   }
-  const duplicates=duplicateWorkspaceLabels(new Map([...accounts].map(([id,item])=>[id,item.label])));
-  const active=accounts.has(selected) ? selected : accounts.keys().next().value;
-  const current=active && accounts.get(active);
-
-  function onKeyChanged(provider:string,saved:boolean) {
-    dialog.current?.close();
-    select("provider:"+provider);
-    keyChanged(provider,saved);
-  }
-  const choices=<div className="ai-list">
-    {(Object.keys(subscriptions) as Subscription[]).map(account=>
-      <button key={account} type="button" className="ai-row" disabled={connected.includes(account)} onClick={()=>void run(account)}>
-        <i className="ai-logo" data-provider={account} aria-hidden/>
-        <strong>{subscriptions[account]}</strong>
-        {connected.includes(account) ? <small>{t("接続済み")}</small> : <ChevronRight aria-hidden/>}
-      </button>)}
-    <button type="button" className="ai-row" aria-expanded={adding} onClick={()=>add(!adding)}>
-      <i className="ai-logo" data-provider="Databricks" aria-hidden/>
-      <strong>Databricks</strong>{adding ? <ChevronDown aria-hidden/> : <ChevronRight aria-hidden/>}
-    </button>
-    {adding && <div className="ai-address">
-      <label>{t("ワークスペース URL")}
-        <input autoFocus placeholder="https://…cloud.databricks.com" value={address} spellCheck={false}
-          aria-invalid={!!addressError} onChange={event=>{setAddress(event.target.value);setAddressError("");}} onKeyDown={event=>{
-            if (event.key==="Enter" && !event.nativeEvent.isComposing) {
-              event.preventDefault();
-              if (address.trim()) void run("Databricks");
-            }
-          }}/>
+  const placeholder=createMemo(()=>{
+    try {return defaultWorkspaceName(editing() || workspaceAddressHost(address()));}
+    catch {return "";}
+  });
+  function Address() {
+    return <div class="ai-address" onKeyDown={event=>{
+      if (event.key!=="Enter" || event.isComposing || event.keyCode===229 || !event.target.matches("input")) return;
+      event.preventDefault();
+      if (editing() || address().trim()) void submit();
+    }}>
+      <Show when={!editing()}><label>{t("ワークスペース URL")}
+        <input ref={field=>queueMicrotask(()=>field.focus())} placeholder="https://…cloud.databricks.com" value={address()} spellcheck={false}
+          aria-invalid={error() ? "true" : "false"} onInput={event=>{setAddress(event.currentTarget.value);setError("");}}/>
+      </label></Show>
+      <label>{t("ワークスペース名")}
+        <input value={name()} maxlength={64} placeholder={placeholder()} spellcheck={false}
+          onInput={event=>{setName(event.currentTarget.value);setError("");}}/>
       </label>
-      {nameField}
-      <button type="button" className="primary" disabled={!address.trim()} onClick={()=>void run("Databricks")}>{t("ログイン")}</button>
-      {addressError && <small role="alert">{addressError}</small>}
-    </div>}
-    {keys.some(item=>!item.saved) && <ModelKeys api={api} providers={keys} modal={!!current} disabled={disabled || keysDisabled} saveKey={saveKey} changed={onKeyChanged}/>}
-  </div>;
-  return <div className="ai-accounts" data-setting="providers.accounts" aria-busy={loading}>
-    <fieldset disabled={disabled || !!phase || loading}>
-      <div className="ai-heading">
-        <h2>{t(loading ? "AI アカウント" : current ? "接続済みのアカウント" : "AI アカウントを追加")}</h2>
-        {!loading && current && <button type="button" className="primary" aria-haspopup="dialog"
-          onClick={()=>show()}><Plus aria-hidden/>{t("アカウントを追加")}</button>}
+      <button type="button" class="primary" disabled={!editing() && !address().trim()} onClick={submit}>{t(editing() ? "保存" : "ログイン")}</button>
+      <Show when={error()}><small role="alert">{error()}</small></Show>
+    </div>;
+  }
+  function Choices() {
+    return <div class="ai-list">
+      <For each={Object.keys(subscriptions) as Subscription[]}>{account=>
+        <button type="button" class="ai-row" disabled={plans().includes(account)} onClick={()=>run({account,action:"login"})}>
+          <i class="ai-logo" data-provider={account} aria-hidden="true"/>
+          <strong>{subscriptions[account]}</strong>
+          {plans().includes(account) ? <small>{t("接続済み")}</small> : <ChevronRight aria-hidden="true"/>}
+        </button>}
+      </For>
+      <button type="button" class="ai-row" aria-expanded={adding() ? "true" : "false"} onClick={()=>add(!adding())}>
+        <i class="ai-logo" data-provider="Databricks" aria-hidden="true"/>
+        <strong>Databricks</strong>{adding() ? <ChevronDown aria-hidden="true"/> : <ChevronRight aria-hidden="true"/>}
+      </button>
+      <Show when={adding()}><Address/></Show>
+      <Show when={props.keys.some(item=>!item.saved)}><ModelKeys providers={props.keys} disabled={props.disabled || props.keysDisabled} save={saveKey}/></Show>
+    </div>;
+  }
+  const title=()=>t(editing() ? "ワークスペース名を変更" : "AI アカウントを追加");
+  return <div class="ai-accounts" data-setting="providers.accounts" aria-busy={loading() ? "true" : "false"}>
+    <fieldset disabled={props.disabled || !!phase() || loading()}>
+      <div class="ai-heading">
+        <h2>{t(loading() ? "AI アカウント" : current() ? "接続済みのアカウント" : "AI アカウントを追加")}</h2>
+        <Show when={!loading() && current()}><button type="button" class="primary" aria-haspopup="dialog"
+          onClick={()=>show()}><Plus aria-hidden="true"/>{t("アカウントを追加")}</button></Show>
       </div>
-      {loading ? <small>{t("読み込み中…")}</small> : current ? <>
-        <div className="ai-split">
-          <div className="ai-picker" role="group" aria-label={t("AI アカウント")}>
-            {[...accounts].map(([id,{label,account,host,keyProvider}])=>
-              <button key={id} type="button" className="quiet" aria-pressed={id===active} onClick={()=>select(id)}>
-                {account ? <i className="ai-logo" data-provider={account} aria-hidden/> : keyProvider ? <KeyRound aria-hidden/> : <Boxes aria-hidden/>}
-                <span><strong>{label}</strong><small>{host && duplicates.has(id) ? host : keyProvider ? t("API キー") : t("接続済み")}</small></span>
-              </button>)}
+      <Show when={!loading()} fallback={<small>{t("読み込み中…")}</small>}>
+        <Show when={current()} fallback={<Choices/>}>
+          <div class="ai-split">
+            <div class="ai-picker" role="group" aria-label={t("AI アカウント")}>
+              <For each={[...accounts().keys()]}>{id=>{
+                const item=()=>accounts().get(id)!;
+                return <button type="button" class="quiet" aria-pressed={id===current() ? "true" : "false"} onClick={()=>select(id)}>
+                  {item().account ? <i class="ai-logo" data-provider={item().account} aria-hidden="true"/> : item().keyProvider ? <KeyRound/> : <Boxes/>}
+                  <span><strong>{item().label}</strong><small>{item().host && duplicates().has(id) ? item().host : t(item().keyProvider ? "API キー" : "接続済み")}</small></span>
+                </button>;
+              }}</For>
+            </div>
+            <Show when={current()} keyed>{id=>{
+              const item=()=>accounts().get(id)!;
+              return <div class="ai-panel details">
+                <Show when={item().account} fallback={<strong>{item().label}</strong>}>{account=>
+                  <AccountDetails account={account()} host={item().host} name={item().label} run={run} rename={()=>show(item().host)}/>}
+                </Show>
+                <Show when={item().keyProvider}>{provider=><ModelKeys providers={props.keys} provider={provider()}
+                  disabled={props.disabled || props.keysDisabled} save={saveKey}/>}</Show>
+                <ModelVisibilitySettings catalog={props.catalog.filter(item=>accountID(item)===id)} loading={props.loading}
+                  visibility={props.visibility} update={props.update} refresh={props.refresh}/>
+              </div>;
+            }}</Show>
           </div>
-          <div className="ai-panel details" key={active}>
-            {current.account ? <AccountDetails account={current.account} host={current.host} run={run}
-              workspaceName={current.label} rename={current.host ? ()=>show(current.host) : undefined}/> : <strong>{current.label}</strong>}
-            {current.keyProvider && <ModelKeys api={api} providers={keys} provider={current.keyProvider} disabled={disabled || keysDisabled} saveKey={saveKey} changed={onKeyChanged}/>}
-            <ModelVisibilitySettings {...models} disabled={disabled} catalog={models.catalog.filter(item=>accountID(item)===active)}/>
-          </div>
+        </Show>
+      </Show>
+      <dialog ref={dialog} class="settings ai-add" aria-label={title()} onClose={()=>{if (!dialog.open) {edit("");pick(false);}}}
+        onCancel={event=>{if (props.disabled) event.preventDefault();}}
+        onClick={event=>{if (!props.disabled && clickedBackdrop(event)) dialog.close();}}>
+        <div class="ai-heading"><h2>{title()}</h2>
+          <button type="button" class="quiet ai-more" aria-label={t("閉じる")} onClick={()=>dialog.close()}><X aria-hidden="true"/></button>
         </div>
-        <dialog ref={dialog} closedby={disabled ? "none" : undefined} className="settings ai-add" aria-label={title} onClose={()=>{if (!dialog.current?.open) { edit(undefined);setPicking(false); }}}
-          onCancel={event=>{if (disabled) event.preventDefault();}}
-          onClick={event=>{if (!disabled && clickedBackdrop(event)) dialog.current?.close();}}>
-          <div className="ai-heading"><h2>{title}</h2>
-            <button type="button" className="quiet ai-more" aria-label={t("閉じる")} onClick={()=>dialog.current?.close()}><X aria-hidden/></button>
-          </div>
-          {editing ? <RenameWorkspace key={editing} host={editing} initial={names[editing] ?? ""} save={async value=>{
-            if (disabled) return;
-            const workspaceName=checkedWorkspaceName(value);
-            lock(true);
-            try {
-              const result=await api.connections({action:"rename",host:editing,workspaceName});
-              setNames(result.workspaceNames ?? {});
-              dialog.current?.close();
-              reload();
-            } finally { lock(false); }
-          }}/> : picking && choices}
-        </dialog>
-      </> : choices}
+        <Show when={picking()}>{editing() ? <Address/> : <Choices/>}</Show>
+      </dialog>
     </fieldset>
-    {phase && <div role="status">{phase}
-      {pending.current && <button type="button" onClick={()=>pending.current?.abort()}>{t("キャンセル")}</button>}
-    </div>}
-    {(readError || accountError) && <div role="alert">{readError || accountError}
-      <button type="button" disabled={disabled || loading} onClick={reloadAccounts}>{t("再試行")}</button>
-    </div>}
-    {failure && <div role="alert">{failure.message} <button type="button" disabled={disabled || loading} onClick={failure.retry}>{t("再試行")}</button></div>}
+    <Show when={phase()}><div role="status">{phase()}
+      <Show when={pending()}>{controller=><button type="button" onClick={()=>controller().abort()}>{t("キャンセル")}</button>}</Show>
+    </div></Show>
+    <Show when={readError()}><div role="alert">{readError()}
+      <button type="button" disabled={props.disabled || loading()} onClick={reload}>{t("再試行")}</button>
+    </div></Show>
+    <Show when={failure()}>{problem=><div role="alert">{problem().message}
+      <button type="button" disabled={props.disabled || loading()} onClick={()=>run(problem().retry)}>{t("再試行")}</button></div>}</Show>
   </div>;
 }

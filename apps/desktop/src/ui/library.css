@@ -28,7 +28,7 @@ aside button:enabled:hover { background-color:var(--tint) }
 aside :is(.meeting-row,.thread-option):has(> button:enabled:hover) .row { background:var(--tint) }
 aside :is(.meeting-row .meeting-more,.thread-directory .thread-place):enabled:hover { background:none }
 aside .meeting-row:has(.meeting-more:focus-visible) .row { background:var(--tint) }
-aside nav > button.new-project,.new-meeting > .new { width:100%; justify-content:flex-start; padding:8px 10px; font-weight:550; gap:9px; outline-offset:-2px }
+aside nav > button:is(.new-project,.thread-create),.new-meeting > .new { width:100%; justify-content:flex-start; padding:8px 10px; font-weight:550; gap:9px; outline-offset:-2px }
 .sidebar-schedule { display:grid; gap:10px; padding-top:8px; grid-template-columns:minmax(0,1fr) }
 .sidebar-schedule .agenda { border-bottom:1px solid var(--line); padding-bottom:10px }
 .sidebar-schedule .agenda-heading:not(:has(button)) { justify-content:start; padding:5px 7px; font-weight:600 }
@@ -97,7 +97,9 @@ aside nav .row { min-height:36px }
 #meeting-results .row:focus-visible { outline-offset:-2px; background:var(--tint) }
 aside .row[aria-current=true] small { color:inherit }
 .panel.details.library { padding:0 clamp(20px,4vw,54px) 30px; overflow:auto; overflow-wrap:anywhere; gap:0 }
-.library header { align-items:center; margin-block:26px 22px }
+.meeting-preview > [role=tabpanel]:not([hidden]) { flex:1; min-height:240px }
+.library header { align-items:center }
+.library header:where(:not(.meeting-header)) { margin-block:26px 22px }
 .library header .actions { align-self:center }
 :is(.home,.workspace-overview).library > header { margin:0 0 22px; gap:10px; align-items:flex-start }
 :is(.home,.workspace-overview) header h2 { line-height:30px; font-size:1.45rem }
@@ -126,11 +128,11 @@ aside .row[aria-current=true] small { color:inherit }
 .storage-breakdown dd { margin-left:auto; white-space:nowrap; color:var(--color-foreground); font-variant-numeric:tabular-nums }
 :is(.home,.workspace-overview) > section > h3,:is(.home,.workspace-overview) > section > .actions h3 { color:var(--color-foreground); font-size:1rem }
 :is(.home,.workspace-overview) > section > .notice { color:var(--sub); font-size:var(--control) }
-.dashboard-setup { margin-top:20px; padding-top:12px; border-top:1px solid var(--line) }
+.dashboard-setup { margin-bottom:20px }
 .library h2 { font-size:1.65rem; font-weight:650; letter-spacing:-.03em }
-.library h3 { margin-right:auto; font-size:var(--control); font-weight:600; color:var(--sub) }
+.library h3 { font-size:var(--control); font-weight:600; color:var(--sub) }
 .library > section { margin-top:20px }
-.library > section h3 { padding-block:7px }
+.library > section h3 { margin-right:auto; padding-block:7px }
 .library > section > .actions { justify-content:space-between }
 .library button.row { border:none; padding:13px 10px; gap:12px; border-bottom:1px solid var(--line); border-radius:0; text-align:left }
 .library .row > svg:first-child { color:var(--color-primary) }
@@ -156,3 +158,10 @@ aside .row[aria-current=true] small { color:inherit }
 .crumb-menu .project-meetings .row { flex-wrap:nowrap }
 .crumb-menu .project-meetings .row bdi { flex-basis:auto }
 .crumb-menu .row > svg:last-child,.agent-list .agent-parent > svg:last-child { margin-left:auto }
+.meeting-preview :is(.meeting-export,.summary-composer,.summary-delivery)[open] { display:flex; flex-direction:column; gap:14px }
+.meeting-preview .summary-delivery { overflow-wrap:anywhere }
+.meeting-preview .summary-delivery .reference-preview { max-height:35vh }
+.meeting-preview :is(.meeting-export,.summary-composer) label { display:grid; gap:4px }
+.meeting-preview :is(.meeting-export,.summary-composer,.summary-delivery) .actions { align-self:stretch; justify-content:flex-end }
+.meeting-preview :is(.meeting-export,.summary-composer,.summary-delivery) .actions button:last-child,
+.meeting-preview .summary-generation > button:first-child { background:var(--color-primary); color:var(--color-primary-foreground) }

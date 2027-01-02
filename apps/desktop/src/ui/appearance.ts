@@ -1,4 +1,4 @@
-import { setLanguage, translate } from "./language";
+import { setLanguage, translate } from "./language-core";
 import { defaultAppearance, displayLanguage, type Appearance, type AppearanceRequests } from "../contract/appearance";
 import type { RequestClient } from "../contract/request";
 

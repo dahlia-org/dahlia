@@ -42,7 +42,7 @@ export type WorkspaceRequests = {
 export type WorkspaceChange =
   | {kind: "meetings"; ids: string[]}
   | {kind: "projects" | "recentChatModel" | "calendar" | "ranking" | "summaries" | "pending" | "skills" | "plugins" | "chatWindows"}
-  | {kind: "preferences"; providerAccounts?: true}
+  | {kind: "preferences"; providerAccounts?: true; agendaUnchanged?: true}
   | {kind: "agents"; id?: string}
   | {kind: "tasks"; agent?: string; result?: boolean}
   | {kind: "conversation"; target: ChatTarget; thread?:string; resolvedDraft?:string}

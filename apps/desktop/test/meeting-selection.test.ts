@@ -4,17 +4,16 @@ import { libraryRequests } from "../src/main/library";
 import { refreshMeeting } from "../src/ui/workspace-changes";
 import { selectItem as selectMeeting } from "../src/ui/list-selection";
 import { meetingSections } from "../src/ui/meetings/sections";
-import { translate } from "../src/ui/language";
 import { LibraryFixture } from "./fixtures/library";
 
 test("folding today's meetings leaves yesterday visible and search ungrouped", () => {
   const today = new Date(2026,11,23,12);
   const items = [12,0,-1].map(hour => ({id:String(hour),title:"定例",created:new Date(2026,11,23,hour).getTime()}));
-  expect(meetingSections(items,new Set([translate("今日")]),today)).toEqual([
-    {label:translate("今日"),collapsed:true,items:items.slice(0,2)},
-    {label:translate("昨日"),collapsed:false,items:items.slice(2)},
+  expect(meetingSections(items,new Set(["今日"]),today)).toEqual([
+    {key:"今日",collapsed:true,items:items.slice(0,2)},
+    {key:"昨日",collapsed:false,items:items.slice(2)},
   ]);
-  expect(meetingSections(items,undefined,today)).toEqual([{label:"",collapsed:false,items}]);
+  expect(meetingSections(items,undefined,today)).toEqual([{key:null,collapsed:false,items}]);
 });
 
 test("meeting selection follows the visible order, with an independent anchor for ranges", () => {

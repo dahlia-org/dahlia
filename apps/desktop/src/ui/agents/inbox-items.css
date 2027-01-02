@@ -1,3 +1,6 @@
+.agent-tasks > header.agent-task-toolbar { justify-content:flex-start; gap:10px }
+.agent-tasks > header.agent-task-toolbar select { width:auto; min-width:0; max-width:min(100%,25ch); text-overflow:ellipsis }
+.agent-tasks > header.agent-task-toolbar button { margin-inline-start:auto }
 .inbox-group { color:var(--sub); font-size:var(--secondary); font-weight:600; margin:16px 0 2px }
 .inbox-item { min-width:0; grid-template-columns:minmax(0,1fr); gap:8px }
 .inbox-item h3 { font-size:1.06rem; font-weight:620; line-height:1.5; user-select:text; margin:2px 0 0 }

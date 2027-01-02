@@ -93,6 +93,15 @@ test("indexing is interruptible, continues on the next query and never blocks th
     rows.push(...result.items.map(item=>item.thread));
   }
   expect(new Set(rows).size).toBe(101);
+  const refresh={query:"資料",surface:"sidebar",limit:80} as const;
+  const first=await api.searchChats(refresh);
+  expect(first.items.map(item=>item.thread)).toEqual(rows.slice(0,80));
+  expect(first.more).toBe(true);
+  const tail=await api.searchChats({...refresh,offset:80});
+  expect(tail.items.map(item=>item.thread)).toEqual(rows.slice(80));
+  expect(tail.more).toBe(false);
+  for (const limit of [0,1.5,101]) await expect(api.searchChats({...refresh,limit})).rejects.toThrow("検索条件");
+  await expect(api.searchChats({...refresh,surface:"references"})).rejects.toThrow("検索条件");
   await expect(api.searchChats({query:"資料",offset:-1})).rejects.toThrow("検索条件");
   await expect(api.searchChats({query:Array.from({length:17},(_,index)=>index).join(" ")})).rejects.toThrow("16");
 });

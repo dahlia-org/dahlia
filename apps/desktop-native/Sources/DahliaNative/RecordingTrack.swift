@@ -27,10 +27,14 @@ final class CaptureStop: Sendable {
         if let error = failure.withLock({ $0 }) { throw error }
     }
 
-    func observe(_ engine: AVAudioEngine) -> NSObjectProtocol {
+    func observe(_ engine: AVAudioEngine, deviceSwitch: MicrophoneSwitch? = nil) -> NSObjectProtocol {
         NotificationCenter.default.addObserver(
             forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil
-        ) { [self] _ in
+        ) { [self] notification in
+            if let deviceSwitch, let engine = notification.object as? AVAudioEngine,
+               deviceSwitch.acceptsChange(running: engine.isRunning, input: {
+                   (engine.inputNode.auAudioUnit.deviceID, engine.inputNode.outputFormat(forBus: 0))
+               }) { return }
             request(NativeError("音声デバイスの構成が変わったため、録音を中断しました。"))
         }
     }

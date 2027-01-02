@@ -1,24 +1,20 @@
-import { cloneElement, isValidElement, useId, type ReactNode } from "react";
+import { Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
 
-type SectionProps = {title?:ReactNode; description?:ReactNode; setting?:string; children:ReactNode};
+type Props={title?:JSX.Element;description?:JSX.Element;setting?:string;children:JSX.Element};
 
-export function SettingsSection({title, description, setting, children}: SectionProps) {
-  const heading = useId();
-  return <div className="settings-section" role={title ? "group" : undefined} aria-labelledby={title ? heading : undefined} data-setting={setting}>
-    {title && <h3 id={heading}>{title}</h3>}
-    {description && <p>{description}</p>}
-    <div className="settings-card">{children}</div>
+export function SettingsSection(props:Props) {
+  const heading=crypto.randomUUID();
+  return <div class="settings-section" role={props.title ? "group" : undefined} aria-labelledby={props.title ? heading : undefined} data-setting={props.setting}>
+    <Show when={props.title}><h3 id={heading}>{props.title}</h3></Show>
+    <Show when={props.description}><p>{props.description}</p></Show>
+    <div class="settings-card">{props.children}</div>
   </div>;
 }
 
-type RowProps = {title:ReactNode; description?:ReactNode; setting?:string; stacked?:boolean; children:ReactNode};
-
-export function SettingRow({title, description, setting, stacked, children}: RowProps) {
-  const note = useId();
-  const control = description && isValidElement<{"aria-describedby"?:string}>(children)
-    ? cloneElement(children, {"aria-describedby":note}) : children;
-  return <div className="setting-row" data-setting={setting} data-stacked={stacked || undefined}>
-    <label><span className="setting-title">{title}</span>{control}</label>
-    {description && <small id={note}>{description}</small>}
+export function SettingRow(props:Props & {stacked?:boolean}) {
+  return <div class="setting-row" data-setting={props.setting} data-stacked={props.stacked || undefined}>
+    <label><span class="setting-title">{props.title}</span>{props.children}</label>
+    <Show when={props.description}><small id={props.setting}>{props.description}</small></Show>
   </div>;
 }

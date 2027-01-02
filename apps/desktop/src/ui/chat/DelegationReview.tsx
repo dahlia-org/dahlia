@@ -1,14 +1,9 @@
 import { delegationExcerpt, type Delegation, type DelegationReview } from "../../contract/delegations";
 import { helperLabel } from "../agents/task-label";
-import { translate } from "../language";
-import { useDestinationLabel } from "../model-catalog";
+import { translate } from "../language-core";
+import { useDestinationLabel } from "../chat/review-destination";
 
-const titles={launch:"ヘルパーに依頼",status:"ヘルパーの進捗を共有",cancel:"ヘルパーを中止"} as const;
 const delivery={pending:"結果の共有待ち",relaying:"結果を整理中",received:"受け取り済み",notified:"完了",held:"回答のみ"} as const;
-
-export function delegationTitle(review:DelegationReview) {
-  return translate(review.action==="status" && review.item.excerpt ? "ヘルパーの結果を共有" : titles[review.action]);
-}
 
 export function delegationState(item:Pick<Delegation,"status"|"delivery">) {
   return item.status==="completed" ? translate(delivery[item.delivery]) : helperLabel(item.status);
@@ -21,7 +16,7 @@ export function DelegationDetails({review}:{review:DelegationReview}) {
     <small>{translate("依頼先 · {0}",modelLabel(review.destination))}</small>
     <pre dir="auto">{review.prompt}</pre>
     <small>{translate("この依頼文だけを送ります。会話履歴・添付ファイル・ツールは渡しません。")}</small>
-    <p className="review-disclosure">{translate("結果の先頭 {0} 文字までを {1} に自動で返します。",delegationExcerpt,modelLabel(review.recipient))}</p>
+    <p class="review-disclosure">{translate("結果の先頭 {0} 文字までを {1} に自動で返します。",delegationExcerpt,modelLabel(review.recipient))}</p>
     {review.timeout && <small>{translate("最長 {0} 秒待ちます。待機を終了しても依頼は続きます。",Math.ceil(review.timeout/1000))}</small>}
   </>;
   const {item}=review;

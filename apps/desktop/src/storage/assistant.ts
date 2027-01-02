@@ -90,10 +90,10 @@ export class AssistantStore {
   }
 
   agentRoster() {
-    return this.db.query<IdentityRow, [string]>(`SELECT id,name,avatar,color,
+    return this.db.query<IdentityRow & {paused:number}, [string]>(`SELECT id,name,avatar,color,paused,
       CASE WHEN avatar IS NULL OR color IS NULL THEN ${agentManifest} END AS manifest
       FROM agents WHERE workspace=? ORDER BY name`).all(this.workspace)
-      .map(row=>readIdentity(row,readManifest(row.manifest)));
+      .map(row=>({...readIdentity(row,readManifest(row.manifest)),paused:!!row.paused}));
   }
 
   agent(id:string,editing=false) {

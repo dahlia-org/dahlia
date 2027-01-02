@@ -2,7 +2,7 @@ import { harnessName, type Model, type ModelChoice, type Thinking } from "../con
 import type { ModelOption } from "../contract/model-visibility";
 import { defaultWorkspaceName, isGateway } from "../contract/gateway";
 import { sameModel } from "../contract/generation-models";
-import { translate, type Message } from "./language";
+import { translate, type Message } from "./language-core";
 
 export const intensity:Record<Thinking,Message> = {
   off:"推論なし", minimal:"最小", low:"低", medium:"中", high:"高", xhigh:"非常に高い", max:"最大",

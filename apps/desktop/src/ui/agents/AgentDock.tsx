@@ -1,113 +1,69 @@
-import { useImperativeHandle, type Ref, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import { ChevronLeft, History, Settings2 } from "lucide-react";
-import type { Client } from "../../contract/api";
-import type { Agent } from "../../contract/assistant";
+import { ChevronLeft, History, Settings2 } from "@lucide/solid";
+import { createEffect, Show } from "solid-js";
 import { SideDock } from "../dock/SideDock";
-import type { WorkspaceDock } from "../dock/useWorkspaceDock";
-import { translate } from "../language";
-import type { AgentPlace } from "../navigation";
-import type { SettingsNavigation } from "./AgentDockSettings";
-import { AgentEditor } from "./AgentEditor";
-import { useAgentDirectory } from "./AgentDirectory";
 import { pendingDockEdit } from "../dock/pending-edit";
+import { createTranslator } from "../language";
+import { AgentDockSettings, detailLabel, type Detail } from "./AgentDockSettings";
 import { EventTimeline } from "./EventTimeline";
 import { Schedules } from "./Schedules";
 import "./agent-dock.css";
 
-type Props={
-  settings:Ref<()=>void>; api:Client; changes:EventTarget; agent:Agent; dock:WorkspaceDock;
-  visit:(place:AgentPlace)=>void;
+const tabs=[["events","イベント履歴",History],["settings","設定",Settings2]] as const;
+export type BotPage=typeof tabs[number][0]|Detail;
+type Timeline=Parameters<typeof EventTimeline>[0];
+type Props=Omit<Timeline,"settings"> & {
+  api:Parameters<typeof AgentDockSettings>[0]["api"] & Parameters<typeof Schedules>[0]["api"] & Timeline["api"];
+  id:string;roster:Parameters<typeof Schedules>[0]["roster"];page:BotPage;select:(page:BotPage)=>void;
+  edit:(action:"settings"|"remove")=>void;overlay:(active:boolean)=>void;
 };
-const tabs=[
-  ["events","イベント履歴",History], ["settings","設定",Settings2],
-] as const;
-type Tab=typeof tabs[number][0];
-const detailLabels={schedules:"オートメーション",skills:"スキル",tools:"ツール"} as const;
 
-function PanelTabs({active,select,overlay}:{active:Tab;select:(tab:Tab)=>void;overlay:boolean}) {
-  const list=useRef<HTMLDivElement>(null);
-  useLayoutEffect(()=>{
-    if (overlay && !document.querySelector("dialog[open]")) list.current?.querySelector<HTMLButtonElement>('[aria-selected=true]')?.focus();
-  },[overlay]);
-  function navigate(event:KeyboardEvent<HTMLDivElement>) {
-    if (event.metaKey || event.altKey || event.ctrlKey || event.nativeEvent.isComposing) return;
-    const index=tabs.findIndex(([key])=>key===active);
-    const next=event.key==="Home" ? 0 : event.key==="End" ? tabs.length-1
-      : event.key==="ArrowRight" ? (index+1)%tabs.length : event.key==="ArrowLeft" ? (index+tabs.length-1)%tabs.length : undefined;
-    if (next===undefined) return;
-    event.preventDefault();
-    if (pendingDockEdit()) return;
-    select(tabs[next][0]);
-    event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next].focus();
+export function AgentDock(props:Props) {
+  const {id,api,changes,visit,openAgent,edit}=props;
+  const t=createTranslator();
+  const tab=()=>props.page==="events" ? "events" : "settings";
+  function open(page:BotPage) {
+    if (!pendingDockEdit()) props.select(page);
   }
-  return <div ref={list} className="agent-panel-tabs" role="tablist" aria-label={translate("Bot パネル")} onKeyDown={navigate}>
-    {tabs.map(([key,label,Icon])=><button type="button" key={key} id={`agent-panel-${key}`} role="tab"
-      aria-label={translate(label)}
-      aria-selected={active===key}
-      aria-controls="agent-panel-content" tabIndex={active===key ? 0 : -1} onClick={event=>{
-        event.currentTarget.focus({preventScroll:true});
-        select(key);
-      }}>
-      <Icon aria-hidden/>{active===key && <span className="truncate">{translate(label)}</span>}
-    </button>)}
-  </div>;
-}
-
-export function AgentDock({api,settings,changes,agent,dock,visit}:Props) {
-  const {edit}=useAgentDirectory();
-  const [active,select]=useState<Tab|"schedules"|SettingsNavigation["page"]>("events");
-  const [events,setEvents]=useState<Extract<AgentPlace,{section:"events"}>>({page:"ai",agent:agent.id,section:"events"});
-  useImperativeHandle(settings,()=>()=>{
-    if (pendingDockEdit()) return;
-    if (!dock.open) dock.toggle();
-    select("settings");
-    requestAnimationFrame(()=>document.getElementById("agent-panel-settings")?.focus());
+  let content!:HTMLDivElement;
+  let restore:Detail|undefined;
+  function restoreFocus() {
+    if (restore) document.querySelector<HTMLButtonElement>(`.agent-panel-settings [data-detail="${restore}"]`)?.focus();
+    restore=undefined;
+  }
+  createEffect(()=>props.page,(page,previous)=>{
+    content.scrollTop=0;
+    if (document.querySelector("dialog[open]")) return;
+    restore=undefined;
+    if (page!=="settings" && page!=="events") content.querySelector<HTMLButtonElement>(".agent-settings-path button")?.focus();
+    else if (previous && previous!=="events" && previous!=="settings" && page==="settings")
+      restore=previous;
+    else document.getElementById("agent-panel-"+page)?.focus();
   });
-  const tab=active==="events" ? active : "settings";
-  const detail=active==="events" || active==="settings" ? undefined : active;
-  const previous=useRef(detail);
-  useLayoutEffect(()=>{
-    if (detail) document.querySelector<HTMLButtonElement>(".agent-settings-path button")?.focus();
-    else if (active==="settings" && previous.current) document.querySelector<HTMLButtonElement>(`[data-detail="${previous.current}"]`)?.focus();
-    previous.current=detail;
-  },[active,detail]);
-  function open(page:typeof active) {
-    if (!pendingDockEdit()) select(page);
-  }
-  if (!dock.open) return null;
-  function navigate(place:AgentPlace) {
-    if (pendingDockEdit()) return;
-    if (place.agent===agent.id && place.section==="events") setEvents(place);
-    else {if (dock.overlay) dock.toggle();visit(place);}
-  }
-  return <SideDock dock={dock} label={translate("{0} のパネル",agent.name)}>
-    <PanelTabs active={tab} select={open} overlay={dock.overlay}/>
-    <div key={`${active}:${events.filter}:${events.before}`} className="agent-panel-content" role="tabpanel"
-      id="agent-panel-content" aria-labelledby={`agent-panel-${tab}`} tabIndex={0}>
-      {detail && <nav className="agent-settings-path" aria-label={translate("Bot の設定")}>
-        <button type="button" className="quiet" onClick={()=>open("settings")}>
-          <ChevronLeft aria-hidden/>{translate("設定")}
-        </button>
-        <span aria-hidden>/</span><strong aria-current="page">{detail==="Soul" || detail==="Memory" ? detail : translate(detailLabels[detail])}</strong>
-      </nav>}
-      {active==="events" ? <EventTimeline agent={agent} place={events} settings={()=>open("settings")} api={api} changes={changes} visit={navigate}/>
-        : active==="schedules" ? <Schedules agent={agent} api={api} changes={changes} visit={navigate}
-          settings={kind=>edit({agent,focus:`agent.${kind}Model`})}/>
-        : <PanelEditor page={active} open={open} agent={agent} api={api} changes={changes}/>}
+  return <SideDock kind="agent" label={t("{0} のパネル",props.agent.name)} overlay={props.overlay}>
+    <div class="agent-panel-tabs" role="tablist" aria-label={t("Bot パネル")} onKeyDown={event=>{
+      if (event.metaKey || event.altKey || event.ctrlKey || event.isComposing) return;
+      const next=event.key==="Home" ? "events" : event.key==="End" ? "settings"
+        : event.key==="ArrowRight" || event.key==="ArrowLeft" ? tab()==="events" ? "settings" : "events" : undefined;
+      if (!next) return;
+      event.preventDefault();
+      open(next);
+    }}>
+      {tabs.map(([key,label,Icon])=><button type="button" id={"agent-panel-"+key} role="tab"
+        aria-label={t(label)} aria-selected={tab()===key ? "true":"false"} aria-controls="agent-panel-content"
+        tabindex={tab()===key ? 0:-1} onClick={()=>open(key)}>
+        <Icon/>{tab()===key && <span class="truncate">{t(label)}</span>}
+      </button>)}
+    </div>
+    <div ref={content} class="agent-panel-content" role="tabpanel" id="agent-panel-content" aria-labelledby={"agent-panel-"+tab()} tabindex={0}>
+      <Show when={props.page} keyed>{page=><>
+        {page!=="settings" && page!=="events" && <nav class="agent-settings-path" aria-label={t("Bot の設定")}>
+          <button type="button" class="quiet" onClick={()=>open("settings")}><ChevronLeft/>{t("設定")}</button>
+          <span aria-hidden="true">/</span><strong aria-current="page">{detailLabel(page)}</strong>
+        </nav>}
+        {page==="events" ? <EventTimeline api={api} changes={changes} agent={props.agent} visit={visit} openAgent={openAgent} settings={()=>open("schedules")}/>
+          : page==="schedules" ? <Schedules api={api} changes={changes} roster={props.roster} id={id} visit={visit} settings={()=>edit("settings")}/>
+          : <AgentDockSettings id={id} api={api} changes={changes} page={page} open={open} ready={restoreFocus} remove={()=>edit("remove")}/>}
+      </>}</Show>
     </div>
   </SideDock>;
-}
-
-function PanelEditor({agent,api,changes,page,open}:Pick<Props,"agent"|"api"|"changes"> & SettingsNavigation) {
-  const {edit}=useAgentDirectory();
-  const [version,reset]=useState(0);
-  const [draft,hold]=useState<Agent>();
-  const initial=draft ?? agent;
-  function finish() {
-    hold(undefined);
-    reset(value=>value+1);
-  }
-  return <AgentEditor key={version} api={api} changes={changes} initial={initial}
-    close={finish} saved={()=>hold(undefined)} remove={()=>edit({agent:initial,action:"remove"})}
-    panel={{hold,page,open}}/>;
 }

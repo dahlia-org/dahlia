@@ -21,3 +21,15 @@
   .chat-window .chat-owner { display:none }
   .chat-window .thread-bar button { padding-inline:4px }
 }
+
+:is(.chat-window,.main-chat) form.composer[hidden] { display:none }
+:is(.chat-window,.main-chat) span.approval-trigger { display:inline-flex; align-items:center }
+
+.solid-composer .composer-actions { flex-wrap:wrap }
+.solid-composer .composer-actions > select { min-width:0; flex:1 1 130px; max-width:100% }
+.solid-composer .composer-actions > button.composer-send { width:auto; border-radius:12px; padding-inline:10px; margin-inline-start:auto }
+
+.main-chat { overflow:auto; padding-bottom:14px }
+.main-chat .details.chat { padding-top:0 }
+.main-chat .chat-owner { min-width:0; max-width:28%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; color:var(--sub); font-size:var(--secondary) }
+.main-chat .thread-bar .move-chat { margin-left:auto; flex:none }

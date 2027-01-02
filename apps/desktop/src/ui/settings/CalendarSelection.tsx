@@ -1,8 +1,9 @@
-import { ChevronDown, ChevronRight, RefreshCw } from "lucide-react";
-import { useState } from "react";
+import { ChevronDown, ChevronRight, RefreshCw } from "@lucide/solid";
+import { createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import { calendarLimits, type CalendarChoice } from "../../contract/calendar-selection";
 import { calendarName } from "../calendar/coverage";
-import { translate } from "../language";
+import { createLanguage, createTranslator } from "../language";
+import { latestRequest } from "../workspace-changes";
 import "./calendar-selection.css";
 
 type Props = {load:()=>Promise<CalendarChoice[]>} & (
@@ -10,70 +11,64 @@ type Props = {load:()=>Promise<CalendarChoice[]>} & (
   | {provider:"google";selected:string[];change:(ids:string[])=>void}
 );
 
-function CalendarChoices({options,scope}:{options:CalendarChoice[];scope:Props}) {
-  const {selected,provider,change}=scope;
-  const limit=calendarLimits[provider];
-  const ids=new Set(selected);
-  const available=options.filter(item=>ids.has(item.id)).map(item=>item.id);
-  const missing=ids.size-available.length;
+export function CalendarSelection(props:Props) {
+  const t=createTranslator(),language=createLanguage();
+  const [options,setOptions]=createSignal<CalendarChoice[]>();
+  const [expanded,expand]=createSignal(false);
+  const [failed,fail]=createSignal(false);
+  const request=latestRequest();
+  onCleanup(request.cancel);
+  const limit=calendarLimits[props.provider];
+  const ids=createMemo(()=>new Set(props.selected));
+  const available=createMemo(()=>options()?.filter(item=>ids().has(item.id)).map(item=>item.id).sort() ?? []);
+  const missing=()=>ids().size-available().length;
+  const name=()=>{language();return calendarName(props.provider);};
+  const summary=()=>props.selected===null ? t("すべての予定表") : ids().size===1 && props.provider==="google" && ids().has("primary")
+    ? t("メイン カレンダー") : t("{0} 件を選択中",ids().size);
   function toggle(id:string) {
-    if (ids.has(id)) ids.delete(id); else ids.add(id);
-    if (ids.size && ids.size<=limit) change([...ids].sort());
+    const next=new Set(ids());
+    if (!next.delete(id)) next.add(id);
+    if (next.size && next.size<=limit) props.change([...next].sort());
   }
-  return <>
-    <small>{selected===null ? translate("個別に選ぶと、選んだ予定表だけを使います。")
-      : translate("選択した予定表だけを使います。最大 {0} 件です。",limit)}</small>
-    {missing>0 && <div className="calendar-unavailable">
-      <small>{translate("選択した予定表のうち {0} 件が見つかりません。",missing)}</small>
-      {available.length>0 && <button type="button" onClick={()=>change(available.sort())}>{translate("見つからない予定表を外す")}</button>}
-    </div>}
-    {!options.length && <small>{translate("予定表が見つかりません。")}</small>}
-    <div className="calendar-choices">{options.map(item=>{
-      const checked=ids.has(item.id);
-      const primary=provider==="google" && item.id==="primary";
-      return <label key={item.id}>
-        <input type="checkbox" checked={checked} disabled={checked ? ids.size===1 : ids.size>=limit} onChange={()=>toggle(item.id)}/>
-        <span><bdi>{primary ? translate("メイン カレンダー") : item.title}</bdi>
-          {item.account && <small dir="auto">{item.account}</small>}</span>
-        {item.primary && <small>{translate("標準")}</small>}
-      </label>;
-    })}</div>
-    {scope.provider==="mac" && selected!==null && <button type="button" onClick={()=>scope.change(null)}>{translate("すべての予定表に戻す")}</button>}
-    {scope.provider==="google" && missing>0 && !available.length && <button type="button" onClick={()=>change(["primary"])}>{translate("メイン カレンダーに戻す")}</button>}
-  </>;
-}
-
-export function CalendarSelection(scope:Props) {
-  const [options,setOptions]=useState<CalendarChoice[]>();
-  const [expanded,setExpanded]=useState(false);
-  const [loading,setLoading]=useState(false);
-  const [failed,setFailed]=useState(false);
-  const {selected,provider}=scope;
-  const name=calendarName(provider);
-  const summary=selected===null ? translate("すべての予定表") : selected.length===1 && provider==="google" && selected[0]==="primary"
-    ? translate("メイン カレンダー") : translate("{0} 件を選択中",selected.length);
-  async function refresh() {
-    setLoading(true);
-    setFailed(false);
-    try {setOptions(await scope.load());}
-    catch {setOptions(undefined);setFailed(true);}
-    finally {setLoading(false);}
+  function refresh() {
+    fail(false);setOptions(undefined);
+    void request.run(props.load,setOptions,()=>fail(true));
   }
-  function toggle() {
-    if (!expanded && !options && !loading) void refresh();
-    setExpanded(!expanded);
+  function disclose() {
+    if (!expanded() && !options()) refresh();
+    expand(!expanded());
   }
-  return <div className="calendar-picker" data-provider={provider} role="group" aria-label={name}>
-    <div className="calendar-picker-header">
-      <button type="button" aria-expanded={expanded} onClick={toggle}>
-        {expanded ? <ChevronDown/> : <ChevronRight/>}<span>{name}<small>{summary}</small></span>
-        {!expanded && <strong>{translate("予定表を選ぶ")}</strong>}
+  return <div class="calendar-picker" data-provider={props.provider} role="group" aria-label={name()}>
+    <div class="calendar-picker-header">
+      <button type="button" aria-expanded={expanded() ? "true":"false"} onClick={disclose}>
+        {expanded() ? <ChevronDown/> : <ChevronRight/>}<span>{name()}<small>{summary()}</small></span>
+        {!expanded() && <strong>{t("予定表を選ぶ")}</strong>}
       </button>
-      {expanded && <button type="button" className="icon" aria-label={translate("再読込")} disabled={loading} onClick={refresh}><RefreshCw/></button>}
+      <Show when={expanded()}><button type="button" class="icon" aria-label={t("再読込")} disabled={!options() && !failed()} onClick={refresh}><RefreshCw/></button></Show>
     </div>
-    {expanded && <div className="calendar-picker-body" aria-busy={loading}>
-      {loading ? <small role="status">{translate("読み込み中…")}</small> : failed ? <small role="alert">{translate("予定表を取得できません。接続とアクセス権を確認してください。")}</small>
-        : options && <CalendarChoices options={options} scope={scope}/>}
-    </div>}
+    <Show when={expanded()}><div class="calendar-picker-body" aria-busy={!options() && !failed() ? "true":"false"}>
+      <Show when={options()} fallback={failed() ? <small role="alert">{t("予定表を取得できません。接続とアクセス権を確認してください。")}</small> :
+        <small role="status">{t("読み込み中…")}</small>}>
+        <small>{props.selected===null ? t("個別に選ぶと、選んだ予定表だけを使います。") : t("選択した予定表だけを使います。最大 {0} 件です。",limit)}</small>
+        <Show when={missing()>0}><div class="calendar-unavailable">
+          <small>{t("選択した予定表のうち {0} 件が見つかりません。",missing())}</small>
+          <Show when={available().length>0}><button type="button" onClick={()=>props.change(available())}>{t("見つからない予定表を外す")}</button></Show>
+        </div></Show>
+        <div class="calendar-choices"><For each={options()} fallback={<small>{t("予定表が見つかりません。")}</small>}>{item=>
+          <label>
+            <input type="checkbox" checked={ids().has(item.id)} disabled={ids().has(item.id) ? ids().size===1 : ids().size>=limit} onChange={()=>toggle(item.id)}/>
+            <span><bdi>{props.provider==="google" && item.id==="primary" ? t("メイン カレンダー") : item.title}</bdi>
+              {item.account && <small dir="auto">{item.account}</small>}</span>
+            {item.primary && <small>{t("標準")}</small>}
+          </label>}
+        </For></div>
+        <Show when={props.provider==="mac" && props.selected!==null}>
+          <button type="button" onClick={()=>props.provider==="mac" && props.change(null)}>{t("すべての予定表に戻す")}</button>
+        </Show>
+        <Show when={props.provider==="google" && missing()>0 && !available().length}>
+          <button type="button" onClick={()=>props.change(["primary"])}>{t("メイン カレンダーに戻す")}</button>
+        </Show>
+      </Show>
+    </div></Show>
   </div>;
 }

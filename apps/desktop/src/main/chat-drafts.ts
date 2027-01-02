@@ -9,6 +9,8 @@ import type { AssistantStore } from "../storage/assistant";
 type Batch={id:string;images:string[];count:number;timer:ReturnType<typeof setTimeout>};
 type Entry={address:ChatAddress;draft:ChatDraft;batch?:Batch};
 
+function pendingText(text:ChatDraft["recovery"]) {return !!(text?.prompt || text?.fresh);}
+
 function empty():ChatDraft {return {images:[],references:[]};}
 
 export class ChatDrafts {
@@ -18,7 +20,7 @@ export class ChatDrafts {
     private models?:Pick<AssistantStore,"draftModel"|"saveChatModel"|"modelDrafts">) {}
 
   get pending() {
-    return Array.from(this.drafts.values()).some(({draft})=>hasMaterials(draft) || !!draft.recovery);
+    return Array.from(this.drafts.values()).some(({draft})=>hasMaterials(draft) || pendingText(draft.recovery));
   }
 
   private commit(entry:Entry,draft:ChatDraft,notify=true) {
@@ -62,10 +64,10 @@ export class ChatDrafts {
       const markers=new Map<string,DraftMarker>();
       if (target.scope!=="agent") for (const thread of this.models?.modelDrafts(target) ?? []) markers.set(thread,{thread,attached:false,model:true});
       for (const {address:{id,scope,thread},draft} of this.drafts.values()) {
-        if (target.id!==id || target.scope!==scope || !isDraftAddress(thread)) continue;
+        if (target.id!==id || target.scope!==scope || scope!=="agent" && !isDraftAddress(thread)) continue;
         const attached=hasMaterials(draft);
         if (attached || draft.recovery) markers.set(thread,{...markers.get(thread),thread,attached,
-          temporary:draft.recovery && !!(draft.recovery.prompt || draft.recovery.fresh)});
+          temporary:draft.recovery && pendingText(draft.recovery)});
       }
       return [...markers.values()];
     },
@@ -80,9 +82,11 @@ export class ChatDrafts {
       const {draft}=entry;
       switch(change.action) {
         case "recovery": {
-          const recovery=change.text ?? undefined;
-          const badge=!!(recovery?.prompt || recovery?.fresh);
-          const previous=!!(draft.recovery?.prompt || draft.recovery?.fresh);
+          // Only failed writes need an empty marker to hide stale local text after sending.
+          const text=change.text ?? undefined;
+          const badge=pendingText(text);
+          const recovery=text?.protectOriginal && !badge ? undefined : text;
+          const previous=pendingText(draft.recovery);
           return this.commit(entry,{...draft,recovery},isDraftAddress(thread) && (badge!==previous || !!draft.recovery!==!!recovery));
         }
         case "clear":

@@ -4,7 +4,7 @@ import { connectedCatalog } from "../src/platform/pi-models";
 import { readReply } from "../src/platform/pi";
 import { modelError } from "../src/platform/pi-failures";
 import { modelName } from "../src/ui/reasoning";
-import { requestError, setLanguage } from "../src/ui/language";
+import { requestError, setLanguage } from "../src/ui/language-core";
 
 test("model keys use the same profile services as the native account list",()=>{
   expect(modelKeyService()).toBe("local.dahlia.electrobun.pi");

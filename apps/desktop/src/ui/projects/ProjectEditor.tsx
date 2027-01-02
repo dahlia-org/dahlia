@@ -1,64 +1,96 @@
-import { Info } from "lucide-react";
-import { useId, useState } from "react";
+import { createEffect, createSignal, Show, untrack } from "solid-js";
+import { Info, X } from "@lucide/solid";
 import type { Client } from "../../contract/api";
 import type { Project } from "../../contract/library";
 import { defaultProjectAppearance } from "../../contract/project-appearance";
-import { ConfirmButton } from "../ConfirmButton";
-import { EditorDialog } from "../EditorDialog";
-import { requestError, translate } from "../language";
-import { AppearancePicker } from "./AppearancePicker";
-import { ProjectMark } from "./ProjectMark";
+import { clickedBackdrop } from "../dialog-backdrop";
+import { requestError } from "../language-core";
+import { createTranslator } from "../language";
+import { AppearancePicker, ProjectMark } from "./ProjectMark";
+import "../editor-dialog.css";
 
-type Props = {
-  api: Pick<Client, "project" | "removeProject">;
-  project?: Project;
-  done: (id?: string) => void;
-  close: () => void;
+type Props={
+  api:Pick<Client,"project"|"removeProject">;project?:Project;
+  close:()=>void;done:(id?:string)=>void;
 };
 
-export function ProjectEditor({api, project, done, close}: Props) {
-  const picker=useId(), help=useId(), description=useId();
-  const [expected] = useState(project);
-  const initial = expected?.appearance ?? defaultProjectAppearance;
-  const [appearance, change] = useState(initial);
-  const [name, setName] = useState(expected?.name ?? "");
-  const [instructions, setInstructions] = useState(expected?.instructions ?? "");
-  const [removing, setRemoving] = useState(false);
-  const [error, setError] = useState("");
-  const dirty = name !== (expected?.name ?? "") || instructions !== (expected?.instructions ?? "") ||
-    initial.icon !== appearance.icon || initial.color !== appearance.color;
-
-  async function remove() {
-    if (!expected || removing) return;
-    setRemoving(true);
-    try { await api.removeProject({id: expected.id, expected}); done(); }
-    catch (reason) { setError(requestError(reason)); setRemoving(false); }
+export function ProjectEditor(props:Props) {
+  const t=createTranslator();
+  const expected=untrack(()=>props.project);
+  const initial=expected?.appearance ?? defaultProjectAppearance;
+  const [appearance,change]=createSignal(initial);
+  const [name,rename]=createSignal(expected?.name ?? "");
+  const [instructions,describe]=createSignal(expected?.instructions ?? "");
+  const [confirm,ask]=createSignal<"discard"|"remove">();
+  const [error,fail]=createSignal("");
+  const [busy,lock]=createSignal(false);
+  const dirty=()=>name()!==(expected?.name ?? "") || instructions()!==(expected?.instructions ?? "") ||
+    appearance().icon!==initial.icon || appearance().color!==initial.color;
+  const title=()=>t(expected ? "プロジェクトを編集" : "新規プロジェクト");
+  let dialog!:HTMLDialogElement;
+  let saving=false;
+  createEffect(()=>true,()=>{dialog.showModal();return ()=>dialog.close();});
+  createEffect(confirm,mode=>{if (mode) dialog.querySelector<HTMLButtonElement>(".editor-dialog-actions button")?.focus();});
+  function close() {dialog.close();props.close();}
+  function cancel() {
+    if (saving) return;
+    if (confirm()) ask(undefined);
+    else if (dirty()) ask("discard");
+    else close();
   }
-
-  return <EditorDialog title={expected ? translate("プロジェクトを編集") : translate("新規プロジェクト")}
-    submit={expected ? translate("変更を保存") : translate("プロジェクトを作成")} dirty={dirty} close={close}
-    disabled={!dirty || !name.trim()} busy={removing} error={error}
-    save={async () => done(await api.project({id: expected?.id, expected, name, instructions, appearance}))}>
-    <div className="project-name">
-      <button type="button" className="project-icon" popoverTarget={picker} aria-label={translate("アイコンと色")}>
-        <ProjectMark appearance={appearance}/>
-      </button>
-      <div id={picker} className="project-popover" popover="auto" role="group" aria-label={translate("アイコンと色")}>
-        <AppearancePicker value={appearance} change={change}/>
+  async function commit(remove=false) {
+    if (saving || (remove ? !expected || confirm()!=="remove" : confirm() || !dirty() || !name().trim())) return;
+    saving=true;lock(true);fail("");
+    try {
+      let id:string|undefined;
+      if (remove && expected) await props.api.removeProject({id:expected.id,expected});
+      else id=await props.api.project({id:expected?.id,expected,name:name(),instructions:instructions(),appearance:appearance()});
+      dialog.close();props.done(id);
+    } catch (reason) {ask(undefined);fail(requestError(reason));}
+    finally {saving=false;lock(false);}
+  }
+  return <dialog class="editor-dialog" ref={dialog} aria-label={title()} aria-busy={busy() ? "true" : "false"}
+    onCancel={event=>{event.preventDefault();cancel();}} onClick={event=>{if (clickedBackdrop(event)) cancel();}}>
+    <form class="details" data-unsaved={dirty() || busy() ? "" : undefined}
+      onSubmit={event=>{event.preventDefault();void commit();}}>
+      <div class="editor-dialog-title"><h2>{title()}</h2>
+        <button type="button" class="quiet" aria-label={t("閉じる")} disabled={busy()} onClick={cancel}><X/></button>
       </div>
-      <input name="name" autoFocus required maxLength={120} value={name} aria-label={translate("プロジェクト名")}
-        onChange={event => setName(event.target.value)} placeholder={translate("プロジェクト名")}/>
-    </div>
-    <div className="project-description">
-      <label htmlFor={description}>{translate("プロジェクトの説明")} <small>{translate("任意")}</small></label>
-      <button type="button" className="project-help" popoverTarget={help} aria-label={translate("プロジェクトの説明について")}><Info/></button>
-      <div id={help} className="project-popover" popover="auto">
-        {translate("このプロジェクトに属するミーティングを要約するとき、AI はここに書かれた背景や目的を考慮します。")}
-      </div>
-      <textarea id={description} name="instructions" value={instructions} onChange={event => setInstructions(event.target.value)}
-        placeholder={translate("例：新製品の発売に向けて、開発と営業の進捗を共有するプロジェクト")}/>
-    </div>
-    {expected && <div className="project-delete"><ConfirmButton disabled={removing} label={translate("プロジェクトを削除")}
-      message={translate("「{0}」を削除しますか？ 会議は残り、プロジェクトの所属が外れます。", expected.name)} accept={remove}/></div>}
-  </EditorDialog>;
+      <fieldset class="editor-fields" disabled={busy() || !!confirm()}>
+        <div class="project-name">
+          <button type="button" class="project-icon" popovertarget="project-appearance" aria-label={t("アイコンと色")}>
+            <ProjectMark appearance={appearance()}/>
+          </button>
+          <div id="project-appearance" class="project-popover" popover="auto" role="group" aria-label={t("アイコンと色")}>
+            <AppearancePicker value={appearance()} change={change}/>
+          </div>
+          <input autofocus required name="name" maxlength={120} value={name()} aria-label={t("プロジェクト名")}
+            placeholder={t("プロジェクト名")} onInput={event=>rename(event.currentTarget.value)}/>
+        </div>
+        <div class="project-description">
+          <label for="project-description">{t("プロジェクトの説明")} <small>{t("任意")}</small></label>
+          <button type="button" class="project-help" popovertarget="project-help" aria-label={t("プロジェクトの説明について")}><Info/></button>
+          <div id="project-help" class="project-popover" popover="auto">
+            {t("このプロジェクトに属するミーティングを要約するとき、AI はここに書かれた背景や目的を考慮します。")}
+          </div>
+          <textarea id="project-description" name="instructions" value={instructions()} onInput={event=>describe(event.currentTarget.value)}
+            placeholder={t("例：新製品の発売に向けて、開発と営業の進捗を共有するプロジェクト")}/>
+        </div>
+        <Show when={expected}><div class="project-delete">
+          <button type="button" onClick={()=>ask("remove")}>{t("プロジェクトを削除")}</button>
+        </div></Show>
+      </fieldset>
+      <Show when={error()}><p role="alert">{error()}</p></Show>
+      <Show when={confirm()} fallback={<div class="editor-dialog-actions">
+        <button type="button" disabled={busy()} onClick={cancel}>{t("キャンセル")}</button>
+        <button class="primary" disabled={busy() || !dirty() || !name().trim()}>{t(expected ? "変更を保存" : "プロジェクトを作成")}</button>
+      </div>}>{mode=><div class="editor-dialog-actions" role="alert">
+        {mode()==="remove" ? t("「{0}」を削除しますか？ 会議は残り、プロジェクトの所属が外れます。",expected!.name) : t("変更を破棄しますか？")}
+        <button type="button" disabled={busy()} onClick={cancel}>{t(mode()==="remove" ? "キャンセル" : "編集を続ける")}</button>
+        <button class="editor-remove" type="button" disabled={busy()} onClick={()=>mode()==="remove" ? commit(true) : close()}>
+          {t(mode()==="remove" ? "プロジェクトを削除" : "破棄")}
+        </button>
+      </div>}</Show>
+    </form>
+  </dialog>;
 }

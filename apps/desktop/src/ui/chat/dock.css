@@ -17,3 +17,5 @@
   .chat-dock .chat .thread-bar { margin-inline:-10px }
   .chat-dock .chat .thread-bar button { padding-inline:5px }
 }
+.chat-dock > .main-chat { padding:0; max-width:none; overflow:hidden }
+.chat-dock .main-chat > [role=alert] { padding:8px 52px 8px 12px }

@@ -1,9 +1,14 @@
+import { $ } from "bun";
+import { delegationExcerpt } from "../src/contract/delegations";
+import { exerciseSolidMain } from "./smoke-solid-main";
+import { exerciseSolidChat } from "./smoke-solid-chat";
 import { chmod, cp, mkdtemp, realpath, rm } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { fixtureHelper, nativeHelper, searchHelper } from "../native";
 import { SearchDictionaries } from "../src/platform/search-dictionaries";
 import { tmpdir } from "node:os";
 import { Store } from "../src/storage/store";
+import { DocumentCore } from "../lib/documents/core";
 import { ProviderConnection } from "../src/storage/provider-connection";
 import { recoveryBinding } from "../src/main/chat-recovery";
 import { generationContext } from "../src/main/generation-context";
@@ -40,12 +45,13 @@ import { exerciseNewChat, organizeReply, reviewAnswer, reviewCode } from "./smok
 import { exerciseSummaryExport, exerciseSummaryImages } from "./smoke-summary";
 import { exerciseCaptureAnalysis, exerciseImageEditor } from "./smoke-images";
 import { checkRecoveredAudio, exerciseCapture, exerciseInputRecovery, exerciseLiveCaptions, exerciseVolume } from "./smoke-recording";
-import { instrumentSmoke, launchSmoke } from "./smoke-runtime";
+import { instrumentSmoke, instrumentView, launchSmoke } from "./smoke-runtime";
 import { exerciseSpeech, speechFixture } from "./smoke-speech";
 import { checkTranscriptReading } from "./smoke-transcript";
 import { installSmokeClock, smokeClockOffset } from "./smoke-clock";
 
 const steps={
+  exerciseSolidChat,exerciseSolidMain,
   checkTranscriptReading,
   exerciseMeetingSelection, exerciseMeetingLabels, exerciseAgentViews,
   checkCanvasWindow, exerciseCanvasVersions, openCanvasWindow,
@@ -59,7 +65,7 @@ const steps={
   volume:exerciseVolume, inputRecovery:exerciseInputRecovery, liveCaptions:exerciseLiveCaptions,
 };
 
-async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, translation:boolean, actions:typeof steps) {
+async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, translation:boolean, actions:typeof steps, solidChat:boolean, solidMain:boolean, missingSpeechModel:boolean) {
   const {settings,navigation,calendar,agents,chat,reviewImages,calendarChat,recovery,intake,packageIntake,
     capture,editImages,inputRecovery,liveCaptions}=actions;
   window.addEventListener('keydown',event=>{
@@ -70,6 +76,9 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
   },true);
   const wait = (ms:number) => new Promise(resolve => setTimeout(resolve,ms));
   const renderer = window as Window & {smokeTrace?:(input:{step:string;seedSummary?:string;recoverInputs?:boolean;readCaptions?:boolean;reviewFixture?:boolean})=>Promise<string>};
+  let rendererError="";
+  window.addEventListener("error",event=>{rendererError ||= event.message;});
+  window.addEventListener("unhandledrejection",event=>{rendererError ||= String(event.reason);});
   async function find(selector:string, text = "") {
     renderer.smokeTrace?.({step: `${selector} ${text}`});
     const deadline = Date.now() + (audio ? 20_000 : 10_000);
@@ -84,7 +93,7 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
     const active = [...document.querySelectorAll<HTMLElement>('main [aria-pressed=true], main [aria-selected=true], dialog[open]')]
       .map(item=>item.getAttribute('aria-label') ?? item.innerText.slice(0,40));
     const visibility=`${document.visibilityState}, hidden=${document.hidden}, focused=${document.hasFocus()}`;
-    throw new Error(`Missing ${selector} ${text}: ${alert} (found: ${match?.innerText.slice(0,100) ?? 'none'}; ${location.pathname}; ${visibility}; active: ${active.join(', ')}; view: ${document.body.innerText.slice(-300)})`);
+    throw new Error(`Missing ${selector} ${text}: ${alert} ${rendererError} (found: ${match?.innerText.slice(0,100) ?? 'none'}; ${location.pathname}; ${visibility}; active: ${active.join(', ')}; view: ${document.body.innerText.slice(-300)})`);
   }
   async function type(selector:string, value:string) {
     const element = await find(selector);
@@ -193,6 +202,32 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
     localStorage.setItem(key, 'saved');
     if (location.pathname !== '/index.html') await waitFor(() => document.documentElement.lang === 'ja', timeoutMs);
   }
+  if (solidMain && location.pathname!=="/index.html") {
+    const chat=location.pathname==="/chat.html",agent=location.pathname==="/agent.html";
+    const key="solid-window:"+location.pathname;
+    const ready=(english:boolean)=>agent ? document.querySelector(".agent-document button")?.textContent===(english ? "Back" : "戻る") :
+      chat ? document.querySelector(".move-chat")?.ariaLabel===(english ? "Return to main window" : "メインに戻す") :
+      document.querySelector(".canvas-link button")?.ariaLabel===(english ? "Copy canvas link" : "キャンバスのリンクをコピー");
+    const root=document.documentElement;
+    await waitFor(()=>root.lang==="ja" && ready(false));
+    if (chat) {
+      const field='.composer textarea[aria-label="質問"]:enabled';
+      const input=await find(field) as HTMLTextAreaElement;
+      await waitFor(()=>input.value==="主窓の下書き");
+      await type(field,"別窓で追記した下書き");
+    }
+    localStorage.setItem(key,"ready");
+    await waitFor(()=>root.lang==="en" && ready(true),timeoutMs);
+    localStorage.setItem(key,"en");
+    await waitFor(()=>root.lang==="ja" && ready(false) && root.dataset.theme==="dark" && root.dataset.colorTheme==="grove",timeoutMs);
+    localStorage.setItem(key,"saved");
+    if (chat) {
+      await waitFor(()=>localStorage.getItem("solid-chat-transfer")==="return",timeoutMs);
+      (await find('.move-chat[aria-label="メインに戻す"]:enabled')).click();
+    }
+    return;
+  }
+  if (solidChat && location.pathname==="/chat.html") return actions.exerciseSolidChat(find,type,waitFor,checkWindow);
   if (location.pathname==="/chat.html") {
     const question='.composer textarea[aria-label="質問"]:enabled';
     await checkWindow(await find('.thread-bar :is(.history-trigger,.thread-title)'));
@@ -303,7 +338,104 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
   for (const key of ["smoke-window-error","smoke-helper-history","smoke-agent-window","smoke-related-window"]) localStorage.removeItem(key);
   const windows = ['agent', 'canvas'].map(name => `smoke-appearance:/${name}.html`);
   for (const key of windows) localStorage.removeItem(key);
+  if (solidMain && document.documentElement.hasAttribute("data-reopen")) return actions.exerciseSolidMain(find,type,waitFor);
+  const stage=document.documentElement.dataset.roundtrip;
+  if (stage) {
+    const host=window as Window & {smokeTrace?:(data:{step:string;saveFailure?:number;solidMainDone?:true})=>Promise<void>};
+    const expected=stage==="rollback" ? "移行後の会議" : "保存の再試行";
+    (await find(".meeting-row button.row",expected)).click();
+    await find("input.meeting-title");
+    if (!host.smokeTrace) throw Error("Missing roundtrip bridge");
+    if (!!document.querySelector('.shell[data-renderer="solid"]')!==(stage==="upgrade")) throw Error("Wrong renderer: "+stage);
+    if (stage!=="upgrade") await tab("メモ");
+    const note=await find('.dahlia-document[contenteditable="true"]');
+    const journal=document.documentElement.dataset.smokeJournal!;
+    if (stage==="before") {
+      await host.smokeTrace({step:"interrupt legacy save",saveFailure:1});
+      note.focus();
+      if (!document.execCommand("insertText",false,"切替前のメモ")) throw Error("Could not type legacy note");
+      await find('[role="alert"]',"smoke-save-1");
+      const unformatted=localStorage.getItem(journal);
+      const editor=(note as HTMLElement & {editor:{commands:{selectAll():boolean}}}).editor;
+      if (!editor.commands.selectAll()) throw Error("Legacy selection failed");
+      (await find('.notes button[aria-label="太字"]')).click();
+      await find(".dahlia-document strong","切替前のメモ");
+      await waitFor(()=>{
+        const staged=localStorage.getItem(journal);
+        return staged!==unformatted && !!JSON.parse(staged ?? "null")?.checkpoint;
+      });
+    } else {
+      await find(".dahlia-document strong","切替前のメモ");
+      if (localStorage.getItem(journal)!==null) throw Error("Journal not cleared after recovery");
+      if (stage==="upgrade") {
+        await type("input.meeting-title","移行後の会議");
+        await find(".meeting-row button.row","移行後の会議");
+        await waitFor(()=>!localStorage.getItem(journal));
+      }
+    }
+    await host.smokeTrace({step:stage,solidMainDone:true});
+    return;
+  }
+  if (document.documentElement.dataset.watch) {
+    await find('.shell[data-renderer="solid"]');
+    const host=window as Window & {smokeTrace?:(data:{step:string;solidMainDone?:true;saveFailure?:number})=>Promise<boolean>};
+    if (!host.smokeTrace) throw Error("Missing watch smoke bridge");
+    const expected=sessionStorage.getItem("watch-meeting");
+    if (expected) {
+      await find(".meeting-info");
+      const field=await find(".meeting-title") as HTMLInputElement;
+      if (field.value!==expected) throw Error("Reload opened a different meeting");
+      await host.smokeTrace({step:"restored",solidMainDone:true});
+      return;
+    }
+    (await find(".meeting-row button.row","訪問記録")).click();
+    const title=await find(".meeting-title") as HTMLInputElement;
+    const info=await find('.meeting-preview [aria-keyshortcuts="Meta+6"]');
+    const capture=await find(".meeting-header #capture");
+    if (parseFloat(getComputedStyle(title).fontSize)<=parseFloat(getComputedStyle(info).fontSize) ||
+        getComputedStyle(title).borderTopWidth!=="0px" || getComputedStyle(info).borderTopWidth!=="0px" ||
+        capture.getBoundingClientRect().right>innerWidth) throw Error("Meeting header or tab styles overridden");
+    (await find('.meeting-preview [role=tab][aria-selected=true]')).focus();
+    info.click();
+    await find(".meeting-info");
+    if (document.activeElement!==info) throw Error("Tab focus stayed on the previous page");
+    const search=await find("#search") as HTMLInputElement;
+    search.focus();
+    await type("#search","訪問");
+    if (document.activeElement!==search) throw Error("Search input lost focus");
+    if (await host.smokeTrace({step:"watch-check"})) throw Error("Reload accepted during search, window focused="+document.hasFocus());
+    await type("#search","");
+    title.focus();
+    if (await host.smokeTrace({step:"watch-check"})) throw Error("Reload accepted during input");
+    await host.smokeTrace({step:"fail watch edit",saveFailure:1});
+    await type(".meeting-title","保存の再試行");
+    title.blur();
+    await find('.meeting-preview [role="alert"]',"smoke-save-1");
+    const journal=document.documentElement.dataset.smokeJournal!;
+    if (!localStorage.getItem(journal)?.includes("保存の再試行") || await host.smokeTrace({step:"watch-check"}))
+      throw Error("Reload allowed with an unsaved meeting");
+    await host.smokeTrace({step:"retry watch edit",saveFailure:0});
+    (await find('.meeting-preview [role="alert"] button',"再試行")).click();
+    await waitFor(()=>!localStorage.getItem(journal));
+    await find(".meeting-row button.row","保存の再試行");
+    if (!await host.smokeTrace({step:"watch-check"})) throw Error("Idle workspace blocked reload");
+    sessionStorage.setItem("watch-meeting",title.value);
+    location.reload();
+    return;
+  }
   await recovery(find,waitFor,"startup");
+  if (solidMain) {
+    await recovery(find,waitFor,"home",".meeting-preview .meeting-note");
+    return actions.exerciseSolidMain(find,type,waitFor,audio ? async()=>{
+      await actions.speech(find,waitFor);
+      await actions.volume(find,waitFor,".dock-controls",true);
+      await actions.capture(find,waitFor);
+    } : undefined,missingSpeechModel,actions.recognition,actions.storage,actions.exercisePiLaunch);
+  }
+  if (solidChat) {
+    await find(".home");
+    return actions.exerciseSolidChat(find,type,waitFor,checkWindow);
+  }
   await actions.setup(find,waitFor,type);
   await calendar(find, waitFor);
   await navigation(find, type, waitFor, tab);
@@ -722,6 +854,24 @@ async function exercise(audio:boolean, timeoutMs:number, bilingual:boolean, tran
 
 const [source] = new Bun.Glob("build/dev-macos-*/*.app").scanSync({onlyFiles:false});
 if (!source) throw new Error("Run bun run build first");
+const solidChat=process.argv.includes("--solid-chat");
+const bilingual=process.argv.includes("--caption-languages");
+const translation=process.argv.includes("--caption-translation");
+const legacy=process.argv.includes("--legacy") || bilingual || translation;
+const watch=process.argv.includes("--watch");
+const roundtrip=process.argv.includes("--roundtrip");
+if (roundtrip && (watch || legacy || solidChat || process.argv.includes("--audio"))) throw Error("Run --roundtrip separately");
+if (watch && (legacy || solidChat || process.argv.includes("--audio"))) throw Error("Run --watch separately");
+if (Number(solidChat)+Number(legacy)+Number(process.argv.includes("--solid-main"))>1) throw Error("Run one smoke scenario at a time");
+const solidMain=!legacy && !solidChat;
+const synthetic=translation || bilingual || process.argv.includes("--audio");
+if (solidChat && synthetic) throw Error("Run the chat and audio scenarios separately");
+const solidAudio=solidMain && synthetic;
+const missingSpeechModel=process.argv.includes("--missing-speech-model");
+if (missingSpeechModel && !solidAudio) throw Error("Use --missing-speech-model with --audio");
+const audio=legacy && synthetic;
+const previousApp=process.env.DAHLIA_PREVIOUS_APP;
+if ((legacy || roundtrip) && !previousApp) throw Error("Set DAHLIA_PREVIOUS_APP to a pre-migration development .app");
 const home = await realpath(await mkdtemp(join(tmpdir(),"dahlia-smoke-")));
 await Bun.write(join(home,"Documents/notes.md"), fileExample.original);
 await Bun.write(join(home,"Documents/readonly.md"), "read only");
@@ -730,13 +880,13 @@ const dictionaryCsv = "ダリア会議,カスタム名詞,ダリアカイギ\n�
 await Bun.write(join(home,"dictionary.csv"),dictionaryCsv);
 const app = join(home,"Dahlia Smoke.app");
 await cp(resolve(source),app,{recursive:true});
-const bilingual = process.argv.includes('--caption-languages');
-const translation = process.argv.includes('--caption-translation');
-const audio = translation || bilingual || process.argv.includes('--audio');
-const clockOffset = smokeClockOffset(Date.now());
-const timeoutMs = audio ? 600_000 : 420_000;
+// WKWebView storage can outlive HOME and collide with another running development build.
+await $`plutil -replace CFBundleIdentifier -string ${"local.dahlia.smoke."+crypto.randomUUID()} ${join(app,"Contents/Info.plist")}`;
+// The synthetic native recorder timestamps the last accepted audio in wall time.
+const clockOffset = solidAudio ? 0 : smokeClockOffset(Date.now());
+const timeoutMs = !legacy ? 90000 : audio ? 600_000 : 420_000;
 const fixture = join(home,'mic.caf');
-if (audio) {
+if (synthetic) {
   const build = Bun.spawn([process.execPath, 'run', 'build:fixture'], {stdout:'inherit', stderr:'inherit'});
   if (await build.exited !== 0) throw new Error('Could not build synthetic-only helper');
   const helper = join(app,'Contents/MacOS',basename(nativeHelper));
@@ -747,16 +897,37 @@ if (audio) {
   if (speech.exitCode!==0 || !(await Bun.file(fixture).size)) throw new Error('Missing Kyoko fixture');
 }
 const resources = join(app,"Contents/Resources/app");
+const views=join(resources,"views/main");
+const main = Bun.file(join(resources,"bun/index.js"));
+let previousIndex="",previousBundle="";
+if (legacy || roundtrip) {
+  // Keep the previous view and its RPC handlers together. Only instrument the temporary copy.
+  const previous=join(previousApp!,"Contents/Resources/app");
+  const previousViews=join(previous,"views/main");
+  previousBundle=await Bun.file(join(previous,"bun/index.js")).text();
+  previousIndex=await Bun.file(join(previousViews,"index.html")).text();
+  if (legacy) await cp(previousViews,views,{recursive:true});
+  else {
+    await cp(join(previousViews,"assets"),join(views,"assets"),{recursive:true});
+    await instrumentView(resources,previousIndex,false);
+  }
+} else if (watch) {
+  await (await import("vite")).build({mode:"watch",logLevel:"error",build:{outDir:views}});
+}
+await instrumentView(resources,await Bun.file(join(views,"index.html")).text(),!legacy);
 const actions=Object.entries(steps).map(([name,step])=>`${name}:${step.toString()}`).join(',');
-for (const page of ["index.html","canvas.html","agent.html","chat.html"]) {
-  const html = Bun.file(join(resources,"views/main",page));
-  await Bun.write(html,(await html.text()).replace("<head>",`<head><script>(${installSmokeClock.toString()})(${clockOffset});</script>`).replace("</body>",`<script>(${exercise.toString()})(${audio},${timeoutMs},${bilingual},${translation},{${actions}}).catch(async reason=>{
+function exercisePage(html:string) {
+  return html.replace("<head>",`<head><script>(${installSmokeClock.toString()})(${clockOffset});</script>`).replace("</body>",()=>`<script>(${exercise.toString()})(${synthetic},${timeoutMs},${bilingual},${translation},{${actions}},${solidChat},${solidMain},${missingSpeechModel}).catch(async reason=>{
     localStorage.setItem('smoke-window-error',String(reason));
     await window.smokeTrace?.({failure: String(reason)});
-  })</script></body>`));
+  })</script></body>`);
 }
-const main = Bun.file(join(resources,"bun/index.js"));
-const smokeMain = `(${installSmokeClock.toString()})(${clockOffset});\n`+await instrumentSmoke(resources,home)+`
+for (const page of ["index.html","canvas.html","agent.html","chat.html"]) {
+  const html = Bun.file(join(views,page));
+  await Bun.write(html,exercisePage(await html.text()));
+}
+function instrumentBundle(bundle:string) {
+  const smokeMain = `(${installSmokeClock.toString()})(${clockOffset});\n`+instrumentSmoke(bundle,home,!legacy)+`
 import { writeFileSync as writeSmokeFile, copyFileSync as copySmokeFile } from 'node:fs';
 const smokeWrite = (name,data)=>writeSmokeFile(${JSON.stringify(home)}+'/'+name,data);
 ${speechFixture(home)}
@@ -826,6 +997,7 @@ function smokeCalendars() {
     ...store.preferences.read().calendar ? [] : [{id:'team',title:'チーム',account:'Fixture'}]];
 }
 const smokeEvent = {event:'test', series:'', provider:'mac', calendarID:'work', start:smokeStart, end:smokeStart+3600000, title:'製品定例',
+  ...(${solidMain} ? {participation:'invitee',response:'accepted',canRespond:true} : {}),
   calendarPage:'ical://ekevent/work:fixture?method=show&options=more',
   attendees:Array.from({length:22},(_,index)=>({email:'guest'+index+'@example.org',displayName:index===5?'佐藤':'Guest '+index})),
   participants:'佐藤、田中', location:'会議室 1', rooms:['会議室 1','別館 2','別館 2'], description:'確認する項目 <img src="fake">', url:'https://meet.google.com/test'};
@@ -834,11 +1006,16 @@ function smokeWriter() {
     calendars:async()=>smokeCalendars(),
     prepare:async request=>{
       if (request.calendarID!=='work' || request.event!=='test' || request.eventStart!==smokeStart) throw new Error('Wrong calendar target');
-      return {calendar:smokeCalendars()[0],current:{...smokeEvent,series:'weekly'},revision:'smoke'};
+      return {calendar:smokeCalendars()[0],current:{...smokeEvent,series:'weekly'},revision:'smoke',invitation:request.action==='respond' && smokeEvent.canRespond ? 'allowed' : undefined};
     },
     commit:async(request,revision,signal,validate)=>{
       signal.throwIfAborted();
       validate();
+      if (${solidMain} && revision==='smoke' && request.action==='respond' && request.response==='tentative' && smokeEvent.response==='accepted') {
+        smokeEvent.response=request.response;
+        smokeWrite('calendar-reply',request.response);
+        return;
+      }
       if (revision!=='smoke' || request.action!=='update' || request.fields.location!=='会議室 2' || request.fields.description!=='' ||
           smokeEvent.location!=='会議室 1') throw new Error('Unexpected calendar change');
       Object.assign(smokeEvent,JSON.parse(JSON.stringify(request.fields)));
@@ -849,8 +1026,8 @@ function smokeWriter() {
 let smokeCalendarQuery=0;
 calendar.read = async range => {
   const ids=store.preferences.read().calendarSelection.mac;
-  const entries=[smokeEvent, {...smokeEvent, event:'day', title:'チーム休暇', allDay:true, participants:smokeEvent.attendees.map(person=>person.email).join('、'), url:''},
-    {...smokeEvent,event:'tomorrow',title:'翌日の予定',start:smokeStart+86400000,end:smokeStart+90000000},
+  const entries=[smokeEvent, {...smokeEvent, canRespond:false, event:'day', title:'チーム休暇', allDay:true, participants:smokeEvent.attendees.map(person=>person.email).join('、'), url:''},
+    {...smokeEvent,canRespond:false,event:'tomorrow',title:'翌日の予定',start:smokeStart+86400000,end:smokeStart+90000000},
     {...smokeEvent, event:'no', title:'辞退した予定', response:'declined'}];
   if (ids) entries.push({...smokeEvent,event:'personal',calendarID:'personal',title:'非表示の予定'});
   return {entries:entries.filter(item=>!ids || ids.includes(item.calendarID)),macCalendars:smokeCalendars().filter(item=>!ids || ids.includes(item.id)),
@@ -867,7 +1044,11 @@ store.preferences.save = (input,...options) => {
   saveSmokePreferences(input,...options);
   smokeWrite('marker', 'settings: ' + input.appLanguage + ', calendar: ' + input.calendar);
 };
-media.screenshot = async () => { throw new Error('smoke-capture'); };
+let solidScreenshot;
+media.screenshot = async () => {
+  if (!${solidAudio} || !solidScreenshot) throw new Error('smoke-capture');
+  return {image:solidScreenshot,created:Date.now()};
+};
 let smokeVolume = 0.64;
 let volumeWrites = 0;
 media.microphones = async () => [
@@ -959,6 +1140,7 @@ function seedReferenceMeeting(image) {
     screenshot_id:store.addShot(id,Buffer.from(image,'base64'),created)}));
   blocks.push({id:crypto.randomUUID(),type:'code',language:'mermaid',content:{text:'flowchart LR\\nA[企画] --> B[承認]'}});
   blocks.push({id:crypto.randomUUID(),type:'code',language:'mermaid',content:{text:'flowchart TD\\nA[未完了'}});
+  blocks.push({id:crypto.randomUUID(),type:'paragraph',content:{text:'[資料リンク](https://example.invalid/guide)'}});
   store.documents.save({id,kind:'summary',base:null,body:'![][pic]\\n\\n[pic]: dahlia://images/'+blocks[1].screenshot_id});
   const read=store.summaryDocuments.read(id);
   store.summaryDocuments.correct(id,read.summary_version,{...read.structured_summary,
@@ -998,6 +1180,55 @@ store.edit = (edit, draft) => {
   if (edit.title==='動作確認') summaryMeeting=edit.id;
   return result;
 };
+if (${missingSpeechModel}) {
+  const transcribe=media.transcribe.bind(media);
+  let first;
+  media.transcribe=async (directory,signal,...settings)=>{
+    const audio=await Promise.all(["mic","mic-1","system","system-1"].map(async name=>{
+      const bytes=await Bun.file(directory+"/"+name+".caf").arrayBuffer();
+      if (bytes.byteLength<1000) throw Error("Missing "+name);
+      return Bun.hash(bytes).toString();
+    }));
+    const input=JSON.stringify([directory,audio,...settings.slice(0,3)]);
+    if (!first) {
+      first=input;
+      throw Error("認識モデルをダウンロードできませんでした。");
+    }
+    if (first!==input) throw Error("Recording or recognition settings changed before retry");
+    smokeWrite("retried-speech","matched");
+    media.transcribe=transcribe;
+    return transcribe(directory,signal,...settings);
+  };
+}
+if (${solidMain}) {
+  Object.assign(smokeProvider.volumes,(${storageFixture.toString()})('fixture.cloud.databricks.com',smokeWrite));
+  // Only the first launch exercises the synthetic image provider.
+  if (!require("node:fs").existsSync(${JSON.stringify(join(home,"solid-main-done"))}))
+    store.preferences.save({...store.preferences.read(),summaryImages:true});
+  smokeProvider.models=async()=>[{provider:'fixture',model:'offline-summary',levels:['low','high'],vision:true},
+    {provider:'fixture',model:'offline-intake',levels:['low','high']}];
+  smokeProvider.gateways=async()=>[];
+  smokeProvider.signedIn=async()=>[];
+  smokeProvider.listModels=async()=>({models:await smokeProvider.models(),keyProviders:[{provider:'fixture',saved:true}]});
+  smokeProvider.complete=async(input,signal)=>{
+    if (input.provider!=='fixture' || input.model!=='offline-summary' || input.images || input.tools || input.external)
+      throw new Error('Unexpected summary model or image upload');
+    const {request,context}=JSON.parse(input.prompt);
+    if (context.screenshotDescriptions?.length || !input.prompt.includes("機材の手配") || input.prompt.includes("訪問先の画像"))
+      throw new Error('Unexpected summary context');
+    if (request==='取り消す') {
+      if (!signal.aborted) await new Promise(resolve=>signal.addEventListener('abort',resolve,{once:true}));
+      return '# 中止した版';
+    }
+    if (request==='決定を抽出') return '# 訪問時の決定\\n機材を手配します。';
+    if (request==='追加の検討') return '# 修正した決定\\n日程を調整します。';
+    throw new Error('Unexpected summary instruction');
+  };
+}
+if (${solidChat}) {
+  smokeProvider.gateways=async()=>[{host:'fixture.cloud.databricks.com',services:['system.ai.google_drive']}];
+  smokeProvider.models=async()=>[{provider:'fixture',model:'offline-review',defaultVisible:true},{provider:'fixture',model:'offline-chat',defaultVisible:true}];
+}
 if (${audio}) {
   const beginCanvas = liveCanvas.begin.bind(liveCanvas);
   liveCanvas.enable = () => { throw new Error('simulated Canvas startup failure'); };
@@ -1362,7 +1593,7 @@ store.assistant.saveAgent=(input,...options)=>{
   }
   const dir=store.assistant.home(id).path;
   writeSmokeFile(dir+'/views/index.html','<h1>Static list</h1><a href="next.md" onclick="void 0">Next</a><script>void 0</script><form></form><img>');
-  writeSmokeFile(dir+'/views/next.md','# Details');
+  if (!${solidMain}) writeSmokeFile(dir+'/views/next.md','# Details');
   return id;
 };
 const checkSmoke = setInterval(async () => {
@@ -1386,21 +1617,61 @@ const interactionDeadline = setTimeout(() => {
   smokeWrite('failure','Interaction deadline exceeded after ${timeoutMs} ms');
   exports_Utils.quit();
 },${timeoutMs});`;
-await Bun.write(main, smokeMain.replace(/[^\x00-\x7f]/g,unit=>"\\u"+unit.charCodeAt(0).toString(16).padStart(4,"0")));
+  return smokeMain.replace(/[^\x00-\x7f]/g,unit=>"\\u"+unit.charCodeAt(0).toString(16).padStart(4,"0"));
+}
+const currentBundle=instrumentBundle(legacy ? previousBundle : await main.text());
+if (!roundtrip) await Bun.write(main,currentBundle);
 const initialRoot=join(home,"Library/Application Support/Dahlia Bun");
 const initial = new Store(initialRoot);
 await Bun.write(join(initialRoot,"connections.json"),JSON.stringify({accounts:["accounts.cloud.databricks.com"],servers:[],models:[]}));
 const personal = {scope:"personal",id:""} as const;
 const startup = Bun.file(join(resources,"views/main/index.html"));
 const interruptedEdit = {id:crypto.randomUUID(), created:Date.now(), title:"書式が壊れた退避", note:"書式のない復旧結果", checkpoint:""};
-await Bun.write(startup, (await startup.text()).replace("<head>", `<head><script>
+const startupHtml=await startup.text();
+initial.preferences.save({...initial.preferences.read(),appLanguage:"ja",live:true,
+  ...roundtrip && {theme:"dark",darkColorTheme:"grove"},
+  ...solidMain && {summaryProvider:"fixture",summaryModel:"offline-summary",imageProvider:"fixture",imageModel:"offline-summary"},
+  ...solidAudio && {source:"both",liveDraft:true,autoTranscribe:true,screenshotInterval:0,liveCanvas:false}});
+if (roundtrip) {
+  const id=crypto.randomUUID(),workspace=initial.workspace;
+  initial.materialize({id,title:"保存の再試行",created:Date.now(),note:""});
+  initial.close();
+  const previous=instrumentBundle(previousBundle);
+  for (const stage of ["before","upgrade","rollback"]) {
+    await Bun.write(main,stage==="upgrade" ? currentBundle : previous);
+    const html=stage==="upgrade" ? startupHtml : exercisePage(previousIndex);
+    await Bun.write(startup,html.replace("<head>",`<head><script>
+      document.documentElement.dataset.roundtrip='${stage}';
+      document.documentElement.dataset.smokeJournal='pending-edit:${workspace}';
+    </script>`));
+    await launchSmoke(app,home,"",timeoutMs,true,"solid-main-done");
+    if (await Bun.file(join(home,"solid-main-done")).text()!==stage) throw Error("Missing roundtrip stage "+stage);
+    const check=new Store(initialRoot);
+    try {
+      const page=check.details(id).meeting;
+      if (check.workspace!==workspace || page?.title!==(stage==="before" ? "保存の再試行" : "移行後の会議") ||
+          page.note!==(stage==="before" ? "" : "切替前のメモ")) throw Error("Unexpected persisted meeting after "+stage);
+      const settings=check.preferences.read();
+      if (settings.theme!=="dark" || settings.darkColorTheme!=="grove" || settings.appLanguage!=="ja")
+        throw Error("Unexpected preferences after "+stage);
+      const matches=check.library.search({query:page.title}).items;
+      if (matches.length!==1 || matches[0].id!==id) throw Error("Unexpected search result after "+stage);
+      console.log("PASS: "+stage+" → reopened SQLite with original workspace and meeting IDs, search and settings");
+    } finally {check.close();}
+  }
+  await rm(home,{recursive:true,force:true});
+  process.exit(0);
+}
+await Bun.write(startup, startupHtml.replace("<head>", `<head><script>
+  if (${watch}) document.documentElement.dataset.watch="true";
   document.documentElement.dataset.smokeJournal='pending-edit:${initial.workspace}';
+  if (${solidMain}) localStorage.setItem(document.documentElement.dataset.smokeJournal+":backup:100",
+    JSON.stringify({id:crypto.randomUUID(),title:"旧形式の退避",note:"元の会議とは別のメモ"}));
   document.documentElement.dataset.smokeWorkspace='${initial.workspace}';
   const personalSelection=${JSON.stringify(chatPrefix(personal,initial.workspace))};
   if (${audio} && localStorage.getItem(personalSelection)===null) localStorage.setItem(personalSelection,'');
-  localStorage.setItem(document.documentElement.dataset.smokeJournal,JSON.stringify(${JSON.stringify(interruptedEdit)}));
+  if (!${watch}) localStorage.setItem(document.documentElement.dataset.smokeJournal,JSON.stringify(${JSON.stringify(interruptedEdit)}));
 </script>`));
-initial.preferences.save({...initial.preferences.read(),appLanguage:"ja",live:true});
 const history = initial.assistant.append(personal,undefined,"user","Ｄａｈｌｉａ 検索用の会話");
 for (let index=1;index<83;index++) initial.assistant.append(personal,history,"assistant",`履歴の発言 #${index}。`);
 initial.assistant.update({...personal,thread:history,archived:true});
@@ -1418,13 +1689,242 @@ for (let index=1;index<=26;index++) {
   } else if (index<24) initial.assistant.append(personal,undefined,"user",prompt);
   else {
     const question=initial.assistant.acceptQuestion({...personal,prompt},{manual:true});
+    if (solidChat && index===26) {
+      initial.assistant.work.startOperation(question,"dahlia_guide")!("completed");
+      const model={provider:"fixture",model:"mock"};
+      const destination=initial.assistant.conversations(personal).threads.find(row=>row.title==="整理の練習 25")!.id;
+      const related=initial.threadRuns.reserve({parent:question.thread,attempt:question.attempt,connection:"fixture",model,recipient:model,
+        request:"smoke-related",prompt:"会話間の依頼",route:{destination,mode:"queue",through:initial.assistant.chatPosition(personal,destination)!}});
+      initial.threadRuns.end(related.run!,"cancelled");
+      initial.delegations.launch({parent:question.thread,attempt:question.attempt,connection:"fixture",model,recipient:model,
+        request:"smoke",title:"保存済みの依頼",prompt:"確認する項目"});
+      const job=initial.delegations.next(true,[])!;
+      initial.delegations.begin(job);
+      initial.delegations.finish(job,"最初のページ".padEnd(delegationExcerpt,"あ")+"続きのページ");
+    }
     initial.assistant.finishQuestion(personal,question,`未読の回答 ${index}`);
+    if (solidChat && index===26) {
+      const relay=initial.delegations.next(true,[])!;
+      initial.delegations.begin(relay);
+      initial.delegations.finish(relay,"結果の概要");
+    }
   }
 }
 const organized=initial.assistant.conversations(personal).threads.filter(row=>!row.archived);
 initial.assistant.placeThreads({...personal,threads:organized,settled:true});
+// Together with the two recovered notes this crosses both 100-row boundaries.
+if (solidMain) for (let i=1;i<=199;i++) {
+  initial.materialize({id:crypto.randomUUID(),title:"訪問記録 "+i,created:3000,note:""});
+}
 initial.close();
-await launchSmoke(app, home, audio ? fixture : "", timeoutMs);
+await launchSmoke(app, home, synthetic ? fixture : "", timeoutMs, !legacy || process.argv.includes("--offline"),solidMain ? "solid-main-done" : solidChat ? "solid-chat-done" : "part.png");
+if (watch) {
+  if (await Bun.file(join(home,"solid-main-done")).text()!=="restored") throw Error("Watch reload did not finish");
+  await rm(home,{recursive:true,force:true});
+  console.log("PASS: watch build → search, title and failed save block reload → retry → reload restores saved title and active tab");
+  process.exit(0);
+}
+if (solidMain) {
+  const check=new Store(initialRoot);
+  let originalId:string,recorded:string|undefined;
+  async function recordingSnapshot(store:Store,id:string) {
+    const [recording]=store.details(id).recordings;
+    if (!recording?.audio || recording.audioProblem || recording.missingTrack || recording.interrupted || recording.failure)
+      throw Error("Missing offline Solid recording");
+    const directory=store.recordings.audioDirectory(id,recording.id);
+    const audio=[];
+    for (const source of ["mic","system"]) {
+      let previous=-Infinity;
+      for (const suffix of ["","-1"]) {
+        const path=join(directory,source+suffix);
+        const start=Number(await Bun.file(path+".start").text());
+        const bytes=await Bun.file(path+".caf").arrayBuffer();
+        if (!(start>previous) || bytes.byteLength<=1000) throw Error("Invalid recorded audio or start time for "+source);
+        audio.push([start,Bun.SHA256.hash(bytes,"hex")]);
+        previous=start;
+      }
+    }
+    const lines=recording.revisions.map(revision=>store.lines(id,revision.id).lines);
+    return {id:recording.id,audio,revisions:recording.revisions,lines};
+  }
+  try {
+    const appearance=check.preferences.read();
+    const [createdBot,...others]=check.assistant.agents();
+    if (others.length || createdBot?.name!=="外観確認" || !createdBot.paused || createdBot.soul.trim()!=="変更後の指示" ||
+        createdBot.workerDenied?.join()!=="get_meeting_transcript") throw Error("Unexpected Solid Bot after reopening");
+    console.log("PASS: Solid Bot creation → settings → identity → cancel removal → export → cancel import → import paused → remove copy → reopen");
+    const personalSchedules=check.tasks.personal.list(),botSchedules=check.tasks.inbox(createdBot.id).schedules;
+    if (personalSchedules.length!==1 || personalSchedules[0]?.trigger!=="monday" || personalSchedules[0].enabled ||
+        personalSchedules[0].name!=="定例準備" || personalSchedules[0].prompt!=="今週の予定を確認" ||
+        botSchedules.length!==1 || botSchedules[0]?.trigger!=="started" || botSchedules[0].prompt!=="録音開始のお知らせ")
+      throw Error("Unexpected Solid schedules after reopening");
+    console.log("PASS: Solid automation → require Bot for Gmail → personal weekly schedule → pause → recording signal → SQLite");
+    const answered=check.tasks.items.list({agent:createdBot.id,resolved:true}).items;
+    const inboxTasks=check.tasks.inbox(createdBot.id).tasks;
+    if (answered.length!==1 || answered[0]?.answer!=="木曜日" || check.tasks.counts().total || inboxTasks.length!==1 ||
+        !inboxTasks[0]?.seen || inboxTasks[0].resolution!=="done") throw Error("Unexpected inbox after reopening");
+    console.log("PASS: Solid inbox → duplicate notification → unread filter → answer draft → open result → resolve → SQLite");
+    const logLines=(await Bun.file(join(home,"diagnostic-copy")).text()).split("\n");
+    if (!logLines.every(line=>/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d  Dahlia を起動$/.test(line)) || appearance.mcp!=="off")
+      throw Error("Unexpected diagnostic copy or Local MCP access after reopening");
+    console.log("PASS: Solid local log → filter → pause and reload → isolated copy → cancel clear → MCP scope changes → off");
+    const skill=check.assistant.skills.version("smoke-skill");
+    if (skill.revision!==4 || !skill.archived || skill.instructions!==check.assistant.skills.version(skill.name,1).instructions ||
+        skill.instructions===check.assistant.skills.version(skill.name,2).instructions || check.plugins.list().length)
+      throw Error("Unexpected skill history or plugin after reopening");
+    console.log("PASS: Solid runtime reset → MCP cancel → concurrent skill save → conflict → restore → archive → plugin add, disable and remove → SQLite");
+    const dictionaries=new SearchDictionaries(initialRoot,searchHelper,async()=>new Response(null,{status:503}));
+    check.searchIndex.start(dictionaries.open);
+    const imported=await dictionaries.user.read();
+    if (imported.entries!==2 || imported.user!==Bun.SHA256.hash(dictionaryCsv,"hex") ||
+        check.searchIndex.selection().user!==imported.user || !check.searchBenchmark.info()?.queries ||
+        !appearance.customRanking || appearance.searchWeights.note!==6) throw Error("Missing Solid dictionary, ranking or search examples");
+    await check.searchIndex.query("ダリア会議");
+    console.log("PASS: Solid offline catalog → import CSV → rebuild → cancel clear → custom ranking and evaluation → reopened SQLite");
+    const backups=check.backups.list();
+    if (backups.length!==1 || appearance.backupLocation!=="mac" ||
+        await Bun.file(join(home,"storage-disconnected")).text()!==JSON.stringify(backups))
+      throw Error("Solid backup copies or location did not survive disconnect");
+    console.log("PASS: Solid local backup → verified preview → cancel → mock volume transfer → review → cancel removal → disconnect → retained copies");
+    if (appearance.appLanguage!=="ja" || appearance.theme!=="dark" || appearance.lightColorTheme!=="grove" ||
+        appearance.darkColorTheme!=="grove" || appearance.summaryModel!=="offline-summary")
+      throw Error("Unexpected Solid settings after reopening");
+    console.log("PASS: Solid settings → language round trip → search → dark palette in all four windows → chat draft preserved → reopened preferences");
+    if (JSON.stringify(appearance.modelVisibility)!==JSON.stringify({"fixture/offline-intake":false}))
+      throw Error("Solid account visibility did not persist");
+    console.log("PASS: Solid account → filter models → hide intake candidate → preserve configured model → SQLite");
+    if (appearance.summaryThinking!=="high" || appearance.detail!=="detailed" || appearance.intakeProvider!=="fixture" ||
+        appearance.intakeModel!=="offline-intake" || appearance.intakeThinking!=="low" || appearance.model || appearance.chatThinking)
+      throw Error("Solid settings mixed up summary, intake or chat models");
+    console.log("PASS: Solid summary and intake → independent models and efforts → reopened SQLite");
+    if (appearance.locale!=="ja-JP" || appearance.recognition.automatic || appearance.recognition.scope!=="selected" ||
+        appearance.recognition.selected.join()!=="ja-JP,en-US,fr-FR" || appearance.source!=="both" || appearance.microphone!=="external" ||
+        appearance.subtitleLocale!=="en-US" || appearance.translateCaptions || appearance.translateTo!=="fr-FR" || appearance.subtitleSegments!==2 ||
+        appearance.screenshotFormat!=="png" || appearance.screenshotQuality!==90 || appearance.screenshotInterval!==0)
+      throw Error("Unexpected Solid recording, language, caption or image preferences");
+    console.log("PASS: Solid recording settings → input → language search and scope → captions and translation → PNG → SQLite");
+    if (await Bun.file(join(home,"calendar-reply")).text()!=="tentative") throw Error("Missing Solid invitation reply");
+    const linked=check.library.search({query:"予定から作成した会議"}).items;
+    const occurrence=linked.length===1 && check.details(linked[0]!.id).metadata?.event;
+    if (appearance.meetingLinkDefault!=="application:test.browser" || appearance.meetingLinkGoogleMeet!=="application:test.meet" ||
+        check.library.reservations().length) throw Error("Unexpected meeting link preferences or outstanding reservation");
+    if (!appearance.calendar || !appearance.includeUnconfirmed || appearance.calendarSelection.mac?.join()!=="work" || !occurrence || occurrence.event!=="test" ||
+        check.library.linkedMeeting(occurrence)!==linked[0]!.id) throw Error("Unexpected saved Solid calendar or meeting link");
+    console.log("PASS: Solid calendar subset → day schedule → reply → event draft → edit → reserve and cancel → reopen → filter invitees → unlink and relink → Bot sidebar → return to linked meeting → SQLite");
+    const project=check.library.projects().find(item=>item.name==="訪問準備");
+    if (!project?.pinned || project.instructions!=="訪問の目的" || project.appearance?.color!=="blue" || project.appearance.icon!=="science" ||
+        check.library.projects().some(item=>item.name==="仮プロジェクト")) throw Error("Unexpected saved project state");
+    const created=check.library.search({query:"訪問先で更新した会議"}).items;
+    if (created.length!==1 || check.library.reviewMeetings([created[0]!.id])[0]?.projectId!==project.id ||
+        check.library.search({query:"訪問先で作成した会議"}).items.length) throw Error("Incorrect project meeting after title edits");
+    const {meeting:saved,metadata}=check.details(created[0]!.id);
+    if (metadata?.participants!=="担当者A" || metadata.labels?.description!=="現地確認の記録" || metadata.labels.tags.join()!=="機材")
+      throw Error("Missing Solid meeting details");
+    console.log("PASS: Solid meeting info → description, uncommitted tag and participant → reopened SQLite");
+    if (!saved?.checkpoint || saved.note!=="確認事項\n機材の手配" ||
+        !check.library.search({query:"機材の手配"}).items.some(row=>row.id===saved.id)) throw Error("Missing note or search result");
+    const summary=check.documents.read({id:saved.id,kind:"summary"});
+    const destination=check.summaryExports.destination({id:saved.id,current:summary.current!});
+    if (summary.history.length!==2 || summary.currentVersion!==summary.history[1]?.id || summary.body!=="# 訪問時の決定\n機材を手配します。" || summary.source?.model!=="offline-summary" ||
+        !destination || await Bun.file(destination.path).text()!==summary.body ||
+        await Bun.file(join(home,"plain-summary")).text()!==summary.body || await Bun.file(join(home,"finder-summary")).text()!==destination.path)
+      throw Error("Incorrect summary version, copy, Markdown file or saved destination");
+    const exported=(extension:string)=>Bun.file(join(home,saved.title+"."+extension)).text();
+    const markdown=await exported("md");
+    if (!markdown.includes("## 要約\n\n# 訪問時の決定") || !markdown.includes("機材の手配") || markdown.includes("訪問先の画像"))
+      throw Error("Incorrect meeting Markdown, notes or exclusion");
+    if (await Bun.file(join(home,"solid-drive")).text()!=="1") throw Error("Unexpected Solid Drive upload count");
+    const referenceId=check.library.search({query:"画像資料照合"}).items[0]!.id;
+    const current=check.documents.current({id:referenceId,kind:"summary"})!;
+    const portable=check.summaryExports.destination({id:referenceId,current})!;
+    const body=await Bun.file(portable.path).text();
+    const paths=body.match(/Dahlia-Images\/[a-f0-9]{64}\.jpg/g);
+    const visible=check.shots(referenceId).find(shot=>!shot.hidden)!;
+    if (paths?.length!==1 || body.includes("dahlia://images/") || body.includes("テスト用の発話") ||
+        !body.includes("[資料リンク](https://example.invalid/guide)") || !body.includes("flowchart LR") || !body.includes("flowchart TD") ||
+        !Buffer.from(await Bun.file(join(home,paths[0]!)).arrayBuffer()).equals(check.imageBytes(referenceId,visible.id)))
+      throw Error("Unexpected portable Markdown or screenshot");
+    console.log("PASS: Solid summary → Drive settings after failed preview → portable JPEG and Mermaid source → mock Drive with diagram, fallback and separate transcript");
+    console.log("PASS: Solid batch failure → cancel → return to summary → dismiss");
+    console.log("PASS: Solid summary → historical revision → copy, Markdown and mock Drive without transcript → restore → meeting export → SQLite");
+    if (solidAudio) {
+      if (missingSpeechModel) {
+        if (await Bun.file(join(home,"retried-speech")).text()!=="matched") throw Error("Missing speech retry");
+        console.log("PASS: simulated missing speech model → retry with identical audio and settings");
+      }
+      const text=await exported("txt"),srt=await exported("srt");
+      if (![markdown,text,srt].every(body=>body.includes("こんにちは") && !body.includes("訪問時に訂正した発話")) ||
+          !srt.includes(" --> ") || text.includes("## 要約")) throw Error("Incorrect transcript or subtitle export");
+      const recording=await recordingSnapshot(check,saved.id);
+      if (recording.revisions.length!==3 || recording.revisions[0]?.number!==2 || !recording.revisions[2]?.live) {
+        throw Error("Missing offline Solid recording or transcript revisions");
+      }
+      const shots=check.shots(saved.id);
+      if (shots.length!==1 || shots[0]?.recording!==recording.id || shots[0].offsetMs===null ||
+          shots[0].caption!=="訪問先の画像" || !shots[0].hidden || shots[0].crop || !check.imageText(saved.id,shots[0].id).includes("DAHLIA"))
+        throw Error("Missing screenshot, recording offset, exclusion, caption or recognized text");
+      recorded=JSON.stringify(recording);
+      if (await Bun.file(join(home,"capture-stopped")).text()!=="2") throw Error("Window capture did not stop");
+      const [batch,corrected,live]=recording.lines;
+      if (!batch?.some(line=>line.text.includes("こんにちは")) || !live?.some(line=>line.text.includes("こんにちは")) ||
+          !corrected?.some(line=>line.text==="訪問時に訂正した発話") ||
+          JSON.stringify(batch.map(({text,...timing})=>timing))!==JSON.stringify(corrected.map(({text,...timing})=>timing))) {
+        throw Error("Lost offline speech, sources or timings after correction and restore");
+      }
+      console.log("PASS: offline Solid recording → volume retry → target lost, retry and stop → both inputs switched → confirmed speech → background screenshot → crop, OCR, restore and caption → delete two shots → stop → correct → restore → three versions in SQLite");
+    }
+    const doc=new DocumentCore(saved.checkpoint);
+    try {
+      doc.validate();
+      const {blocks,text}=doc.projection();
+      if (text!==saved.note || !blocks.some(block=>block.type==="heading" && block.text==="確認事項") ||
+          !blocks.some(block=>block.type==="bulletList" && block.text==="機材の手配")) throw Error("Incorrect note formatting");
+    } finally {doc.destroy();}
+    for (const [query,note] of [[interruptedEdit.title,interruptedEdit.note],["更新した退避","元の会議とは別のメモ"]] as const) {
+      const rows=check.library.search({query}).items;
+      if (rows.length!==1 || check.details(rows[0]!.id).meeting?.note!==note) throw Error("Missing recovered meeting");
+      if (query==="更新した退避" && !check.documents.read({id:rows[0]!.id,kind:"canvas"}).body.includes("Topic"))
+        throw Error("Missing saved Canvas");
+      const [meeting]=check.library.reviewMeetings([rows[0]!.id]);
+      if (meeting?.projectId!==project.id || !meeting.favorite || meeting.trashed) throw Error("Incorrect restored membership");
+    }
+    originalId=saved.id;
+  } finally {check.close();}
+  if (solidAudio) {
+    // Reuse the profile without seeding a second interrupted edit.
+    await Bun.write(startup,startupHtml.replace("<head>",'<head><script>document.documentElement.setAttribute("data-reopen","");</script>'));
+    await launchSmoke(app,home,fixture,timeoutMs,true,"solid-main-done");
+    if (await Bun.file(join(home,"solid-main-done")).text()!=="reopened") throw Error("Solid restart did not finish");
+    console.log("PASS: offline Solid app restart → note weight 6/0/6 updates active search → restored transcript → correction history → rich notes → restored summary and file");
+    const restored=new Store(initialRoot);
+    try {
+      if (recorded!==JSON.stringify(await recordingSnapshot(restored,originalId)))
+        throw Error("Original audio, start times or transcript revisions changed after restart and restore");
+      console.log("PASS: original four audio segments, start times and three transcript revisions match after restart and restore");
+      const meetings=restored.library.search({query:"訪問先で更新した会議"}).items;
+      if (meetings.length!==2 || !meetings.some(row=>row.id===originalId) || !meetings.some(row=>row.id!==originalId) ||
+          meetings.some(row=>restored.details(row.id).meeting?.note!=="確認事項\n機材の手配") || restored.backups.list().length!==1)
+        throw Error("Expected the original meeting, its restored copy and the retained backup");
+      console.log("PASS: Solid restore after restart → original and separate copy with notes → retained local backup → reopened SQLite");
+    } finally {restored.close();}
+  }
+  await rm(home,{recursive:true,force:true});
+  console.log("PASS: offline Solid main → quota failure → archive → plain and legacy copies → 201 meetings → navigation → live search → stable focus and row → dates, project and tag filters → qualifiers and shortcut → move and favorite → cancel trash → trash and restore → Canvas preview → dashboard → storage → project create/delete, edit, pin, calendar and history → project meeting title, rich notes and empty draft → chat panel resize, overlay, expand and return → chat match → draft detach and reclaim → reopened SQLite");
+  process.exit(0);
+}
+if (solidChat) {
+  const check=new Store(initialRoot);
+  try {
+    const saved=check.assistant.conversations(personal).threads.find(row=>row.title==="オフラインで改名");
+    if (!saved?.settled || saved.archived) throw Error("Unexpected conversation title or placement");
+    const settings=check.preferences.read();
+    if (settings.reviewProvider!=="fixture" || settings.reviewModel!=="offline-review" || settings.triageHost)
+      throw Error("Unexpected persisted review settings");
+  } finally {check.close();}
+  await rm(home,{recursive:true,force:true});
+  console.log("PASS: offline SQLite → Solid detached history → operation details → helper pages → outgoing request → edit and remove queued question → preview and remove attachment → grants and references → IME Enter and /clear → bulk placement → matching message → incoming request → rename and settle → model favorites → project scope → approval → recover draft in main → protect rename and IME during reclaim → restore edited draft, reference and history → reopen review settings");
+  process.exit(0);
+}
 if (await Bun.file(join(home, "Documents/notes.md")).text() !== (audio ? fileExample.revised : fileExample.original) ||
     await Bun.file(join(home, "Documents/rejected.txt")).exists() || (await Bun.file(join(initialRoot,"chat-locations.json")).json()).length) {
   throw new Error("Unexpected document or permission after chat");

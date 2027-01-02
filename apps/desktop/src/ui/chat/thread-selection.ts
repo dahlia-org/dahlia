@@ -1,7 +1,11 @@
-import type { Thread, ThreadMark } from "../../contract/assistant";
+import type { ChatTarget, Thread, ThreadMark } from "../../contract/assistant";
 
 export type ThreadGroup="chat"|"settled"|"archived";
 export type Selection={group:ThreadGroup; anchor:string; ids:Set<string>};
+
+export function returnToAgent(target:ChatTarget,dialogue:string|undefined,selected:string) {
+  return target.scope==="agent" && dialogue && dialogue!==selected ? dialogue : undefined;
+}
 
 export function hasUnread(row:Thread) {
   return !!row.unreadReply || !!row.worker && !row.worker.seen;

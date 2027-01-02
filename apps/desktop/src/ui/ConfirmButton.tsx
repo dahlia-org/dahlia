@@ -1,18 +1,16 @@
-import { translate } from "./language";
 import { clickedBackdrop } from "./dialog-backdrop";
-import { useRef } from "react";
+import { createTranslator } from "./language";
 
-type Props = { label:string; message:string; disabled?:boolean; accept:()=>void };
-
-export function ConfirmButton({label,message,disabled,accept}:Props) {
-  const dialog = useRef<HTMLDialogElement>(null);
+export function Confirm(props:{label:string;message:string;disabled:boolean;run:()=>void}) {
+  const t=createTranslator();
+  let dialog!:HTMLDialogElement;
   return <>
-    <button type="button" disabled={disabled} onClick={()=>dialog.current?.showModal()}>{label}</button>
-    <dialog className="settings" ref={dialog} aria-label={label} onClick={event => { if (clickedBackdrop(event)) event.currentTarget.close(); }}>
-      <p>{message}</p>
-      <div className="actions">
-        <button type="button" onClick={()=>dialog.current?.close()}>{translate("キャンセル")}</button>
-        <button type="button" disabled={disabled} onClick={()=>{dialog.current?.close(); accept();}}>{label}</button>
+    <button type="button" disabled={props.disabled} onClick={()=>dialog.showModal()}>{props.label}</button>
+    <dialog class="settings" ref={dialog} aria-label={props.label} onClick={event=>{if (clickedBackdrop(event)) dialog.close();}}>
+      <p>{props.message}</p>
+      <div class="actions">
+        <button type="button" onClick={()=>dialog.close()}>{t("キャンセル")}</button>
+        <button type="button" disabled={props.disabled} onClick={()=>{dialog.close();props.run();}}>{props.label}</button>
       </div>
     </dialog>
   </>;

@@ -1,13 +1,8 @@
 import type { InboxReview } from "../../contract/inbox-items";
-import { translate } from "../language";
+import { translate } from "../language-core";
 import { received, SignalDetails } from "./SignalDetails";
 import { noticeLabel } from "./task-label";
 import { WorkerLine } from "./WorkerActivity";
-
-export function inboxTitle(review:InboxReview) {
-  if (review.action==="create") return translate("受信箱に追加");
-  return translate(review.action==="read" ? "受信箱の内容をモデルに共有" : "イベントを閉じる");
-}
 
 export function InboxDetails({review}:{review:InboxReview}) {
   if (review.action==="create") {
@@ -15,7 +10,7 @@ export function InboxDetails({review}:{review:InboxReview}) {
     return <>
       <small>{noticeLabel(draft.kind)}</small><strong dir="auto">{draft.title}</strong>
       {draft.body && <pre dir="auto">{draft.body}</pre>}
-      {!!draft.options.length && <ol className="review-choices">{draft.options.map((option,index)=><li key={option}>
+      {!!draft.options.length && <ol class="review-choices">{draft.options.map((option,index)=><li>
         <bdi>{option}</bdi>{draft.recommended===index && <span>{translate("おすすめ")}</span>}
       </li>)}</ol>}
       {related && <WorkerLine item={related}/>}
@@ -37,9 +32,9 @@ export function InboxDetails({review}:{review:InboxReview}) {
     <small>{translate("表示したイベントと、タスク・確認待ちの項目の名前、状態、日時、識別用 ID を共有します。")}</small>
     <SignalDetails events={events} related={review.page.related}/>
     {items.length>0 && <strong>{translate("確認待ち")}</strong>}
-    {items.map(item=><div key={item.id} className="review-schedule"><small>{noticeLabel(item.kind)} · {received(item.created)}</small><bdi>{item.title}</bdi></div>)}
+    {items.map(item=><div class="review-schedule"><small>{noticeLabel(item.kind)} · {received(item.created)}</small><bdi>{item.title}</bdi></div>)}
     {tasks.length>0 && <strong>{translate("タスク")}</strong>}
-    {tasks.map(item=><WorkerLine key={item.id} item={item}/>)}
+    {tasks.map(item=><WorkerLine item={item}/>)}
     {next!==null && <small>{translate("続きは別の確認で共有します。")}</small>}
   </>;
 }

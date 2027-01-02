@@ -50,4 +50,7 @@
 .capture-menu [role=separator] { height:1px; margin:4px; background:var(--line) }
 .capture-menu [role=group] > div:not([role]),.capture-menu > div:not([role]) { padding:4px 8px; color:var(--sub); font-size:var(--secondary) }
 .capture-help { width:min(280px,92vw); padding:10px; max-height:var(--radix-popover-content-available-height) }
+.capture-target [popover] { position:fixed; inset:auto; margin:0; max-height:var(--popover-space); white-space:normal }
+.capture-target .capture-menu button { width:100%; height:auto; min-height:28px; justify-content:flex-start }
+.capture-target .capture-menu button:is(:focus-visible,:hover) { background:var(--tint); color:var(--color-primary) }
 .capture-help p+p { margin-top:5px }

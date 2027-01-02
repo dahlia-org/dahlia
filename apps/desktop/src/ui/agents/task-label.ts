@@ -1,6 +1,6 @@
 import type { DelegationStatus } from "../../contract/delegations";
 import type { Task } from "../../contract/tasks";
-import { translate } from "../language";
+import { translate } from "../language-core";
 
 const states = {pending:"待機中", running:"実行中", failed:"失敗", cancelled:"中止"} as const;
 const helperStates={...states,queued:"待機中",completed:"完了",interrupted:"実行を中断"} as const;

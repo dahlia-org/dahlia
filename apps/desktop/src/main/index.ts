@@ -1,3 +1,4 @@
+import { libraryPages } from "./library-pages";
 import { modelCatalog } from "../contract/model-visibility";
 import Electrobun, { ApplicationMenu, BrowserView, BrowserWindow, Screen, Updater, Utils } from "electrobun/bun";
 import { homedir } from "node:os";
@@ -9,6 +10,7 @@ import { gatewayDestination } from "../contract/setting-navigation";
 import { workspaceRequests } from "./workspace";
 import { appearanceOf } from "../contract/appearance";
 import type { Preferences } from "../contract/preferences";
+import { defaultCalendarFilter, type CalendarFilter } from "../contract/calendar";
 import { sameCalendarScope, withoutGoogle } from "../contract/calendar-selection";
 import { mcpClients, registration } from "../contract/mcp-registration";
 import { Media } from "../platform/media";
@@ -120,7 +122,7 @@ const {changed,imageChanged}:ReturnType<typeof workspaceChanges> = workspaceChan
   canvasWindows:id=>canvases.changed(id),
   agentViews:id=>views.changed(id),
   interruptReview:id=>automation.interruptReview(id),
-  mainWindow:change=>rpc.send.changed(change),
+  mainWindow:change=>{ pages.invalidate(change.kind); return rpc.send.changed(change); },
   refreshTray:()=>tray.refresh(),
   syncCallMonitor:()=>callMonitor.sync(meetings.active,store.preferences.read()),
 });
@@ -145,6 +147,7 @@ const {root,store,provider,launch,registry} = withDataDirectory(homedir(), root 
     ()=>changed({kind:"preferences",providerAccounts:true}),connection,registry);
   return {root,store,provider,launch,registry};
 }, profile);
+const pages = libraryPages(store, token=>rpc.send.libraryDirty({token}));
 const references = summaryReferences(store);
 const plugins = chatPlugins(store.plugins, pluginDownloader(resolve("bun"), launch.registry), () => changed({kind:"plugins"}));
 const webDirectory = resolve(root,"providers/web-access");
@@ -359,12 +362,15 @@ function refreshPreferences(previous:Preferences,next:Preferences) {
     try { view.rpc?.send.appearanceChanged(display); } catch { console.warn("Window appearance update unavailable"); }
   }
   assistant.preferencesChanged(previous,next);
-  if (!sameCalendarScope(previous,next)) {
+  const sameScope = sameCalendarScope(previous,next);
+  if (!sameScope) {
     calendar.reset();
     changed({kind:"tasks",agent:""});
   }
   void tray.updateAgenda(next,true);
-  changed({kind:"preferences"});
+  const filters = Object.keys(defaultCalendarFilter) as (keyof CalendarFilter)[];
+  const agendaUnchanged = sameScope && filters.every(key=>previous[key]===next[key]);
+  changed(agendaUnchanged ? {kind:"preferences",agendaUnchanged:true} : {kind:"preferences"});
 }
 const preferences = preferenceRequests({
   workspaceNames:registry.workspaceNames,
@@ -464,6 +470,7 @@ const rpc = BrowserView.defineRPC<API>({
       ...updates.requests,
       storageBytes: () => measureStorage().catch(()=>null),
       ...libraryRequests(store,meetings,changed,drawingCanvas),
+      ...pages.requests,
       ...rankingRequests(store.searchBenchmark),
       ...dictionaries.handlers,
       ...chatFiles.handlers,
@@ -578,7 +585,13 @@ const rpc = BrowserView.defineRPC<API>({
       }); },
       ...workspaceRequests(store, meetings, assistant, liveCanvas, calendar, driveJobs.state),
       dismissMeetingError: meetingErrors.dismiss,
-      edit: edit => { meetings.edit(edit); canvases.changed(edit.id); },
+      edit: edit => {
+        const kind = meetings.edit(edit);
+        if (!kind) return;
+        pages.invalidate(kind);
+        if (kind==="meeting") notifyObserver("Chat windows",()=>chats.notify({kind:"meeting",id:edit.id}));
+        notifyObserver("Canvas windows",()=>canvases.changed(edit.id));
+      },
       recover: ({ workspace, page }) => store.recover(workspace, page, slot=>calendar.recoverOccurrence(slot)),
       ...recordingRequests(meetings, store, () => changed({kind:"pending"})),
       ...deviceRequests(media, Utils.openExternal),
@@ -671,12 +684,18 @@ function showMeeting(id?:string,start:RecordingStart=false) {
 }
 window.on("close",audioUsage.stop);
 window.on("close",()=>{ void diagnostics.stop(); });
+window.on("close",pages.close);
 window.on("close",canvases.close);
 window.on("close",views.close);
 window.on("close",chats.close);
 const menu = applicationMenu(shell, updates, {
   show: showMeeting, quit: Utils.quit,
-  meeting: () => { showMeeting(); rpc.send.openMeeting({start:false}); },
+  meeting: async () => {
+    // Revealing the main window ends marked text in the focused chat.
+    if (!await chats.canOpenMeeting()) return;
+    showMeeting();
+    rpc.send.openMeeting({start:false});
+  },
   chat: () => { if (!chats.newChatInFocusedWindow()) { revealWindow(window); rpc.send.newChat({}); } },
   settings: page => { showMeeting(); return rpc.request.revealSetting({page}); },
   update: () => { showMeeting(); return updates.requests.checkForUpdates(); },

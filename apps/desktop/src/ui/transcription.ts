@@ -1,4 +1,4 @@
-import { translate } from "./language";
+import { translate } from "./language-core";
 import type { TranscriptionFailure } from "../contract/media";
 
 export function failureMessage(failure: TranscriptionFailure) {

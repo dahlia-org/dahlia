@@ -1,30 +1,35 @@
-import { FolderPlus } from "lucide-react";
-import { useState } from "react";
-import type { Client } from "../../contract/api";
-import { unassigned, type Project } from "../../contract/library";
-import { projectLabel, translate } from "../language";
+import { createMemo, createSignal, For, Show } from "solid-js";
+import { FolderPlus } from "@lucide/solid";
+import { type Project, unassigned } from "../../contract/library";
+import { projectLabel } from "../language-core";
+import { createTranslator } from "../language";
 import { ProjectEditor } from "./ProjectEditor";
 import { ProjectMark } from "./ProjectMark";
 
-type Props = {api:Client; projects:Project[]; selected?:string; open:(id:string)=>void; pinnedOnly?:boolean};
+type Props={api:Parameters<typeof ProjectEditor>[0]["api"];projects:Project[];selected?:string;open:(id:string)=>void;pinnedOnly:boolean};
 
-export function ProjectSidebar({api, projects, selected, open, pinnedOnly}:Props) {
-  const [creating, create] = useState(false);
-  const pinned = projects.filter(project => project.pinned);
-  const others = pinnedOnly ? [] : projects.filter(project => !project.pinned);
-  function row(project:Project) {
-    const label = projectLabel(project.id === unassigned ? null : project.name);
-    return <button key={project.id} className={project.pinned ? "row pinned-project" : "row"}
-      aria-current={project.id === selected} aria-description={label} onClick={() => open(project.id)}>
-      <ProjectMark appearance={project.appearance}/><bdi className="truncate">{label}</bdi>
+export function ProjectSidebar(props:Props) {
+  const t=createTranslator();
+  const [creating,create]=createSignal(false);
+  const pinned=createMemo(()=>props.projects.filter(project=>project.pinned));
+  const others=createMemo(()=>props.pinnedOnly ? [] : props.projects.filter(project=>!project.pinned));
+  function row(item:()=>Project) {
+    const label=()=>projectLabel(item().id===unassigned ? null : item().name);
+    return <button class={item().pinned ? "row pinned-project" : "row"} aria-description={label()}
+      aria-current={props.selected===item().id ? "true" : "false"} onClick={()=>props.open(item().id)}>
+      <ProjectMark appearance={item().appearance}/><bdi class="truncate">{label()}</bdi>
     </button>;
   }
   return <>
-    {!pinnedOnly && <button className="new-project" onClick={() => create(true)}><FolderPlus/>{translate("新規プロジェクト")}</button>}
-    {!pinnedOnly && row({id:unassigned,name:translate("未分類"),instructions:""})}
-    {!!pinned.length && <><div className="list-heading">{translate("固定したプロジェクト")}</div>{pinned.map(row)}</>}
-    {!!others.length && <><div className="list-heading">{translate(pinned.length ? "その他のプロジェクト" : "プロジェクト")}</div>{others.map(row)}</>}
-    {!pinnedOnly && !projects.length && <p className="notice">{translate("プロジェクトはまだありません。")}</p>}
-    {creating && <ProjectEditor api={api} close={() => create(false)} done={id => { create(false); if (id) open(id); }}/>}
+    <Show when={!props.pinnedOnly}>
+      <button class="new-project" onClick={()=>create(true)}><FolderPlus/>{t("新規プロジェクト")}</button>
+      {row(()=>({id:unassigned,name:"",instructions:""}))}
+    </Show>
+    <Show when={pinned().length}><div class="list-heading">{t("固定したプロジェクト")}</div></Show>
+    <For each={pinned()} keyed={project=>project.id}>{row}</For>
+    <Show when={others().length}><div class="list-heading">{t(pinned().length ? "その他のプロジェクト" : "プロジェクト")}</div></Show>
+    <For each={others()} keyed={project=>project.id}>{row}</For>
+    <Show when={!props.pinnedOnly && !props.projects.length}><p class="notice">{t("プロジェクトはまだありません。")}</p></Show>
+    <Show when={creating()}><ProjectEditor api={props.api} close={()=>create(false)} done={id=>{create(false);if (id) props.open(id);}}/></Show>
   </>;
 }

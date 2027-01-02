@@ -1,5 +1,5 @@
 import type { AgendaItem, Occurrence } from "../../contract/calendar";
-import { language, translate } from "../language";
+import { language, translate } from "../language-core";
 import { clock } from "../time";
 
 export function occurrenceKey({event,start}:Occurrence) {

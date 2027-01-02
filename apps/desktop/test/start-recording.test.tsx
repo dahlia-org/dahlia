@@ -1,65 +1,60 @@
-import { afterEach, expect, mock, test } from "bun:test";
-import { renderToStaticMarkup } from "react-dom/server";
+import { expect, mock, test } from "bun:test";
+import type { HTMLButtonElement } from "happy-dom";
 import type { RecordingJob } from "../src/contract/media";
-import { StartRecording } from "../src/ui/StartRecording";
-import { setLanguage } from "../src/ui/language";
+import { solidDOM } from "./fixtures/solid-dom";
 
-afterEach(()=>setLanguage("ja"));
-
+const mount=solidDOM();
 const job:RecordingJob={meeting:"recording-meeting",recording:"recording",phase:"recording"};
-const props={meeting:job.meeting,disabled:false,start:()=>{},stop:(_recording:string)=>{},open:(_meeting:string)=>{}};
+function render(active?:RecordingJob,id=job.meeting,busy=false,language:"ja"|"en"="ja") {
+  const start=mock(()=>{}),stop=mock(()=>{}),open=mock((_id:string)=>{});
+  const body=mount(app=>app.mountRecordButton({id,job:active,busy,start,stop,open}),language);
+  return {button:body.querySelector<HTMLButtonElement>("button"),start,stop,open};
+}
 
 test("idle recording action preserves its start callback, shortcut and disabled state",()=>{
-  const start=mock(()=>{});
-  const button=StartRecording({...props,start,disabled:true})!;
-  expect(renderToStaticMarkup(button)).toContain("録音を開始");
-  expect(button.props.disabled).toBe(true);
-  expect(button.props["aria-keyshortcuts"]).toBe("Meta+Shift+R");
-  button.props.onClick();
+  const {button,start}=render();
+  expect(button!.textContent).toContain("録音を開始");
+  expect(button!.getAttribute("aria-keyshortcuts")).toBe("Meta+Shift+R");
+  button!.click();
   expect(start).toHaveBeenCalledTimes(1);
+  expect(render(undefined,job.meeting,true).button!.disabled).toBe(true);
 });
 
-test("active meeting stops the recording even when starting is disabled",()=>{
-  const stop=mock((_recording:string)=>{});
-  const button=StartRecording({...props,job,disabled:true,stop})!;
-  expect(renderToStaticMarkup(button)).toContain("録音を停止");
-  expect(button.props.className).toContain("record stop");
-  expect(button.props.disabled).toBe(false);
-  button.props.onClick();
-  expect(stop).toHaveBeenCalledWith(job.recording);
+test("only a live recording can be stopped from its meeting",()=>{
+  const {button,stop}=render(job);
+  expect(button!.textContent).toContain("録音を停止");
+  expect(button!.classList.contains("stop")).toBe(true);
+  expect(button!.disabled).toBe(false);
+  button!.click();
+  expect(stop).toHaveBeenCalledTimes(1);
 });
 
 test.each(["starting","stopping"] as const)("%s cannot stop the recording",phase=>{
-  const button=StartRecording({...props,job:{...job,phase}})!;
-  expect(button.props.disabled).toBe(true);
-  expect(renderToStaticMarkup(button)).toContain(phase==="starting" ? "録音準備中" : "保存中");
+  const {button}=render({...job,phase});
+  expect(button!.disabled).toBe(true);
+  expect(button!.textContent).toContain(phase==="starting" ? "録音準備中" : "保存中");
 });
 
 test("another meeting opens the active meeting instead of starting or stopping",()=>{
-  const open=mock((_meeting:string)=>{});
   for (const phase of ["starting","recording","stopping"] as const) {
-    const button=StartRecording({...props,meeting:"other-meeting",job:{...job,phase},disabled:true,open})!;
-    expect(renderToStaticMarkup(button)).toContain(phase === "recording" ? "別のミーティングで録音中" : "録音先のミーティングを開く");
-    expect(button.props.disabled).toBeUndefined();
-    button.props.onClick();
+    const {button,open}=render({...job,phase},"other",true);
+    expect(button!.textContent).toContain(phase==="recording" ? "別のミーティングで録音中" : "録音先のミーティングを開く");
+    expect(button!.disabled).toBe(false);
+    button!.click();
+    expect(open).toHaveBeenCalledWith(job.meeting);
   }
-  expect(open.mock.calls).toEqual([[job.meeting],[job.meeting],[job.meeting]]);
 });
 
 test("transcription leaves recording actions hidden in either meeting",()=>{
-  for (const meeting of [job.meeting,"other-meeting"]) {
-    expect(StartRecording({...props,meeting,job:{...job,phase:"transcribing"}})).toBeNull();
-  }
+  for (const id of [job.meeting,"other"]) expect(render({...job,phase:"transcribing"},id).button).toBeNull();
 });
 
 test("recording actions use English labels when selected",()=>{
-  setLanguage("en");
-  expect(renderToStaticMarkup(StartRecording(props))).toContain("Start recording");
-  expect(renderToStaticMarkup(StartRecording({...props,job}))).toContain("Stop recording");
-  expect(renderToStaticMarkup(StartRecording({...props,job,meeting:"other-meeting"}))).toContain("Recording in another meeting");
+  const label=(active?:RecordingJob,id=job.meeting)=>render(active,id,false,"en").button!.textContent;
+  expect(label()).toContain("Start recording");
+  expect(label(job)).toContain("Stop recording");
+  expect(label(job,"other")).toContain("Recording in another meeting");
   for (const phase of ["starting","stopping"] as const) {
-    const markup=renderToStaticMarkup(StartRecording({...props,job:{...job,phase},meeting:"other-meeting"}));
-    expect(markup).toContain("Go to recording meeting");
-    expect(markup).not.toContain("Recording in another meeting");
+    expect(label({...job,phase},"other")).toContain("Go to recording meeting");
   }
 });

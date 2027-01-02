@@ -37,10 +37,10 @@
 .intake-sharing { padding:14px; border-radius:12px; background:var(--tint); font-size:var(--secondary) }
 .intake-sharing :is(strong,label),.intake-log h2 { display:flex; gap:8px; align-items:center; font-size:var(--control) }
 .intake-criteria { border:1px solid var(--line); background:var(--surface); border-radius:11px; min-width:0 }
-.intake-criteria .intake-mode { display:flex; align-items:stretch; gap:0; height:auto; padding:0; border-radius:10px 10px 0 0; background:var(--color-muted); border-bottom:1px solid var(--line) }
-.details .intake-mode [role=tab] { font-size:var(--control); padding:9px 18px; height:auto; margin-bottom:-1px; border-radius:0; border:1px solid transparent; border-top:none; box-shadow:none; color:var(--sub) }
-.details .intake-mode [role=tab]:first-child { border-radius:10px 0 0; border-left:0 }
-.details .intake-mode [aria-selected=true] { border-inline-color:var(--line); background:var(--surface); color:var(--color-primary); font-weight:600 }
+.intake-criteria [role=tablist] { display:flex; align-items:stretch; gap:0; height:auto; padding:0; border-radius:10px 10px 0 0; background:var(--color-muted); border-bottom:1px solid var(--line) }
+.details .intake-criteria [role=tablist] [role=tab] { font-size:var(--control); padding:9px 18px; height:auto; margin-bottom:-1px; border-radius:0; border:1px solid transparent; border-top:none; box-shadow:none; color:var(--sub) }
+.details .intake-criteria [role=tablist] [role=tab]:first-child { border-radius:10px 0 0; border-left:0 }
+.details .intake-criteria [role=tablist] [aria-selected=true] { border-inline-color:var(--line); background:var(--surface); color:var(--color-primary); font-weight:600 }
 .intake-criteria [role=tabpanel] { margin:0; padding:14px; border-radius:0 0 10px 10px }
 .intake-criteria [role=tab]:focus-visible { outline-offset:-4px }
 .intake-prompt { display:grid; gap:8px; min-width:0; grid-template-columns:minmax(0,1fr) }
