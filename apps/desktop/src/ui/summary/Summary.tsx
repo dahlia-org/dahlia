@@ -10,8 +10,7 @@ import type { Shot } from "../../contract/media";
 import { summaryStyles } from "../../contract/ai-preferences";
 import { summaryImageId } from "../../contract/summary-image-link";
 import { createShotPreview } from "../images/shot-preview";
-import { requestError } from "../language-core";
-import { createTranslator } from "../language";
+import { requestError, translate as t } from "../language-core";
 import { intensity, modelName } from "../reasoning";
 import { date } from "../time";
 import { renderMermaid } from "./mermaid";
@@ -24,7 +23,6 @@ type API=Parameters<typeof GenerateSummary>[0]["api"] & Pick<Client,"document"|"
 type Props=Pick<Parameters<typeof GenerateSummary>[0],"generation"|"flush"> & {api:API;id:string;detail:MeetingSnapshot;draft:boolean;chat:(thread:string)=>void;visit:(shot:string)=>void;changes:EventTarget;notify:(message:string)=>void};
 
 export function Summary(props:Props) {
-  const t=createTranslator();
   const {api,id}=untrack(()=>({api:props.api,id:props.id}));
   const [page,display]=createSignal<DocumentPage>();
   const [revision,choose]=createSignal("");
@@ -118,7 +116,6 @@ export function Summary(props:Props) {
 }
 
 function SummaryDraft(props:Pick<Props,"api"|"id"|"notify">) {
-  const t=createTranslator();
   const key="document:"+untrack(()=>props.id)+":summary";
   const [draft,show]=createSignal<{raw:string;body:string}>();
   const [error,fail]=createSignal("");
@@ -159,7 +156,6 @@ function SummaryDraft(props:Pick<Props,"api"|"id"|"notify">) {
 }
 
 function Reference(props:Pick<Props,"id"|"api"|"visit"> & {shot:Shot;number?:number;alt:string}) {
-  const t=createTranslator();
   let button!:HTMLButtonElement;
   const label=()=>props.number ? t("画像 {0} を表示",props.number) : props.alt || t("参照画像");
   const {api,id,key}=untrack(()=>({api:props.api,id:props.id,key:props.shot.id}));
@@ -174,7 +170,6 @@ function Reference(props:Pick<Props,"id"|"api"|"visit"> & {shot:Shot;number?:num
 }
 
 function Diagram(props:{code:string;fallback:HTMLPreElement}) {
-  const t=createTranslator();
   const [png,show]=createSignal<string|null>();
   createEffect(()=>props.code,code=>{
     const controller=new AbortController();
@@ -187,7 +182,6 @@ function Diagram(props:{code:string;fallback:HTMLPreElement}) {
 }
 
 function Origin(props:{source:SummarySource;recordings:MeetingSnapshot["recordings"]}) {
-  const t=createTranslator();
   const changed=createMemo(()=>{
     const revisions=new Set(props.source.revisions);
     const latest=props.recordings.flatMap(({revisions})=>revisions[0] ? [revisions[0].id] : []);

@@ -6,8 +6,7 @@ import type { ModelChoice } from "../../contract/provider";
 import { viewRequestTimeoutMs, type RequestClient } from "../../contract/request";
 import type { SummaryExportRequests } from "../../contract/library";
 import { ChatModel } from "../chat/ChatModel";
-import { requestError } from "../language-core";
-import { createTranslator } from "../language";
+import { requestError, translate as t } from "../language-core";
 import { intensity } from "../reasoning";
 import { SummaryStyleSelect } from "../summary/SummaryStyleSelect";
 import { summaryStyleDescriptions } from "../summary/style-descriptions";
@@ -25,7 +24,6 @@ export function ModelField(props:{
   setting:string;label:string;empty:string;choices:ModelOption[];value?:ModelChoice;disabled?:boolean;
   choose:(model:ModelOption|null)=>void;effort?:"summaryThinking"|"intakeThinking";change?:(level:Props["settings"]["summaryThinking"])=>void;
 }) {
-  const t=createTranslator();
   const selected=createMemo(()=>props.choices.find(item=>sameModel(item,props.value)));
   const levels=()=>selected()?.levels ?? [];
   const level=()=>props.value?.thinking;
@@ -53,7 +51,6 @@ export function ModelField(props:{
 }
 
 function SummaryDriveSettings(props:{api:RequestClient<Pick<SummaryExportRequests,"summaryDriveAccount"|"cancelSummaryDriveLogin">>;saving:boolean;email:string;save:(email:string)=>void}) {
-  const t=createTranslator();
   const [account,setAccount]=createSignal("");
   const [error,setError]=createSignal("");
   const [pending,setPending]=createSignal<"check"|"login"|null>("check");
@@ -117,7 +114,6 @@ function SummaryDriveSettings(props:{api:RequestClient<Pick<SummaryExportRequest
 
 export function SummarySettings(props:ModelProps & {api:Parameters<typeof SummaryDriveSettings>[0]["api"];saving:boolean;saveDrive:(email:string)=>void}) {
   const {update}=props;
-  const t=createTranslator();
   const plan=createMemo(()=>summaryPlan(props.settings));
   return <fieldset disabled={props.disabled} class="details">
     <legend>{t("要約")}</legend>
@@ -153,7 +149,6 @@ export function SummarySettings(props:ModelProps & {api:Parameters<typeof Summar
 
 export function VisionSettings(props:ModelProps) {
   const {update}=props;
-  const t=createTranslator();
   return <fieldset disabled={props.disabled} class="details">
     <legend>{t("画像認識")}</legend>
     <small>{t("スクリーンショットはこの Mac 上で Apple Vision を使って文字認識します。AI による説明の生成は停止中です。")}</small>
@@ -171,7 +166,6 @@ export function VisionSettings(props:ModelProps) {
 
 export function WorkspaceSettings(props:Props) {
   const {update}=props;
-  const t=createTranslator();
   return <fieldset disabled={props.disabled} class="details">
     <legend>{t("ワークスペース")}</legend>
     <SettingsSection>
@@ -184,7 +178,6 @@ export function WorkspaceSettings(props:Props) {
 
 export function ProfileSettings(props:Props & {switchProfile:(source:"file"|"managed")=>void;busy:boolean}) {
   const {update,switchProfile}=props;
-  const t=createTranslator();
   return <fieldset disabled={props.disabled} class="details">
     <legend>{t("プロフィール")}</legend>
     <SettingsSection description={t("切り替えはすぐに保存されます。ファイルを選ぶと、編集中の自己紹介を保存してから切り替えます。生成ごとに UTF-8 の全文を参照し、読めない場合は自己紹介なしで続けます。")}>

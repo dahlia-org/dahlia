@@ -1,14 +1,12 @@
 import { createSignal, onCleanup, Show, untrack } from "solid-js";
 import type { SkillDraft } from "../contract/agents";
 import type { Client } from "../contract/api";
-import { requestError } from "./language-core";
-import { createTranslator } from "./language";
+import { requestError, translate as t } from "./language-core";
 
 type Props={initial:SkillDraft;api:Pick<Client,"saveSkill">;done:(saved:boolean)=>void;
   history?:Client["skillVersion"];locked?:boolean;pinned?:boolean};
 
 export function SkillEditor(props:Props) {
-  const t=createTranslator();
   const initial=untrack(()=>props.initial);
   const [draft,edit]=createSignal(initial);
   const [version,choose]=createSignal(initial.revision);

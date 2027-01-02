@@ -2,8 +2,8 @@ import { ChevronDown, ChevronRight, RefreshCw } from "@lucide/solid";
 import { createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import { calendarLimits, type CalendarChoice } from "../../contract/calendar-selection";
 import { calendarName } from "../calendar/coverage";
-import { createLanguage, createTranslator } from "../language";
-import { latestRequest } from "../workspace-changes";
+import { language, translate as t } from "../language-core";
+import { createLatestRequest } from "../latest-request";
 import "./calendar-selection.css";
 
 type Props = {load:()=>Promise<CalendarChoice[]>} & (
@@ -12,11 +12,10 @@ type Props = {load:()=>Promise<CalendarChoice[]>} & (
 );
 
 export function CalendarSelection(props:Props) {
-  const t=createTranslator(),language=createLanguage();
   const [options,setOptions]=createSignal<CalendarChoice[]>();
   const [expanded,expand]=createSignal(false);
   const [failed,fail]=createSignal(false);
-  const request=latestRequest();
+  const request=createLatestRequest();
   onCleanup(request.cancel);
   const limit=calendarLimits[props.provider];
   const ids=createMemo(()=>new Set(props.selected));

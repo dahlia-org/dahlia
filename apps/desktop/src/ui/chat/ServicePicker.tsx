@@ -3,14 +3,14 @@ import { Cable, RefreshCw, Settings2 } from "@lucide/solid";
 import type { ChatClient } from "../../contract/chat-window";
 import type { ServiceSelection } from "../../contract/gateway";
 import { serviceCatalog, serviceSelection, type Catalog } from "../service-catalog";
-import { latestRequest, observeWorkspace } from "../workspace-changes";
-import { requestError } from "../language-core";
-import { createTranslator } from "../language";
+import { createLatestRequest } from "../latest-request";
+import { observeWorkspace } from "../workspace-changes";
+import { requestError, translate as t } from "../language-core";
 import "../external-tools.css";
 
 export function createServiceAccess(api:Pick<ChatClient,"gateways">,changes:EventTarget,services:()=>boolean,required?:string) {
   const [catalog,display]=createSignal<Catalog>();
-  const request=latestRequest();
+  const request=createLatestRequest();
   const selection=createMemo(()=>serviceSelection(services() ? catalog() : undefined));
   function refresh() {
     if (!services()) return;
@@ -34,7 +34,6 @@ export function createServiceAccess(api:Pick<ChatClient,"gateways">,changes:Even
 const key=(item:ServiceSelection)=>item.host+"/"+item.service;
 
 export function ServicePicker(props:{access:ReturnType<typeof createServiceAccess>;disabled:boolean;manage?:()=>Promise<boolean>;subscriptions?:boolean}) {
-  const t=createTranslator();
   const {catalog,refresh,choose,selection,required}=props.access;
   const [error,fail]=createSignal("");
   async function configure() {

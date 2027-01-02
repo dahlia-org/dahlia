@@ -3,13 +3,11 @@ import { CheckCheck, ChevronDown, CircleCheck, CircleDashed, CircleMinus, Clock3
 import type { ChatClient } from "../contract/chat-window";
 import { workerActive, workerSettled, type WorkerThread } from "../contract/tasks";
 import { observeReport } from "./agents/open-result";
-import { requestError } from "./language-core";
-import { createTranslator } from "./language";
+import { requestError, translate as t } from "./language-core";
 
 type Props={api:Pick<ChatClient,"changeTask"|"moveWorker"|"resolveTask">;agent:string;worker:WorkerThread;disabled:boolean;latest:boolean};
 
 export function WorkerStatus(props:Props) {
-  const t=createTranslator();
   const [busy,lock]=createSignal(false);
   const [error,fail]=createSignal("");
   const active=()=>workerActive(props.worker);
@@ -43,7 +41,6 @@ export function WorkerStatus(props:Props) {
 }
 
 export function TaskResolution(props:{worker:WorkerThread;disabled:boolean;change:(value:WorkerThread["resolution"])=>void}) {
-  const t=createTranslator();
   const resolution=()=>props.worker.resolution;
   const label=()=>t(resolution()==="done" ? "完了" : resolution()==="dismissed" ? "見送り済み" : "タスクを整理");
   return <label class="task-resolution" data-resolution={resolution() ?? "open"} data-disabled={String(props.disabled)}

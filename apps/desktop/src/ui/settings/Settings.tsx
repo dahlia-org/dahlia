@@ -23,10 +23,10 @@ import { disconnectModels } from "../../contract/model-preferences";
 import { settingPages, type SettingsPage as Page } from "../../contract/setting-navigation";
 import { previewAppearance } from "../appearance";
 import { clickedBackdrop } from "../dialog-backdrop";
-import { requestError } from "../language-core";
-import { createLanguage, createTranslator } from "../language";
+import { language, requestError, translate as t } from "../language-core";
 import type { Request } from "../setting-request";
-import { latestRequest, observeWorkspace } from "../workspace-changes";
+import { createLatestRequest } from "../latest-request";
+import { observeWorkspace } from "../workspace-changes";
 import { DisplayLanguage, AppearanceSettings } from "./AppearanceSettings";
 import { CalendarSettings } from "./CalendarSettings";
 import { Permissions } from "./Permissions";
@@ -66,7 +66,6 @@ type API=RequestClient<Pick<PreferenceRequests,"settings"|"configure"|"meetingAp
 type Props={setup:ReturnType<typeof createSetup>;audioBusy:boolean;api:API;changes:EventTarget;workspace:string};
 
 export function Settings(props:Props) {
-  const t=createTranslator();
   const [destination,open]=createSignal<Destination>();
   const [connecting,lock]=createSignal(false);
   const home=()=>savedCategory(props.workspace);
@@ -95,7 +94,6 @@ export function Settings(props:Props) {
 }
 
 function SettingsDialog(props:Props & {connecting:boolean;lock:(value:boolean)=>void;destination:Destination;close:()=>void}) {
-  const t=createTranslator(),language=createLanguage();
   const {api,changes,setup}=props;
   const guide=setup.opened;
   const guideTitle=()=>t(setup.resume() ? "初期設定を再開" : "初期設定ガイド");
@@ -120,7 +118,7 @@ function SettingsDialog(props:Props & {connecting:boolean;lock:(value:boolean)=>
   const saving=()=>state().status.kind==="saving";
   const blocked=()=>state().exit==="blocked";
   const conflict=()=>!!state().draft?.conflicts.length;
-  const read=latestRequest(),models=latestRequest();
+  const read=createLatestRequest(),models=createLatestRequest();
   const [choices,setChoices]=createSignal<ModelOption[]>();
   const [keys,setKeys]=createSignal<ModelKeyProvider[]>([]);
   const [keyError,keyFailed]=createSignal(false);

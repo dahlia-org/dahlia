@@ -6,7 +6,7 @@ import type { Client } from "../../contract/api";
 import type { ScheduleDraft } from "../../contract/tasks";
 import { clickedBackdrop } from "../dialog-backdrop";
 import { EditorDialog } from "../EditorDialog";
-import { createLanguage, createTranslator } from "../language";
+import { language, translate as t } from "../language-core";
 import { meetingAccessLabels } from "../meeting-access";
 import { AgentAvatar } from "./AgentAvatar";
 import { AvatarPicker } from "./AvatarPicker";
@@ -23,7 +23,6 @@ type Props={
 
 export function NewAgent(props:Props & {template?:Template}) {
   const {api,changes}=props;
-  const t=createTranslator();
   const draft=untrack(()=>newAgentDraft(props.template));
   const [agent,update]=createSignal(draft.agent);
   const [description,describe]=createSignal(draft.description);
@@ -73,7 +72,6 @@ export function NewAgent(props:Props & {template?:Template}) {
 }
 
 function Gallery(props:Pick<Props,"api"|"saved"> & {close:()=>void;choose:(template:Template)=>void}) {
-  const t=createTranslator(),language=createLanguage();
   const [url,enter]=createSignal("");
   const {prepare,review,error,loading,close}=createPackageReview(props.api);
   function dismiss() {if (loading()!=="local") props.close();}

@@ -3,8 +3,7 @@ import type { JSX } from "@solidjs/web";
 import { ChevronDown, ChevronLeft, ChevronRight } from "@lucide/solid";
 import type { ChatAddress } from "../../contract/chat-queue";
 import type { ThreadRun } from "../../contract/thread-runs";
-import { requestError } from "../language-core";
-import { createTranslator } from "../language";
+import { requestError, translate as t } from "../language-core";
 import { date, replyTime } from "../time";
 import { Elapsed } from "./WorkLog";
 import "./thread-activity.css";
@@ -28,7 +27,6 @@ type Props<T>={
 };
 
 export function RequestGroup<T>(props:Props<T>) {
-  const t=createTranslator();
   const [open,expand]=createSignal(untrack(()=>props.direction!=="history" && !!props.latest && (props.latest.items.length<=2 || props.latest.items.some(props.active))));
   const [cursors,move]=createSignal<string[]>([]);
   const [loaded,display]=createSignal<Page<T>>();

@@ -2,13 +2,12 @@ import { Check, Pencil, X } from "@lucide/solid";
 import { createMemo, createSignal, Show, untrack } from "solid-js";
 import { avatarColors, avatarFor, mascots, type AgentAvatar as Appearance } from "../../contract/agent-avatar";
 import type { AgentIdentity } from "../../contract/assistant";
-import { createTranslator } from "../language";
+import { translate as t } from "../language-core";
 import { AgentAvatar } from "./AgentAvatar";
 
 const swatches=["空色","白","ラベンダー","ピンク","アプリコット","レモン","若草色","ミント","青みのグレー"] as const;
 
 export function AvatarPicker(props:{agent:AgentIdentity;change:(value:Appearance)=>void}) {
-  const t=createTranslator();
   const [open,show]=createSignal(false);
   const current=createMemo(()=>avatarFor(props.agent));
   const colors=[...new Set([...avatarColors,untrack(current).color])];

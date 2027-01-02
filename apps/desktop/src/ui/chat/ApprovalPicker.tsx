@@ -3,7 +3,7 @@ import { Check, Settings, ShieldCheck, ShieldQuestion, TriangleAlert } from "@lu
 import { Popover } from "../../../lib/components/ui/popover";
 import { approvalModes, type ApprovalMode } from "../../contract/tool-review";
 import { approvalOptions } from "../approval-options";
-import { createTranslator } from "../language";
+import { translate as t } from "../language-core";
 import "./approval.css";
 
 const icons={ask:ShieldQuestion,autoReview:ShieldCheck,fullAccess:TriangleAlert};
@@ -17,7 +17,6 @@ export function ApprovalPicker(props:ApprovalControls & {share?:boolean}) {
     shared[1](props);
     return ()=>shared[1](current=>current===props ? undefined : current);
   });
-  const t=createTranslator();
   const title=()=>t(approvalOptions[props.mode].title);
   function icon() {
     const Icon=icons[props.mode];

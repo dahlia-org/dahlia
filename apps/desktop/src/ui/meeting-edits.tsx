@@ -1,12 +1,11 @@
 import { createSignal } from "solid-js";
 import type { Client } from "../contract/api";
 import type { MeetingField, MeetingPage, PendingMeetingEdit } from "../contract/library";
-import { createTranslator } from "./language";
+import { translate as t } from "./language-core";
 import { clearSavedEdit, meetingEditKey } from "./recovery/edit-journal";
 import { applyEdit, queueEdit, remainingEdit } from "./recovery/meeting-changes";
 
 export function createMeetingEdits(api:Pick<Client,"edit">,workspace:string,saved:(page:PendingMeetingEdit)=>void) {
-  const t=createTranslator();
   const key=meetingEditKey(workspace);
   const [fields,display]=createSignal<PendingMeetingEdit>();
   const [error,fail]=createSignal("");

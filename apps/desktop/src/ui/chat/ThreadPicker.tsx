@@ -3,8 +3,7 @@ import { Archive, CheckCheck, ChevronRight, CircleCheck, Clock3, CornerUpLeft, L
 import type { ChatTarget, Thread } from "../../contract/assistant";
 import type { ChatClient } from "../../contract/chat-window";
 import type { DelegationCard } from "../../contract/delegations";
-import { requestError } from "../language-core";
-import { createTranslator } from "../language";
+import { requestError, translate as t } from "../language-core";
 import { date, relativeTime } from "../time";
 import { clocks } from "../visible-clock";
 import { ChatLabel, chatHits } from "./ChatHits";
@@ -26,7 +25,6 @@ const pageSize=25;
 type Props=ThreadList & ({inline:true;close?:never}|{inline?:false;close:()=>void});
 
 export function DraftOption(props:Pick<ThreadList,"current"|"disabled"|"open"> & {row:DraftRow}) {
-  const t=createTranslator();
   const title=()=>props.row.preview || t(props.row.temporary ? "一時保存の下書き" : props.row.attached ? "添付した資料" : "新しい会話");
   const current=()=>props.current===props.row.thread;
   return <div class="thread-option" data-current={String(current())}>
@@ -39,7 +37,6 @@ export function DraftOption(props:Pick<ThreadList,"current"|"disabled"|"open"> &
 }
 
 export function ThreadPicker(props:Props) {
-  const t=createTranslator();
   const [text,search]=createSignal("");
   const [saving,save]=createSignal(false);
   const [reading,read]=createSignal<{thread:string;item:DelegationCard}>();
@@ -91,7 +88,6 @@ export function ThreadPicker(props:Props) {
 }
 
 function Directory(props:ThreadList & {query:string;saving:boolean;save:(value:boolean)=>void;read:(thread:string,item:DelegationCard)=>void}) {
-  const t=createTranslator();
   const query=untrack(()=>props.query);
   const [now,tick]=createSignal(clocks.minute.read());
   onCleanup(clocks.minute.subscribe(()=>tick(clocks.minute.read())));

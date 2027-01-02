@@ -4,8 +4,8 @@ import { defaultRecognition, fallbackLocales, recognitionLocales, speechLanguage
 import type { RecordingPreferences } from "../../contract/recording-preferences";
 import type { PreferenceRequests } from "../../contract/preferences";
 import type { RequestClient } from "../../contract/request";
-import { createLanguage, createTranslator } from "../language";
-import { latestRequest } from "../workspace-changes";
+import { language, translate as t } from "../language-core";
+import { createLatestRequest } from "../latest-request";
 import { languageOptions } from "./recognition-options";
 import "./recognition.css";
 
@@ -13,7 +13,7 @@ type API=RequestClient<Pick<PreferenceRequests,"speechCatalog">>;
 
 export function createSpeechCatalog(api:API) {
   const [catalog,show]=createSignal<PreferenceRequests["speechCatalog"]["response"]>();
-  const request=latestRequest();
+  const request=createLatestRequest();
   onCleanup(request.cancel);
   function refresh() {
     show(undefined);
@@ -24,7 +24,6 @@ export function createSpeechCatalog(api:API) {
 }
 
 export function SpeechOptions(props:{locales:string[];value:string}) {
-  const language=createLanguage(),t=createTranslator();
   const names=createMemo(()=>new Intl.DisplayNames(language(),{type:"language"}));
   return <For each={props.locales}>{locale=>
     <option value={locale} selected={props.value===locale}>{locale==="auto" ? t("自動判定") : names().of(locale)}</option>}
@@ -35,7 +34,6 @@ type Props={api:API;settings:RecordingPreferences;update:(patch:Partial<Recordin
 
 export function RecognitionLanguage(props:Props) {
   const {catalog,refresh}=createSpeechCatalog(props.api);
-  const t=createTranslator(),language=createLanguage();
   const [open,expand]=createSignal(false);
   const [query,search]=createSignal("");
   let heading!:HTMLButtonElement,input!:HTMLInputElement;

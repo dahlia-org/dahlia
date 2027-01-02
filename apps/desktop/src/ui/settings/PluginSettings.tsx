@@ -5,8 +5,7 @@ import { pluginLimit, type PluginInfo, type PluginSettingsRequests } from "../..
 import type { RequestClient } from "../../contract/request";
 import type { WebRequests } from "../../contract/web-access";
 import { Confirm } from "../ConfirmButton";
-import { createTranslator } from "../language";
-import { requestError } from "../language-core";
+import { requestError, translate } from "../language-core";
 import { PluginPreview } from "./PluginPreview";
 import { WebAccessSettings } from "./WebAccessSettings";
 import "./plugins.css";
@@ -18,7 +17,6 @@ type Props = {
 };
 
 function Included({open}:Pick<Props,"open">) {
-  const translate=createTranslator();
   return <div class="plugin-list included-plugins">
     <button type="button" aria-haspopup="dialog" onClick={open}>
       <ShieldCheck aria-hidden="true"/><span><b>{translate("AI による操作の審査")}</b><small>pi-auto-review</small></span>
@@ -40,7 +38,6 @@ function Included({open}:Pick<Props,"open">) {
 
 export function PluginSettings(props:Props) {
   const {api,open}=props;
-  const translate=createTranslator();
   const [items, setItems] = createSignal<PluginInfo[]>();
   const [adding, setAdding] = createSignal(false);
   const [busy, setBusy] = createSignal(false);

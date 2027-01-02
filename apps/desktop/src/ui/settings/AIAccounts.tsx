@@ -8,9 +8,8 @@ import { duplicateWorkspaceLabels } from "../../contract/model-visibility";
 import type { RequestClient } from "../../contract/request";
 import { accountID } from "../chat/chat-model-options";
 import { clickedBackdrop } from "../dialog-backdrop";
-import { requestError } from "../language-core";
-import { createTranslator } from "../language";
-import { latestRequest } from "../workspace-changes";
+import { requestError, translate as t } from "../language-core";
+import { createLatestRequest } from "../latest-request";
 import { ModelKeys } from "./ModelKeys";
 import { ModelVisibilitySettings, type ModelSettings } from "./ModelVisibilitySettings";
 import { providerAccounts, type Account } from "./provider-accounts";
@@ -25,7 +24,6 @@ type Action="login"|"logout"|"sync";
 type Login={account:Account;host?:string;action:Action;workspaceName?:string};
 
 function AccountDetails(props:{account:Account;host?:string;name:string;rename:()=>void;run:(input:Login)=>void}) {
-  const t=createTranslator();
   let confirm!:HTMLDialogElement;
   const label=()=>props.host ?? props.name;
   const run=(action:Action)=>props.run({account:props.account,host:props.host,action});
@@ -56,7 +54,6 @@ function AccountDetails(props:{account:Account;host?:string;name:string;rename:(
 }
 
 export function AIAccounts(props:Props) {
-  const t=createTranslator();
   const {api,lock}=props;
   const [selected,select]=createSignal("");
   const [plans,setPlans]=createSignal<Subscription[]>([]);
@@ -75,7 +72,7 @@ export function AIAccounts(props:Props) {
   const [error,setError]=createSignal("");
   const [pending,authorize]=createSignal<AbortController>();
   let active=true,working=false,dialog!:HTMLDialogElement;
-  const request=latestRequest();
+  const request=createLatestRequest();
   const accounts=createMemo(()=>providerAccounts(plans(),hosts(),names(),props.keys,gateways()));
   const duplicates=createMemo(()=>duplicateWorkspaceLabels(new Map([...accounts()].map(([id,item])=>[id,item.label]))));
   const current=createMemo(()=>accounts().has(selected()) ? selected() : accounts().keys().next().value);

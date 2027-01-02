@@ -3,10 +3,10 @@ import { ChevronRight, CornerDownLeft, SquareSlash } from "@lucide/solid";
 import type { SkillEntry } from "../../contract/agents";
 import type { PluginCommand } from "../../contract/chat-plugins";
 import type { ChatClient } from "../../contract/chat-window";
-import { createTranslator } from "../language";
-import { requestError } from "../language-core";
+import { requestError, translate as t } from "../language-core";
 import { skillChoices } from "../skill-choices";
-import { latestRequest, observeWorkspace } from "../workspace-changes";
+import { createLatestRequest } from "../latest-request";
+import { observeWorkspace } from "../workspace-changes";
 import { matchingCommands, pluginDraft, positionCommands, type Item } from "./commands";
 import "./plugin-commands.css";
 
@@ -19,7 +19,6 @@ type Props={
 
 function PluginInsertion(props:{api:Props["api"];command:PluginCommand;prompt:string;disabled:boolean;close:()=>void;insert:(text:string)=>void}) {
   let dialog!:HTMLDialogElement;
-  const t=createTranslator();
   const [body,display]=createSignal("");
   const [error,fail]=createSignal("");
   const [busy,lock]=createSignal(false);
@@ -62,7 +61,7 @@ export function createCommands(api:CommandAPI,changes:EventTarget,fail:(message:
   const [active,suggest]=createSignal(false);
   createEffect(()=>menu() || active(),enabled=>{
     if (!enabled) return;
-    const local=latestRequest(),extensions=latestRequest();
+    const local=createLatestRequest(),extensions=createLatestRequest();
     const refresh=()=>local.run(()=>api.mySkills({}),setEntries,reason=>{
       setEntries([]);fail(requestError(reason));
     });
@@ -80,7 +79,6 @@ export function createCommands(api:CommandAPI,changes:EventTarget,fail:(message:
 }
 
 export function CommandMenu(props:Pick<Props,"commands"|"disabled"|"command"|"canCompact"> & {close:()=>void}) {
-  const t=createTranslator();
   const {skills,plugins,preview}=props.commands;
   return <label class="composer-commands"><SquareSlash/>{t("コマンド")}<ChevronRight/>
     <select aria-label={t("スキルを呼び出す")} disabled={props.disabled} onChange={event=>{
@@ -106,7 +104,6 @@ export function CommandMenu(props:Pick<Props,"commands"|"disabled"|"command"|"ca
 }
 
 export function QuestionField(props:Props) {
-  const t=createTranslator();
   const id=crypto.randomUUID();
   let field!:HTMLTextAreaElement,list!:HTMLDivElement;
   // WebKit owns the marked text until composition ends, even when history refreshes.

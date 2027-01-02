@@ -2,7 +2,7 @@ import { createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import { EyeOff, RefreshCw, Search, Star } from "@lucide/solid";
 import { isGateway } from "../../contract/gateway";
 import { setModelsVisible, modelID, type ModelOption, type ModelVisibility } from "../../contract/model-visibility";
-import { createLanguage, createTranslator } from "../language";
+import { language, translate as t } from "../language-core";
 import { searchModels } from "../model-search";
 import { modelDisplayName } from "../model-name";
 import { modelName } from "../reasoning";
@@ -15,7 +15,6 @@ export type ModelSettings={
 };
 
 export function ModelVisibilitySettings(props:ModelSettings) {
-  const t=createTranslator(),language=createLanguage();
   const [ids,read]=createSignal(parseStars(starSnapshot()));
   onCleanup(subscribeStars(()=>read(parseStars(starSnapshot()))));
   const [failed,fail]=createSignal(false);

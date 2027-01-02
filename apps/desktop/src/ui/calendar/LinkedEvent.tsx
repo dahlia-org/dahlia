@@ -4,9 +4,9 @@ import type { Client } from "../../contract/api";
 import { canJoinAndRecord, sameOccurrence, type AgendaItem, type ConferenceTarget, type LinkedEventInfo, type Occurrence } from "../../contract/calendar";
 import type { CalendarAttendee } from "../../contract/calendar-attendees";
 import type { JoinPlan } from "../../contract/recording-preferences";
-import { createLanguage, createRequestError, createTranslator } from "../language";
+import { createRequestError, language, translate as t } from "../language-core";
 import { date } from "../time";
-import { latestRequest } from "../workspace-changes";
+import { createLatestRequest } from "../latest-request";
 import { EventBody } from "./EventBody";
 import { EventStatus, supportsReply, type Agenda } from "./Agenda";
 import { eventTime } from "./event-time";
@@ -19,12 +19,11 @@ type Props={
 };
 
 function Invitees(props:Pick<Props,"api"|"id"|"linked">) {
-  const t=createTranslator();
   const [people,show]=createSignal<CalendarAttendee[]>();
   const [error,fail]=createRequestError();
   const [query,search]=createSignal("");
   const [limit,more]=createSignal(20);
-  const request=latestRequest();
+  const request=createLatestRequest();
   onCleanup(request.cancel);
   function load() {
     const {event,start}=props.linked;
@@ -72,7 +71,6 @@ function createEventActions(props:Pick<Props,"agenda"|"busy">) {
 
 export function LinkedEvent(props:Props) {
   const {api,agenda}=props;
-  const t=createTranslator(),language=createLanguage();
   const saved=()=>{const linked=props.linked;return "title" in linked ? linked : undefined;};
   const item=createMemo(()=>props.plan && agenda.page()?.events.find(entry=>sameOccurrence(entry,props.linked)));
   const time=()=>{language();return date(props.linked.start);};
@@ -108,7 +106,6 @@ type Details=Pick<Props,"api"|"agenda"|"plan"|"busy"|"blocked"|"join"> & {
 
 export function EventDetails(props:Details) {
   const {api,agenda}=props;
-  const t=createTranslator(),language=createLanguage();
   const {busy,run,failure}=untrack(()=>props.actions) ?? createEventActions(props);
   const time=()=>{language();return eventTime(props.item);};
   const invitation=()=>!props.trashed && props.item.participation==="invitee";

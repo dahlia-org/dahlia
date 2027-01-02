@@ -1,13 +1,11 @@
 import { createEffect, createSignal, Show, untrack } from "solid-js";
 import { ChevronLeft, ChevronRight, X } from "@lucide/solid";
 import type { ReferencePreview, ReferenceSource } from "../../contract/assistant";
-import { language } from "../language-core";
-import { createTranslator } from "../language";
+import { language, translate as t } from "../language-core";
 
 type Preview={start:number;count:number;load:(index:number)=>Promise<string>;close:()=>void};
 
 export function ImagePreview(props:Preview) {
-  const t=createTranslator();
   let dialog!:HTMLDialogElement;
   const [index,select]=createSignal(untrack(()=>props.start));
   const [image,show]=createSignal<{index:number;jpeg?:string}>();
@@ -47,7 +45,6 @@ export function ImagePreview(props:Preview) {
 }
 
 export function ReferenceChip(props:{source:ReferenceSource;preview?:ReferencePreview|null;remove:()=>void;disabled?:boolean}) {
-  const t=createTranslator();
   const label=()=>t(props.source.kind==="thread" ? "チャット" : props.source.kind==="summary" ? "要約" : "文字起こし");
   return <div>
     <Show when={props.preview} fallback={<small role="status">{label()} · {props.preview===null ?

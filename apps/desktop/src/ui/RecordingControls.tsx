@@ -3,9 +3,8 @@ import { ArrowUpRight, AudioLines, Check, ChevronsUpDown, Info, Mic, Monitor, X 
 import { Popover } from "../../lib/components/ui/popover";
 import type { Client } from "../contract/api";
 import type { CaptureWindow, InputSelection, Microphone, MicrophoneRequests, RecordingJob, WindowTarget } from "../contract/media";
-import { requestError } from "./language-core";
-import { createTranslator } from "./language";
-import { latestRequest } from "./workspace-changes";
+import { requestError, translate as t } from "./language-core";
+import { createLatestRequest } from "./latest-request";
 
 type Props={
   api:Pick<Client,keyof MicrophoneRequests|"changeInput"|"captureWindows"|"startAutomatic"|"stopAutomatic">;
@@ -15,7 +14,7 @@ type Props={
 export function createMicrophones(api:Pick<Client,"microphones">) {
   const [devices,list]=createSignal<Microphone[]>();
   const [failed,fail]=createSignal(false);
-  const request=latestRequest();
+  const request=createLatestRequest();
   const refresh=()=>request.run(()=>api.microphones({}),result=>{list(result);fail(false);},()=>{list(undefined);fail(true);});
   createEffect(()=>true,()=>{
     void refresh();
@@ -26,7 +25,6 @@ export function createMicrophones(api:Pick<Client,"microphones">) {
 }
 
 export function LiveInputs(props:Props) {
-  const t=createTranslator();
   const {api}=props;
   const {devices,failed,refresh}=createMicrophones(api);
   const mic=()=>props.job.source!=="system";
@@ -73,7 +71,7 @@ export function LiveInputs(props:Props) {
 }
 
 export function Volume(props:{api:Pick<Client,keyof MicrophoneRequests>;device:Microphone;useDefault:boolean;disabled:boolean;refresh:()=>Promise<void>}) {
-  const t=createTranslator(),scope=crypto.randomUUID();
+  const scope=crypto.randomUUID();
   const [opened,toggle]=createSignal(false);
   const [draft,edit]=createSignal<{base:number;percent:number}>();
   const [error,fail]=createSignal("");
@@ -119,7 +117,6 @@ export function Volume(props:{api:Pick<Client,keyof MicrophoneRequests>;device:M
 const windowKey=({pid,id}:WindowTarget)=>pid+":"+id;
 
 export function CaptureTarget(props:Props) {
-  const t=createTranslator();
   const [open,toggle]=createSignal(false);
   const [windows,list]=createSignal<CaptureWindow[]>([]);
   const [status,report]=createSignal<string>();

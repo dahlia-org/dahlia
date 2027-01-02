@@ -4,8 +4,8 @@ import type { PreferenceRequests } from "../../contract/preferences";
 import type { RequestClient } from "../../contract/request";
 import { defaultMeetingLinks, meetingLinkFields, meetingLinkOptions, type MeetingApplication,
   type MeetingLinkField, type MeetingLinkPreferences } from "../../contract/meeting-links";
-import { createTranslator } from "../language";
-import { latestRequest } from "../workspace-changes";
+import { translate as t } from "../language-core";
+import { createLatestRequest } from "../latest-request";
 import "./meeting-links.css";
 
 type Props={
@@ -14,10 +14,9 @@ type Props={
 };
 
 export function MeetingLinkSettings(props:Props) {
-  const t=createTranslator();
   const [installed,receive]=createSignal<MeetingApplication[]>();
   const [failed,fail]=createSignal(false);
-  const request=latestRequest();
+  const request=createLatestRequest();
   onCleanup(request.cancel);
   function reload() {
     fail(false);receive(undefined);

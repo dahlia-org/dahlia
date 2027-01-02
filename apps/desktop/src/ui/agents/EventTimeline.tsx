@@ -9,7 +9,8 @@ import { clock, date } from "../time";
 import { Confirm } from "../ConfirmButton";
 import { resolveDestination } from "../reasoning";
 import { GmailLogo, SlackLogo } from "./intake/IntakeIcon";
-import { inboxQuery } from "./inbox-query";
+import { affectsAgentWork } from "./agent-queries";
+import { createWorkspaceQuery } from "../workspace-query";
 import { SignalDetails } from "./SignalDetails";
 import { taskLabel } from "./task-label";
 import { TaskRow } from "./TaskRow";
@@ -44,9 +45,8 @@ type Props={
   settings:()=>void;
 };
 
-function timelineQuery<T>(props:Props,read:()=>Promise<T>) {
-  const query=inboxQuery(props.changes,read,event=>event.kind==="tasks" && (!event.agent || event.agent===props.agent.id) ||
-    event.kind==="agents" && (!event.id || event.id===props.agent.id) ||
+function watchTimelineQuery<T>(props:Props,read:()=>Promise<T>) {
+  const query=createWorkspaceQuery(props.changes,read,event=>affectsAgentWork(event,props.agent.id) ||
     event.kind==="preferences" || event.kind==="recordings" || event.kind==="recordingStatus");
   query.watch();
   return query;
@@ -54,8 +54,8 @@ function timelineQuery<T>(props:Props,read:()=>Promise<T>) {
 
 function EventTask(props:Props & {id:string}) {
   const {api,changes}=props;
-  const page=timelineQuery(props,()=>api.inbox({agent:props.agent.id,task:props.id}));
-  const catalog=inboxQuery(changes,()=>api.models({}),event=>event.kind==="preferences");
+  const page=watchTimelineQuery(props,()=>api.inbox({agent:props.agent.id,task:props.id}));
+  const catalog=createWorkspaceQuery(changes,()=>api.models({}),event=>event.kind==="preferences");
   catalog.watch(createMemo(()=>!!page.data()?.tasks.some(task=>
     [task.executionModel,task.retryDestination,...task.queued ?? []].some(model=>model && !resolveDestination(model)))));
   return <>
@@ -72,7 +72,7 @@ function EventTask(props:Props & {id:string}) {
 
 function PendingSignal(props:Props & {id:string}) {
   const {api,id}=props;
-  const page=timelineQuery(props,()=>api.agentSignal({agent:props.agent.id,id}));
+  const page=watchTimelineQuery(props,()=>api.agentSignal({agent:props.agent.id,id}));
   const [failure,fail]=createSignal("");
   const [busy,start]=createSignal(false);
   let pending=false;
@@ -106,7 +106,7 @@ function status(event:AgentEvent) {
 export function EventTimeline(props:Props) {
   const [expanded,expand]=createSignal<string>();
   const [before,select]=createSignal<string>();
-  const page=timelineQuery(props,()=>props.api.agentEvents({agent:props.agent.id,filter:"all",before:before()}));
+  const page=watchTimelineQuery(props,()=>props.api.agentEvents({agent:props.agent.id,filter:"all",before:before()}));
   const groups=createMemo(()=>days(page.data()?.events ?? []));
   const deadline=()=>Math.min(...(page.data()?.events ?? []).map(event=>event.transcriptDeadline ?? Infinity));
   createEffect(deadline,time=>{

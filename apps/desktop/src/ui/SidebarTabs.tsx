@@ -1,5 +1,5 @@
 import { CalendarDays, Folder, MessageCircle } from "@lucide/solid";
-import { createTranslator } from "./language";
+import { translate as t } from "./language-core";
 import type { SidebarTab } from "./navigation";
 
 const tabs = [
@@ -9,7 +9,6 @@ const tabs = [
 ] as const;
 
 export function SidebarTabs(props: {tab:SidebarTab; choose:(tab:SidebarTab)=>void}) {
-  const t=createTranslator();
   function move(event:KeyboardEvent & {currentTarget:HTMLDivElement}) {
     if (event.metaKey || event.altKey || event.ctrlKey || event.isComposing) return;
     const index = tabs.findIndex(item => item.id === props.tab);

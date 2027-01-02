@@ -3,8 +3,7 @@ import { CheckCircle2, ChevronRight, CircleAlert, CircleStop, FileText, Image, L
 import type { Client } from "../../contract/api";
 import type { SummaryTask } from "../../contract/assistant";
 import type { ActivitySnapshot } from "../../contract/workspace";
-import { requestError } from "../language-core";
-import { createTranslator } from "../language";
+import { requestError, translate as t } from "../language-core";
 import { positionSummaryPopover } from "./popover";
 import "./summary-activity.css";
 
@@ -20,7 +19,6 @@ const statuses={running:"実行中",stopping:"中止中",stopped:"中止済み",
 const finished=(task:SummaryTask)=>task.stage==="failed" || task.stage==="stopped";
 
 export function SummaryActivity(props:Props) {
-  const t=createTranslator();
   const id=crypto.randomUUID();
   let trigger!:HTMLButtonElement,panel!:HTMLDivElement;
   const batch=()=>props.state.batch;

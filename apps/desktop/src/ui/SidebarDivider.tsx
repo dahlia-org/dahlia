@@ -1,4 +1,4 @@
-import { createTranslator } from "./language";
+import { translate as t } from "./language-core";
 
 const minimum=240, maximum=420, key="sidebar-width";
 
@@ -6,7 +6,6 @@ const clamp=(width:number)=>Math.max(minimum,Math.min(maximum,Math.round(width))
 const shell=(element:Element)=>element.closest<HTMLElement>(".shell");
 
 export function SidebarDivider() {
-  const t=createTranslator();
   let drag:{pointer:number;left:number;width:number}|undefined;
   const restore=(divider:HTMLDivElement)=>queueMicrotask(()=>{
     if (!divider.isConnected) return;

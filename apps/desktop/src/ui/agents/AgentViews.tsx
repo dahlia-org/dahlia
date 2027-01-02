@@ -3,10 +3,9 @@ import { AppWindow, FileText, FolderOpen, Pencil, Plus, RefreshCw, SquareArrowOu
 import type { Client } from "../../contract/api";
 import type { AgentView, ViewCatalog } from "../../contract/agent-views";
 import { AgentDocument } from "../AgentDocument";
-import { requestError, translate } from "../language-core";
-import { createLanguage } from "../language";
+import { language, requestError, translate } from "../language-core";
 import type { AgentPlace } from "../navigation";
-import { latestRequest } from "../workspace-changes";
+import { createLatestRequest } from "../latest-request";
 import { AgentViewEditor } from "./AgentViewEditor";
 import { ReviewList } from "./ReviewList";
 import "./views.css";
@@ -20,11 +19,10 @@ type Props={
 export function AgentViews(props:Props) {
   const {api,visit}=props;
   const {id,path}=untrack(()=>({id:props.id,path:props.path}));
-  const language=createLanguage();
   const [catalog,update]=createSignal<ViewCatalog & {conflicts?:string[]}>();
   const [editing,edit]=createSignal<{revision:string;initial?:AgentView}>();
   const [failure,fail]=createSignal("");
-  const request=latestRequest(),operation=latestRequest();
+  const request=createLatestRequest(),operation=createLatestRequest();
   onCleanup(request.cancel);
   onCleanup(operation.cancel);
   function load() {

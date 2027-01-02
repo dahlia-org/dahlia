@@ -5,7 +5,7 @@ import type { PreferenceRequests } from "../../contract/preferences";
 import type { RecordingPreferences } from "../../contract/recording-preferences";
 import { captionDetectionLocales, recognitionLocales, speechLanguage } from "../../contract/recognition";
 import type { RequestClient } from "../../contract/request";
-import { createLanguage, createTranslator } from "../language";
+import { language, translate as t } from "../language-core";
 import { guidance } from "./caption-guidance";
 import { createSpeechCatalog, SpeechOptions } from "./RecognitionLanguage";
 import { translationOptions } from "./recognition-options";
@@ -18,7 +18,6 @@ type Props={
 };
 
 export function SubtitleSettings(props:Props) {
-  const t=createTranslator(),language=createLanguage();
   const {catalog,refresh}=createSpeechCatalog(props.api);
   const {update}=props;
   const automatic=()=>props.settings.subtitleLocale==="auto";
@@ -79,7 +78,6 @@ export function SubtitleSettings(props:Props) {
 }
 
 function CaptionReadiness(props:CaptionLanguages & Pick<Props,"api"> & {refresh:()=>void}) {
-  const t=createTranslator(),language=createLanguage();
   const [status,show]=createSignal<CaptionLanguageStatus|null>();
   const source=()=>props.locale.split("-")[0]!;
   const target=()=>props.target?.split("-")[0];

@@ -2,12 +2,10 @@ import { createEffect, createSignal, For, onCleanup, Show } from "solid-js";
 import { FileText, Folder, FolderOpen, FolderPlus, LockKeyhole, Plus, X } from "@lucide/solid";
 import { fileLocationLimit, locationAlias, type ChatFileRequests, type FileLocation, type FilePermission } from "../../contract/chat-files";
 import type { RequestClient } from "../../contract/request";
-import { requestError } from "../language-core";
-import { createTranslator } from "../language";
+import { requestError, translate as t } from "../language-core";
 import "./chat-files.css";
 
 export function ChatFileSettings(props:{api:RequestClient<ChatFileRequests>;disabled:boolean;lock:(busy:boolean)=>void}) {
-  const t=createTranslator();
   const {api}=props;
   const [locations,setLocations]=createSignal<FileLocation[]>();
   const [feedback,notice]=createSignal<{target:string;error?:string}>();

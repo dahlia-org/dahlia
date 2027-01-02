@@ -5,8 +5,7 @@ import type { ChatHit, ReferencePreview, ReferenceSource } from "../../contract/
 import type { Attachment } from "../../contract/chat-draft";
 import type { ChatClient } from "../../contract/chat-window";
 import type { Meeting } from "../../contract/library";
-import { language, requestError } from "../language-core";
-import { createTranslator } from "../language";
+import { language, requestError, translate as t } from "../language-core";
 import { date } from "../time";
 import { availableChats, navigateReferences, referenceLabel } from "./reference-selection";
 
@@ -16,7 +15,6 @@ type Props={
 };
 
 function Results(props:Props & {query:string;chat:boolean;select:(source:ReferenceSource)=>void}) {
-  const t=createTranslator();
   const [rows,meetings]=createSignal<Meeting[]>([]);
   const [hits,chats]=createSignal<ChatHit[]>([]);
   const [more,page]=createSignal(false);
@@ -75,7 +73,6 @@ function Results(props:Props & {query:string;chat:boolean;select:(source:Referen
 }
 
 function Review(props:Props & {source:ReferenceSource}) {
-  const t=createTranslator();
   const [preview,display]=createSignal<ReferencePreview>();
   const [error,fail]=createSignal("");
   const source=untrack(()=>props.source);
@@ -98,7 +95,6 @@ function Review(props:Props & {source:ReferenceSource}) {
 }
 
 export function ReferencePicker(props:Props) {
-  const t=createTranslator();
   let dialog!:HTMLDialogElement;
   const [chat,switchTab]=createSignal(!untrack(()=>props.meetings));
   const [query,search]=createSignal("");

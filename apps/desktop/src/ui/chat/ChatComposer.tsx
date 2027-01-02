@@ -16,10 +16,10 @@ import { sameModel } from "../../contract/generation-models";
 import { ChatModel } from "./ChatModel";
 import type { ModelOption } from "../../contract/model-visibility";
 import type { ModelChoice } from "../../contract/provider";
-import { createTranslator } from "../language";
-import { requestError } from "../language-core";
+import { requestError, translate as t } from "../language-core";
 import { destinationLabel, intensity, resolveDestination } from "../reasoning";
-import { latestRequest, observeWorkspace } from "../workspace-changes";
+import { createLatestRequest } from "../latest-request";
+import { observeWorkspace } from "../workspace-changes";
 import { chatModelChoice, chatSelection, reasoningSteps } from "./chat-model-options";
 import { readDraftText, writeDraftText } from "./draft-text";
 import { ImagePreview, ReferenceChip } from "./ChatAttachments";
@@ -42,7 +42,6 @@ type Props = {
 const empty={prompt:"",fresh:false};
 
 export function ChatComposer(props:Props) {
-  const t=createTranslator();
   const {api,draftAddress}=props;
   const {id,scope}=draftAddress;
   const thread=createMemo(()=>storedAddress(props.address).thread);
@@ -71,7 +70,7 @@ export function ChatComposer(props:Props) {
   let active=true,posting=false,restored=false,recovery=false;
   let batch:string|undefined;
   let latest:DraftText=empty;
-  const attachments=latestRequest(),queue=latestRequest(),options=latestRequest();
+  const attachments=createLatestRequest(),queue=createLatestRequest(),options=createLatestRequest();
   function restoreText(fallback?:DraftRecovery) {
     let saved=empty;
     try {saved=readDraftText(localStorage,key);setUnreadable(!!fallback?.protectOriginal);}

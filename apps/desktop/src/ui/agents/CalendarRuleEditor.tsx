@@ -13,7 +13,7 @@ function initialTiming(rule?:CalendarRule) {
   };
 }
 
-export function useCalendarRule(rule?:CalendarRule) {
+export function createCalendarRuleEditor(rule?:CalendarRule) {
   const [timing,setTiming]=createSignal(initialTiming(rule));
   function read() {
     const {daily,dailyAt,weekly,weekday,weeklyAt,before,lead,acceptedOnly}=timing();
@@ -30,7 +30,7 @@ export function useCalendarRule(rule?:CalendarRule) {
   return {timing,read,update};
 }
 
-export function CalendarRuleEditor({editor}:{editor:ReturnType<typeof useCalendarRule>}) {
+export function CalendarRuleEditor({editor}:{editor:ReturnType<typeof createCalendarRuleEditor>}) {
   const {timing,read,update}=editor;
   return <section class="calendar-rule" aria-label={translate("カレンダーの通知")}>
     <div>

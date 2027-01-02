@@ -5,7 +5,7 @@ import { canPromote, canSteer, queueStatus, type ChatAddress, type OutboxCommand
   type WaitingEdit, type WaitingItemView } from "../../contract/chat-queue";
 import type { ChatClient } from "../../contract/chat-window";
 import type { Model } from "../../contract/provider";
-import { createTranslator } from "../language";
+import { translate as t } from "../language-core";
 import { destinationLabel, resolveDestination } from "../reasoning";
 import { ImagePreview, ReferenceChip } from "./ChatAttachments";
 
@@ -27,7 +27,6 @@ function Reference(props:{api:Props["api"];source:ReferenceSnapshot;remove:()=>v
 }
 
 function EditWaiting(props:{initial:WaitingEdit;original:string;api:Props["api"];change:Props["change"]}) {
-  const t=createTranslator();
   // Keep this editor for the lifetime of the edit token, including echoes of older keystrokes.
   let draft=untrack(()=>props.initial);
   const [text,display]=createSignal(draft);
@@ -67,7 +66,6 @@ function EditWaiting(props:{initial:WaitingEdit;original:string;api:Props["api"]
 }
 
 function Images(props:{item:WaitingItemView;list:Props;disabled:boolean}) {
-  const t=createTranslator();
   const [selected,show]=createSignal<number>();
   const images=()=>props.item.request.images!;
   return <div class="waiting-images">
@@ -84,7 +82,6 @@ function Images(props:{item:WaitingItemView;list:Props;disabled:boolean}) {
 }
 
 export function WaitingList(props:Props) {
-  const t=createTranslator();
   const status=createMemo(()=>queueStatus(props.queue,props.data));
   const editing=()=>props.queue.editing;
   const head=()=>props.queue.items[0]!;

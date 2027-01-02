@@ -1,6 +1,6 @@
 import { createEffect, createSignal } from "solid-js";
 import { AudioLines, Captions, ImageIcon, Layers, Scan, Sparkles, TextAlignStart, Video } from "@lucide/solid";
-import { createLanguage, createTranslator } from "../language";
+import { language as current, translate } from "../language-core";
 import { settingPages, type SettingLabel } from "../../contract/setting-navigation";
 import { observeProcessingFlow, processingSources, processingStages, workspaceStep, workspaceSteps, type ProcessingPage } from "./meeting-processing";
 import "./meeting-processing.css";
@@ -15,7 +15,6 @@ type Props = {active:ProcessingPage; select:(page:ProcessingPage)=>void; focus:b
 export function MeetingProcessingFlow(props:Props) {
   let grid!:HTMLDivElement;
   const [paths,setPaths]=createSignal<string[]>([]);
-  const current=createLanguage(),translate=createTranslator();
   const hint=()=>translate("図の項目をクリックすると、下に設定が表示されます。");
   createEffect(()=>props.focus,focus=>observeProcessingFlow(grid,focus,setPaths));
 

@@ -2,9 +2,8 @@ import { createEffect, createSignal, onCleanup, Show } from "solid-js";
 import { preferredThread } from "../../contract/assistant";
 import type { ChatLocation } from "../../contract/chat-window";
 import { SideDock } from "../dock/SideDock";
-import { requestError } from "../language-core";
-import { createTranslator } from "../language";
-import { latestRequest } from "../workspace-changes";
+import { requestError, translate as t } from "../language-core";
+import { createLatestRequest } from "../latest-request";
 import { chatPrefix } from "./draft-text";
 import { MainChat, NewChat } from "./MainChat";
 import "./dock.css";
@@ -13,10 +12,9 @@ type Props=Pick<Parameters<typeof MainChat>[0],"api"|"changes"|"workspace"|"publ
 const target={id:"",scope:"personal"} as const;
 
 export function ChatDock(props:Props) {
-  const t=createTranslator();
   const [location,select]=createSignal<ChatLocation>();
   const [error,fail]=createSignal("");
-  const request=latestRequest();
+  const request=createLatestRequest();
   function load() {
     fail("");
     void request.run(async()=>{

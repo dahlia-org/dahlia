@@ -7,15 +7,16 @@ import { AutomationPicker, AutomationTrigger, type TriggerKind } from "./Automat
 import { IntakeEditor, type TriggerDraft } from "./intake/IntakeEditor";
 import { EditorDialog } from "../EditorDialog";
 import { language, translate } from "../language-core";
-import { CalendarRuleEditor, useCalendarRule } from "./CalendarRuleEditor";
-import { inboxQuery } from "./inbox-query";
+import { CalendarRuleEditor, createCalendarRuleEditor } from "./CalendarRuleEditor";
+import { createWorkspaceQuery } from "../workspace-query";
+import { createAgentProfileQuery } from "./agent-queries";
 import { canRecordIntake } from "../../contract/agent-tools";
 import type { Agent, AgentIdentity } from "../../contract/assistant";
 import { localTime, reminderDisclosure, reminderLimit } from "./reminder-options";
 import { calendarEventLabel, calendarEventNames, clockTime, scheduleLabel, sharingScope, triggers, usesClock } from "./schedule-options";
 import { TriggerConditions } from "./TriggerConditions";
 import { calendarEvents, calendarFields, validEventLead, type CalendarCondition, type CalendarEvent } from "../../contract/calendar-signals";
-import { CronFields, useCronPreview } from "./CronFields";
+import { CronFields, createCronPreview } from "./CronFields";
 import "./automation-editor.css";
 
 const names={...triggers,once:"一度だけ",hourly:"毎時",weekly:"毎週",event:"アプリ内イベント"} as const;
@@ -47,7 +48,7 @@ export function AutomationEditor(props:Props) {
   const [drafts,remember]=createSignal<Partial<Record<TriggerKind,TriggerDraft>>>({});
   const [agent,select]=createSignal(owner);
   const bot=()=>props.roster?.find(item=>item.id===agent());
-  const state=inboxQuery(changes,async()=> {
+  const state=createWorkspaceQuery(changes,async()=> {
     const id=agent();
     return {id,model:await api.agentModels({id})};
   },event=>event.kind==="preferences" || event.kind==="agents" && (!event.id || event.id===agent()));
@@ -76,10 +77,10 @@ export function AutomationEditor(props:Props) {
   }
   const [expression,setExpression]=createSignal(schedule?.cron ?? "0 9 * * 1-5");
   const cron=()=>calendarEvent() ? undefined : timing()==="hourly" ? "0 * * * *" : timing()==="cron" ? expression().trim() : undefined;
-  const preview=useCronPreview(api,()=>once() ? undefined : cron());
+  const preview=createCronPreview(api,()=>once() ? undefined : cron());
   const [interval, setInterval] = createSignal(String(schedule?.trigger === "interval" ? schedule.minutes : 60));
   const [time, setTime] = createSignal(clockTime(schedule && usesClock(schedule.trigger) ? schedule.minutes : 540));
-  const legacyCalendar=useCalendarRule(schedule?.calendar);
+  const legacyCalendar=createCalendarRuleEditor(schedule?.calendar);
   const acceptedOnly=()=>eventAt()!=="invitation" && legacyCalendar.timing().acceptedOnly;
   const calendar=()=>calendarEvent() ? {
     value:{eventAt:eventAt(),leadHours:leadHours(),conditions:conditions().length ? conditions() : undefined,acceptedOnly:acceptedOnly()},
@@ -135,7 +136,7 @@ export function AutomationEditor(props:Props) {
   function externalEditor() {
     const type=untrack(kind),id=untrack(agent);
     if (type==="schedule" || type==="calendar") return;
-    const selected=inboxQuery(changes,()=>api.agentProfile({id}),event=>event.kind==="agents" && (!event.id || event.id===id));
+    const selected=createAgentProfileQuery(api,changes,id);
     selected.watch(()=>!!id && (id!==owner || !props.profile));
     const profile=()=>id===owner && props.profile || selected.data();
     const restricted=()=>!profile() || !canRecordIntake(profile()?.bundle?.tools,profile()?.workerDenied);

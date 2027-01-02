@@ -2,18 +2,17 @@ import { createMemo, createSignal, Show } from "solid-js";
 import type { Client } from "../../contract/api";
 import { workerMeetingTools } from "../../contract/agent-tools";
 import { EditorDialog } from "../EditorDialog";
-import { createLanguage, createTranslator } from "../language";
+import { language, translate as t } from "../language-core";
 import { meetingAccessDescription } from "../meeting-access";
-import { inboxQuery } from "./inbox-query";
+import { createAgentProfileQuery } from "./agent-queries";
 
 type Props={api:Pick<Client,"agentProfile"|"assignTask">;changes:EventTarget;agent:string;close:()=>void;saved:()=>void};
 
 export function TaskEditor(props:Props) {
   const {api,agent}=props;
-  const t=createTranslator(),language=createLanguage();
   const [prompt,edit]=createSignal("");
   const [approved,approve]=createSignal<string>();
-  const profile=inboxQuery(props.changes,()=>api.agentProfile({id:agent}),event=>event.kind==="agents" && (!event.id || event.id===agent));
+  const profile=createAgentProfileQuery(api,props.changes,agent);
   profile.watch();
   const tools=createMemo(()=>{
     const owner=profile.data();

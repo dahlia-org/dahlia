@@ -3,7 +3,7 @@ import { createEffect, createMemo, createSignal, Show } from "solid-js";
 import type { Client } from "../../contract/api";
 import { sameOccurrence, type Occurrence } from "../../contract/calendar";
 import { clickedBackdrop } from "../dialog-backdrop";
-import { createLanguage, createRequestError, createTranslator } from "../language";
+import { createRequestError, language, translate as t } from "../language-core";
 import { createAgenda, Upcoming } from "./Agenda";
 import { eventTime } from "./event-time";
 
@@ -14,7 +14,6 @@ type Props={
 };
 
 export function LinkMeeting(props:Props) {
-  const t=createTranslator();
   const [open,show]=createSignal(false);
   return <>
     <button aria-haspopup="dialog" class="link-meeting" onClick={()=>show(true)}><CalendarDays/>{t("予定を紐付ける")}</button>
@@ -25,7 +24,6 @@ export function LinkMeeting(props:Props) {
 function Picker(props:Props & {close:()=>void}) {
   const {api,changes}=props;
   const agenda=createAgenda(api,changes,()=>true);
-  const t=createTranslator(),language=createLanguage();
   const [selection,select]=createSignal<Occurrence>();
   const [busy,lock]=createSignal(false);
   const [error,fail]=createRequestError();

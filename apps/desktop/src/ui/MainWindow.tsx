@@ -14,8 +14,7 @@ import { SummaryActivity } from "./summary/SummaryActivity";
 import { createSetup, Settings } from "./settings/Settings";
 import { MeetingReview, type Review } from "./meetings/MeetingReview";
 import type { ActivitySnapshot, MeetingSnapshot, WorkspaceOverview } from "../contract/workspace";
-import { requestError } from "./language-core";
-import { createLanguage, createTranslator } from "./language";
+import { language, requestError, translate as t } from "./language-core";
 import { requestSetting } from "./setting-request";
 import { ChatDock } from "./chat/ChatDock";
 import type { ThreadList } from "./chat/ThreadPicker";
@@ -25,7 +24,7 @@ import { watchNewChat } from "./chat/new-chat-shortcut";
 import { newDraftAddress } from "../contract/chat-draft";
 import { chatKey } from "../contract/chat-queue";
 import type { ChatLocation, MainDestination } from "../contract/chat-window";
-import { createDirectory } from "./agents/inbox-query";
+import { createAgentDirectory } from "./agents/agent-queries";
 import { BotApproval, type ApprovalControls } from "./chat/ApprovalPicker";
 import { AgentDock, type BotPage } from "./agents/AgentDock";
 import { AgentViews } from "./agents/AgentViews";
@@ -45,17 +44,34 @@ import { StartupRecovery } from "./recovery/StartupRecovery";
 import type { recoverPendingEdit } from "./recovery/edit-journal";
 import { LibraryBrowser } from "./search/LibraryBrowser";
 import { MeetingPreview } from "./MeetingPreview";
-import { latestRequest, observeWorkspace, refreshMeeting } from "./workspace-changes";
+import { createLatestRequest } from "./latest-request";
+import { affectsActivity, affectsMeeting, observeWorkspace } from "./workspace-changes";
 
-type API=Parameters<typeof WorkspaceActions>[0]["api"] & Parameters<typeof AgentDock>[0]["api"] & Parameters<typeof AgentViews>[0]["api"] & Parameters<typeof AutomationList>[0]["api"] & Parameters<typeof createDirectory>[0] & Parameters<typeof Inbox>[0]["api"] & Parameters<typeof AgentDialog>[0]["api"] & Parameters<typeof Settings>[0]["api"] & Parameters<typeof SummaryActivity>[0]["api"] & Parameters<typeof Projects>[0]["api"] & Parameters<typeof Home>[0]["api"] & Parameters<typeof MeetingPreview>[0]["api"] & Parameters<typeof MainChat>[0]["api"] & Parameters<typeof LibraryBrowser>[0]["api"] & Parameters<typeof MeetingReview>[0]["api"] & Parameters<typeof RecordingDock>[0]["api"] & Pick<Client,"dismissTranscription"|"takeAgentChat"|"joinAndRecord"|"upcoming"|"record"|"stop"|"capture"|"chatWindows"|"activity"|"overview"|"meeting"|"draft"|"edit">;
+type MainWindowAPI =
+  Parameters<typeof WorkspaceActions>[0]["api"] &
+  Parameters<typeof AgentDock>[0]["api"] &
+  Parameters<typeof AgentViews>[0]["api"] &
+  Parameters<typeof AutomationList>[0]["api"] &
+  Parameters<typeof createAgentDirectory>[0] &
+  Parameters<typeof Inbox>[0]["api"] &
+  Parameters<typeof AgentDialog>[0]["api"] &
+  Parameters<typeof Settings>[0]["api"] &
+  Parameters<typeof SummaryActivity>[0]["api"] &
+  Parameters<typeof Projects>[0]["api"] &
+  Parameters<typeof Home>[0]["api"] &
+  Parameters<typeof MeetingPreview>[0]["api"] &
+  Parameters<typeof MainChat>[0]["api"] &
+  Parameters<typeof LibraryBrowser>[0]["api"] &
+  Parameters<typeof MeetingReview>[0]["api"] &
+  Parameters<typeof RecordingDock>[0]["api"] &
+  Pick<Client,"dismissTranscription"|"takeAgentChat"|"joinAndRecord"|"upcoming"|"record"|"stop"|"capture"|"chatWindows"|"activity"|"overview"|"meeting"|"draft"|"edit">;
 type Startup=Awaited<ReturnType<typeof recoverPendingEdit>>;
-type Props={watch?:boolean;api:API;changes:EventTarget;open:()=>Promise<Startup>};
+type Props={watch?:boolean;api:MainWindowAPI;changes:EventTarget;open:()=>Promise<Startup>};
 
 export function MainWindow(props:Props) {
-  const t=createTranslator();
   const [result,display]=createSignal<Startup>();
   const [error,fail]=createSignal("");
-  const request=latestRequest();
+  const request=createLatestRequest();
   function open() {
     fail("");
     return request.run(props.open,display,reason=>{display(undefined);fail(String(reason));});
@@ -71,28 +87,36 @@ export function MainWindow(props:Props) {
   </>;
 }
 
-function Workspace(props:Omit<Props,"open"> & {workspace:string}) {
-  const t=createTranslator();
-  const {api,changes}=props;
-  const setup=createSetup(props.workspace);
-  const language=createLanguage();
-  const [overview,show]=createSignal<WorkspaceOverview>();
-  const [failure,fail]=createSignal("");
-  const [threads,publish]=createSignal<ThreadList>();
-  const [panel,showPanel]=createSignal(false);
+function createSidebarVisibility() {
   const compact=window.matchMedia("(max-width: 650px)");
-  const [visible,toggle]=createSignal(!compact.matches);
-  let wideSidebar=true;
+  const [visible,setVisible]=createSignal(!compact.matches);
+  let visibleWhenWide=true;
   function resizeSidebar() {
-    if (compact.matches) wideSidebar=visible();
-    toggle(!compact.matches && wideSidebar);
+    if (compact.matches) visibleWhenWide=visible();
+    setVisible(!compact.matches && visibleWhenWide);
   }
   compact.addEventListener("change",resizeSidebar);
   onCleanup(()=>compact.removeEventListener("change",resizeSidebar));
+  return {
+    visible,
+    toggle:()=>setVisible(!visible()),
+    closeIfCompact:()=>{if (compact.matches) setVisible(false);},
+  };
+}
+
+function Workspace(props:Omit<Props,"open"> & {workspace:string}) {
+  const {api,changes}=props;
+  const setup=createSetup(props.workspace);
+  const [overview,setOverview]=createSignal<WorkspaceOverview>();
+  const [overviewError,setOverviewError]=createSignal("");
+  const [threads,publish]=createSignal<ThreadList>();
+  const [panel,showPanel]=createSignal(false);
+  const sidebar=createSidebarVisibility();
   const [sidebarTab,selectTab]=createSignal<SidebarTab>("meetings");
   const [searchOpen,showSearch]=createSignal(false);
-  const [place,display]=createSignal<Place>({page:"home"});
-  const directory=createDirectory(api,changes);
+  let current:Place={page:"home"};
+  const [place,setPlace]=createSignal<Place>(current);
+  const directory=createAgentDirectory(api,changes);
   const inbox=createMemo(()=>{const value=place();return value.page==="ai" && value.section==="inbox" ? value : undefined;});
   const botId=createMemo(()=>{const value=place();return value.page==="ai" && value.section!=="inbox" ? value.agent : undefined;});
   const files=createMemo(()=>{const value=place();return value.page==="ai" && (value.section==="views" || value.section==="view") ? value : undefined;});
@@ -103,80 +127,87 @@ function Workspace(props:Omit<Props,"open"> & {workspace:string}) {
   const [overlay,obscure]=createSignal(false);
   const panelOpen=()=>botId() ? !!botPage() : panel();
   const showInbox=(agent?:string)=>visit(inboxPlace(inbox(),agent));
-  const [history,update]=createSignal<History>({back:[],forward:[]});
-  const [detail,showDetail]=createSignal<MeetingSnapshot>();
+  let stack:History={back:[],forward:[]};
+  const [history,setHistory]=createSignal<History>(stack);
+  const [detail,setDetail]=createSignal<MeetingSnapshot>();
   const [sidebarAgenda,watchAgenda]=createSignal(false);
   const agenda=createAgenda(api,changes,createMemo(()=>!!overview()?.calendarEnabled &&
     (sidebarAgenda() || place().page==="home" || place().page==="schedule" || !!(detail()?.draftEvent || detail()?.metadata?.event))));
-  const [problem,report]=createSignal("");
+  const [meetingError,setMeetingError]=createSignal("");
   const [review,confirm]=createSignal<Review>();
-  const [state,showActivity]=createSignal<ActivitySnapshot>();
-  const job=createMemo(()=>state()?.job);
-  const failed=createMemo(()=>state()?.transcriptionNotice);
+  const [activity,setActivity]=createSignal<ActivitySnapshot>();
+  const job=createMemo(()=>activity()?.job);
+  const transcriptionNotice=createMemo(()=>activity()?.transcriptionNotice);
   const openRecording=({id,recording}:PendingRecording)=>visit({page:"meeting",id,recording,tab:"text"});
-  const recordTitle=()=>job() && state()?.titles[job()!.meeting];
+  const recordingTitle=()=>job() && activity()?.titles[job()!.meeting];
   const [busy,lock]=createSignal(false);
   const [recordError,warn]=createSignal<{message:string;checkAccess:boolean}>();
   let changing=false,capturing=false;
   const [shooting,setShooting]=createSignal(false);
   const [captureError,failCapture]=createSignal("");
-  const [activityError,activityFailed]=createSignal("");
+  const [activityError,setActivityError]=createSignal("");
   const [notice,notify]=createSignal("");
   createEffect(notice,message=>{
     if (!message) return;
     const timer=setTimeout(()=>notify(""),2600);
     return ()=>clearTimeout(timer);
   });
-  const projects=latestRequest(),meeting=latestRequest(),activity=latestRequest();
+  const overviewRequest=createLatestRequest(),meetingRequest=createLatestRequest(),activityRequest=createLatestRequest();
   function refreshActivity() {
-    return activity.run(()=>api.activity({}),result=>{
-      activityFailed("");showActivity(result);
-    },reason=>activityFailed(requestError(reason)));
+    return activityRequest.run(()=>api.activity({}),result=>{
+      setActivityError("");setActivity(result);
+    },reason=>setActivityError(requestError(reason)));
   }
   const selected=createMemo(()=>{const current=place();return current.page==="meeting" ? current : undefined;});
   const schedule=createMemo(()=>{const current=place();return current.page==="schedule" ? current : undefined;});
   const project=createMemo(()=>{const current=place();return current.page==="projects" ? current : undefined;});
   const chat=createMemo(()=>chatLocation(place()));
-  let current:Place={page:"home"},stack:History={back:[],forward:[]};
-  function load() {
-    fail("");
-    void projects.run(()=>api.overview({}),show,reason=>fail(requestError(reason)));
+  function refreshOverview() {
+    setOverviewError("");
+    void overviewRequest.run(()=>api.overview({}),setOverview,reason=>setOverviewError(requestError(reason)));
   }
-  let reading=false;
+  let readingMeeting=false;
   const edits=createMeetingEdits(api,props.workspace,page=>{
     const previous=detail();
     if (current.page!=="meeting" || previous?.meeting?.id!==page.id) return;
     const title=page.title.trim() || (current.id ? t("新しいミーティング") : "");
-    showDetail({...previous,meeting:applyEdit(previous.meeting,{...page,title})});
+    setDetail({...previous,meeting:applyEdit(previous.meeting,{...page,title})});
     if (page.only!=="note" && title!==previous.meeting.title) {
-      showActivity(value=>value && Object.hasOwn(value.titles,page.id)
+      setActivity(value=>value && Object.hasOwn(value.titles,page.id)
         ? {...value,titles:{...value.titles,[page.id]:title}} : value);
       changes.dispatchEvent(new CustomEvent("meetingTitleSaved",{detail:{id:page.id,title}}));
     }
     if (!current.id && (page.title.trim() || page.note.trim())) {
-      current={...current,id:page.id};
-      display(current);
-      read();
-    } else if (reading) read();
+      replacePlace({...current,id:page.id});
+      readMeeting();
+    } else if (readingMeeting) readMeeting();
   });
-  function read(start:RecordingStart=false) {
+  function readMeeting(start:RecordingStart=false) {
     if (current.page!=="meeting" || chatLocation(current)) return;
     const {id,project,occurrence}=current;
-    report("");
-    reading=true;
-    void meeting.run(()=>id ? api.meeting({id}) : api.draft({project,occurrence}),value=>{
+    setMeetingError("");
+    readingMeeting=true;
+    void meetingRequest.run(()=>id ? api.meeting({id}) : api.draft({project,occurrence}),value=>{
       if (value.workspace!==props.workspace || !value.meeting?.id || id && value.meeting.id!==id) throw Error(t("会議を読み込めませんでした。"));
       if (occurrence && !id && value.metadata && current.page==="meeting") {
-        current={...current,id:value.meeting.id};display(current);
+        replacePlace({...current,id:value.meeting.id});
       }
-      reading=false;showDetail(value);
+      readingMeeting=false;setDetail(value);
       if (start) {
         const ticket=revision,target=value.meeting.id;
         queueMicrotask(()=>{if (ticket===revision) void startRecording(target,start);});
       }
-    },reason=>{reading=false;report(requestError(reason));});
+    },reason=>{readingMeeting=false;setMeetingError(requestError(reason));});
   }
   let revision=0;
+  function replacePlace(next:Place) {
+    current=next;
+    setPlace(next);
+  }
+  function changePage(next:Place) {
+    revision++;
+    replacePlace(next);
+  }
   function blocked() {
     if (document.body.inert || document.querySelector("[data-composing]") || pendingDockEdit()) return true;
     if (document.querySelector("dialog[open]")) {notify(t("ダイアログを閉じてから再度お試しください。"));return true;}
@@ -185,23 +216,23 @@ function Workspace(props:Omit<Props,"open"> & {workspace:string}) {
   }
   function visit(next:Place,start:RecordingStart=false) {
     if (blocked()) return;
-    if (!edits.pending()) return commit(next,undefined,start);
+    if (!edits.pending()) return commitNavigation(next,undefined,start);
     const ticket=++revision;
     void edits.flush().then(ok=>{
-      if (ok && ticket===revision && !edits.pending() && !blocked()) commit(next,undefined,start);
+      if (ok && ticket===revision && !edits.pending() && !blocked()) commitNavigation(next,undefined,start);
     });
   }
-  function commit(next:Place,direction?:Direction,start:RecordingStart=false) {
+  function commitNavigation(next:Place,direction?:Direction,start:RecordingStart=false) {
     revision++;
     if (next.page!=="ai" || next.agent!==botId() || next.section==="inbox" ||
         overlay() && !document.querySelector(".agent-dock [data-unsaved]")) selectPage(undefined);
     if (!direction && next.page==="ai" && current.page!=="ai") selectTab("chat");
-    if (compact.matches) toggle(false);
+    sidebar.closeIfCompact();
     stack=remember(stack,current,next,direction);
-    current=next;
-    update(stack);display(next);
-    meeting.cancel();reading=false;showDetail(undefined);report("");
-    read(start);
+    setHistory(stack);
+    replacePlace(next);
+    meetingRequest.cancel();readingMeeting=false;setDetail(undefined);setMeetingError("");
+    readMeeting(start);
   }
   const destination=(location:ChatLocation)=>chatPlace({...location,target:location});
   function startChat(id?:string,thread=newDraftAddress()) {
@@ -213,10 +244,10 @@ function Workspace(props:Omit<Props,"open"> & {workspace:string}) {
     editAgent(undefined);
     if (current.page==="ai" && current.agent===id) {
       stack=withoutAgent(stack,id);
-      commit({page:"home"},stack.back.at(-1)?.page==="home" ? "back":undefined);
+      commitNavigation({page:"home"},stack.back.at(-1)?.page==="home" ? "back":undefined);
     }
     stack=withoutAgent(stack,id);
-    update(stack);
+    setHistory(stack);
   }
   async function openAgent(id:string) {
     if (blocked()) return;
@@ -248,8 +279,8 @@ function Workspace(props:Omit<Props,"open"> & {workspace:string}) {
       if (location) await api.reclaimChat(location);
       if (ticket!==revision || edits.pending() || blocked()) return;
       stack=history;
-      if (next) commit(next,direction);
-      else update(stack);
+      if (next) commitNavigation(next,direction);
+      else setHistory(stack);
     } catch (reason) {if (ticket===revision) notify(requestError(reason));}
   }
   createEffect(()=>!!overview(),ready=>{
@@ -307,8 +338,8 @@ function Workspace(props:Omit<Props,"open"> & {workspace:string}) {
   const openMeeting=(id:string,shot?:string,tab?:string,query?:string)=>visit({page:"meeting",id,shot,tab:shot ? "images" : tab,query});
   function savedMeeting(id:string) {
     if (current.page!=="meeting" || detail()?.meeting?.id!==id) return;
-    if (!current.id) {current={...current,id};display(current);}
-    read();
+    if (!current.id) replacePlace({...current,id});
+    readMeeting();
   }
   async function meetingShortcut(action:"record"|"capture") {
     const location=chat();
@@ -324,7 +355,7 @@ function Workspace(props:Omit<Props,"open"> & {workspace:string}) {
   }
   async function capture(id:string,meetingTitle?:string) {
     if (capturing || document.querySelector("dialog[open]")) return;
-    const title=detail()?.meeting?.id===id ? detail()?.meeting?.title : meetingTitle ?? recordTitle();
+    const title=detail()?.meeting?.id===id ? detail()?.meeting?.title : meetingTitle ?? recordingTitle();
     capturing=true;setShooting(true);failCapture("");
     try {
       await api.capture({id});
@@ -372,11 +403,11 @@ function Workspace(props:Omit<Props,"open"> & {workspace:string}) {
   }
   const controls={get job(){return job();},get busy(){return busy();},stop,open:openMeeting};
   const dock=()=><Show when={job()?.recording} keyed>{_key=> <RecordingDock api={api} {...controls} job={job()!}
-    title={recordTitle()} floating={!visible()}/>}</Show>;
+    title={recordingTitle()} floating={!sidebar.visible()}/>}</Show>;
   function search() {
     showSearch(true);
   }
-  function shortcut(event:KeyboardEvent) {
+  function handleShortcut(event:KeyboardEvent) {
     if (event.defaultPrevented || event.repeat || event.isComposing || event.keyCode===229 || document.querySelector("dialog[open]")) return;
     const key=event.key.toLowerCase();
     if (key==="escape" && botPage() && overlay()) {
@@ -417,12 +448,12 @@ function Workspace(props:Omit<Props,"open"> & {workspace:string}) {
     }
     else if (key==="f") search();
     else if (key==="b" && event.shiftKey && !event.altKey && !event.ctrlKey && (!chat() || bot())) togglePanel();
-    else if (key==="b" && !event.shiftKey) toggle(!visible());
+    else if (key==="b" && !event.shiftKey) sidebar.toggle();
     else return;
     event.preventDefault();
   }
   const reloadKey="dev-place:"+props.workspace;
-  function guard(event:Event) {
+  function guardReload(event:Event) {
     if (!overview() || job() || changing || capturing || edits.pending() || blocksReload()) {
       event.preventDefault();return;
     }
@@ -431,40 +462,36 @@ function Workspace(props:Omit<Props,"open"> & {workspace:string}) {
       catch {event.preventDefault();}
     }
   }
-  function open(event:Event) {
+  function handleOpenMeeting(event:Event) {
     const {id,start}=(event as CustomEvent<Contract["webview"]["messages"]["openMeeting"]>).detail;
     if (start) {if (!changing && !job()) visit({page:"meeting",id},start);return;}
     if (id) openMeeting(id);
     else createMeeting();
   }
-  changes.addEventListener("openMeeting",open);
+  changes.addEventListener("openMeeting",handleOpenMeeting);
   changes.addEventListener("showMain",showMain);
-  changes.addEventListener("canReload",guard);
-  window.addEventListener("keydown",shortcut);
+  changes.addEventListener("canReload",guardReload);
+  window.addEventListener("keydown",handleShortcut);
   onCleanup(observeWorkspace(changes,change=>{
     if (change.kind==="conversation" && change.resolvedDraft!==undefined && change.thread) {
       stack=resolveDraft(stack,{...change.target,thread:change.resolvedDraft},change.thread);
-      update(stack);
+      setHistory(stack);
     }
-    const affectsActivity=(id:string)=>id===failed()?.id || Object.hasOwn(state()?.titles ?? {},id);
-    if (change.kind==="recordingStatus" || change.kind==="recordings" || change.kind==="pending" || change.kind==="summaries" ||
-        change.kind==="canvas" && job()?.meeting===change.id && !!job()?.canvasThread ||
-        change.kind==="meeting" && affectsActivity(change.id) ||
-        change.kind==="meetings" && change.ids.some(affectsActivity)) refreshActivity();
-    if (change.kind==="projects" || change.kind==="preferences") load();
-    if (current.page==="meeting" && current.id && refreshMeeting(change,current.id)) read();
+    if (affectsActivity(change,activity())) refreshActivity();
+    if (change.kind==="projects" || change.kind==="preferences") refreshOverview();
+    if (current.page==="meeting" && current.id && affectsMeeting(change,current.id)) readMeeting();
     else if (current.page==="meeting" && !current.id && detail()?.draftEvent && change.kind==="meeting" && detail()?.meeting?.id===change.id)
       savedMeeting(change.id);
   }));
   onCleanup(()=>{
-    revision++;projects.cancel();meeting.cancel();activity.cancel();
+    revision++;overviewRequest.cancel();meetingRequest.cancel();activityRequest.cancel();
     changes.removeEventListener("showMain",showMain);
-    changes.removeEventListener("openMeeting",open);
-    changes.removeEventListener("canReload",guard);
-    window.removeEventListener("keydown",shortcut);
+    changes.removeEventListener("openMeeting",handleOpenMeeting);
+    changes.removeEventListener("canReload",guardReload);
+    window.removeEventListener("keydown",handleShortcut);
   });
   createEffect(()=>true,()=>{
-    load();refreshActivity();
+    refreshOverview();refreshActivity();
     if (!props.watch) return;
     let saved:Place;
     try {
@@ -473,13 +500,13 @@ function Workspace(props:Omit<Props,"open"> & {workspace:string}) {
       window.sessionStorage.removeItem(reloadKey);
       saved=JSON.parse(value);
     } catch {return;}
-    if (saved && ["meeting","ai","projects","workspace","schedule"].includes(saved.page)) commit(saved);
+    if (saved && ["meeting","ai","projects","workspace","schedule"].includes(saved.page)) commitNavigation(saved);
   });
   return <div class="shell" data-renderer="solid">
     <div class="window-navigation" role="group" aria-label={t("ナビゲーション")}>
-      <button aria-expanded={visible() ? "true" : "false"} aria-description={t("サイドバーの表示切り替え (⌘B)")} aria-keyshortcuts="Meta+B"
-        aria-label={t(visible() ? "サイドバーを閉じる" : "サイドバーを開く")} onClick={()=>toggle(!visible())}>
-        {visible() ? <PanelLeftClose/> : <PanelLeftOpen/>}
+      <button aria-expanded={sidebar.visible() ? "true" : "false"} aria-description={t("サイドバーの表示切り替え (⌘B)")} aria-keyshortcuts="Meta+B"
+        aria-label={t(sidebar.visible() ? "サイドバーを閉じる" : "サイドバーを開く")} onClick={sidebar.toggle}>
+        {sidebar.visible() ? <PanelLeftClose/> : <PanelLeftOpen/>}
       </button>
       <button aria-label={t("戻る")} aria-description={t("戻る (⌘[)")} aria-keyshortcuts="Meta+[" disabled={!history().back.length} onClick={()=>travel("back")}><ArrowLeft/></button>
       <button aria-label={t("進む")} aria-description={t("進む (⌘])")} aria-keyshortcuts="Meta+]" disabled={!history().forward.length} onClick={()=>travel("forward")}><ArrowRight/></button>
@@ -500,11 +527,11 @@ function Workspace(props:Omit<Props,"open"> & {workspace:string}) {
       showAutomations={()=>showAutomations(true)} editAgent={target=>{if (!pendingDockEdit()) editAgent(target);}} directory={directory} inbox={!!inbox()} showInbox={()=>showInbox()}
       openAgent={id=>inbox() ? showInbox(id) : openAgent(id)} agent={inbox()?.agent ?? botId()}
       agenda={agenda} watchAgenda={watchAgenda} calendar={overview()?.calendarEnabled} source={overview()?.calendarSource}
-      schedule={openSchedule} event={openEvent} dock={dock} quick={quick} busy={busy()} create={createMeeting} api={api} changes={changes} review={confirm} job={job()} visible={visible()} projects={overview()?.projects ?? []}
+      schedule={openSchedule} event={openEvent} dock={dock} quick={quick} busy={busy()} create={createMeeting} api={api} changes={changes} review={confirm} job={job()} visible={sidebar.visible()} projects={overview()?.projects ?? []}
       openProject={openProject} selectedProject={project()?.id}
       active={chat()} openChat={hit=>visit(chatPlace(hit))}
       series={detail()?.metadata?.event?.series} selected={selected()?.id} shot={selected()?.shot} open={openMeeting}/>
-    <Show when={!visible()}>{dock()}</Show>
+    <Show when={!sidebar.visible()}>{dock()}</Show>
     <main>
       <div class="toolbar workspace-bar electrobun-webkit-app-region-drag">
         <Show when={selected() || project() || place().page==="home" || place().page==="workspace"}>
@@ -525,7 +552,7 @@ function Workspace(props:Omit<Props,"open"> & {workspace:string}) {
           </nav>
         </div>}</Show>
         <WorkspaceActions api={api} changes={changes} visit={hit=>visit(chatPlace(hit))} report={notify}/>
-        <Show when={state()}>{snapshot=><SummaryActivity api={api} state={snapshot()} open={id=>openMeeting(id,undefined,"summary")}/>}</Show>
+        <Show when={activity()}>{snapshot=><SummaryActivity api={api} state={snapshot()} open={id=>openMeeting(id,undefined,"summary")}/>}</Show>
       </div>
       <Show when={bot() || !chat() && !botId()}>
         <button class="dock-toggle electrobun-webkit-app-region-no-drag" onClick={togglePanel} aria-keyshortcuts="Meta+Shift+B"
@@ -534,14 +561,14 @@ function Workspace(props:Omit<Props,"open"> & {workspace:string}) {
           {panelOpen() ? <PanelRightClose/> : <PanelRightOpen/>}
         </button>
       </Show>
-      <Show when={failure() || activityError()}><p role="alert">{failure() || activityError()} <button onClick={()=>{load();refreshActivity();}}>{t("再試行")}</button></p></Show>
+      <Show when={overviewError() || activityError()}><p role="alert">{overviewError() || activityError()} <button onClick={()=>{refreshOverview();refreshActivity();}}>{t("再試行")}</button></p></Show>
       <Show when={captureError()}><p role="alert">{captureError()} <CheckAccess changes={changes}/><button onClick={()=>failCapture("")}>{t("閉じる")}</button></p></Show>
       <Show when={recordError()}>{error=><p role="alert">{error().message}
         {error().checkAccess && <CheckAccess changes={changes}/>}<button onClick={()=>warn(undefined)}>{t("閉じる")}</button>
       </p>}</Show>
-      <Show when={failed()?.failure}>{failure=><div class="active-job" role="status">
-        <button class="return" onClick={()=>openRecording(failed()!)}>
-          <span class="truncate">{failed()?.title}</span>{(language(),failureMessage(failure()))}
+      <Show when={transcriptionNotice()?.failure}>{failure=><div class="active-job" role="status">
+        <button class="return" onClick={()=>openRecording(transcriptionNotice()!)}>
+          <span class="truncate">{transcriptionNotice()?.title}</span>{(language(),failureMessage(failure()))}
         </button>
         <button onClick={()=>void api.dismissTranscription({attempt:failure().attempt}).catch(reason=>notify(requestError(reason)))}>{t("通知を閉じる")}</button>
       </div>}</Show>
@@ -558,7 +585,7 @@ function Workspace(props:Omit<Props,"open"> & {workspace:string}) {
             <MainChat publish={publish} api={api} changes={changes} workspace={props.workspace} location={location}
               select={next=>{
                 // A send can resolve its own draft while busy. Leaving the chat must still guard unsaved edits.
-                if (next.scope===location.scope && next.id===location.id) commit(destination(next));
+                if (next.scope===location.scope && next.id===location.id) commitNavigation(destination(next));
                 else visit(destination(next));
               }}/>}
           </Show>
@@ -571,7 +598,7 @@ function Workspace(props:Omit<Props,"open"> & {workspace:string}) {
               <WorkspacePage api={api} changes={changes} items={overview()?.projects ?? []} open={openMeeting} projects={openProject}/>
             </Show>
             <Show when={place().page==="home"}>
-              <Home openRecording={openRecording} busy={busy() || !!job() || !state()}
+              <Home openRecording={openRecording} busy={busy() || !!job() || !activity()}
                 transcribe={({id,recording,failure})=>{if (!job()) void changeRecording(()=>api.transcribe({id,recording,retryAttempt:failure?.attempt}));}}
                 openInbox={()=>showInbox()} counts={directory.counts} guide={setup.marker()==="done" ? undefined : setup.open} resume={!!setup.resume()} agenda={agenda} source={overview()?.calendarEnabled ? overview()?.calendarSource : undefined}
                 event={openEvent} schedule={openSchedule} create={()=>visit({page:"meeting",tab:"note"})} api={api} changes={changes} workspace={props.workspace} open={openMeeting} projects={openProject}/>
@@ -579,17 +606,17 @@ function Workspace(props:Omit<Props,"open"> & {workspace:string}) {
             <Show when={schedule()}>{page=>
               <Schedule api={api} agenda={agenda} enabled={!!overview()?.calendarEnabled} place={page()} open={openEvent}
                 plan={overview()?.joinPlan} join={joinScheduled} busy={busy()} blocked={!!job()}
-                change={next=>{revision++;current=next;display(next);}}/>}
+                change={changePage}/>}
             </Show>
             <Show when={project()}>{page=>
-              <Show when={overview()} fallback={!failure() && <p role="status">{t("読み込み中…")}</p>}>{data=>
+              <Show when={overview()} fallback={!overviewError() && <p role="status">{t("読み込み中…")}</p>}>{data=>
                 <Projects create={createMeeting} api={api} changes={changes} place={page()} items={data().projects} open={openMeeting} projects={openProject}
-                  workspace={props.workspace} change={next=>{revision++;current=next;display(next);}}/>}
+                  workspace={props.workspace} change={changePage}/>}
               </Show>}
             </Show>
             <Show when={selected()}>
-              <Show when={problem()}><p role="alert">{problem()} <button onClick={()=>read()}>{t("再試行")}</button></p></Show>
-              <Show when={detail()?.meeting?.id} keyed fallback={!problem() && <p role="status">{t("読み込み中…")}</p>}>{id=>
+              <Show when={meetingError()}><p role="alert">{meetingError()} <button onClick={()=>readMeeting()}>{t("再試行")}</button></p></Show>
+              <Show when={detail()?.meeting?.id} keyed fallback={!meetingError() && <p role="status">{t("読み込み中…")}</p>}>{id=>
                 <MeetingPreview projects={overview()?.projects ?? []} saved={savedMeeting} source={overview()?.calendarEnabled ? overview()?.calendarSource : undefined}
                   agenda={agenda} plan={overview()?.calendarEnabled ? overview()?.joinPlan : undefined}
                   join={(target,plan)=>void startRecording(id,true,{...target,plan})} generation={overview()?.generation} changes={changes} notify={notify} shooting={shooting()} capture={()=>void capture(id)} analyze={!!overview()?.joinPlan.analyzeCaptures}
@@ -597,7 +624,7 @@ function Workspace(props:Omit<Props,"open"> & {workspace:string}) {
                   chat={thread=>startChat(id,thread)} restore={()=>confirm({mode:"restore",ids:[id]})} visitShot={shot=>openMeeting(id,shot)}
                   select={tab=>{
                     if (current.page!=="meeting" || current.tab===tab) return;
-                    current={...current,tab,shot:undefined,query:undefined,recording:undefined};display(current);
+                    replacePlace({...current,tab,shot:undefined,query:undefined,recording:undefined});
                   }}/>
               }</Show>
             </Show>
@@ -614,7 +641,7 @@ function Workspace(props:Omit<Props,"open"> & {workspace:string}) {
         </Show>
       </div></BotApproval>
     </main>
-    <Show when={review()} keyed>{value=><MeetingReview api={api} changes={changes} generation={overview()?.generation} batch={!!state()?.batch} projects={overview()?.projects ?? []} recording={job()?.meeting}
+    <Show when={review()} keyed>{value=><MeetingReview api={api} changes={changes} generation={overview()?.generation} batch={!!activity()?.batch} projects={overview()?.projects ?? []} recording={job()?.meeting}
       review={value} close={()=>confirm(undefined)} done={message=>{confirm(undefined);value.done?.();notify(message);}}/>}</Show>
     <Show when={notice()}><div class="toast" role="status">{notice()}</div></Show>
   </div>;

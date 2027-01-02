@@ -3,7 +3,7 @@ import { Clock } from "@lucide/solid";
 import type { AutomationAPI } from "./automation-api";
 import { language, translate } from "../language-core";
 
-export function useCronPreview(api:AutomationAPI,read:()=>string|undefined) {
+export function createCronPreview(api:AutomationAPI,read:()=>string|undefined) {
   const [result,set]=createSignal<{cron:string;next:number|null}>();
   createEffect(read,cron=>{
     if (!cron) return;

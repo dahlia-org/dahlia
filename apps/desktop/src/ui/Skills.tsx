@@ -1,16 +1,15 @@
 import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import type { Client } from "../contract/api";
 import { skills, type SkillDraft, type SkillEntry } from "../contract/agents";
-import { createTranslator } from "./language";
-import { requestError } from "./language-core";
-import { latestRequest, observeWorkspace } from "./workspace-changes";
+import { requestError, translate as t } from "./language-core";
+import { createLatestRequest } from "./latest-request";
+import { observeWorkspace } from "./workspace-changes";
 import { builtins } from "./skill-choices";
 import { SkillEditor } from "./SkillEditor";
 
 type API=Pick<Client,"mySkills"|"saveSkill"|"skillVersion"|"setSkillPolicy">;
 
 export function Skills({api,changes}:{api:API;changes:EventTarget}) {
-  const t=createTranslator();
   const included=createMemo(builtins);
   const [items,list]=createSignal<SkillEntry[]>([]);
   const [current,open]=createSignal<SkillDraft>();
@@ -24,7 +23,7 @@ export function Skills({api,changes}:{api:API;changes:EventTarget}) {
     catch (reason) {if (active) fail(requestError(reason));}
     finally {if (active) lock(false);}
   }
-  const read=latestRequest();
+  const read=createLatestRequest();
   function refresh() {
     return read.run(()=>api.mySkills({}),list,reason=>fail(requestError(reason)));
   }

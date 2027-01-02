@@ -8,8 +8,7 @@ import type { MeetingPage } from "../contract/library";
 import type { MeetingSnapshot } from "../contract/workspace";
 import { CanvasLink, CanvasViewer } from "./canvas/CanvasWindow";
 import { ProjectMark } from "./projects/ProjectMark";
-import { projectLabel, requestError } from "./language-core";
-import { createTranslator } from "./language";
+import { projectLabel, requestError, translate as t } from "./language-core";
 import { CheckAccess, RecordButton, type Controls } from "./Recording";
 import { Summary } from "./summary/Summary";
 import { Screenshots } from "./images/Screenshots";
@@ -35,7 +34,6 @@ type Props=Pick<Calendar,"plan"|"agenda"|"join"> & {
 };
 
 export function MeetingPreview(props:Props) {
-  const t=createTranslator();
   const project=()=>props.projects.find(item=>item.id===(props.detail.metadata ? props.detail.metadata.projectId : props.meeting.initialProject));
   const linked=()=>props.detail.metadata?.event ?? props.detail.draftEvent;
   const [input,display]=createSignal<string>();
@@ -144,7 +142,6 @@ export function MeetingPreview(props:Props) {
 }
 
 function MeetingExport(props:Pick<Props,"api"|"edits"|"notify"> & {id:string;transcript:boolean}) {
-  const t=createTranslator();
   const [error,fail]=createSignal("");
   const [busy,lock]=createSignal(false);
   let dialog!:HTMLDialogElement,field!:HTMLSelectElement,working=false;
@@ -185,7 +182,6 @@ function MeetingExport(props:Pick<Props,"api"|"edits"|"notify"> & {id:string;tra
 }
 
 function MeetingCanvas(props:{api:API;id:string;current?:string|null;trashed?:boolean}) {
-  const t=createTranslator();
   const [body,show]=createSignal<string|null>();
   const [error,fail]=createSignal("");
   const [openError,report]=createSignal("");

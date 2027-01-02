@@ -4,9 +4,9 @@ import type { Client } from "../../contract/api";
 import type { ChatTarget } from "../../contract/assistant";
 import type { ChatLocation } from "../../contract/chat-window";
 import { chatKey } from "../../contract/chat-queue";
-import { requestError } from "../language-core";
-import { createTranslator } from "../language";
-import { latestRequest, observeWorkspace, refreshMeeting } from "../workspace-changes";
+import { requestError, translate as t } from "../language-core";
+import { createLatestRequest } from "../latest-request";
+import { observeWorkspace, affectsMeeting } from "../workspace-changes";
 import { chatPrefix } from "./draft-text";
 import { newDraftAddress } from "../../contract/chat-draft";
 import { watchNewChat } from "./new-chat-shortcut";
@@ -18,7 +18,6 @@ type Props={publish?:Parameters<typeof ChatSession>[0]["publish"];api:API;change
 export function NewChat(props:Pick<Props,"changes"|"select"> & {target:ChatTarget;disabled?:boolean}) {
   const {id,scope}=props.target;
   if (scope==="agent") return null;
-  const t=createTranslator();
   function start() {
     if (!props.disabled && !document.body.inert && !document.querySelector("dialog[open]")) {
       props.select({id,scope,thread:newDraftAddress()});
@@ -30,11 +29,10 @@ export function NewChat(props:Pick<Props,"changes"|"select"> & {target:ChatTarge
 
 export function MainChat(props:Props) {
   const {api,changes,location}=props;
-  const t=createTranslator();
   const [entry,display]=createSignal<Awaited<ReturnType<API["mainChat"]>>>();
   const [error,fail]=createSignal<{message:string;retry:()=>void}>();
   const [moving,move]=createSignal(false);
-  const request=latestRequest();
+  const request=createLatestRequest();
   const report=(reason:unknown,retry:()=>void=load)=>fail({message:requestError(reason),retry});
   let active=true,initial=true,remembered=false;
   function load() {
@@ -64,7 +62,7 @@ export function MainChat(props:Props) {
   onCleanup(observeWorkspace(changes,event=>{
     if (event.kind==="chatWindows" || event.kind==="preferences" ||
       location.scope==="agent" && event.kind==="agents" && (!event.id || event.id===location.id) ||
-      !location.scope && refreshMeeting(event,location.id)) load();
+      !location.scope && affectsMeeting(event,location.id)) load();
   }));
   load();
   return <div ref={panel} class="panel main-chat" inert={moving()} data-chat-busy={moving() || undefined}>

@@ -3,9 +3,8 @@ import { ArrowUpRight, CalendarDays, Camera, CheckCircle2, CircleAlert, CircleHe
 import type { DeviceRequests, Permission, PermissionStatus, RequestablePermission } from "../../contract/media";
 import type { RecordingPreferences } from "../../contract/recording-preferences";
 import type { RequestClient } from "../../contract/request";
-import { createTranslator } from "../language";
-import type { Message } from "../language-core";
-import { latestRequest } from "../workspace-changes";
+import { translate as t, type Message } from "../language-core";
+import { createLatestRequest } from "../latest-request";
 import { MicrophoneTest } from "./MicrophoneTest";
 
 const permissions = {
@@ -26,12 +25,11 @@ type Props={
 };
 
 export function Permissions(props:Props) {
-  const t=createTranslator();
   const {api}=props;
   const [access,show]=createSignal<PermissionStatus>();
   const [busy,lock]=createSignal<Permission|"check">();
   const [error,fail]=createSignal<Message>();
-  const read=latestRequest();
+  const read=createLatestRequest();
   let prompting=false;
   function check(pane?:RequestablePermission) {
     if (prompting) return;

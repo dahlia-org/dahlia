@@ -4,15 +4,13 @@ import type { ChatAddress } from "../../contract/chat-queue";
 import type { ChatClient } from "../../contract/chat-window";
 import { threadRunActive, type ThreadRun, type ThreadRunPage } from "../../contract/thread-runs";
 import { helperLabel } from "../agents/task-label";
-import { requestError } from "../language-core";
-import { createTranslator } from "../language";
+import { requestError, translate as t } from "../language-core";
 import { modelLabel } from "../reasoning";
 import { RequestGroup, RequestTime } from "./RequestGroup";
 
 type Context={api:Pick<ChatClient,"openRelated"|"stopThreadRun"|"incomingRunPage">;address:ChatAddress;outgoing?:boolean};
 
 function ThreadRow(props:Context & {item:ThreadRun}) {
-  const t=createTranslator();
   const [pending,lock]=createSignal(false);
   const [error,fail]=createSignal("");
   const active=()=>threadRunActive(props.item);
@@ -50,7 +48,6 @@ function ThreadRow(props:Context & {item:ThreadRun}) {
 }
 
 export function ThreadActivity(props:Context & {latest:ThreadRunPage}) {
-  const t=createTranslator();
   return <RequestGroup title={t(props.outgoing ? "依頼した会話" : "受け取った依頼")} icon={<MessagesSquare/>}
     direction={props.outgoing ? "outgoing" : "incoming"} address={props.address} latest={props.latest} active={threadRunActive}
     read={props.outgoing ? undefined : props.api.incomingRunPage} keyFor={item=>item.id}>

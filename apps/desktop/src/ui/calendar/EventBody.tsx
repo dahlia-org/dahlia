@@ -2,10 +2,9 @@ import { ChevronDown, ChevronUp, DoorOpen, MapPin, Users } from "@lucide/solid";
 import { createEffect, createSignal, Show } from "solid-js";
 import type { Client } from "../../contract/api";
 import type { AgendaItem, EventPreview } from "../../contract/calendar";
-import { createRequestError, createTranslator } from "../language";
+import { createRequestError, translate as t } from "../language-core";
 
 export function Participants(props:{names:string;icon?:boolean}) {
-  const t=createTranslator();
   const [overflow,measure]=createSignal(false);
   const [expanded,expand]=createSignal(false);
   let list!:HTMLSpanElement;
@@ -49,7 +48,6 @@ export function createEventPreview(props:PreviewProps) {
 }
 
 export function EventBody(props:PreviewProps) {
-  const t=createTranslator();
   const {preview,error}=createEventPreview(props);
   return <div class="event-body">
     <Show when={preview()} fallback={error() ? <p role="alert">{error()}</p> : <p role="status">{t("読み込み中…")}</p>}>{info=><>

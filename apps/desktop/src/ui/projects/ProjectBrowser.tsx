@@ -3,11 +3,11 @@ import { CalendarDays, FileText, ChevronLeft, ChevronRight, List, X } from "@luc
 import type { Client } from "../../contract/api";
 import { projectPageSize, unassigned } from "../../contract/library";
 import { clickedBackdrop } from "../dialog-backdrop";
-import { createLanguage, createTranslator } from "../language";
+import { language as locale, translate as t } from "../language-core";
 import type { ProjectPlace } from "../navigation";
 import { clock, date } from "../time";
 import { rememberProjectMode } from "./display-mode";
-import { libraryQuery } from "./library-query";
+import { createLibraryQuery } from "../library-query";
 import { firstWeekday, monthCells, monthStart } from "./month";
 
 type Props={
@@ -16,7 +16,6 @@ type Props={
 };
 
 export function ProjectBrowser(props:Props) {
-  const t=createTranslator(),locale=createLanguage();
   const month=createMemo(()=>props.place.month);
   const day=createMemo(()=>props.place.day);
   const setMonth=(month?:number)=>props.change({...props.place,month,day:undefined,offset:0});
@@ -50,8 +49,7 @@ export function ProjectBrowser(props:Props) {
 }
 
 function Calendar(props:Props & {month:number}) {
-  const t=createTranslator(),locale=createLanguage();
-  const days=libraryQuery(props.changes,()=>props.api.projectMonth({id:props.id,month:props.month}));
+  const days=createLibraryQuery(props.changes,()=>props.api.projectMonth({id:props.id,month:props.month}));
   const first=firstWeekday(window.navigator.language);
   const cells=createMemo(()=>monthCells(props.month,days.data() ?? [],first));
   const weekday=createMemo(()=>new Intl.DateTimeFormat(locale(),{weekday:"short"}));
@@ -93,7 +91,6 @@ function Calendar(props:Props & {month:number}) {
 }
 
 function DayDialog(props:Props & {day:number;close:()=>void}) {
-  const t=createTranslator(),locale=createLanguage();
   let dialog!:HTMLDialogElement;
   createEffect(()=>true,()=>{dialog.showModal();return ()=>dialog.close();});
   return <dialog ref={dialog} class="project-day" aria-labelledby="project-day-title"
@@ -111,9 +108,8 @@ function MeetingList(props:Props) {
 }
 
 export function MeetingPage(props:Pick<Props,"changes"|"place"|"id"|"open"|"change"> & {api:Pick<Client,"projectMeetings">;menu?:boolean;current?:string}) {
-  const t=createTranslator();
   const {day,offset=0}=props.place;
-  const page=libraryQuery(props.changes,()=>props.api.projectMeetings({id:props.id,day,offset}));
+  const page=createLibraryQuery(props.changes,()=>props.api.projectMeetings({id:props.id,day,offset}));
   const move=(direction:number)=>props.change({...props.place,offset:offset+direction*projectPageSize});
   return <>
     <Show when={page.error()}><p role="alert">{page.error()} <button onClick={page.refresh}>{t("再試行")}</button></p></Show>

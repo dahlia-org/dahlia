@@ -3,14 +3,12 @@ import { Check, Link2, Workflow } from "@lucide/solid";
 import type { CanvasAPI } from "../../contract/api";
 import type { CanvasWindowSource } from "../../contract/canvas-link";
 import type { RequestClient } from "../../contract/request";
-import { requestError } from "../language-core";
-import { createTranslator } from "../language";
+import { requestError, translate as t } from "../language-core";
 import { connectCanvas } from "./surface";
 
 type API = Pick<RequestClient<CanvasAPI["bun"]["requests"]>,"source"|"openViewLink"|"copyCanvasLink">;
 
 export function CanvasViewer(props:{api:Pick<API,"openViewLink">;source:string;standalone?:boolean}) {
-  const t = createTranslator();
   const [error,setError] = createSignal("");
   const [canvas,setCanvas] = createSignal<ReturnType<typeof connectCanvas>>();
   createEffect(()=>[canvas(),props.source] as const, ([connection,source])=>{void connection?.update(source);});
@@ -27,7 +25,6 @@ export function CanvasViewer(props:{api:Pick<API,"openViewLink">;source:string;s
 }
 
 export function CanvasLink(props:{copy:()=>Promise<void>}) {
-  const t = createTranslator();
   const [copied,setCopied] = createSignal(false);
   const [error,setError] = createSignal("");
   let timer:ReturnType<typeof setTimeout>;
@@ -52,7 +49,6 @@ export function CanvasLink(props:{copy:()=>Promise<void>}) {
 }
 
 export function CanvasWindow(props:{api:API;listen:(handler:()=>void)=>void}) {
-  const t = createTranslator();
   const [board,setBoard] = createSignal<CanvasWindowSource>();
   const [error,setError] = createSignal("");
   let sequence = 0;

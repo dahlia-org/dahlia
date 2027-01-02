@@ -1,7 +1,7 @@
 import { createEffect, createMemo, createSignal, onCleanup, Show, untrack } from "solid-js";
 import { AppWindow, ArchiveRestore, Check, CheckCheck, CornerUpLeft, Maximize2, PanelLeftOpen, Pencil, SquarePen, X } from "@lucide/solid";
 import { placementMarks, returnToAgent } from "./thread-selection";
-import { requestError } from "../language-core";
+import { requestError, translate as t } from "../language-core";
 import { ThreadPicker, type ThreadList } from "./ThreadPicker";
 import type { ChatWindowEntry, ChatClient, DetachedRequests } from "../../contract/chat-window";
 import type { RequestClient } from "../../contract/request";
@@ -9,8 +9,8 @@ import type { Conversation } from "../../contract/assistant";
 import { WorkerStatus } from "../WorkerStatus";
 import { isDraftAddress, newDraftAddress } from "../../contract/chat-draft";
 import { chatKey } from "../../contract/chat-queue";
-import { createTranslator } from "../language";
-import { latestRequest, observeWorkspace } from "../workspace-changes";
+import { createLatestRequest } from "../latest-request";
+import { observeWorkspace } from "../workspace-changes";
 import { ConversationReader } from "./conversation-reader";
 import { latest, matchedPage, type HistoryPage } from "./history";
 import { createDraftDirectory } from "./create-draft-directory";
@@ -28,14 +28,13 @@ type Session = {publish?:(list?:ThreadList)=>void;api:SessionAPI;changes:EventTa
 
 export function ChatSession(props:Session) {
   const {api,changes}=props;
-  const t=createTranslator();
   const initial=untrack(()=>props.entry);
   const {id,scope,thread:editor}=initial.location;
   const target={id,scope};
   let draftAddress={...target,thread:editor};
   const prefix=chatPrefix(target,initial.workspace);
   const reader=new ConversationReader(api,target);
-  const request=latestRequest();
+  const request=createLatestRequest();
   const directory=createDraftDirectory(api,changes,target,prefix,editor);
   const drafts=directory.items;
   const [error,fail]=createSignal("");
@@ -205,10 +204,9 @@ export function ChatSession(props:Session) {
 }
 
 export function ChatWindow(props:Props) {
-  const t=createTranslator();
   const [entry,setEntry]=createSignal<ChatWindowEntry>();
   const [error,fail]=createSignal("");
-  const request=latestRequest();
+  const request=createLatestRequest();
   const report=(reason:unknown)=>fail(String(reason));
   let reveal=false;
   function load() {

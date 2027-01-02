@@ -3,8 +3,7 @@ import { Eye, EyeOff, Plus, X } from "@lucide/solid";
 import type { ConnectionRequests, McpDraft } from "../../contract/connections";
 import type { RequestClient } from "../../contract/request";
 import { clickedBackdrop } from "../dialog-backdrop";
-import { createTranslator } from "../language";
-import { requestError } from "../language-core";
+import { requestError, translate as t } from "../language-core";
 
 import type { McpChoice, SavedMcp } from "./mcp-choices";
 type Props={
@@ -15,7 +14,6 @@ type Props={
 function Field(props:{
   label:string;value:string;update:(value:string)=>void;secret?:boolean;multiline?:boolean;placeholder?:string;
 }) {
-  const t=createTranslator();
   const [visible,setVisible]=createSignal(false);
   const masked=()=>props.secret && !visible();
   const multiline=()=>/[\r\n]/.test(props.value);
@@ -34,7 +32,6 @@ function Rows(props:{
   title:string;add:string;rows:[string,string][];setRows:(value:[string,string][])=>void;
   keys?:string;secret?:boolean;multiline?:boolean;hint?:string;
 }) {
-  const t=createTranslator();
   return <div class="mcp-rows">
     <div><strong>{props.title}</strong><button type="button" onClick={()=>props.setRows([...props.rows,["",""]])}><Plus/>{props.add}</button></div>
     <Show when={props.rows.length} keyed>{count=>Array.from({length:count},(_,i)=>{
@@ -51,7 +48,6 @@ function Rows(props:{
 }
 
 function DraftFields(props:{draft:McpDraft;set:(value:McpDraft)=>void}) {
-  const t=createTranslator();
   const stdio=()=>props.draft.type==="stdio" && props.draft;
   const http=()=>props.draft.type==="http" && props.draft;
   return <>
@@ -80,7 +76,6 @@ function DraftFields(props:{draft:McpDraft;set:(value:McpDraft)=>void}) {
 
 export function McpImportDialog(props:Props) {
   const {api,choice,close,saved}=untrack(()=>({...props}));
-  const t=createTranslator();
   const id=choice && "id" in choice ? choice.id : undefined;
   const item=choice && "item" in choice ? choice.item : undefined;
   const gateway=choice && !item && !id ? choice : undefined;

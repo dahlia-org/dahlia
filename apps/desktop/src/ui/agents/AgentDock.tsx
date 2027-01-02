@@ -2,7 +2,7 @@ import { ChevronLeft, History, Settings2 } from "@lucide/solid";
 import { createEffect, Show } from "solid-js";
 import { SideDock } from "../dock/SideDock";
 import { pendingDockEdit } from "../dock/pending-edit";
-import { createTranslator } from "../language";
+import { translate as t } from "../language-core";
 import { AgentDockSettings, detailLabel, type Detail } from "./AgentDockSettings";
 import { EventTimeline } from "./EventTimeline";
 import { Schedules } from "./Schedules";
@@ -19,7 +19,6 @@ type Props=Omit<Timeline,"settings"> & {
 
 export function AgentDock(props:Props) {
   const {id,api,changes,visit,openAgent,edit}=props;
-  const t=createTranslator();
   const tab=()=>props.page==="events" ? "events" : "settings";
   function open(page:BotPage) {
     if (!pendingDockEdit()) props.select(page);

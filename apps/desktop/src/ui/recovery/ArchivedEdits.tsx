@@ -1,7 +1,7 @@
 import { createEffect, createSignal, For, Show, untrack } from "solid-js";
 import { Archive, ChevronDown, ChevronRight, Copy, FilePlus2, FileText, X } from "@lucide/solid";
 import type { Client } from "../../contract/api";
-import { createTranslator } from "../language";
+import { translate as t } from "../language-core";
 import { date } from "../time";
 import { archivedEdits, readEdit, removeEdit, saveArchivedCopy, type ArchiveEntry, type EditSnapshot } from "./edit-journal";
 
@@ -10,7 +10,6 @@ type Review={entry:ArchiveEntry;snapshot:EditSnapshot};
 const size=5;
 
 export function ArchivedEdits(props:Props) {
-  const t=createTranslator();
   const [entries,list]=createSignal<ArchiveEntry[]>([]);
   const [expanded,expand]=createSignal(false);
   const [offset,move]=createSignal(0);
@@ -55,7 +54,6 @@ export function ArchivedEdits(props:Props) {
 }
 
 function ReviewEdit(props:Props & {value:Review;close:(id?:string)=>void}) {
-  const t=createTranslator();
   const {entry,snapshot}=untrack(()=>props.value);
   const {page,raw}=snapshot;
   let copyId=entry.copyId && entry.copyId!==page?.id ? entry.copyId : crypto.randomUUID();

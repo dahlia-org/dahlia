@@ -4,9 +4,8 @@ import type { RequestClient } from "../../contract/request";
 import type { GoogleRequests } from "../../contract/library";
 import { volumeDirectory, volumeNamespace, type StorageAccount, type StorageRequests, type VolumeChange } from "../../contract/volume";
 import { Confirm } from "../ConfirmButton";
-import { requestError } from "../language-core";
-import { createTranslator } from "../language";
-import { latestRequest } from "../workspace-changes";
+import { requestError, translate as t } from "../language-core";
+import { createLatestRequest } from "../latest-request";
 import "./storage.css";
 
 type DirectoryAPI=RequestClient<Pick<StorageRequests,"storageAccounts"> & Pick<GoogleRequests,"googleStatus">>;
@@ -17,7 +16,7 @@ export function createStorageDirectory(api:DirectoryAPI) {
   const [googleError,googleFailed]=createSignal("");
   const [storageError,storageFailed]=createSignal("");
   const [checked,markChecked]=createSignal(false);
-  const storage=latestRequest(),google=latestRequest();
+  const storage=createLatestRequest(),google=createLatestRequest();
   function reload() {
     storageFailed("");setAccounts(undefined);
     return storage.run(()=>api.storageAccounts({}),setAccounts,reason=>storageFailed(requestError(reason)));
@@ -43,7 +42,6 @@ type Props={
 };
 
 function VolumeRow(props:{account:StorageAccount;editing:boolean;edit:(host:string)=>void;change:(input:VolumeChange)=>void}) {
-  const t=createTranslator();
   const {host,volume}=props.account;
   const [value,setValue]=createSignal(volume?.namespace ?? "");
   const previous=volume?.key ?? null;
@@ -87,7 +85,6 @@ function VolumeRow(props:{account:StorageAccount;editing:boolean;edit:(host:stri
 
 export function StorageSettings(props:Props) {
   const {api,open}=props;
-  const t=createTranslator();
   const directory=createStorageDirectory(api);
   const [editor,edit]=createSignal("");
   const [pending,setPending]=createSignal<VolumeChange>();

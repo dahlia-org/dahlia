@@ -5,12 +5,13 @@ import type { PersonalSchedule, TaskRequests } from "../../contract/tasks";
 import { Confirm } from "../ConfirmButton";
 import { language, requestError, translate } from "../language-core";
 import type { AgentPlace } from "../navigation";
-import { inboxQuery, type Directory } from "./inbox-query";
+import { createWorkspaceQuery } from "../workspace-query";
+import type { AgentDirectory } from "./agent-queries";
 import { AutomationEditor } from "./AutomationEditor";
 import { scheduleLabel } from "./schedule-options";
 import { Schedules } from "./Schedules";
 
-type Props={roster:Directory["roster"];settings:(id:string)=>void;calendarEnabled?:boolean; api:AutomationAPI; changes:EventTarget; visit:(place:AgentPlace)=>void; close:()=>void};
+type Props={roster:AgentDirectory["roster"];settings:(id:string)=>void;calendarEnabled?:boolean; api:AutomationAPI; changes:EventTarget; visit:(place:AgentPlace)=>void; close:()=>void};
 
 export function AutomationList(props:Props) {
   const {api,changes,visit,close}=props;
@@ -19,7 +20,7 @@ export function AutomationList(props:Props) {
   agents.watch();
   const [owner,select]=createSignal("");
   const active=()=>agents.data()?.some(item=>item.id===owner()) ? owner() : "";
-  const personal=inboxQuery(changes,()=>api.personalSchedules({}),event=>event.kind==="tasks" && !event.agent);
+  const personal=createWorkspaceQuery(changes,()=>api.personalSchedules({}),event=>event.kind==="tasks" && !event.agent);
   personal.watch(()=>!active());
   const [editor,open]=createSignal<{personal?:PersonalSchedule}>();
   const [failure,fail]=createSignal("");

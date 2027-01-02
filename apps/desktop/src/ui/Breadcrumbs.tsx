@@ -4,9 +4,8 @@ import { ChevronRight, FileText, LayoutGrid } from "@lucide/solid";
 import type { Client } from "../contract/api";
 import { unassigned, type Meeting, type Project } from "../contract/library";
 import type { ProjectPlace } from "./navigation";
-import { projectLabel } from "./language-core";
-import { createTranslator } from "./language";
-import { libraryQuery } from "./projects/library-query";
+import { projectLabel, translate as t } from "./language-core";
+import { createLibraryQuery } from "./library-query";
 import { MeetingPage } from "./projects/ProjectBrowser";
 import { ProjectMark } from "./projects/ProjectMark";
 
@@ -95,8 +94,7 @@ function Meetings(props:Props & {id:string}) {
 }
 
 function ProjectRows(props:Props) {
-  const t=createTranslator();
-  const activity=libraryQuery(props.changes,()=>props.api.projectActivity({}));
+  const activity=createLibraryQuery(props.changes,()=>props.api.projectActivity({}));
   const populated=createMemo(()=>new Set(activity.data()?.filter(item=>item.count>0).map(item=>item.id)));
   return <>
     {activity.error() && <p role="alert">{activity.error()} <button onClick={activity.refresh}>{t("再試行")}</button></p>}
@@ -117,7 +115,6 @@ function ProjectRows(props:Props) {
 }
 
 function Contents(props:Props) {
-  const t=createTranslator();
   return <>
     <h3>{t(props.items.length ? "プロジェクト":"ミーティング")}</h3>
     {!!props.items.length && <ProjectRows {...props}/>}
@@ -126,13 +123,12 @@ function Contents(props:Props) {
 }
 
 function WorkspaceEntry(props:Props) {
-  const t=createTranslator();
   const workspace=()=>t("ワークスペース");
   const submenu=()=><Crumb nested icon={<LayoutGrid/>} label={workspace()} title={workspace()} navigate={props.workspace}>
     <Contents {...props}/>
   </Crumb>;
   return <Show when={!props.items.length} fallback={submenu()}>{_empty=>{
-    const page=libraryQuery(props.changes,()=>props.api.projectMeetings({id:unassigned,offset:0}));
+    const page=createLibraryQuery(props.changes,()=>props.api.projectMeetings({id:unassigned,offset:0}));
     return <>
       {page.error() && <p role="alert">{page.error()} <button onClick={page.refresh}>{t("再試行")}</button></p>}
       <Show when={page.data()?.items.length} fallback={<button class="row" onClick={props.workspace}><LayoutGrid/>{workspace()}</button>}>
@@ -143,7 +139,6 @@ function WorkspaceEntry(props:Props) {
 }
 
 export function Breadcrumbs(props:Props) {
-  const t=createTranslator();
   const project=createMemo(()=>props.items.find(item=>item.id===props.projectId));
   const workspace=()=>t("ワークスペース");
   return <nav class="breadcrumbs" aria-label={t("パンくず")}>

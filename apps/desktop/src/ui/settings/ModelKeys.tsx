@@ -2,14 +2,12 @@ import { createMemo, createSignal, For, Show } from "solid-js";
 import { Check, ChevronRight, KeyRound } from "@lucide/solid";
 import type { ModelKeyProvider } from "../../contract/assistant";
 import { Confirm } from "../ConfirmButton";
-import { requestError } from "../language-core";
-import { createTranslator } from "../language";
+import { requestError, translate as t } from "../language-core";
 import "./model-keys.css";
 
 export function ModelKeys(props:{
   providers:ModelKeyProvider[];provider?:string;disabled:boolean;save:(provider:string,key:string|null)=>Promise<void>;
 }) {
-  const t=createTranslator();
   const [open,expand]=createSignal(false);
   const [selected,select]=createSignal("");
   const [error,fail]=createSignal("");

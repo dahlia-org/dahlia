@@ -4,9 +4,8 @@ import { avatarFor } from "../../contract/agent-avatar";
 import type { Client } from "../../contract/api";
 import type { Agent } from "../../contract/assistant";
 import { EditorDialog } from "../EditorDialog";
-import { requestError } from "../language-core";
-import { createTranslator } from "../language";
-import { latestRequest } from "../workspace-changes";
+import { requestError, translate as t } from "../language-core";
+import { createLatestRequest } from "../latest-request";
 import { AgentFields } from "./AgentFields";
 import { AvatarPicker } from "./AvatarPicker";
 import { BotModel, createBotModel } from "./BotModel";
@@ -23,10 +22,9 @@ export function AgentDialog(props:Props) {
   const {api,changes,target,close}=props;
   if (target==="new") return <NewAgent api={api} changes={changes} close={close} saved={props.created}/>;
   const {id}=target;
-  const t=createTranslator();
   const [initial,receive]=createSignal<Agent>();
   const [failure,fail]=createSignal("");
-  const request=latestRequest();
+  const request=createLatestRequest();
   onCleanup(request.cancel);
   function load() {
     return request.run(()=>api.agentProfile({id}),receive,reason=>fail(requestError(reason)));
@@ -47,7 +45,6 @@ export function AgentDialog(props:Props) {
 
 function Removal(props:Pick<Props,"api"|"close"|"removed"> & {agent:Agent}) {
   const {api,agent,close}=props;
-  const t=createTranslator();
   const [trashHome,trash]=createSignal(false);
   return <EditorDialog title={t("「{0}」を削除しますか？",agent.name)} submit={t("Bot を削除")} destructive close={close}
     save={async()=>{
@@ -63,7 +60,6 @@ function Removal(props:Pick<Props,"api"|"close"|"removed"> & {agent:Agent}) {
 
 function Profile(props:Pick<Props,"api"|"changes"|"close"> & {initial:Agent;identity:boolean;remove:()=>void}) {
   const {api,changes,initial,identity,close}=props;
-  const t=createTranslator();
   const packages=createPackageReview(api,initial.id);
   const model=identity ? undefined : createBotModel(api,changes,initial.id);
   const [agent,update]=createSignal(initial);

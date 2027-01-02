@@ -4,8 +4,7 @@ import type { ViewRequests } from "../../contract/agent-views";
 import { pluginSource, type PluginInfo, type PluginPackage, type PluginSettingsRequests } from "../../contract/chat-plugins";
 import type { RequestClient } from "../../contract/request";
 import { clickedBackdrop } from "../dialog-backdrop";
-import { createTranslator } from "../language";
-import { requestError } from "../language-core";
+import { requestError, translate } from "../language-core";
 
 type Props = {
   api:RequestClient<PluginSettingsRequests & Pick<ViewRequests,"openViewLink">>;
@@ -14,7 +13,6 @@ type Props = {
 };
 
 function Resources({name,version,resources}:PluginPackage) {
-  const translate=createTranslator();
   return <div class="plugin-resources">
     <b><bdi>{name}</bdi> · {version}</b>
     <small>{translate("内容を確認し、信頼できるものだけを追加してください。拡張コードやテーマは読み込みません。")}</small>
@@ -29,7 +27,6 @@ function Resources({name,version,resources}:PluginPackage) {
 }
 
 export function PluginPreview({api,added,close}:Props) {
-  const translate=createTranslator();
   let dialog!:HTMLDialogElement;
   let sourceField!:HTMLInputElement;
   let request:string|undefined;

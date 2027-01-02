@@ -5,9 +5,10 @@ import type { AgendaItem, Occurrence, InvitationResponse } from "../../contract/
 import { includesCalendar, type CalendarProvider, type CalendarSource } from "../../contract/calendar-selection";
 import { createEventPreview } from "./EventBody";
 import { meetingLinkService } from "../../contract/meeting-links";
-import { createLanguage, createRequestError, createTranslator } from "../language";
+import { createRequestError, language, translate as t } from "../language-core";
 import { requestSetting } from "../setting-request";
-import { latestRequest, observeWorkspace } from "../workspace-changes";
+import { createLatestRequest } from "../latest-request";
+import { observeWorkspace } from "../workspace-changes";
 import { calendarName, incompleteCalendar } from "./coverage";
 import { eventDuration, eventTime, occurrenceKey } from "./event-time";
 import { scheduleDay } from "./schedule-day";
@@ -16,7 +17,7 @@ export function createAgenda(api:Pick<Client,"upcoming">,changes:EventTarget,ena
   const [page,show]=createSignal<Awaited<ReturnType<Client["upcoming"]>>>();
   const [failed,fail]=createSignal(false);
   const [refreshing,busy]=createSignal(false);
-  const request=latestRequest();
+  const request=createLatestRequest();
   const [replying,sending]=createSignal(false);
   let watching=false,responding=false,forcing=false;
   async function respond(client:Pick<Client,"respondEvent">,item:AgendaItem,response:InvitationResponse) {
@@ -74,7 +75,6 @@ export function supportsReply(item:AgendaItem) {
 }
 
 export function EventStatus(props:{item:AgendaItem;mode:"dot"|"icon"|"detail";children?:import("@solidjs/web").JSX.Element}) {
-  const t=createTranslator();
   const status=createMemo(()=>{
     const {participation,response}=props.item;
     return participation && participation!=="invitee" ? participation : response ?? "unknown";
@@ -95,7 +95,6 @@ export function EventStatus(props:{item:AgendaItem;mode:"dot"|"icon"|"detail";ch
 }
 
 function EventRow(props:{item:AgendaItem;open:(slot:Occurrence)=>void}) {
-  const t=createTranslator(),language=createLanguage();
   const time=()=>{language();return eventTime(props.item);};
   const service=()=>props.item.host && (meetingLinkService(props.item.host)?.name ?? props.item.host);
   return <button class="agenda-item" onClick={()=>props.open({event:props.item.event,start:props.item.start})}>
@@ -112,13 +111,12 @@ type Props={compact?:boolean;api:Pick<Client,"openCalendarSource"|"eventPreview"
 
 export function Upcoming(props:Props) {
   const {agenda,api}=props;
-  const t=createTranslator(),language=createLanguage();
   const [expanded,expand]=createSignal(true);
   const [limit,setLimit]=createSignal(untrack(()=>props.closePicker) ? 20 : 3);
   const week=()=>!!props.compact || limit()>3;
   const [opening,busy]=createSignal(false);
   const [error,fail]=createRequestError();
-  const request=latestRequest();
+  const request=createLatestRequest();
   onCleanup(request.cancel);
   function open(provider:CalendarProvider) {
     busy(true);fail("");
@@ -180,7 +178,6 @@ export function Upcoming(props:Props) {
 type CompactProps={item:AgendaItem;api:Props["api"];open:Props["open"]};
 
 function CompactEvent(props:CompactProps) {
-  const t=createTranslator(),language=createLanguage();
   const id=crypto.randomUUID();
   const [visible,show]=createSignal(false);
   const [joining,busy]=createSignal(false);
@@ -218,7 +215,6 @@ function CompactEvent(props:CompactProps) {
 }
 
 function EventHint(props:Omit<CompactProps,"open"> & {id:string;anchor:HTMLElement;dismiss:()=>void}) {
-  const t=createTranslator(),language=createLanguage();
   const {preview,error}=createEventPreview(props);
   const {dismiss}=props;
   const service=()=>props.item.host && (meetingLinkService(props.item.host)?.name ?? props.item.host);
