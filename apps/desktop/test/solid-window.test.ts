@@ -3618,6 +3618,44 @@ test("Solid main reuses blank drafts, ignores late windows and reclaims the deta
   } finally {view.dispose();}
 });
 
+for (const unavailable of [false,true]) {
+  test(`Solid ${unavailable ? "unavailable" : "detached"} chat starts drafts only for its meeting or personal owner`,async()=>{
+    const opened:Parameters<MainAPI["mainChat"]>[0][]=[];
+    const view=mainHarness({
+      agentRoster:async()=>[storedBot],
+      mainChat:async location=>{
+        opened.push(location);
+        if (unavailable && location.thread==="b") throw Error("missing");
+        return {workspace:"workspace",location,configured:true,detached:location.thread==="b"};
+      },
+      openChatWindow:async()=>{},
+    });
+    const {changes,document,settle,window}=view;
+    try {
+      await settle(10);
+      for (const target of [{id:"a",scope:undefined},{id:"",scope:"personal"},{id:"one",scope:"agent"}] as const) {
+        const location={...target,thread:"b",position:7};
+        changes.dispatchEvent(new CustomEvent("showMain",{detail:{view:"chat",location}}));await settle();
+        expect(opened.at(-1)).toEqual(location);
+        const button=[...document.querySelectorAll<HTMLButtonElement>(".main-chat button")].find(item=>item.textContent==="新しい会話");
+        if (target.scope==="agent") {
+          expect(!!button).toBe(false);
+          const count=opened.length;
+          changes.dispatchEvent(new Event("newChat"));
+          window.dispatchEvent(new window.KeyboardEvent("keydown",{key:"n",metaKey:true,shiftKey:true}));await settle();
+          expect(opened).toHaveLength(count);
+        } else {
+          expect(!!button).toBe(true);
+          if (unavailable) changes.dispatchEvent(new Event("newChat"));
+          else button!.click();
+          await settle();
+          expect(opened.at(-1)).toEqual({...target,thread:expect.stringMatching(/^draft:/)});
+        }
+      }
+    } finally {view.dispose();}
+  });
+}
+
 test("Solid main drops stale history restoration and rejects a chat entry from another workspace",async()=>{
   const markers=Promise.withResolvers<Awaited<ReturnType<MainAPI["chatDraftMarkers"]>>>();
   let checking=false;
@@ -8463,7 +8501,7 @@ test("a new personal chat cannot discard Bot settings when the Bot chat is detac
       const field=document.querySelector<HTMLInputElement>(name)!;
       field.focus();await type(name,"未保存の変更");field.blur();await settle();
       expect(document.querySelector(".panel-save")?.textContent).toContain("offline");
-      const start=Array.from(document.querySelectorAll<HTMLButtonElement>(".main-chat button")).find(button=>button.textContent==="新しい会話")!;
+      const start=document.querySelector<HTMLButtonElement>('.window-navigation [aria-label="個人チャット"]')!;
       for (const attempt of [()=>start.click(),()=>changes.dispatchEvent(new Event("newChat")),
         ()=>window.dispatchEvent(new window.KeyboardEvent("keydown",{key:"n",metaKey:true,shiftKey:true}))]) {
         attempt();await settle();

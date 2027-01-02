@@ -1,6 +1,7 @@
 import { createSignal, onCleanup, Show } from "solid-js";
 import { AppWindow } from "@lucide/solid";
 import type { Client } from "../../contract/api";
+import type { ChatTarget } from "../../contract/assistant";
 import type { ChatLocation } from "../../contract/chat-window";
 import { chatKey } from "../../contract/chat-queue";
 import { requestError } from "../language-core";
@@ -14,11 +15,13 @@ import { ChatSession } from "./ChatWindow";
 type API=Parameters<typeof ChatSession>[0]["api"] & Pick<Client,"mainChat"|"openChatWindow"|"reclaimChat">;
 type Props={publish?:Parameters<typeof ChatSession>[0]["publish"];api:API;changes:EventTarget;workspace:string;location:ChatLocation;expand?:(position?:number)=>void;select:(location:ChatLocation)=>void};
 
-export function NewPersonalChat(props:Pick<Props,"changes"|"select"> & {disabled?:boolean}) {
+export function NewChat(props:Pick<Props,"changes"|"select"> & {target:ChatTarget;disabled?:boolean}) {
+  const {id,scope}=props.target;
+  if (scope==="agent") return null;
   const t=createTranslator();
   function start() {
     if (!props.disabled && !document.body.inert && !document.querySelector("dialog[open]")) {
-      props.select({id:"",scope:"personal",thread:newDraftAddress()});
+      props.select({id,scope,thread:newDraftAddress()});
     }
   }
   onCleanup(watchNewChat(props.changes,start));
@@ -66,7 +69,7 @@ export function MainChat(props:Props) {
   load();
   return <div ref={panel} class="panel main-chat" inert={moving()} data-chat-busy={moving() || undefined}>
     <Show when={error()}>{problem=><p role="alert">{problem().message} <button onClick={()=>problem().retry()}>{t("再試行")}</button>
-      <Show when={!entry()}><NewPersonalChat changes={changes} select={props.select} disabled={moving()}/></Show></p>}</Show>
+      <Show when={!entry()}><NewChat target={location} changes={changes} select={props.select} disabled={moving()}/></Show></p>}</Show>
     <Show when={entry()} fallback={!error() && <p role="status">{t("読み込み中…")}</p>}>{value=>
       <Show when={!value().detached} fallback={
         <section class="details chat chat-elsewhere">
@@ -75,7 +78,7 @@ export function MainChat(props:Props) {
             <button disabled={moving()} onClick={()=>void transfer(true)}>{t("ウィンドウを表示")}</button>
             <button disabled={moving()} onClick={()=>void transfer(false)}>{t("メインに戻す")}</button>
           </div>
-          <NewPersonalChat changes={changes} select={props.select} disabled={moving()}/>
+          <NewChat target={location} changes={changes} select={props.select} disabled={moving()}/>
         </section>}>
         <ChatSession publish={props.publish} expand={props.expand} api={api} changes={changes} entry={value()} select={(thread,position)=>props.select({...location,thread,position})}
           detach={()=>void transfer(true)} show={view=>changes.dispatchEvent(new CustomEvent("showMain",{detail:{view,location}}))}/>
